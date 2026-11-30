@@ -492,10 +492,12 @@ Page({
       weight: pending.weight, unit: it.unitText || 'kg',
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
+      collapsedIndex: index > 0 ? index - 1 : 0,
+      backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : '返回今日列表'),
       target: '目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次'),
       hint: amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : '',
       reps: pending.reps, repsUnit: it.isCardio ? '分钟' : '次',
-      canSave: pending.reps !== '' && pending.reps != null,
+      canSave: pending.reps != null && String(pending.reps).trim() !== '',
       cta: '记下第 ' + (cur + 1) + ' 组',
       restText: fmtSec(left),
       restPct: Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)),
@@ -540,6 +542,13 @@ Page({
       en.correctPending = null;
       return this.logWork();
     }
+    if (this.logScreen === 'rest') {
+      this.restUntil = 0;
+      this.clearTimer();
+      this.logScreen = 'work';
+      this.refresh();
+      return;
+    }
     this.persistOpen();
     this.closeLog();
   },
@@ -562,7 +571,7 @@ Page({
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     en.pending = en.pending || SL.defaultPending(en, it);
     en.pending.reps = e.detail.value;
-    this.setData({ 'log.reps': e.detail.value, 'log.canSave': e.detail.value !== '' });
+    this.setData({ 'log.reps': e.detail.value, 'log.canSave': String(e.detail.value).trim() !== '' });
   },
   logStep(e) {
     const en = this.entry(this.logSlot);

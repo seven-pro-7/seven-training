@@ -1,7 +1,7 @@
 <view class="page">
   <view class="set-screen screen-{{log.screen}}" wx:if="{{log}}">
     <view class="set-top">
-      <view class="back-btn" bindtap="logBack" aria-role="button" aria-label="返回今日列表">‹</view>
+      <view class="back-btn" bindtap="logBack" aria-role="button" aria-label="{{log.backLabel}}">‹</view>
       <view class="gear-btn" bindtap="goMe" aria-role="button" aria-label="设置"><view class="gear-dot"></view></view>
     </view>
     <view class="set-scroll" wx:if="{{log.screen === 'rest'}}">
@@ -60,7 +60,7 @@
         <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
       </view>
       <text class="path-cap">{{log.pathCap}}</text>
-      <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row"><text>{{log.collapsed}}</text></view></view>
+      <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row" data-i="{{log.collapsedIndex}}" bindtap="logFix"><text>{{log.collapsed}}</text><text class="fix">更正</text></view></view>
       <view class="set-log" wx:elif="{{log.rows.length}}">
         <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
       </view>

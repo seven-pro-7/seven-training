@@ -982,6 +982,7 @@
 .set-screen .st-btn { width: 44px; height: 44px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 1px 2px rgba(20,20,20,.06); font-size: 22px; color: #141414; }
 .set-screen .st-val { width: 96px; border: 0; background: transparent; text-align: center; font-size: 56px; font-weight: 700; letter-spacing: -0.045em; color: #141414; font-variant-numeric: tabular-nums; }
 .app.on-log .log-bottom { position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--kb, 0px); width: auto; max-width: 480px; margin: 0 auto; transform: none; box-sizing: border-box; padding: 8px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(248,248,248,0), #F8F8F8 24%); pointer-events: none; }
+.app.on-log .log-bottom.rest-controls { pointer-events: auto; }
 .app.on-log .log-bottom .home-cta,
 .app.on-log .log-bottom button,
 .app.on-log .log-bottom .home-links { pointer-events: auto; }

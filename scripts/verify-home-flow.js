@@ -230,6 +230,24 @@ var PAGE = `(async function () {
   click('[data-act=logsave]');
   await wait(100);
   if (!document.querySelector('.rest-clock')) throw new Error('重试成功后没有休息');
+  function hitAct(sel) {
+    var el = document.querySelector(sel);
+    if (!el) throw new Error('找不到 ' + sel);
+    var b = el.getBoundingClientRect();
+    if (b.width < 44 || b.height < 44) throw new Error(sel + ' 热区只有 ' + Math.round(b.width) + '×' + Math.round(b.height));
+    var hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (!hit || !hit.closest(sel)) throw new Error(sel + ' 点不到');
+  }
+  hitAct('[data-act=logrestskip]');
+  hitAct('[data-act=logundo]');
+  click('.set-top .back-btn');
+  await wait(80);
+  if (document.querySelector('.rest-clock')) throw new Error('返回后还停在休息');
+  if (!document.querySelector('.set-screen')) throw new Error('休息页返回离开了详情');
+  if (!document.querySelector('[data-act=logfix]')) throw new Error('返回后不能更正刚记下的组');
+  click('[data-act=logfix]');
+  await wait(50);
+  if (!document.querySelector('[data-act=logundo]')) throw new Error('刚记下的一组不能撤销');
   click('[data-act=logundo]');
   await wait(80);
   if (document.querySelector('.rest-clock')) throw new Error('撤销最近一组后休息还在');
@@ -322,6 +340,16 @@ var PAGE = `(async function () {
       if (document.querySelector('.done-kicker')) return;
       var save = document.querySelector('[data-act=logsave]');
       if (!save) throw new Error('没有记下按钮，当前 ' + text('.set-name') + ' / ' + text('.home-cta'));
+      var repsNow = document.querySelector('[data-act=logreps]');
+      if (repsNow && text('.path-cap').indexOf('末组') >= 0) {
+        if (String(repsNow.value).trim() !== '') throw new Error('末组预填了目标：' + repsNow.value);
+        if (!save.disabled) throw new Error('空的末组可以记下');
+        repsNow.value = '8';
+        repsNow.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(30);
+        save = document.querySelector('[data-act=logsave]');
+        if (!save || save.disabled) throw new Error('填了实际次数仍然不能记下');
+      }
       save.click();
       await wait(50);
       var skipRest = document.querySelector('[data-act=logrestskip]');
@@ -341,6 +369,21 @@ var PAGE = `(async function () {
       await wait(50);
     }
     await finishOpen();
+    if (!window.__checkedCorrect && document.querySelector('.done-kicker')) {
+      window.__checkedCorrect = true;
+      var fix0 = document.querySelector('[data-act=logfix]');
+      if (!fix0) throw new Error('记完后没有更正');
+      fix0.click();
+      await wait(40);
+      if (document.querySelector('[data-act=logundo]')) throw new Error('更正第一组不该撤销后面的组');
+      document.querySelector('[data-act=correps]').value = '4';
+      document.querySelector('[data-act=correps]').dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(30);
+      click('[data-act=logcorrectsave]');
+      await wait(60);
+      if (!document.querySelector('.done-kicker')) throw new Error('更正记完的动作后不能再看到本动作已记下');
+      if (document.querySelector('[data-act=logsave]')) throw new Error('更正后又能记下新的一组');
+    }
     var nextEx = document.querySelector('[data-act=lognext]');
     if (nextEx) { nextEx.click(); await wait(50); }
     else if (document.querySelector('[data-act=logback]')) { click('[data-act=logback]'); await wait(50); }

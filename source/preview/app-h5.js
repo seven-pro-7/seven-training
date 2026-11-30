@@ -986,7 +986,7 @@
     var h = '<div class="set-screen' + enter + ' screen-' + screen + '">';
     h += '<div class="set-wash" aria-hidden="true"></div>';
     var backAct = screen === 'correct' ? 'logwork' : 'logback';
-    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : '返回今日列表';
+    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : '返回今日列表');
     h += '<div class="set-top"><button type="button" class="back-btn" data-act="' + backAct + '" aria-label="' + backLabel + '">' + BACK + '</button>';
     h += '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button></div>';
     h += '<div class="set-scroll">';
@@ -1081,7 +1081,7 @@
       h += '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : '') + '</p>';
       var samePrev = index > 0 && en.groups.every(function (g) { return g.reps === en.groups[0].reps && g.weight === en.groups[0].weight; });
       if (amrap && samePrev) {
-        h += '<div class="set-log"><div class="set-log-row"><span>第 1–' + index + ' 组</span><b>均 ' + esc(en.groups[0].weight) + ' kg × ' + esc(en.groups[0].reps) + '</b></div></div>';
+        h += '<div class="set-log"><button type="button" class="set-log-row" data-act="logfix" data-i="' + (index - 1) + '"><span>第 1–' + index + ' 组</span><b>均 ' + esc(en.groups[0].weight) + ' kg × ' + esc(en.groups[0].reps) + '</b><span class="fix">更正</span></button></div>';
       } else if ((en.groups || []).length) {
         h += '<div class="set-log">';
         en.groups.forEach(function (g, i) {
@@ -1094,7 +1094,7 @@
       h += stepperHtml('logreps', pending.reps, it.isCardio ? '分钟' : '次');
       if (amrap) h += '<p class="hint">至少 ' + esc(target.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
       h += '</div></div><div class="log-bottom">';
-      var can = pending.reps !== '' && pending.reps != null;
+      var can = pending.reps != null && String(pending.reps).trim() !== '';
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
       h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多操作</span></button></div>';
       h += '</div>';
@@ -1150,7 +1150,7 @@
     var ctx = logCtx(trainVM()); if (!ctx) return false;
     var field = document.querySelector('[data-act=logreps]');
     var pending = ctx.en.pending || SL.defaultPending(ctx.en, ctx.it);
-    if (field) pending.reps = field.value;
+    if (field) pending.reps = String(field.value).trim() === '' ? '' : field.value;
     t._writing = true;
     var result = SL.commitGroup(ctx.en, ctx.it, pending, function (next) {
       var prev = JSON.parse(JSON.stringify(ctx.en));
@@ -1161,6 +1161,7 @@
     });
     t._writing = false;
     if (!result.ok && result.reason === 'empty') { toast('填写本次次数'); return false; }
+    if (!result.ok && result.reason === 'full') { t.log.screen = 'done'; return true; }
     if (!result.ok && result.reason === 'write') {
       t.log.screen = 'fail';
       t.log.fail = { index: (ctx.en.groups || []).length, reps: pending.reps, weight: pending.weight };
@@ -1354,7 +1355,9 @@
     var ok = persistOpen();
     t._writing = false;
     if (!ok) { putEntry(ctx.it.slotId, prev); t.log.screen = 'fail'; t.log.fail = { index: t.log.correct || 0, reps: reps, weight: weight }; return true; }
-    t.log.screen = 'work'; t.log.correct = null; return true;
+    t.log.screen = (next.groups || []).length >= ctx.it.sets ? 'done' : 'work';
+    t.log.correct = null;
+    return true;
   }
   function undoSet() {
     var ctx = logCtx(trainVM()); if (!ctx) return false;
@@ -1364,7 +1367,7 @@
     putEntry(ctx.it.slotId, undone.entry);
     var ok = persistOpen();
     if (!ok) { putEntry(ctx.it.slotId, prev); toast('这一组还没从本机撤下'); return false; }
-    if (rest.show && rest.slot === ctx.it.slotId) { clearInterval(rest.timer); rest.show = false; rest.until = 0; companionBus('rest', { on: false }); renderRest(); }
+    clearRestSlot(ctx.it.slotId);
     S.train.log.screen = 'work'; S.train.log.correct = null;
     return true;
   }
@@ -1378,8 +1381,9 @@
     return false;
   }
   function stepperHtml(act, value, unit) {
+    var empty = value == null || String(value).trim() === '';
     return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
-      '<input class="st-val" inputmode="numeric" data-act="' + act + '" value="' + esc(value) + '" aria-label="' + esc(unit) + '">' +
+      '<input class="st-val" inputmode="numeric" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '"' + (empty ? ' placeholder="—"' : '') + ' aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
   }
   function renderTrainHold(cur) {
@@ -1614,6 +1618,11 @@
         t._focusSel = '.more-btn';
         return true;
       case 'logback':
+        if (t.log && t.log.screen === 'rest') {
+          clearRestSlot(t.log.slot);
+          t.log.screen = 'work';
+          return true;
+        }
         if (t.log && t.log.screen === 'correct') {
           var cancelCtx = logCtx(trainVM());
           if (cancelCtx) cancelCtx.en.correctPending = null;
@@ -1637,7 +1646,11 @@
       case 'logfix': if (t.log) { t.log.screen = 'correct'; t.log.correct = Number(ds.i); var cen = entry(t.log.slot); cen.correctPending = null; } return true;
       case 'logwedit': if (t.log) t.log.wedit = !t.log.wedit; return true;
       case 'logstep': return logStep(ds);
-      case 'logreps': return logField('reps', el.value);
+      case 'logreps':
+        logField('reps', el.value);
+        var saveBtn = document.querySelector('[data-act=logsave]');
+        if (saveBtn) saveBtn.disabled = String(el.value).trim() === '';
+        return false;
       case 'logw': return logField('weight', el.value);
       case 'correps': return logCorrectField('reps', el.value);
       case 'corw': return logCorrectField('weight', el.value);
@@ -1863,6 +1876,7 @@
   }
   function restLeft() { return rest.until ? Math.max(0, Math.ceil((rest.until - Date.now()) / 1000)) : 0; }
   function tickRest() {
+    if (!rest.show || !rest.until) return;
     rest.left = restLeft();
     if (rest.left <= 0) { finishRest(true); return; }
     if (S.train.log && S.train.log.screen === 'rest') {

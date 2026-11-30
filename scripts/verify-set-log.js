@@ -160,6 +160,26 @@ check('未完成实际次数空值整批不写，0 可以记下且不当成完�
   assert.strictEqual(zero.entry.groups[0].correctedFrom, undefined);
 });
 
+check('末组不预填规定次数，空白和空格都不能记下，0 可以', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  var it = item(db, 'A1', 'A1_1');
+  var early = SL.defaultPending({ groups: [] }, it);
+  assert.strictEqual(early.reps, it.reps);
+  var last = SL.defaultPending({ groups: new Array(it.sets - 1) }, it);
+  assert.strictEqual(SL.isAmrapIndex(it, it.sets - 1), true);
+  assert.strictEqual(last.reps, '');
+  var kept = SL.defaultPending({ groups: new Array(it.sets - 1), pending: { reps: 8, weight: it.weight } }, it);
+  assert.strictEqual(kept.reps, 8);
+  var blank = SL.commitGroup({ groups: new Array(it.sets - 1) }, it, { reps: '', weight: it.weight }, function () { return true; });
+  assert.strictEqual(blank.ok, false);
+  assert.strictEqual(blank.reason, 'empty');
+  var spaces = SL.commitGroup({ groups: new Array(it.sets - 1) }, it, { reps: '   ', weight: it.weight }, function () { return true; });
+  assert.strictEqual(spaces.reason, 'empty');
+  var zero = SL.commitGroup({ groups: new Array(it.sets - 1) }, it, { reps: 0, weight: it.weight }, function () { return true; });
+  assert.strictEqual(zero.ok, true);
+  assert.strictEqual(zero.entry.groups[it.sets - 1].reps, 0);
+});
+
 check('草稿组次能让未完成训练在重开后被认出来，但不是一条训练记录', function () {
   var draft = { A1_1: { v: null, done: 0, groups: [{ reps: 3, weight: 60 }], pending: { reps: 3, weight: 60 } } };
   assert.strictEqual(GZ.sessionTouched({ day: 'A1', draft: draft, drafts: { A1: draft } }), true);

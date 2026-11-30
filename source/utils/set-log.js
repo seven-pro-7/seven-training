@@ -12,7 +12,8 @@
   function repCap(inputType) { return inputType === 'cardio' ? 300 : 60; }
 
   function clampReps(raw, inputType) {
-    if (raw === null || raw === undefined || raw === '') return null;
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw === 'string' && raw.trim() === '') return null;
     var n = Math.round(Number(raw));
     if (isNaN(n)) return null;
     return Math.max(0, Math.min(repCap(inputType), n));
@@ -70,7 +71,8 @@
     var index = groupsOf(en).length;
     var target = targetOf(it, index);
     var weight = en && en.w != null && en.w !== '' ? en.w : (it ? it.weight : 0);
-    return { reps: target.reps, weight: weight };
+    // 末组 AMRAP 必须填实际次数，不能把规定次数预填进去。
+    return { reps: target.amrap ? '' : target.reps, weight: weight };
   }
 
   /**
