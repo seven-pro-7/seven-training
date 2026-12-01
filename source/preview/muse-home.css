@@ -957,13 +957,19 @@
 .app.on-log .set-top .back-btn { position: relative; top: auto; right: auto; flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; }
 .app.on-log .set-top .gear-btn { position: relative; top: auto; right: auto; flex: 0 0 44px; }
 .app.on-log .set-path .dot { font-size: 0; color: transparent; }
-.set-scroll { position: relative; z-index: 1; flex: 1; padding: 12px 24px calc(196px + var(--kb, 0px) + env(safe-area-inset-bottom)); }
+.app.on-log .set-scroll { position: relative; z-index: 1; flex: 1; padding: 12px 24px calc(240px + var(--kb, 0px) + env(safe-area-inset-bottom)); }
 .set-meta, .path-cap, .block-label, .hint, .rest-suggest, .st-unit { font-size: 12px; font-weight: 400; color: #6B7280; line-height: 1.4; }
+.app.on-log .set-screen p { margin: 0; }
 .set-name { margin: 8px 0 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
 .set-scheme { margin: 3px 0 0; font-size: 13px; color: #6B7280; }
+.app.on-log .set-screen .set-scheme { margin-top: 3px; }
+.app.on-log .set-screen .hint { margin-top: 8px; }
+.app.on-log .set-screen .rest-kicker,
+.app.on-log .set-screen .done-kicker,
+.app.on-log .set-screen .miss-kicker { margin-top: 28px; }
 .weight-row { display: flex; align-items: baseline; gap: 6px; margin: 18px 0 4px; }
-.big-kg { font-size: 52px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-.w-adjust { margin-left: auto; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #6B7280; font: inherit; font-size: 13px; }
+.big-kg { display: inline-block; font-size: 52px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.15; padding: 0.04em 0.08em 0 0; font-variant-numeric: tabular-nums; }
+.w-adjust { margin-left: auto; min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #6B7280; font: inherit; font-size: 13px; }
 .set-path { display: flex; justify-content: space-between; margin: 20px 0 6px; }
 .sp { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; }
 .sp .dot { width: 28px; height: 28px; border-radius: 14px; border: 1.6px solid rgba(20,20,20,.22); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #6B7280; background: transparent; }
@@ -977,10 +983,13 @@
 .set-log-row .fix { font-size: 12px; color: #6B7280; }
 .rep-panel { text-align: center; margin-top: 8px; }
 .target { font-size: 13px; color: #6B7280; margin-bottom: 8px; }
+.app.on-log .set-screen .target { margin-bottom: 8px; }
+.app.on-log .set-screen .st-unit { display: block; width: 100%; margin-top: 4px; text-align: center; }
 .target em { font-style: normal; color: #141414; }
 .rep-step { display: flex; align-items: center; justify-content: center; gap: 18px; }
-.set-screen .st-btn { width: 44px; height: 44px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 1px 2px rgba(20,20,20,.06); font-size: 22px; color: #141414; }
-.set-screen .st-val { width: 96px; border: 0; background: transparent; text-align: center; font-size: 56px; font-weight: 700; letter-spacing: -0.045em; color: #141414; font-variant-numeric: tabular-nums; }
+.app.on-log .set-screen .st-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 1px 2px rgba(20,20,20,.06); font-size: 22px; line-height: 1; color: #141414; }
+.app.on-log .rep-step { max-width: 100%; }
+.app.on-log .set-screen .st-val { box-sizing: border-box; width: 5.6ch; min-width: 72px; max-width: calc(100% - 124px); height: 64px; min-height: 64px; padding: 0; border: 0; background: transparent; text-align: center; font-size: 56px; font-weight: 700; line-height: 64px; letter-spacing: -0.045em; color: #141414; font-variant-numeric: tabular-nums; overflow: visible; }
 .app.on-log .log-bottom { position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--kb, 0px); width: auto; max-width: 480px; margin: 0 auto; transform: none; box-sizing: border-box; padding: 8px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(248,248,248,0), #F8F8F8 24%); pointer-events: none; }
 .app.on-log .log-bottom.rest-controls { pointer-events: auto; }
 .app.on-log .log-bottom .home-cta,
@@ -990,7 +999,7 @@
 .log-bottom .home-cta:disabled { opacity: .45; }
 .text-link, .log-bottom .home-links button { min-height: 44px; border: 0; background: transparent; color: #6B7280; font: inherit; font-size: 15px; }
 .rest-kicker, .done-kicker { text-align: center; font-size: 14px; color: #141414; margin-top: 28px; }
-.rest-clock { text-align: center; font-size: 64px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin: 18px 0 12px; font-variant-numeric: tabular-nums; }
+.rest-clock { text-align: center; font-size: 64px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.12; margin: 18px 0 12px; font-variant-numeric: tabular-nums; }
 .rest-track { height: 4px; border-radius: 2px; background: #E8E8EE; overflow: hidden; margin: 0 24px 18px; }
 .rest-fill { display: block; height: 100%; background: #5BB887; }
 .rest-name, .rest-next { text-align: center; color: #6B7280; font-size: 14px; }
@@ -1004,8 +1013,17 @@
 .origin-card b, .engine-next { display: block; margin-top: 6px; font-size: 20px; font-weight: 700; }
 .engine-j { font-size: 14px; font-weight: 700; color: #141414; }
 @media (max-height: 680px) {
-  .big-kg, .set-screen .st-val, .rest-clock { font-size: 44px; }
-  .set-scroll { padding-top: 4px; }
+  .app.on-log .big-kg { font-size: 44px; }
+  .app.on-log .set-screen .st-val { font-size: 44px; height: 52px; min-height: 52px; line-height: 52px; }
+  .app.on-log .rest-clock { font-size: 52px; }
+  .app.on-log .set-scroll { padding-top: 0; }
+  .app.on-log .set-name { margin-top: 4px; }
+  .app.on-log .weight-row { margin-top: 4px; }
+  .app.on-log .set-path { margin: 10px 0 0; }
+  .app.on-log .rep-panel { margin-top: 0; }
+  .app.on-log .set-screen .target { margin: 2px 0 0; }
+  .app.on-log .set-screen .st-unit { margin-top: 2px; }
+  .app.on-log .set-screen .hint { margin-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rest-fill { transition: none; }
