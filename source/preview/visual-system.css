@@ -1,0 +1,134 @@
+/* Plan, Trends, and Settings use the confirmed Today tokens.
+   Today keeps its structure; this file only locks the shared typeface
+   and the 12px muted date, plus chrome that sits on every page. */
+
+.app,
+.app .num {
+  font-family: Inter, "Noto Sans SC", ui-sans-serif, system-ui, "PingFang SC", "Helvetica Neue", sans-serif;
+}
+
+.app .status,
+.app .nav .capsule {
+  display: none;
+}
+
+.app .tabbar {
+  background: #ffffff;
+  box-shadow: 0 8px 28px rgba(20, 20, 20, 0.08);
+}
+.app .tb-item.on {
+  background: #F3F3F4;
+  color: #141414;
+}
+
+.app #body > .pg-plan,
+.app #body > .pg-stats,
+.app #body > .pg-settings {
+  --bg: #F8F8F8;
+  --card: #FFFFFF;
+  --label: #141414;
+  --label2: #6B7280;
+  --accent: #141414;
+  --accent-soft: #F3F3F4;
+  --line: #E8E8EE;
+  --sep: #E8E8EE;
+  color: #141414;
+  caret-color: #141414;
+  background: #F8F8F8;
+}
+
+/* 去训练 is the only mint fill on these pages, and the label stays ink. */
+.app .pg-plan .go-btn {
+  background: #5BB887;
+  color: #141414;
+}
+
+.app .pg-plan .gcell.next {
+  background: #FFFFFF;
+  box-shadow: inset 0 0 0 1.5px #5BB887;
+}
+.app .pg-plan .gcell.next .cw {
+  color: #141414;
+  font-weight: 700;
+}
+
+.app .pg-plan .t-T1,
+.app .pg-stats .t-T1,
+.app .pg-settings .t-T1 {
+  color: #141414;
+  background: #F3F3F4;
+}
+
+.app .pg-plan .st-active,
+.app .pg-stats .st-active,
+.app .pg-settings .st-active {
+  color: #141414;
+  background: #F3F3F4;
+}
+
+.app .pg-plan .chip.on,
+.app .pg-stats .chip.on,
+.app .pg-settings .chip.on {
+  background: #F3F3F4;
+  color: #141414;
+}
+
+.app .pg-plan .lib-back,
+.app .pg-stats .lib-back,
+.app .pg-settings .lib-back,
+.app .pg-plan .link,
+.app .pg-stats .link,
+.app .pg-settings .link,
+.app .pg-plan .ex-link,
+.app .pg-stats .ex-link,
+.app .pg-settings .ex-link,
+.app .pg-plan .accent,
+.app .pg-stats .accent,
+.app .pg-settings .accent {
+  color: #141414;
+}
+
+.app .pg-plan .cyc-btn {
+  color: #141414;
+}
+.app .pg-plan .cyc-btn.off {
+  color: var(--label3);
+}
+
+.app .pg-plan .ios-sw i,
+.app .pg-stats .ios-sw i,
+.app .pg-settings .ios-sw i {
+  background: #E8E8EE;
+}
+.app .pg-plan .ios-sw input:checked + i,
+.app .pg-plan .ios-sw.green input:checked + i,
+.app .pg-stats .ios-sw input:checked + i,
+.app .pg-stats .ios-sw.green input:checked + i,
+.app .pg-settings .ios-sw input:checked + i,
+.app .pg-settings .ios-sw.green input:checked + i {
+  background: #141414;
+}
+
+.app .pg-plan input,
+.app .pg-plan textarea,
+.app .pg-stats input,
+.app .pg-stats textarea,
+.app .pg-settings input,
+.app .pg-settings textarea {
+  caret-color: #141414;
+}
+
+.app .pg-stats .plan-ctx {
+  background: #FFFFFF;
+}
+
+.app .pg-settings .slot-rot {
+  color: #141414;
+}
+
+.app.on-train .when-line,
+.app.on-train .session-position {
+  font-size: 12px;
+  font-weight: 400;
+  color: #6B7280;
+}

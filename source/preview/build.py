@@ -45,7 +45,7 @@ for name in ['train', 'plan', 'stats', 'review', 'me']:
 
 shell_css = """
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #F8F8F8; font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #F8F8F8; font-family: Inter, "Noto Sans SC", ui-sans-serif, system-ui, "PingFang SC", "Helvetica Neue", sans-serif; overflow: hidden; }
 body { display: block; }
 .side { display: none; width: 300px; color: #6E6E73; font-size: 14px; line-height: 1.7; }
 .side h1 { color: #1C1C1E; font-size: 28px; margin: 0 0 4px; letter-spacing: -0.5px; }
@@ -57,9 +57,9 @@ body { display: block; }
 .app { position: relative; width: 100%; height: 100%; border-radius: 0; overflow: hidden; display: flex; flex-direction: column; }
 .status, .capsule { display: none; }
 .nav { position: relative; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(242,242,247,0.92); color: #1C1C1E; font-size: 17px; font-weight: 600; z-index: 5; }
-.capsule { position: absolute; right: 8px; top: 7px; width: 87px; height: 31px; border-radius: 16px; border: 0.5px solid rgba(0,0,0,.12); display: flex; align-items: center; justify-content: space-around; color: #1C1C1E; font-size: 14px; background: rgba(255,255,255,.7); }
+.capsule { position: absolute; right: 8px; top: 7px; width: 87px; height: 31px; border-radius: 16px; border: 0.5px solid rgba(0,0,0,.12); display: none; align-items: center; justify-content: space-around; color: #1C1C1E; font-size: 14px; background: rgba(255,255,255,.7); }
 .capsule i { width: 0.5px; height: 18px; background: rgba(0,0,0,.15); }
-#body { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; background: #F7F7F8; }
+#body { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; background: #F8F8F8; }
 #body::-webkit-scrollbar { display: none; }
 .tabbar { flex-shrink: 0; display: flex; padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); background: rgba(249,249,249,0.94); border-top: 0.5px solid rgba(0,0,0,0.16); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 .phone .tabbar { padding-bottom: 26px; }
@@ -200,7 +200,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .date-pick, .ex-pick, .base-pick, .pick-cell { position: relative; }
 .date-pick input, .ex-pick select, .base-pick select, .pick-cell select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .lib-back { color: #0064D4; font-size: 17px; padding: 2px 0 12px; display: inline-block; }
-.app #body > div { background: #F7F7F8; min-height: 100%; }
+.app #body > div { background: #F8F8F8; min-height: 100%; }
 .app .lib-list { overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .cyc-nav { display: flex; align-items: center; gap: 4px; }
 .cyc-btn { width: 24px; height: 24px; border-radius: 50%; background: #EFEFF4; color: #0064D4; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; }
@@ -251,6 +251,9 @@ head = """<meta charset="utf-8">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
 <title>训练手记</title>"""
 
 def type_scale(css_text):
@@ -432,7 +435,7 @@ css.append(r"""
 .app .pg-plan .wide .cw, .app .pg-plan .wide .gh { font-size: 11px; }
 .app .pg-train .day-seg.wide .seg-i { font-size: 12px; padding: 6px 0; }
 .app .st-pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 8px; flex-shrink: 0; }
-.app .st-active { color: #0064D4; background: #D8E9FF; }
+.app .st-active { color: #141414; background: #F3F3F4; }
 .app .st-paused { color: #C77700; background: rgba(255,159,10,.16); }
 .app .st-ended, .app .st-new { color: #6C6C70; background: rgba(108,108,112,.12); }
 .app .plan-ops { display: flex; gap: 8px; margin-top: 12px; }
@@ -448,13 +451,16 @@ css.append(r"""
 .app .chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 8px; }
 .app .chip-row::-webkit-scrollbar { display: none; }
 .app .chip { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--fill); color: var(--label); font-size: 13px; font-weight: 600; }
-.app .chip.on { background: #0064D4; color: #fff; }
+.app .chip.on { background: #F3F3F4; color: #141414; }
 .app .chip-n { margin-left: 4px; font-weight: 500; opacity: .72; }
 .app .filter-lab { font-size: 12px; color: var(--label2); margin: 8px 2px 4px; }
 """)
 _muse = pathlib.Path(__file__).with_name("muse-home.css")
 if _muse.exists():
     css.append(_muse.read_text(encoding="utf-8"))
+_visual = pathlib.Path(__file__).with_name("visual-system.css")
+if _visual.exists():
+    css.append(_visual.read_text(encoding="utf-8"))
 
 
 html = f"""<!DOCTYPE html>
@@ -493,7 +499,7 @@ if not WEB.exists():
 (WEB / 'index.html').write_text(html)
 manifest = {
     'name': '训练手记', 'short_name': '训练手记', 'start_url': './', 'scope': './', 'display': 'standalone',
-    'background_color': '#F7F7F8', 'theme_color': '#EEF5FC', 'lang': 'zh-CN',
+    'background_color': '#F8F8F8', 'theme_color': '#F8F8F8', 'lang': 'zh-CN',
     'icons': [{'src': 'icon-180.png', 'sizes': '180x180', 'type': 'image/png'}, {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png'}]
 }
 (WEB / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
