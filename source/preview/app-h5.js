@@ -1939,7 +1939,7 @@
             (c.status === 'done' ? '<div class="cdot" style="background:' + c.color + '"></div>' : '') + '</div>';
         }).join('') + '</div>';
     });
-    h += '<div class="legend"><div class="lg"><div class="sw" style="background:#0064D4"></div>已完成 · 圆点为判定</div><div class="lg"><div class="sw" style="box-shadow:inset 0 0 0 2px #0064D4"></div>下一次</div><div class="lg"><div class="sw" style="background:#E5E5EA"></div>每次加重的推演</div></div></div>';
+    h += '<div class="legend"><div class="lg"><div class="sw" style="background:#141414"></div>已完成 · 圆点为判定</div><div class="lg"><div class="sw" style="box-shadow:inset 0 0 0 2px #5BB887"></div>下一次</div><div class="lg"><div class="sw" style="background:#E8E8EE"></div>每次加重的推演</div></div></div>';
     var ov = vm.overview[p.ov];
     h += '<div class="card"><div class="card-title"><span class="t">当前状态</span><span class="s">点动作看趋势</span></div>' +
       seg(vm.overview.map(function (o) { return { html: '<span class="num">' + o.day + '</span>' }; }), p.ov, 'ov') +
@@ -3237,7 +3237,7 @@
       appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log));
     }
     var theme = document.querySelector('meta[name="theme-color"]');
-    if (theme) theme.setAttribute('content', trainHome ? '#F8F8F8' : '#F7F7F8');
+    if (theme) theme.setAttribute('content', '#F8F8F8');
     if (gateOnboard()) {
       syncOnboardStep(load());
       if (tb) tb.style.display = 'none';
