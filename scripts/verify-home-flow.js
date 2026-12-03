@@ -65,8 +65,11 @@ var PAGE = `(async function () {
     var el = document.querySelector(sel);
     return el ? el.textContent.replace(/\\s+/g, ' ').trim() : '';
   }
+  for (var boot = 0; boot < 30 && !document.querySelector('.qm-name'); boot++) await wait(200);
+  if (!document.querySelector('.qm-name')) throw new Error('首页没出来 ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160));
   var report = { steps: [] };
   function note(name, extra) { report.steps.push(Object.assign({ name: name }, extra || {})); }
+  window.confirm = function (msg) { window.__confirms = (window.__confirms || 0) + 1; window.__lastConfirm = String(msg || ''); return true; };
   function itemOf(name) {
     return [].filter.call(document.querySelectorAll('.qm-item'), function (el) { return el.textContent.indexOf(name) >= 0; })[0];
   }
@@ -139,6 +142,7 @@ var PAGE = `(async function () {
   if (records().length !== beforeRec) throw new Error('调整今天写入了训练记录');
 
   var squatItem = itemOf('杠铃深蹲');
+  if (!squatItem) throw new Error('没有深蹲：' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 220));
   if (!squatItem.querySelector('.qm-row')) squatItem.querySelector('[data-act=qmcollapse]').click();
   await wait(40);
   squatItem = itemOf('杠铃深蹲');
@@ -335,32 +339,47 @@ var PAGE = `(async function () {
   if (report.undot) throw new Error('撤销组次后仍显示进度点');
   note('undo-set', { undot: report.undot || '0' });
 
-  async function finishOpen() {
+  async function finishOpen(armFail) {
     for (var i = 0; i < 8; i++) {
-      if (document.querySelector('.done-kicker')) return;
+      if (document.querySelector('.done-kicker')) return 'done';
+      if (document.querySelector('.finish-celebrate, .finish-screen')) return 'finish';
+      if (!document.querySelector('.set-screen') && document.body.innerText.indexOf('还没记到本机') >= 0) return 'fail';
       var save = document.querySelector('[data-act=logsave]');
-      if (!save) throw new Error('没有记下按钮，当前 ' + text('.set-name') + ' / ' + text('.home-cta'));
+      if (!save) throw new Error('没有记下按钮，当前 ' + text('.set-name') + ' / ' + text('.home-cta') + ' / ' + text('.finish-title'));
       var repsNow = document.querySelector('[data-act=logreps]');
-      if (repsNow && text('.path-cap').indexOf('末组') >= 0) {
+      var cap = text('.path-cap');
+      var parts = cap.match(/第\\s*(\\d+)\\s*\\/\\s*(\\d+)/);
+      var lastSet = !!(parts && parts[1] === parts[2]);
+      if (repsNow && lastSet && save.disabled) {
         if (String(repsNow.value).trim() !== '') throw new Error('末组预填了目标：' + repsNow.value);
-        if (!save.disabled) throw new Error('空的末组可以记下');
         repsNow.value = '8';
         repsNow.dispatchEvent(new Event('input', { bubbles: true }));
         await wait(30);
         save = document.querySelector('[data-act=logsave]');
         if (!save || save.disabled) throw new Error('填了实际次数仍然不能记下');
       }
+      if (armFail && lastSet) window.__SEVEN_FAIL_DB = true;
+      var beforeClick = document.querySelector('.close-confirm');
       save.click();
-      await wait(50);
+      await wait(80);
+      if (armFail && lastSet && document.querySelector('.close-confirm')) throw new Error('主按钮记下末组又弹了收口确认');
+      if (!armFail && beforeClick) throw new Error('确认层在主按钮之前就出现了');
+      if (document.querySelector('.finish-celebrate, .finish-screen')) return 'finish';
+      if (!document.querySelector('.set-screen') && document.body.innerText.indexOf('还没记到本机') >= 0) return 'fail';
       var skipRest = document.querySelector('[data-act=logrestskip]');
       if (skipRest) { skipRest.click(); await wait(40); }
     }
-    if (!document.querySelector('.done-kicker')) throw new Error('动作没有记完：' + text('.set-name'));
+    if (document.querySelector('.done-kicker')) return 'done';
+    throw new Error('动作没有记完：' + text('.set-name') + ' ' + text('.path-cap'));
   }
-  for (var n = 0; n < 8; n++) {
-    if (!document.querySelector('.set-screen') && text('.home-cta') === '完成训练') break;
+  var totalItems = document.querySelectorAll('.qm-item').length;
+  var finished = 0;
+  var outcome = '';
+  var spins = 0;
+  while (finished < totalItems) {
+    spins += 1;
+    if (spins > 12) throw new Error('记组循环停住了 ' + finished + '/' + totalItems + ' ' + text('.set-name') + ' ' + text('.path-cap') + ' ' + text('.home-cta'));
     if (!document.querySelector('.set-screen')) {
-      if (text('.home-cta') === '完成训练') break;
       var nextRow = document.querySelector('.qm-row');
       if (!nextRow) throw new Error('没有可以继续记的动作');
       nextRow.click();
@@ -368,7 +387,8 @@ var PAGE = `(async function () {
       click('[data-act=qmopen]');
       await wait(50);
     }
-    await finishOpen();
+    outcome = await finishOpen(finished === totalItems - 1);
+    if (outcome === 'fail' || outcome === 'finish') break;
     if (!window.__checkedCorrect && document.querySelector('.done-kicker')) {
       window.__checkedCorrect = true;
       var fix0 = document.querySelector('[data-act=logfix]');
@@ -384,43 +404,55 @@ var PAGE = `(async function () {
       if (!document.querySelector('.done-kicker')) throw new Error('更正记完的动作后不能再看到本动作已记下');
       if (document.querySelector('[data-act=logsave]')) throw new Error('更正后又能记下新的一组');
     }
+    finished += 1;
     var nextEx = document.querySelector('[data-act=lognext]');
     if (nextEx) { nextEx.click(); await wait(50); }
     else if (document.querySelector('[data-act=logback]')) { click('[data-act=logback]'); await wait(50); }
   }
-  if (text('.home-cta') !== '完成训练') throw new Error('五项都填了仍不是完成训练：' + text('.home-cta') + ' ' + text('.guide-title'));
-  var recBeforeFail = records().length;
-  window.__SEVEN_FAIL_DB = true;
-  click('.home-cta');
-  await wait(120);
-  if (records().length !== recBeforeFail) throw new Error('整次保存失败却多了记录');
-  if (document.body.innerText.indexOf('还没记到本机') < 0) throw new Error('整次保存失败没有提示');
+  if (outcome !== 'fail') throw new Error('最后一记没有走到保存失败：' + outcome);
+  if (records().length !== beforeRec) throw new Error('整次保存失败却多了记录');
+  if (document.querySelector('.finish-screen, .finish-celebrate')) throw new Error('保存失败进了完成页');
+  if (document.body.innerText.indexOf('这次训练还没记到本机。可以再试一次。') < 0) throw new Error('失败文案不对：' + document.body.innerText.slice(0, 400));
   if (text('.home-cta') !== '完成训练') throw new Error('失败后按钮变成了 ' + text('.home-cta'));
+  if (document.querySelector('.set-screen')) throw new Error('完成训练出现在详情里');
+  if (window.CompanionView.machine.snapshot().state === 'happy') throw new Error('保存失败播了 happy');
   window.__SEVEN_FAIL_DB = false;
   var happyBefore = window.CompanionView.machine.snapshot().state;
   click('.home-cta');
-  await wait(150);
+  await wait(250);
+  if (window.CompanionView.machine.snapshot().state !== 'happy') throw new Error('第一次保存后伙伴是 ' + window.CompanionView.machine.snapshot().state + '，保存前是 ' + happyBefore);
+  if (!document.querySelector('#companionSlot')) throw new Error('happy 期间没有伙伴');
+  if (document.querySelector('.finish-title')) throw new Error('happy 还没结束就进了落地页');
+  await wait(2300);
   report.settlement = {
-    title: text('.sheet-title'),
+    title: text('.finish-title'),
     companion: window.CompanionView.machine.snapshot().state,
     before: happyBefore,
-    records: records().length
+    records: records().length,
+    slot: !!document.querySelector('#companionSlot')
   };
   if (report.settlement.title !== '训练完成') throw new Error('结算标题是 ' + report.settlement.title);
-  if (report.settlement.companion !== 'happy') throw new Error('保存成功后伙伴是 ' + report.settlement.companion + '，保存前是 ' + happyBefore);
+  if (report.settlement.slot) throw new Error('落地页还有伙伴');
   if (report.settlement.records < 1) throw new Error('保存后没有记录');
+  var savedDb = GZ.normalize(JSON.parse(localStorage.getItem('training_db_v1')));
+  var savedRec = savedDb.records[savedDb.records.length - 1];
+  var savedSession = GZ.sessionResult(savedDb, savedRec.id);
+  var shownVol = text('.finish-vol').replace(/,/g, '').replace(/kg/g, '').trim();
+  if (String(Math.round(savedSession.volume)) !== shownVol) throw new Error('容量不是引擎的 ' + savedSession.volume + ' 而是 ' + shownVol);
   var saved = records()[records().length - 1];
   report.savedV = saved.entries.A1_1 && saved.entries.A1_1.v;
   note('save', report.settlement);
 
   click('[data-act=closeResult]');
   await wait(100);
-  click('[data-act=adjust]');
-  await wait(80);
-  click('[data-act=day][data-day="A1"]');
-  await wait(100);
-  if (document.querySelector('.session-sheet')) click('[data-act=menuclose]');
-  await wait(80);
+  if (text('.lk-t').indexOf('已完成') < 0) {
+    click('[data-act=adjust]');
+    await wait(80);
+    click('[data-act=day][data-day="A1"]');
+    await wait(100);
+    if (document.querySelector('.session-sheet')) click('[data-act=menuclose]');
+    await wait(80);
+  }
   if (text('.lk-t').indexOf('已完成') < 0) throw new Error('回到 A1 没有完成卡：' + text('.lk-t'));
   click('[data-act=editLocked]');
   await wait(100);
@@ -461,17 +493,20 @@ var PAGE = `(async function () {
   var corrected = records().filter(function (r) { return r.day === 'A1'; }).pop();
   report.correctedV = corrected.entries.A1_1.v;
   if (String(report.correctedV) !== '4') throw new Error('改正没有落成 4，而是 ' + report.correctedV);
-  if (text('.sheet-title') !== '训练完成') throw new Error('改正保存没有结算');
+  if (document.querySelector('.finish-title')) throw new Error('改正保存进了完成页：' + text('.finish-title'));
+  if (window.CompanionView.machine.snapshot().state === 'happy') throw new Error('改正保存播了 happy');
+  if (document.body.innerText.indexOf('已保存') < 0) throw new Error('改正保存没有安静反馈');
   note('correct', { v: report.correctedV });
 
-  click('[data-act=closeResult]');
   await wait(80);
-  click('[data-act=adjust]');
-  await wait(60);
-  click('[data-act=day][data-day="A1"]');
-  await wait(80);
-  if (document.querySelector('.session-sheet')) click('[data-act=menuclose]');
-  await wait(60);
+  if (text('.lk-t').indexOf('已完成') < 0) {
+    click('[data-act=adjust]');
+    await wait(60);
+    click('[data-act=day][data-day="A1"]');
+    await wait(80);
+    if (document.querySelector('.session-sheet')) click('[data-act=menuclose]');
+    await wait(60);
+  }
   click('[data-act=editLocked]');
   await wait(80);
   click('[data-act=cancelEdit]');
@@ -508,7 +543,7 @@ async function main() {
     await browser.send('Page.enable', {}, s);
     await browser.send('Runtime.enable', {}, s);
     await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
-    await sleep(1600);
+    await sleep(2800);
     return { id: t.result.targetId, s: s };
   }
   async function shot(session, name) {
@@ -527,7 +562,7 @@ async function main() {
   var narrow = [['390x640', 390, 640], ['360x640', 360, 640]];
   for (var n = 0; n < narrow.length; n++) {
     var tab = await openAt(narrow[n][1], narrow[n][2]);
-    var layout = await run(tab.s, `(function(){var scroller=document.querySelector('.home-scroll')||document.getElementById('body');scroller.scrollTop=scroller.scrollHeight;var rows=document.querySelectorAll('.qm-item');var last=rows[rows.length-1].getBoundingClientRect();var dock=document.querySelector('.tabbar').getBoundingClientRect();var cue=document.querySelector('.guide-title').getBoundingClientRect();var block=document.querySelector('.training-block').getBoundingClientRect();var hit=document.elementFromPoint(last.left+40,Math.min(last.bottom-8,dock.top-12));return JSON.stringify({gap:Math.round(dock.top-last.bottom),cueGap:Math.round(block.top-cue.bottom),last:Math.round(last.bottom),dock:Math.round(dock.top),hit:hit&&hit.closest('.tabbar')?'tab':hit&&hit.closest('.qm-row')?'row':'other'});})()`);
+    var layout = await run(tab.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}for(var i=0;i<20&&!document.querySelector('.qm-item');i++)await wait(200);var scroller=document.querySelector('.home-scroll')||document.getElementById('body');scroller.scrollTop=scroller.scrollHeight;var rows=document.querySelectorAll('.qm-item');if(!rows.length)throw new Error('没有训练项 '+document.body.innerText.slice(0,120));var last=rows[rows.length-1].getBoundingClientRect();var dock=document.querySelector('.tabbar').getBoundingClientRect();var cue=document.querySelector('.guide-title').getBoundingClientRect();var block=document.querySelector('.training-block').getBoundingClientRect();var hit=document.elementFromPoint(last.left+40,Math.min(last.bottom-8,dock.top-12));return JSON.stringify({gap:Math.round(dock.top-last.bottom),cueGap:Math.round(block.top-cue.bottom),last:Math.round(last.bottom),dock:Math.round(dock.top),hit:hit&&hit.closest('.tabbar')?'tab':hit&&hit.closest('.qm-row')?'row':'other'});})()`);
     var info = JSON.parse(layout);
     console.log(narrow[n][0], 'gap', info.gap, 'cue', info.cueGap, 'hit', info.hit);
     if (info.gap < 8 || info.hit === 'tab' || info.cueGap < 32) throw new Error(narrow[n][0] + ' 仍被挡住 ' + layout);
@@ -535,17 +570,120 @@ async function main() {
     await browser.send('Target.closeTarget', { targetId: tab.id });
   }
 
+  async function resetTab(tab) {
+    var added = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: "try{indexedDB.deleteDatabase('seven-training');var raw=localStorage.getItem('training_db_v1');if(raw){var db=JSON.parse(raw);db.records=[];db.tomb={};db.cfgAt=Date.now()+86400000*30;localStorage.setItem('training_db_v1',JSON.stringify(db));}localStorage.setItem('training_open_v1',JSON.stringify({v:1,savedAt:Date.now()+86400000*30,day:'A1',drafts:{}}));}catch(e){}"
+    }, tab.s);
+    await browser.send('Page.reload', { ignoreCache: true }, tab.s);
+    await sleep(2800);
+    var ident = added && added.result && added.result.identifier;
+    if (ident) await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: ident }, tab.s);
+  }
   var flow = await openAt(390, 844);
+  await resetTab(flow);
   var raw = await run(flow.s, PAGE);
   console.log(raw);
   await shot(flow.s, 'home-after-save.png');
   var report = JSON.parse(raw);
   if (!report.ok) throw new Error('流程没有完成');
   fs.writeFileSync(path.join(OUT, 'home-flow.json'), JSON.stringify(report, null, 2));
+  await browser.send('Target.closeTarget', { targetId: flow.id });
+
+  var icon = await openAt(390, 844);
+  await resetTab(icon);
+  var iconRaw = await run(icon.s, `(async function () {
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function click(sel) { var el = document.querySelector(sel); if (!el) throw new Error('找不到 ' + sel); el.click(); }
+    function text(sel) { var el = document.querySelector(sel); return el ? el.textContent.replace(/\\s+/g, ' ').trim() : ''; }
+    function itemOf(name) { return [].filter.call(document.querySelectorAll('.qm-item'), function (el) { return el.textContent.indexOf(name) >= 0; })[0]; }
+    async function openDetail(name) {
+      var item = itemOf(name);
+      if (!item) throw new Error('找不到 ' + name + ' / ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 180));
+      var row = item.querySelector('.qm-row');
+      if (row) { row.click(); await wait(60); }
+      click('.qm-item.is-open [data-act=qmopen]');
+      await wait(80);
+    }
+    async function skipName(name) {
+      await openDetail(name);
+      if (!document.querySelector('.action-sheet')) { click('[data-act=logmore]'); await wait(60); }
+      click('[data-act=skip]');
+      await wait(80);
+    }
+    for (var boot = 0; boot < 25 && !document.querySelector('.qm-name'); boot++) await wait(200);
+    await openDetail('杠铃深蹲');
+    var name = document.querySelector('.set-name').getBoundingClientRect();
+    var sps = document.querySelectorAll('.set-path .sp');
+    if (sps.length < 5) throw new Error('组点只有 ' + sps.length);
+    var a = sps[0].getBoundingClientRect();
+    var b = sps[1].getBoundingClientRect();
+    if (a.width < 44 || a.height < 44) throw new Error('热区 ' + Math.round(a.width) + '×' + Math.round(a.height));
+    var dot = sps[0].querySelector('.dot').getBoundingClientRect();
+    if (Math.round(dot.width) !== 28 || Math.round(dot.height) !== 28) throw new Error('视觉圆 ' + Math.round(dot.width) + '×' + Math.round(dot.height));
+    if (Math.abs(a.left - name.left) > 2) throw new Error('组点没有和动作名左对齐 ' + Math.round(a.left) + '/' + Math.round(name.left));
+    if (Math.round(b.left - a.right) !== 8) throw new Error('组点间距 ' + Math.round(b.left - a.right));
+    var adjust = document.querySelector('.w-adjust').getBoundingClientRect();
+    if (adjust.bottom > a.top + 2) throw new Error('调整和组点叠在一行');
+    var before = (JSON.parse(localStorage.getItem('training_db_v1') || '{"records":[]}').records || []).length;
+    sps[2].click();
+    await wait(150);
+    var after = (JSON.parse(localStorage.getItem('training_db_v1') || '{"records":[]}').records || []).length;
+    if (after !== before) throw new Error('前缀补齐写成了训练记录');
+    if (document.querySelector('.close-confirm')) throw new Error('非收口前缀弹出了整节确认');
+    if (!document.querySelector('.rest-clock')) throw new Error('前缀补齐后没有进入休息');
+    click('[data-act=logrestskip]');
+    await wait(80);
+    if (document.querySelectorAll('.sp.done').length !== 3) throw new Error('前缀应记下 3 组，实际 ' + document.querySelectorAll('.sp.done').length);
+    document.querySelectorAll('.set-path .sp')[4].click();
+    await wait(80);
+    if (document.querySelectorAll('.sp.done').length !== 3) throw new Error('点末组图标写下了次数');
+    var input = document.querySelector('[data-act=logreps]');
+    if (!input || String(input.value).trim() !== '') throw new Error('末组图标预填了 ' + (input && input.value));
+    var save = document.querySelector('[data-act=logsave]');
+    if (!save || !save.disabled) throw new Error('空的末组可以记下');
+    if (document.body.innerText.indexOf('点组图标只选中末组，不按目标记下。') < 0) throw new Error('没有末组提示');
+    click('[data-act=logback]');
+    await wait(80);
+    window.confirm = function () { return true; };
+    await skipName('杠铃深蹲');
+    await skipName('高位下拉');
+    await skipName('坐姿腿屈伸');
+    await skipName('哑铃侧平举');
+    if (document.querySelector('.finish-screen, .finish-celebrate')) throw new Error('跳过还没轮到最后一项就收口了');
+    await openDetail('罗马尼亚硬拉');
+    var dots = document.querySelectorAll('.set-path .sp');
+    dots[dots.length - 1].click();
+    await wait(120);
+    if (!document.querySelector('.close-confirm')) throw new Error('最后一项的组图标没有确认');
+    if (text('.close-confirm h3') !== '记下后将完成本次训练') throw new Error('确认标题是 ' + text('.close-confirm h3'));
+    if ((JSON.parse(localStorage.getItem('training_db_v1') || '{"records":[]}').records || []).length !== before) throw new Error('确认前写成了记录');
+    if (document.querySelectorAll('.sp.done').length) throw new Error('取消前已经点亮了组');
+    click('[data-act=closeconfirmno]');
+    await wait(80);
+    if (document.querySelector('.close-confirm')) throw new Error('取消后确认还在');
+    if (document.querySelectorAll('.sp.done').length) throw new Error('取消仍然写下了组');
+    for (var i = 0; i < 6; i++) {
+      if (document.querySelector('.finish-celebrate, .finish-screen')) break;
+      var btn = document.querySelector('[data-act=logsave]');
+      if (!btn) throw new Error('取消后没有主按钮');
+      if (document.querySelector('.close-confirm')) throw new Error('主按钮又弹出确认');
+      btn.click();
+      await wait(80);
+      var skip = document.querySelector('[data-act=logrestskip]');
+      if (skip) { skip.click(); await wait(50); }
+    }
+    if (!document.querySelector('.finish-celebrate, .finish-screen')) throw new Error('主按钮记下最后一组没有进入完成');
+    return 'icon ok';
+  })()`);
+  console.log(iconRaw);
+  if (iconRaw !== 'icon ok') throw new Error('组点流程没有完成');
+  await browser.send('Target.closeTarget', { targetId: icon.id });
+
   browser.close();
   chrome.kill();
   server.close();
   console.log('home flow ok');
+  process.exit(0);
 }
 
 main().catch(function (err) {

@@ -251,6 +251,73 @@
     });
   }
 
+  var ICON_HINT = '点组图标只选中末组，不按目标记下。';
+
+  /**
+   * 组图标点按。不写草稿。
+   * opts.index：点中的组（0 起）
+   * opts.stepperDirty / stepperReps：详情当前组的步进器。只有「当前未记组」会用它。
+   * opts.closesSession：这一记会写完本节最后一项。非明确提交时改成确认。
+   * opts.explicit：主按钮「记下第 n 组」是明确提交，不因收口整节再确认。AMRAP 末组仍只开门禁。
+   */
+  function planIconTap(it, en, opts) {
+    opts = opts || {};
+    var index = Number(opts.index);
+    var logged = groupsOf(en).length;
+    if (!it || isNaN(index) || index < 0 || index >= (it.sets || 0)) return { kind: 'noop', index: index };
+    if (index < logged) return { kind: 'select', index: index };
+    var i;
+    for (i = logged; i <= index; i++) {
+      if (isAmrapIndex(it, i)) return { kind: 'gate', index: i, hint: ICON_HINT };
+    }
+    var additions = [];
+    for (i = logged; i <= index; i++) {
+      var reps = (i === logged && opts.stepperDirty) ? opts.stepperReps : prescribedReps(it, i);
+      if (reps == null || reps === '') return { kind: 'noop', index: index, reason: 'target' };
+      additions.push({ index: i, reps: reps, weight: setWeight(it, en, i) });
+    }
+    var last = index === it.sets - 1;
+    if (!opts.explicit && opts.closesSession && last) return { kind: 'confirm', index: index, additions: additions };
+    return { kind: 'write', index: index, additions: additions, last: last };
+  }
+
+  /** 除 slotId 这一项外，其余都已记下或跳过。 */
+  function othersSettled(items, slotId) {
+    if (!items || !items.length) return false;
+    var any = false;
+    var i;
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || it.slotId === slotId) continue;
+      any = true;
+      if (!(it.skip || it.logged)) return false;
+    }
+    return any || items.length === 1;
+  }
+
+  /** 点这个组图标会写完本节，且这一下不是 AMRAP 门禁。 */
+  function iconWouldClose(items, it, en, index) {
+    if (!it || index == null || index < 0) return false;
+    var logged = groupsOf(en).length;
+    if (index < logged || index !== (it.sets || 0) - 1) return false;
+    var i;
+    for (i = logged; i <= index; i++) if (isAmrapIndex(it, i)) return false;
+    return othersSettled(items, it.slotId);
+  }
+
+  function skipWouldClose(items, it) {
+    if (!it || it.skip) return false;
+    return othersSettled(items, it.slotId);
+  }
+
+  /** 第一次真正写入记录表才庆祝。改历史、补记、写入失败都不播 happy。 */
+  function shouldCelebrate(opts) {
+    opts = opts || {};
+    if (!opts.persisted) return false;
+    if (opts.editing || opts.redo || opts.backfill) return false;
+    return true;
+  }
+
   return {
     repCap: repCap,
     clampReps: clampReps,
@@ -267,6 +334,12 @@
     undoLast: undoLast,
     correctGroup: correctGroup,
     holdForSwap: holdForSwap,
-    restoreHeld: restoreHeld
+    restoreHeld: restoreHeld,
+    planIconTap: planIconTap,
+    othersSettled: othersSettled,
+    iconWouldClose: iconWouldClose,
+    skipWouldClose: skipWouldClose,
+    shouldCelebrate: shouldCelebrate,
+    ICON_HINT: ICON_HINT
   };
 });
