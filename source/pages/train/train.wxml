@@ -16,7 +16,7 @@
       <text class="set-name">{{log.name}}</text>
       <text class="set-scheme">{{log.scheme}}</text>
       <view class="set-path">
-        <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
+        <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
       </view>
       <view class="set-log">
         <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">更正</text></view>
@@ -57,7 +57,7 @@
       <text class="set-scheme">{{log.scheme}}</text>
       <view class="weight-row" wx:if="{{log.showWeight}}"><text class="big-kg">{{log.weight}}</text><text class="unit">{{log.unit}}</text></view>
       <view class="set-path">
-        <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
+        <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
       </view>
       <text class="path-cap">{{log.pathCap}}</text>
       <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row" data-i="{{log.collapsedIndex}}" bindtap="logFix"><text>{{log.collapsed}}</text><text class="fix">更正</text></view></view>
@@ -116,7 +116,6 @@
         <text class="when-line">{{home.stamp}}</text>
         <text class="session-position">第 {{home.index}} / {{home.total}} 个动作</text>
       </view>
-      <view class="bk-nag" wx:if="{{saveFail}}">这次训练还没记到本机。草稿还在，可以再点完成训练。这不是云同步问题。</view>
 
       <view class="card locked" wx:if="{{vm.locked && vm.lockedInfo}}">
         <view class="lk-head">
@@ -257,11 +256,14 @@
         </view>
 
         </block>
-        <view class="home-action" wx:if="{{!vm.locked && home.cta}}">
-          <button class="home-cta" bindtap="onStart">{{home.cta}}</button>
-          <view class="home-links" wx:if="{{!home.started && !home.ready}}"><text bindtap="onAdjust">调整今天</text></view>
-          <view class="home-links" wx:elif="{{!home.ready}}"><text data-slot="{{home.slot}}" bindtap="openSwap">换动作</text><text class="sep">·</text><text data-slot="{{home.slot}}" bindtap="onSkip">{{home.skipLabel}}</text></view>
-          <view class="home-links" wx:else><text bindtap="onAdjust">日期与备注</text></view>
+        <view class="home-action" wx:if="{{!vm.locked}}">
+          <view wx:if="{{home.mode === 'retry'}}" class="save-fail-note">这次训练还没记到本机。可以再试一次。</view>
+          <button wx:if="{{home.mode === 'retry'}}" class="home-cta" bindtap="onSubmit">完成训练</button>
+          <button wx:elif="{{home.mode === 'edit'}}" class="home-cta" bindtap="onSubmit">保存修改</button>
+          <button wx:elif="{{home.mode === 'log'}}" class="home-cta" bindtap="onStart">{{home.cta}}</button>
+          <view class="home-links" wx:if="{{home.mode === 'edit' || home.mode === 'adjust'}}"><text bindtap="onAdjust">日期与备注</text></view>
+          <view class="home-links" wx:elif="{{!home.started}}"><text bindtap="onAdjust">调整今天</text></view>
+          <view class="home-links" wx:else><text data-slot="{{home.slot}}" bindtap="openSwap">换动作</text><text class="sep">·</text><text data-slot="{{home.slot}}" bindtap="onSkip">{{home.skipLabel}}</text></view>
         </view>
       </block>
       </view>
@@ -354,37 +356,35 @@
     </view>
   </view>
 
-  <!-- 结算 -->
-  <view class="mask" wx:if="{{result}}" bindtap="closeResult">
-    <view class="sheet" catchtap="noop">
-      <view class="grabber"></view>
-      <text class="sheet-cap">{{result.day}} {{result.dayName}} · {{result.weekText}}</text>
-      <view class="sheet-title">{{result.cycleDone ? '第 ' + result.cycle + ' 轮完成' : result.weekDone ? '本周完成' : '训练完成'}}</view>
-      <view class="wk-done" wx:if="{{result.cycleDone}}">第 {{result.cycle}} 轮 {{result.weeksPerCycle}} 周全部完成，进入第 {{result.cycle + 1}} 轮{{result.nextDeload ? '（含减载周）' : ''}}</view>
-      <view class="wk-left" wx:if="{{result.cycleDone && result.rotated}}">{{vm.progression === 'gzclp' ? '已按轮换计划更换 ' + result.rotated + ' 个 T2/T3 动作，T1 四大项不变。当前动作在「计划」的当前状态里。' : '已按计划更换变式。当前动作在「计划」的当前状态里。'}}</view>
-      <view class="wk-done" wx:elif="{{result.weekDone}}">A1 · B1 · A2 · B2 全部完成，已进入{{result.nextWeekText}}{{result.nextDeload ? '（减载周）' : ''}}</view>
-      <view class="wk-left" wx:elif="{{result.leftText}}">本周还剩 {{result.leftText}}</view>
-      <view class="res-kpi">
-        <view class="rk"><text class="num rk-v">{{result.volume}}</text><text class="rk-l">容量 kg</text></view>
-        <view class="rk"><text class="num rk-v accent">{{result.adds}}</text><text class="rk-l">项加重</text></view>
+  <view class="mask" wx:if="{{closeConfirm}}" bindtap="onCloseConfirmNo">
+    <view class="sheet close-confirm" catchtap="noop">
+      <view class="sheet-title">记下后将完成本次训练</view>
+      <view class="hint">这是本节最后一项的最后一组。确认后会写入本机，并进入「训练完成」。</view>
+      <button class="home-cta" bindtap="onCloseConfirmYes">记下并完成</button>
+      <view class="text-link" bindtap="onCloseConfirmNo">取消</view>
+    </view>
+  </view>
+  <view class="finish-screen" wx:if="{{result}}">
+    <text class="finish-ctx">{{result.context}}</text>
+    <text class="finish-title">{{result.title}}</text>
+    <text class="finish-k">容量</text>
+    <view class="finish-vol"><text class="num">{{result.volumeText}}</text><text class="unit"> kg</text></view>
+    <view class="finish-adds" wx:if="{{result.adds > 0}}"><text class="rust">加重</text> · {{result.adds}} 项</view>
+    <view class="finish-row" wx:for="{{result.rows}}" wx:key="name">
+      <view class="finish-main">
+        <text class="finish-name">{{item.name}}</text>
+        <text class="finish-sub">{{item.result}}</text>
       </view>
-      <view class="list">
-        <view class="cell res-row" wx:for="{{result.items}}" wx:key="name">
-          <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
-          <text class="res-name flex1">{{item.name}}</text>
-          <view class="res-r">
-            <text class="jtag" style="color: {{item.color}}">{{item.j}}</text>
-            <text class="res-next num">{{item.next}}</text>
-          </view>
-        </view>
+      <view class="finish-side" wx:if="{{item.added || item.nextText}}">
+        <text class="finish-add" wx:if="{{item.added}}">加重</text>
+        <text class="finish-next-l" wx:if="{{item.nextText}}">下次</text>
+        <text class="finish-next-w" wx:if="{{item.nextText}}">{{item.nextText}}</text>
       </view>
-      <view class="sheet-btns stack">
-        <button class="btn-primary share-result" data-id="{{result.logId}}" bindtap="openShare">生成今日战报</button>
-        <view class="row">
-          <view class="btn-ghost" bindtap="gotoStats">查看数据</view>
-          <view class="btn-ghost solid" bindtap="closeResult">好</view>
-        </view>
-      </view>
+    </view>
+    <button class="home-cta" bindtap="closeResult">好</button>
+    <view class="finish-links">
+      <text data-id="{{result.logId}}" bindtap="openShare">生成今日战报</text>
+      <text bindtap="gotoStats">查看数据</text>
     </view>
   </view>
   <share-sheet show="{{share.show}}" kind="{{share.kind}}" record-id="{{share.recordId}}" week="{{share.week}}" ym="{{share.ym}}" bindclose="closeShare" />

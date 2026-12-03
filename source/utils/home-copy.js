@@ -95,6 +95,69 @@
     return (o.started ? '继续' : '开始') + shortLift(o.name);
   }
 
+  function completionResultText(it) {
+    if (!it || it.judgment === '跳过' || it.input == null || it.input === '') return '已跳过';
+    var side = it.equip === '哑铃' ? '单只' : (it.equip === '负重' ? '外加' : '');
+    var tail = side ? (' · ' + side) : '';
+    if (it.deload) return '减载完成' + tail;
+    if (it.inputMode === 'cardio') return String(it.input).replace(/\+/g, '') + ' 分钟';
+    if (it.input === '未完成') {
+      if (it.actualReps == null || it.actualReps === '') return '未完成' + tail;
+      return '未完成 · 实际 ' + it.actualReps + ' 次' + tail;
+    }
+    if (it.input === '完成') {
+      return String(it.stage || '完成').replace(/\+/g, '').replace(/×/g, ' × ') + tail;
+    }
+    var n = Number(it.input);
+    if (!isNaN(n) && String(it.input).indexOf('/') < 0) {
+      var sets = Number(it.sets) || 0;
+      if (sets > 1) return sets + ' 组 · 末组 ' + n + ' 次' + tail;
+      return n + ' 次' + tail;
+    }
+    return String(it.input).replace(/\+/g, '') + tail;
+  }
+
+  /** 下次重量只透传引擎字段。没有数值就不编。 */
+  function completionNext(it) {
+    if (!it || it.judgment === '跳过' || it.detach) return null;
+    if (it.inputMode === 'cardio') return it.nextStage ? { kind: 'stage', text: String(it.nextStage) } : null;
+    var raw = it.barNext != null ? it.barNext : it.nextWeight;
+    if (raw == null || raw === '' || isNaN(Number(raw))) return it.nextStage ? { kind: 'stage', text: String(it.nextStage) } : null;
+    if ((it.equip === '自重' || it.equip === '有氧') && !(Number(raw) > 0)) {
+      return it.nextStage ? { kind: 'stage', text: String(it.nextStage) } : null;
+    }
+    var unit = it.equip === '哑铃' ? 'kg 单只' : (it.equip === '负重' ? 'kg 外加' : 'kg');
+    return { kind: 'kg', value: Number(raw), unit: unit };
+  }
+
+  function completionTitle(flags) {
+    flags = flags || {};
+    if (flags.cycleDone) return '第 ' + flags.cycle + ' 轮完成';
+    if (flags.weekDone) return '本周完成';
+    return '训练完成';
+  }
+
+  /** 落地页只排列引擎已经算好的容量、加重和下次重量。 */
+  function completionModel(session, flags) {
+    var items = (session && session.items) || [];
+    var adds = 0;
+    var rows = items.map(function (it) {
+      if (it && it.judgment === '加重') adds += 1;
+      return {
+        name: it && it.name || '',
+        result: completionResultText(it),
+        added: !!(it && it.judgment === '加重'),
+        next: completionNext(it)
+      };
+    });
+    return {
+      title: completionTitle(flags),
+      volume: Math.round(Number(session && session.volume) || 0),
+      adds: adds,
+      rows: rows
+    };
+  }
+
   return {
     shortLift: shortLift,
     dayFocus: dayFocus,
@@ -104,6 +167,10 @@
     focusItem: focusItem,
     positionOf: positionOf,
     guidePrompt: guidePrompt,
-    ctaLabel: ctaLabel
+    ctaLabel: ctaLabel,
+    completionResultText: completionResultText,
+    completionNext: completionNext,
+    completionTitle: completionTitle,
+    completionModel: completionModel
   };
 });

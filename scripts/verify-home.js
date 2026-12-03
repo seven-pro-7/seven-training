@@ -70,6 +70,7 @@ check('当前序号、开始前和训练中的一句话都跟焦点动作走', f
   assert.strictEqual(Home.ctaLabel({ started: true, name: squat.name }), '继续深蹲');
   assert.strictEqual(Home.positionOf(live, 'A1_3').index, 3);
   assert.strictEqual(Home.ctaLabel({ ready: true, name: squat.name }), '完成训练');
+  assert.strictEqual(Home.ctaLabel({ ready: true, editing: true, name: squat.name }), '保存修改');
   assert.strictEqual(Home.guidePrompt({ ready: true, name: squat.name }), '今天的动作都记好了。');
 });
 
@@ -158,6 +159,46 @@ check('首页样式保留锁定色、32px 间距、14/12 字号，并且随宽�
   assert.ok(py.indexOf("('stats', '趋势')") >= 0);
   assert.ok(py.indexOf('border-radius: 54px') < 0);
   assert.ok(py.indexOf('home-copy.js') >= 0);
+});
+
+check('完成页用引擎容量和下次重量，末组不留 3+', function () {
+  var model = Home.completionModel({
+    volume: 4170,
+    items: [
+      { name: '杠铃深蹲', judgment: '加重', input: 5, sets: 5, reps: 3, stage: '5×3+', nextWeight: 70, equip: '杠铃' },
+      { name: '罗马尼亚硬拉', judgment: '加重', input: '完成', sets: 3, reps: 10, stage: '3×10', nextWeight: 52.5, equip: '杠铃' },
+      { name: '哑铃侧平举', judgment: '保持', input: 15, sets: 3, reps: 15, stage: '3×15+', nextWeight: 5, equip: '哑铃' },
+      { name: '跳过项', judgment: '跳过', input: null, nextWeight: 99, equip: '杠铃' },
+      { name: '没有下次', judgment: '保持', input: 12, sets: 3, reps: 15, stage: '3×15+', equip: '杠铃' }
+    ]
+  }, { weekDone: false, cycleDone: false });
+  assert.strictEqual(model.title, '训练完成');
+  assert.strictEqual(model.volume, 4170);
+  assert.strictEqual(model.adds, 2);
+  assert.ok(model.rows[0].result.indexOf('末组 5') >= 0, model.rows[0].result);
+  assert.ok(model.rows[0].result.indexOf('+') < 0, model.rows[0].result);
+  assert.strictEqual(model.rows[0].next.value, 70);
+  assert.ok(model.rows[1].result.indexOf('3 × 10') >= 0, model.rows[1].result);
+  assert.ok(model.rows[2].result.indexOf('+') < 0);
+  assert.ok(model.rows[2].result.indexOf('单只') >= 0);
+  assert.strictEqual(model.rows[2].next.unit, 'kg 单只');
+  assert.strictEqual(model.rows[3].next, null);
+  assert.strictEqual(model.rows[3].result, '已跳过');
+  assert.strictEqual(model.rows[4].next, null);
+  assert.strictEqual(Home.completionTitle({ weekDone: true, cycleDone: false }), '本周完成');
+  assert.strictEqual(Home.completionTitle({ weekDone: true, cycleDone: true, cycle: 2 }), '第 2 轮完成');
+  var live = GZ.normalize(GZ.defaults(false));
+  var draft = GZ.blankDraft(live, 'A1');
+  Object.keys(draft).forEach(function (k) {
+    draft[k].v = k === 'A1_1' ? 5 : (k === 'A1_4' || k === 'A1_5' ? 16 : '完成');
+    draft[k].done = 5;
+  });
+  var rec = GZ.saveRecord(live, { date: '2026-12-03', day: 'A1', entries: draft, createdAt: 1 });
+  var session = GZ.sessionResult(live, rec.id);
+  var shown = Home.completionModel(session, {});
+  assert.strictEqual(shown.volume, Math.round(session.volume));
+  assert.strictEqual(shown.rows[0].next.value, session.items[0].nextWeight);
+  assert.ok(shown.rows[0].result.indexOf('+') < 0, shown.rows[0].result);
 });
 
 if (failed) {

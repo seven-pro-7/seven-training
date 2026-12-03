@@ -77,6 +77,10 @@ Page({
     const curItem = items.find((x) => x.slotId === focus) || items[0] || null;
     const pos = Home.positionOf(vm, curItem && curItem.slotId);
     const ready = vm.total > 0 && vm.filled === vm.total && !vm.locked;
+    let mode = 'log';
+    if (this.saveFail && !vm.editing) mode = 'retry';
+    else if (vm.editing && ready) mode = 'edit';
+    else if (ready) mode = 'adjust';
     items.forEach((it, i) => {
       it.schemeText = Home.schemeLine(it);
       it.ord = (i < 9 ? '0' : '') + (i + 1);
@@ -93,7 +97,8 @@ Page({
       }),
       stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day),
       index: pos.index, total: pos.total, started: started, ready: ready,
-      cta: Home.ctaLabel({ ready: ready, editing: vm.editing, started: started, name: curItem && curItem.name }),
+      mode: mode,
+      cta: Home.ctaLabel({ ready: false, editing: vm.editing, started: started, name: curItem && curItem.name }),
       live: started && !vm.locked,
       skipLabel: curItem && curItem.skip ? '恢复' : '跳过',
       slot: curItem ? curItem.slotId : ''
@@ -165,7 +170,6 @@ Page({
     this.openLog(slot);
   },
   onStart() {
-    if (this.data.home && this.data.home.ready) return this.onSubmit();
     if (this.data.home && this.data.home.slot) this.openLog(this.data.home.slot);
   },
   onAdjust() { this.menuOpen = true; this.moreOpen = false; this.setData({ menuOpen: true, moreOpen: false }); },
@@ -310,23 +314,33 @@ Page({
     const slot = e.currentTarget.dataset.slot;
     const en = this.entry(slot);
     this.moreOpen = false;
-    if (!en.skip && ((en.groups && en.groups.length) || en.done)) {
+    const vm = this.data.vm;
+    const skipIt = (vm.items || []).find((x) => x.slotId === slot);
+    const nLogged = (en.groups && en.groups.length) || en.done || 0;
+    const closes = !!(skipIt && !en.skip && SL.skipWouldClose(vm.items, skipIt));
+    if (!en.skip && (nLogged || closes)) {
+      let content = nLogged
+        ? ('已记下 ' + nLogged + ' 组，跳过后本动作不计入完成，稍后可恢复。')
+        : '跳过后本动作不计入完成，稍后可恢复。';
+      if (closes) content += '跳过后将完成本次训练。';
       wx.showModal({
         title: '跳过这个动作？',
-        content: '已记下的组留在草稿里，这次不按这些组进阶。恢复后还能看到。',
+        content: content,
         success: (r) => {
           if (!r.confirm) return;
           en.skip = true;
           this.logOn = false;
           this.logScreen = null;
-          if (wx.showTabBar) wx.showTabBar({ animation: false });
+          this.logHold = null;
           this.refresh();
+          this.finishIfReady();
         }
       });
       return;
     }
     en.skip = !en.skip;
     this.refresh();
+    this.finishIfReady();
   },
   onBw(e) { this.bw = e.detail.value; this.setData({ bw: e.detail.value }); this.persistOpen(); },
   onNote(e) { this.note = e.detail.value; this.setData({ note: e.detail.value }); this.persistOpen(); },
@@ -363,16 +377,10 @@ Page({
   // ---- 提交结算 ----
   onSubmit() {
     const vm = this.data.vm;
-    if (vm.locked) return;
-    const missing = vm.deload ? [] : vm.items.filter((it) => !it.skip && (it.value === null || it.value === undefined || it.value === ''));
-    const go = () => {
-      missing.forEach((it) => { this.entry(it.slotId).skip = true; });
-      this.save();
-    };
-    if (missing.length === vm.items.length) return wx.showToast({ title: '至少填写一个动作', icon: 'none' });
-    if (missing.length) {
-      wx.showModal({ title: '还有未填写的动作', content: missing.map((m) => m.name).join('、') + ' 将按“跳过”保存，状态保持不变。', confirmText: '继续保存', confirmColor: '#0064D4', success: (r) => { if (r.confirm) go(); } });
-    } else go();
+    if (!vm || vm.locked) return;
+    if (this.recordId) return this.save({ edit: true });
+    if (!(vm.total > 0 && vm.filled === vm.total)) return;
+    this.save();
   },
 
   save() {
@@ -386,40 +394,70 @@ Page({
     });
     if (bw > 0) db.params.bodyWeight = bw; // 负重动作推荐重量以最近体重为基准
     if (!store.save(db)) {
+      if (this.recordId) {
+        wx.showToast({ title: '这次修改还没记到本机', icon: 'none' });
+        this.refresh();
+        return;
+      }
       this.saveFail = true;
+      this.logOn = false;
+      this.logScreen = null;
+      this.result = null;
+      if (wx.showTabBar) wx.showTabBar({ animation: false });
       wx.showToast({ title: '这次训练还没记到本机', icon: 'none' });
       this.refresh();
       return;
     }
     this.saveFail = false;
+    if (this.recordId) {
+      const edited = this.day;
+      if (this.drafts) delete this.drafts[edited];
+      this.recordId = null; this.deload = undefined; this.editCreatedAt = null;
+      this.day = edited; this.draft = null;
+      this.bw = ''; this.note = '';
+      this.setData({ result: null, bw: '', note: '' });
+      wx.showToast({ title: '已保存', icon: 'none' });
+      this.closeLog();
+      return;
+    }
+    if (wx.vibrateShort) wx.vibrateShort({ type: 'medium' });
     const s = GZ.sessionResult(db, rec.id), rd = GZ.roundInfo(db);
-    const weekDone = !this.recordId && s && rd.week > s.week;
+    const weekDone = s && rd.week > s.week;
     const doneCyc = s ? GZ.cycleOf(s.week, db.params).cycle : 1;
     const nextCyc = GZ.cycleOf(rd.week, db.params).cycle;
     const cycleDone = weekDone && nextCyc > doneCyc;
-    const rotated = cycleDone ? GZ.buildRotation(db, nextCyc).changed : 0;
-    const result = s ? {
-      day: s.rec.day, dayName: s.dayName, week: s.week, weekText: GZ.weekText(s.week, db.params),
-      cycle: doneCyc, weeksPerCycle: GZ.cycleLen(db.params), volume: Math.round(s.volume),
-      weekDone, cycleDone, rotated, nextWeekText: GZ.weekText(rd.week, db.params),
-      leftText: this.recordId ? '' : rd.leftText, nextDeload: weekDone && GZ.isDeloadWeek(rd.week, db.params),
-      logId: rec.id, adds: s.items.filter((x) => x.judgment === '加重').length,
-      items: s.items.map((it) => ({
-        tier: it.tier, badge: it.badge, tierColor: GZ.TIER_COLORS[it.tier], name: it.name, j: it.judgment, color: GZ.JUDGE_COLORS[it.judgment],
-        next: it.deload || it.judgment === '跳过' ? '—' : it.sub ? GZ.fmtW(it.weight) + ' kg · 替代 ' + it.origName : it.inputMode === 'cardio' ? it.nextStage : GZ.fmtW(it.nextWeight) + ' kg · ' + it.nextStage
+    const cyc = s ? GZ.cycleOf(s.week, db.params) : { wc: 1, cycle: 1 };
+    const model = s ? Home.completionModel(s, { cycleDone: cycleDone, weekDone: weekDone, cycle: doneCyc }) : null;
+    const result = model ? Object.assign(model, {
+      context: Home.sessionStamp(s.rec.date, cyc.wc, cyc.cycle, s.rec.day),
+      logId: rec.id,
+      volumeText: String(model.volume).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
+      rows: model.rows.map((row) => Object.assign({}, row, {
+        nextText: !row.next ? '' : (row.next.kind === 'kg' ? (GZ.fmtW(row.next.value) + ' ' + (row.next.unit || 'kg')) : row.next.text)
       }))
-    } : null;
-    // 重置为下一次推荐训练
+    }) : null;
     const doneDay = this.day;
     if (this.drafts) delete this.drafts[doneDay];
     if (this.deloads) delete this.deloads[doneDay];
     this.recordId = null; this.deload = undefined; this.editCreatedAt = null;
-    this.day = GZ.recommend(db).day; this.draft = null;
+    this.day = doneDay; this.draft = null;
     this.bw = ''; this.note = '';
-    this.setDate(GZ.today()); this.setData({ result, bw: '', note: '' });
+    this.logOn = false; this.logScreen = null;
+    if (wx.hideTabBar) wx.hideTabBar({ animation: false });
+    this.setDate(GZ.today()); this.setData({ result, bw: '', note: '', closeConfirm: false });
     this.refresh();
   },
-  closeResult() { this.setData({ result: null }); },
+  finishIfReady() {
+    if (this.recordId || this._saving || this.saveFail) return;
+    const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    if (vm.locked || !(vm.total > 0 && vm.filled === vm.total)) return;
+    this.save();
+  },
+  closeResult() {
+    this.setData({ result: null });
+    if (wx.showTabBar) wx.showTabBar({ animation: false });
+    this.refresh();
+  },
   gotoStats() { this.setData({ result: null }); wx.switchTab({ url: '/pages/stats/stats' }); },
   openShare(e) {
     const id = e.currentTarget.dataset.id;
@@ -462,10 +500,12 @@ Page({
       else screen = 'work';
       this.logScreen = screen;
     }
-    const cur = Math.min(index, Math.max(it.sets - 1, 0));
+    const cur = this.logHold != null ? this.logHold : Math.min(index, Math.max(it.sets - 1, 0));
     const target = SL.targetOf(it, cur);
     const amrap = SL.isAmrapIndex(it, cur);
     const pending = en.pending || SL.defaultPending(en, it);
+    const showReps = this.logHold != null ? (this.logHoldReps || '') : pending.reps;
+    const iconHint = !!(this.logIconHint && amrap);
     const dots = [];
     for (let i = 0; i < it.sets; i++) {
       const done = i < groups.length;
@@ -494,10 +534,11 @@ Page({
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
       collapsedIndex: index > 0 ? index - 1 : 0,
       backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : '返回今日列表'),
-      target: '目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次'),
-      hint: amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : '',
-      reps: pending.reps, repsUnit: it.isCardio ? '分钟' : '次',
-      canSave: pending.reps != null && String(pending.reps).trim() !== '',
+      target: iconHint ? '末组请填实际次数' : ('目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次')),
+      hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
+      iconHint: iconHint,
+      reps: showReps, repsUnit: it.isCardio ? '分钟' : '次',
+      canSave: showReps != null && String(showReps).trim() !== '',
       cta: '记下第 ' + (cur + 1) + ' 组',
       restText: fmtSec(left),
       restPct: Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)),
@@ -567,18 +608,108 @@ Page({
     this.refresh();
   },
   onLogReps(e) {
+    if (this.logHold != null) {
+      this.logHoldReps = e.detail.value;
+      this.setData({ 'log.reps': e.detail.value, 'log.canSave': String(e.detail.value).trim() !== '' });
+      return;
+    }
     const en = this.entry(this.logSlot);
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     en.pending = en.pending || SL.defaultPending(en, it);
     en.pending.reps = e.detail.value;
+    en.pending.touched = true;
     this.setData({ 'log.reps': e.detail.value, 'log.canSave': String(e.detail.value).trim() !== '' });
+  },
+  onLogDot(e) {
+    if (this._writing || this._saving) return;
+    const index = Number(e.currentTarget.dataset.i);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    if (!it) return;
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const at = (en.groups || []).length;
+    let dirty = this.logHold == null && !!(en.pending && en.pending.touched);
+    if (!dirty && this.logHold == null && en.pending && !SL.isAmrapIndex(it, at)) {
+      const goal = SL.prescribedReps(it, at);
+      if (goal != null && String(en.pending.reps) !== String(goal) && String(en.pending.reps).trim() !== '') dirty = true;
+    }
+    const plan = SL.planIconTap(it, en, {
+      index: index,
+      stepperReps: en.pending ? en.pending.reps : '',
+      stepperDirty: dirty,
+      closesSession: SL.iconWouldClose((this.data.vm && this.data.vm.items) || [], it, en, index)
+    });
+    if (plan.kind === 'select' || plan.kind === 'noop') return;
+    if (plan.kind === 'gate') {
+      this.logHold = plan.index;
+      this.logHoldReps = '';
+      this.logIconHint = true;
+      this.logScreen = 'work';
+      this.refresh();
+      return;
+    }
+    if (plan.kind === 'confirm') {
+      this.pendingClose = plan.additions;
+      this.setData({ closeConfirm: true });
+      return;
+    }
+    this.applyBatch(it, plan.additions);
+  },
+  onCloseConfirmNo() { this.pendingClose = null; this.setData({ closeConfirm: false }); },
+  onCloseConfirmYes() {
+    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    const additions = this.pendingClose;
+    this.pendingClose = null;
+    this.setData({ closeConfirm: false });
+    if (it && additions) this.applyBatch(it, additions);
+  },
+  applyBatch(it, additions) {
+    if (this._writing || !it || !additions) return;
+    const en = this.entry(it.slotId);
+    const prev = JSON.parse(JSON.stringify(en));
+    this._writing = true;
+    const result = SL.commitBatch(en, it, additions, (next) => {
+      this.replaceEntry(it.slotId, next);
+      const ok = this.persistOpen();
+      if (!ok) this.replaceEntry(it.slotId, prev);
+      return ok;
+    });
+    this._writing = false;
+    this.logHold = null;
+    this.logHoldReps = '';
+    this.logIconHint = false;
+    if (!result.ok) {
+      wx.showToast({ title: result.reason === 'empty' ? '填写本次次数' : '这次没能记下', icon: 'none' });
+      this.refresh();
+      return;
+    }
+    if (result.last) {
+      this.logScreen = 'done';
+      this.restUntil = 0;
+      this.clearTimer();
+      this.refresh();
+      this.finishIfReady();
+      return;
+    }
+    this.restUntil = Date.now() + (it.rest || 60) * 1000;
+    this.restTotal = it.rest || 60;
+    this.restSlot = it.slotId;
+    this.logScreen = 'rest';
+    this.armRest();
+    this.refresh();
   },
   logStep(e) {
     const en = this.entry(this.logSlot);
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     const key = e.currentTarget.dataset.k === 'w' ? 'weight' : 'reps';
+    if (key === 'reps' && this.logHold != null) {
+      const cur = this.logHoldReps === '' || this.logHoldReps == null ? 0 : Number(this.logHoldReps);
+      this.logHoldReps = SL.clampReps((isNaN(cur) ? 0 : cur) + Number(e.currentTarget.dataset.d), it.inputType);
+      this.refresh();
+      return;
+    }
     const bag = en.pending || (en.pending = SL.defaultPending(en, it));
-    if (key === 'reps') bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType);
+    if (key === 'reps') { bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType); bag.touched = true; }
     else bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep);
     this.refresh();
   },
@@ -595,6 +726,19 @@ Page({
     if (this._writing) return;
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     const en = this.entry(this.logSlot);
+    if (this.logHold != null) {
+      const raw = this.logHoldReps;
+      if (String(raw == null ? '' : raw).trim() === '') { wx.showToast({ title: '填写本次次数', icon: 'none' }); return; }
+      const reps = SL.clampReps(raw, it.inputType);
+      if (reps == null) { wx.showToast({ title: '填写本次次数', icon: 'none' }); return; }
+      const additions = [];
+      const start = (en.groups || []).length;
+      for (let i = start; i <= this.logHold; i++) {
+        additions.push({ index: i, reps: i === this.logHold ? reps : SL.prescribedReps(it, i), weight: SL.setWeight(it, en, i) });
+      }
+      this.applyBatch(it, additions);
+      return;
+    }
     const pending = en.pending || SL.defaultPending(en, it);
     this._writing = true;
     const result = SL.commitGroup(en, it, pending, (next) => {
@@ -622,6 +766,7 @@ Page({
       this.armRest();
     }
     this.refresh();
+    if (result.last) this.finishIfReady();
   },
   logUndo() {
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
