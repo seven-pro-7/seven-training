@@ -2830,22 +2830,74 @@
   }
 
   // ================= 本机持久化：进行中的训练 & 启动时选哪一份档案 =================
+  function textFilled(v) {
+    return v != null && String(v).trim() !== '';
+  }
+  /** 还没提交的次数或重量。0 算填过；只把规定次数放进输入框、用户没改过，不算。 */
+  function pendingFilled(p) {
+    if (!p || typeof p !== 'object') return false;
+    if (p.reps === 0 || textFilled(p.reps)) return true;
+    if (p.touched || p.weightTouched) return true;
+    return false;
+  }
+  function listFilled(arr) {
+    if (!arr || !arr.length) return false;
+    for (var i = 0; i < arr.length; i++) if (arr[i] === 0 || textFilled(arr[i])) return true;
+    return false;
+  }
+  function anyFilled(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    var keys = Object.keys(obj);
+    for (var i = 0; i < keys.length; i++) {
+      var v = obj[keys[i]];
+      if (Array.isArray(v)) { if (listFilled(v)) return true; }
+      else if (v === 0 || textFilled(v)) return true;
+    }
+    return false;
+  }
+  function retryFilled(r) {
+    if (!r || typeof r !== 'object') return false;
+    if (listFilled(r.actuals)) return true;
+    return !!(r.batch && r.batch.length);
+  }
+  /** 换动作弹层里用户选过或打过字。只打开弹层、重量仍是推荐值，不算填写。 */
+  function swapFilled(sw) {
+    if (!sw || typeof sw !== 'object') return false;
+    if (textFilled(sw.sel) || textFilled(sw.q) || sw.weightTouched) return true;
+    return false;
+  }
+  /**
+   * 详情页上还没点「记下」的内容。
+   * 只选中末组、输入框仍是空的，不算填写：点图标本身不记规定次数。
+   */
+  function logFilled(log) {
+    if (!log || typeof log !== 'object') return false;
+    if (log.holdReps === 0 || textFilled(log.holdReps)) return true;
+    if (log.gateReps === 0 || textFilled(log.gateReps)) return true;
+    if (log.fail && (log.fail.reps === 0 || textFilled(log.fail.reps))) return true;
+    if (retryFilled(log.retryBatch)) return true;
+    return false;
+  }
   function entryTouched(e) {
     if (!e || typeof e !== 'object') return false;
     if (e.v !== null && e.v !== undefined && e.v !== '') return true;
+    if (e.v === 0) return true;
     if (e.done) return true;
     if (e.skip || e.miss || e.ex) return true;
     if (e.w !== undefined && e.w !== null && e.w !== '') return true;
+    if (e.w === 0) return true;
     if (e.reps !== undefined && e.reps !== null && e.reps !== '') return true;
+    if (e.reps === 0) return true;
     if (e.new5RM || e.new10RM) return true;
     if (e.sets && e.sets.length) {
       for (var i = 0; i < e.sets.length; i++) {
         var n = e.sets[i];
         if (n !== null && n !== undefined && n !== '') return true;
+        if (n === 0) return true;
       }
     }
     if (e.groups && e.groups.length) return true;
-    if (e.pending && e.pending.reps !== undefined && e.pending.reps !== null && e.pending.reps !== '') return true;
+    if (pendingFilled(e.pending) || pendingFilled(e.correctPending)) return true;
     if (e.held && Object.keys(e.held).length) return true;
     return false;
   }
@@ -2858,6 +2910,7 @@
   /**
    * 进行中的训练有没有用户填过的内容。
    * 刚打开训练页时的空白草稿不算，避免每次启动都把空状态写进存储、把上次没写完的盖掉。
+   * 当前动作、展开、休息倒计时单独出现时也不算：它们会跟着真正填过的内容一起存。
    */
   function sessionTouched(snap) {
     if (!snap || typeof snap !== 'object') return false;
@@ -2873,7 +2926,49 @@
     var drafts = snap.drafts || {};
     var days = Object.keys(drafts);
     for (var i = 0; i < days.length; i++) if (draftTouched(drafts[days[i]])) return true;
+    if (logFilled(snap.log)) return true;
+    if (anyFilled(snap.gates)) return true;
+    if (snap.miss && listFilled(snap.miss.values)) return true;
+    if (anyFilled(snap.missBuffer)) return true;
+    if (retryFilled(snap.quickRetry)) return true;
+    if (swapFilled(snap.swap)) return true;
     return false;
+  }
+  function slimLog(log) {
+    if (!log) return null;
+    return {
+      slot: log.slot || null,
+      screen: log.screen || 'work',
+      hold: log.hold != null ? log.hold : null,
+      holdReps: log.holdReps != null ? String(log.holdReps) : '',
+      iconHint: !!log.iconHint,
+      correct: log.correct != null ? log.correct : null,
+      wedit: !!log.wedit,
+      gateReps: log.gateReps != null ? String(log.gateReps) : '',
+      more: !!log.more,
+      fail: log.fail ? { index: log.fail.index, reps: log.fail.reps, weight: log.fail.weight } : null,
+      retryBatch: log.retryBatch ? JSON.parse(JSON.stringify(log.retryBatch)) : null
+    };
+  }
+  function packSwap(sw) {
+    if (!sw || typeof sw !== 'object') return null;
+    if (!sw.show && !textFilled(sw.sel) && !textFilled(sw.q) && !sw.weightTouched) return null;
+    return {
+      show: !!sw.show,
+      slotId: sw.slotId || '',
+      dayId: sw.dayId || null,
+      q: sw.q || '',
+      sel: sw.sel || '',
+      scope: sw.scope || 'once',
+      weight: sw.weight != null ? String(sw.weight) : '',
+      weightTouched: !!sw.weightTouched,
+      fit: sw.fit || '',
+      tier: sw.tier || sw.slotTier || ''
+    };
+  }
+  function packRest(r) {
+    if (!r || !(r.until > Date.now())) return null;
+    return { until: r.until, total: r.total || 0, name: r.name || '', slot: r.slot || '', list: !!r.list };
   }
   /** 把训练页上还没点「完成训练」的内容收成一份可存档的快照（不进训练记录，不参与进阶回放） */
   function packOpenSession(t) {
@@ -2890,15 +2985,25 @@
       focusByDay: t.focusByDay || null,
       focus: t.focus || null,
       focusKey: t.focusKey || '',
+      open: !!t.open,
+      menu: !!t.menu,
       date: t.date || null,
       bw: t.bw != null ? String(t.bw) : '',
       note: t.note != null ? String(t.note) : '',
       recordId: t.recordId || null,
       createdAt: t.createdAt || null,
-      deload: t.deload
+      deload: t.deload,
+      log: slimLog(t.log),
+      gate: t.gate && t.gate.slot ? { slot: t.gate.slot, index: t.gate.index } : null,
+      gates: t.gates ? JSON.parse(JSON.stringify(t.gates)) : null,
+      miss: t.miss && t.miss.slot ? { slot: t.miss.slot, values: (t.miss.values || []).slice() } : null,
+      missBuffer: t.missBuffer ? JSON.parse(JSON.stringify(t.missBuffer)) : null,
+      quickRetry: t.quickRetry ? JSON.parse(JSON.stringify(t.quickRetry)) : null,
+      swap: packSwap(t.swap),
+      rest: packRest(t.rest)
     };
   }
-  /** 把存档快照填回训练页状态。没有用户内容时不改状态，返回 false */
+  /** 把存档快照填回训练页状态。没有用户内容时不改状态，返回 false。不恢复结算页。 */
   function applyOpenSession(t, snap) {
     if (!sessionTouched(snap)) return false;
     var copy = JSON.parse(JSON.stringify(snap));
@@ -2908,6 +3013,8 @@
     t.focusByDay = copy.focusByDay || {};
     t.focus = copy.focus || null;
     t.focusKey = copy.focusKey || '';
+    t.open = !!copy.open;
+    t.menu = !!copy.menu;
     if (copy.date) t.date = copy.date;
     t.bw = copy.bw || '';
     t.note = copy.note || '';
@@ -2915,6 +3022,16 @@
     t.createdAt = copy.createdAt || null;
     t.deload = copy.deload;
     t.draft = (t.day && t.drafts[t.day]) || null;
+    t.log = copy.log || null;
+    t.gate = copy.gate || null;
+    t.gates = copy.gates || {};
+    t.miss = copy.miss || null;
+    t.missBuffer = copy.missBuffer || {};
+    t.quickRetry = copy.quickRetry || null;
+    t.swap = copy.swap || null;
+    t.rest = copy.rest || null;
+    t.result = null;
+    t.celebrate = null;
     return true;
   }
   function pickOpenSession(local, backup) {
