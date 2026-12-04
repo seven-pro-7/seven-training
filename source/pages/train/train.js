@@ -33,10 +33,25 @@ Page({
     // setData 是异步的，体重和备注以页面字段为准，避免切后台时把刚输入的内容写成空的
     return {
       day: this.day, draft: this.draft, drafts: this.drafts, deloads: this.deloads,
+      focus: this.focus || null,
+      open: !!this.expanded,
+      menu: !!this.menuOpen,
       date: this.date || this.data.date,
       bw: this.bw != null ? this.bw : (this.data.bw || ''),
       note: this.note != null ? this.note : (this.data.note || ''),
-      recordId: this.recordId, createdAt: this.editCreatedAt, deload: this.deload
+      recordId: this.recordId, createdAt: this.editCreatedAt, deload: this.deload,
+      log: this.logOn ? {
+        slot: this.logSlot,
+        screen: this.logScreen || 'work',
+        hold: this.logHold != null ? this.logHold : null,
+        holdReps: this.logHoldReps != null ? String(this.logHoldReps) : '',
+        iconHint: !!this.logIconHint,
+        correct: this.logCorrect != null ? this.logCorrect : null,
+        fail: this.logFail || null,
+        retryBatch: this.logRetry || null
+      } : null,
+      swap: this.swapState && (this.swapState.show || this.swapState.sel || this.swapState.q || this.swapState.weightTouched) ? this.swapState : null,
+      rest: this.restUntil > Date.now() ? { until: this.restUntil, total: this.restTotal || 0, slot: this.restSlot || '', name: '' } : null
     };
   },
   persistOpen() {
@@ -49,8 +64,60 @@ Page({
     if (this.recordId && !GZ.getRecord(store.load(), this.recordId)) {
       this.recordId = null; this.editCreatedAt = null;
     } else this.editCreatedAt = this.createdAt;
+    this.expanded = !!this.open;
+    this.menuOpen = !!this.menu;
+    const log = this.log;
+    if (log && log.slot) {
+      this.logOn = true;
+      this.logSlot = log.slot;
+      this.logScreen = log.screen || null;
+      this.logHold = log.hold != null ? log.hold : null;
+      this.logHoldReps = log.holdReps != null ? log.holdReps : '';
+      this.logIconHint = !!log.iconHint;
+      this.logCorrect = log.correct != null ? log.correct : null;
+      this.logFail = log.fail || null;
+      this.logRetry = log.retryBatch || null;
+    }
+    if (this.swap && this.swap.slotId) this.swapState = this.swap;
+    if (this.rest && this.rest.until > Date.now()) {
+      this.restUntil = this.rest.until;
+      this.restTotal = this.rest.total || Math.max(1, Math.ceil((this.rest.until - Date.now()) / 1000));
+      this.restSlot = this.rest.slot || '';
+    }
     this.setDate(this.date || GZ.today());
-    this.setData({ bw: this.bw || '', note: this.note || '' });
+    this.setData({ bw: this.bw || '', note: this.note || '', menuOpen: !!this.menuOpen });
+    this._restored = true;
+  },
+  rehydrateSwap() {
+    const s = this.swapState;
+    if (!s || !s.show || !s.slotId || s.curName) return;
+    const db = this.db();
+    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    const it = (vm.items || []).find((x) => x.slotId === s.slotId);
+    if (!it) { this.swapState = null; this.setData({ 'swap.show': false }); return; }
+    const ctx = GZ.swapContext(db, this.day, s.slotId);
+    const keep = { q: s.q, sel: s.sel, scope: s.scope, weight: s.weight, weightTouched: !!s.weightTouched, tier: s.tier };
+    this.swapState = {
+      show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, tier: keep.tier || it.tier,
+      q: keep.q || '', sel: keep.sel || '', scope: keep.scope || 'once', weightTouched: keep.weightTouched,
+      curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId,
+      rotates: ctx.rotates, week: ctx.week, weight: keep.weight || ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW
+    };
+    if (keep.sel) {
+      const rec = GZ.recommendWeight(db, keep.sel, it.tier, { preferLast: true });
+      if (!keep.weightTouched) this.swapState.weight = String(rec.weight);
+      this.swapState.recText = rec.text;
+      this.swapState.recUnit = rec.unit;
+      this.swapState.recNote = rec.note;
+      this.swapState.recSourceLabel = rec.sourceLabel || '';
+      this.swapState.selEquip = rec.equip;
+    }
+    this.renderSwap();
+  },
+  foldLogInputs() {
+    if (!this.draft || !this.logOn || this.logHold == null || this.logHoldReps == null || String(this.logHoldReps).trim() === '') return;
+    const en = this.entry(this.logSlot);
+    en.pending = Object.assign({}, en.pending || {}, { reps: this.logHoldReps, touched: true });
   },
 
   db() { return store.load(); },
@@ -121,6 +188,11 @@ Page({
       menuOpen: !!this.menuOpen
     });
     this.persistOpen();
+    this.rehydrateSwap();
+    if (this._restored) {
+      this._restored = false;
+      this.finishIfReady();
+    }
   },
 
   rememberDay() {
@@ -147,6 +219,7 @@ Page({
   startEdit(id) {
     const db = this.db(), rec = GZ.getRecord(db, id);
     if (!rec) return this.refresh();
+    this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false; this.swapState = null;
     this.recordId = id; this.day = rec.day; this.deload = !!rec.deload; this.editCreatedAt = rec.createdAt;
     const draft = GZ.blankDraft(db, rec.day);
     Object.keys(draft).forEach((k) => { if (rec.entries[k]) draft[k] = Object.assign({ done: 0 }, rec.entries[k]); });
@@ -157,6 +230,8 @@ Page({
   cancelEdit() {
     this.recordId = null; this.day = null; this.draft = null; this.deload = undefined;
     this.bw = ''; this.note = '';
+    this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false;
+    this.swapState = null;
     this.menuOpen = false; this.expanded = false;
     this.setDate(GZ.today()); this.setData({ bw: '', note: '' });
     this.refresh();
@@ -184,9 +259,9 @@ Page({
   onMenu() { this.moreOpen = false; this.menuOpen = !this.menuOpen; this.setData({ menuOpen: this.menuOpen, moreOpen: false }); },
   onMenuClose() { this.menuOpen = false; this.setData({ menuOpen: false }); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
-  goMe() { this.menuOpen = false; this.moreOpen = false; wx.switchTab({ url: '/pages/settings/settings' }); },
+  goMe() { this.menuOpen = false; this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
   onEditLocked(e) { this.startEdit(e.currentTarget.dataset.id); },
-  onDate(e) { this.setDate(e.detail.value); },
+  onDate(e) { this.setDate(e.detail.value); this.persistOpen(); },
   onDeload(e) { this.deload = e.detail.value; this.refresh(); },
   entry(slot) { return this.draft[slot] || (this.draft[slot] = { v: null, done: 0 }); },
 
@@ -235,20 +310,31 @@ Page({
     s.lib = GZ.buildLibrary(this.db(), { tier: s.tier, q: s.q, current: s.curName });
     this.setData({ swap: s });
   },
-  closeSwap() { this.setData({ 'swap.show': false }); },
+  closeSwap() {
+    if (this.swapState) {
+      this.swapState.show = false;
+      this.swapState.sel = '';
+      this.swapState.q = '';
+      this.swapState.weightTouched = false;
+    }
+    this.setData({ 'swap.show': false });
+    this.persistOpen();
+  },
   swapTier(e) { if (this.swapState.slotTier === 'T1') return; this.swapState.tier = e.currentTarget.dataset.t; this.renderSwap(); },
-  swapQ(e) { this.swapState.q = e.detail.value; this.renderSwap(); },
+  swapQ(e) { this.swapState.q = e.detail.value; this.renderSwap(); this.persistOpen(); },
   swapPick(e) {
     const s = this.swapState, name = e.currentTarget.dataset.name;
     if (name === s.curName) return this.closeSwap();
     s.sel = name;
     const rec = GZ.recommendWeight(this.db(), name, s.slotTier, { preferLast: true });
     s.weight = String(rec.weight);
+    s.weightTouched = false;
     s.recText = rec.text; s.recUnit = rec.unit; s.recNote = rec.note; s.recSourceLabel = rec.sourceLabel || ''; s.selEquip = rec.equip;
     this.setData({ 'swap.sel': s.sel, 'swap.weight': s.weight, 'swap.recText': s.recText, 'swap.recUnit': s.recUnit, 'swap.recNote': s.recNote, 'swap.recSourceLabel': s.recSourceLabel, 'swap.selEquip': s.selEquip });
+    this.persistOpen();
   },
-  swapScope(e) { this.swapState.scope = e.currentTarget.dataset.s; this.setData({ 'swap.scope': this.swapState.scope }); },
-  swapWeight(e) { this.swapState.weight = e.detail.value; },
+  swapScope(e) { this.swapState.scope = e.currentTarget.dataset.s; this.setData({ 'swap.scope': this.swapState.scope }); this.persistOpen(); },
+  swapWeight(e) { this.swapState.weight = e.detail.value; this.swapState.weightTouched = true; this.persistOpen(); },
   swapRestore() {
     const en = this.entry(this.swapState.slotId); delete en.ex; en.w = null;
     this.closeSwap(); this.refresh();
@@ -302,13 +388,14 @@ Page({
     wx.vibrateShort && wx.vibrateShort({ type: 'light' });
     this.refresh();
   },
-  onWInput(e) {
+  applyWeight(e) {
     const en = this.entry(e.currentTarget.dataset.slot), raw = e.detail.value;
-    const it = this.data.vm.items.find((x) => x.slotId === e.currentTarget.dataset.slot);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === e.currentTarget.dataset.slot);
     const n = parseFloat(raw);
-    en.w = raw === '' || isNaN(n) || n === it.autoWeight ? null : n;
-    this.refresh();
+    en.w = raw === '' || isNaN(n) || (it && n === it.autoWeight) ? null : n;
   },
+  onWTyping(e) { this.applyWeight(e); this.persistOpen(); },
+  onWInput(e) { this.applyWeight(e); this.refresh(); },
   onWReset(e) { const en = this.entry(e.currentTarget.dataset.slot); en.w = null; this.refresh(); },
   onSkip(e) {
     const slot = e.currentTarget.dataset.slot;
@@ -442,13 +529,14 @@ Page({
     this.recordId = null; this.deload = undefined; this.editCreatedAt = null;
     this.day = doneDay; this.draft = null;
     this.bw = ''; this.note = '';
-    this.logOn = false; this.logScreen = null;
+    this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false;
+    this.swapState = null;
     if (wx.hideTabBar) wx.hideTabBar({ animation: false });
-    this.setDate(GZ.today()); this.setData({ result, bw: '', note: '', closeConfirm: false });
+    this.setDate(GZ.today()); this.setData({ result, bw: '', note: '', closeConfirm: false, 'swap.show': false });
     this.refresh();
   },
   finishIfReady() {
-    if (this.recordId || this._saving || this.saveFail) return;
+    if (this.recordId || this._saving || this.saveFail || (this.data && this.data.result)) return;
     const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
     if (vm.locked || !(vm.total > 0 && vm.filled === vm.total)) return;
     this.save();
@@ -590,6 +678,7 @@ Page({
       this.refresh();
       return;
     }
+    this.foldLogInputs();
     this.persistOpen();
     this.closeLog();
   },
@@ -611,6 +700,7 @@ Page({
     if (this.logHold != null) {
       this.logHoldReps = e.detail.value;
       this.setData({ 'log.reps': e.detail.value, 'log.canSave': String(e.detail.value).trim() !== '' });
+      this.persistOpen();
       return;
     }
     const en = this.entry(this.logSlot);
@@ -619,6 +709,7 @@ Page({
     en.pending.reps = e.detail.value;
     en.pending.touched = true;
     this.setData({ 'log.reps': e.detail.value, 'log.canSave': String(e.detail.value).trim() !== '' });
+    this.persistOpen();
   },
   onLogDot(e) {
     if (this._writing || this._saving) return;
@@ -675,14 +766,14 @@ Page({
       return ok;
     });
     this._writing = false;
-    this.logHold = null;
-    this.logHoldReps = '';
-    this.logIconHint = false;
     if (!result.ok) {
       wx.showToast({ title: result.reason === 'empty' ? '填写本次次数' : '这次没能记下', icon: 'none' });
       this.refresh();
       return;
     }
+    this.logHold = null;
+    this.logHoldReps = '';
+    this.logIconHint = false;
     if (result.last) {
       this.logScreen = 'done';
       this.restUntil = 0;
@@ -710,7 +801,7 @@ Page({
     }
     const bag = en.pending || (en.pending = SL.defaultPending(en, it));
     if (key === 'reps') { bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType); bag.touched = true; }
-    else bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep);
+    else { bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep); bag.weightTouched = true; }
     this.refresh();
   },
   corStep(e) {
@@ -718,8 +809,8 @@ Page({
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     const g = (en.groups || [])[this.logCorrect || 0] || { reps: 0, weight: it.weight };
     const bag = en.correctPending || (en.correctPending = { reps: g.reps, weight: g.weight });
-    if (e.currentTarget.dataset.k === 'w') bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep);
-    else bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType);
+    if (e.currentTarget.dataset.k === 'w') { bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep); bag.weightTouched = true; }
+    else { bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType); bag.touched = true; }
     this.refresh();
   },
   logSave() {

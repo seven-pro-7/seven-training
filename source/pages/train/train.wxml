@@ -185,7 +185,7 @@
             <view class="wedit" wx:if="{{block.item.editW}}">
               <view class="stepper">
                 <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="-1" bindtap="onWStep">−</view>
-                <input class="st-val wide num" type="digit" value="{{block.item.weightText}}" data-slot="{{block.item.slotId}}" bindblur="onWInput" bindconfirm="onWInput" />
+                <input class="st-val wide num" type="digit" value="{{block.item.weightText}}" data-slot="{{block.item.slotId}}" bindinput="onWTyping" bindblur="onWInput" bindconfirm="onWInput" />
                 <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="1" bindtap="onWStep">+</view>
               </view>
               <text class="we-step">每次 {{block.item.wStepText}} kg</text>
