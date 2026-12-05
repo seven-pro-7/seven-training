@@ -1,0 +1,30 @@
+<view class="sub-page" wx:if="{{detail}}">
+  <view class="sub-body">
+    <text class="sub-kicker">{{detail.dateText}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>
+    <view class="sub-title">{{detail.day}} {{detail.dayName}}</view>
+
+    <view class="sess-card">
+      <view class="sess-row" wx:for="{{detail.items}}" wx:key="name">
+        <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
+        <view class="sess-main">
+          <text class="sess-name">{{item.name}}</text>
+          <text class="sess-sub">{{item.detail}}</text>
+          <text class="sess-ctx" wx:if="{{item.context}}">{{item.context}}</text>
+        </view>
+        <view class="sess-right">
+          <text class="jtag" style="color: {{item.color}}">{{item.j}}</text>
+          <text class="sess-next" wx:if="{{item.next}}">{{item.next}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="note-box" wx:if="{{detail.note}}">{{detail.note}}</view>
+  </view>
+
+  <view class="sub-foot">
+    <view class="sub-actions">
+      <button class="sub-ghost" bindtap="openShare">分享这次</button>
+      <button class="sub-primary" bindtap="editRecord">修改这次</button>
+    </view>
+  </view>
+</view>

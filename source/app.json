@@ -5,7 +5,10 @@
     "pages/stats/stats",
     "pages/review/review",
     "pages/settings/settings",
-    "pages/library/library"
+    "pages/library/library",
+    "pages/session-adjust/session-adjust",
+    "pages/exercise-swap/exercise-swap",
+    "pages/session-detail/session-detail"
   ],
   "window": {
     "navigationBarBackgroundColor": "#F2F2F7",

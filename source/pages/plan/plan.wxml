@@ -63,33 +63,5 @@
     </view>
   </view>
 
-  <!-- 详情 -->
-  <view class="mask" wx:if="{{detail}}" bindtap="closeDetail">
-    <view class="sheet" catchtap="noop">
-      <view class="grabber"></view>
-      <text class="sheet-cap">{{detail.dateText}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>
-      <view class="sheet-title">{{detail.day}} {{detail.dayName}}</view>
-      <view class="sess-list">
-        <view class="sess-row" wx:for="{{detail.items}}" wx:key="name">
-          <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
-          <view class="sess-main">
-            <text class="sess-name">{{item.name}}</text>
-            <text class="sess-sub">{{item.detail}}</text>
-            <text class="sess-ctx" wx:if="{{item.context}}">{{item.context}}</text>
-          </view>
-          <view class="sess-right">
-            <text class="jtag" style="color: {{item.color}}">{{item.j}}</text>
-            <text class="sess-next" wx:if="{{item.next}}">{{item.next}}</text>
-          </view>
-        </view>
-      </view>
-      <view class="note-box" wx:if="{{detail.note}}">{{detail.note}}</view>
-      <view class="sheet-btns">
-        <view class="btn-ghost" data-id="{{detail.id}}" bindtap="openShare">分享这次</view>
-        <view class="btn-ghost" data-id="{{detail.id}}" bindtap="editRecord">修改这次</view>
-        <view class="btn-ghost solid" bindtap="closeDetail">完成</view>
-      </view>
-    </view>
-  </view>
   <share-sheet show="{{share.show}}" kind="{{share.kind}}" record-id="{{share.recordId}}" week="{{share.week}}" ym="{{share.ym}}" bindclose="closeShare" />
 </view>
