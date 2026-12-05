@@ -126,7 +126,8 @@ async function main() {
   var browser = await cdp(list.webSocketDebuggerUrl);
 
   async function openAt(w, h, reduce) {
-    var t = await browser.send('Target.createTarget', { url: 'about:blank' });
+    var ctx = await browser.send('Target.createBrowserContext', {});
+    var t = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId: ctx.result.browserContextId });
     var a = await browser.send('Target.attachToTarget', { targetId: t.result.targetId, flatten: true });
     var s = a.result.sessionId;
     await browser.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }, s);
