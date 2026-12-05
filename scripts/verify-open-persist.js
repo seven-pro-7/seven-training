@@ -34,10 +34,11 @@ function roundTrip(t) {
   return back;
 }
 
-check('空白草稿、只选中末组、只打开弹层都不算填写', function () {
+check('空白草稿、只选中末组、只打开弹层和未改动默认预填都不算填写', function () {
   var t = blank();
   assert.strictEqual(GZ.sessionTouched(GZ.packOpenSession(t)), false);
   assert.strictEqual(GZ.applyOpenSession({}, GZ.packOpenSession(t)), false);
+  t.draft.A1_1 = { v: null, done: 0, pending: { reps: 3, weight: 60 } };
   t.log = { slot: 'A1_1', screen: 'work', hold: 4, holdReps: '', iconHint: true };
   t.gate = { slot: 'A1_1', index: 4 };
   t.gates = { A1_1: '   ' };
@@ -51,6 +52,22 @@ check('空白草稿、只选中末组、只打开弹层都不算填写', functio
   t.closeConfirm = { slot: 'A1_1', additions: [{ index: 0, reps: 5, weight: 100 }] };
   assert.strictEqual(GZ.sessionTouched(GZ.packOpenSession(t)), false);
   assert.strictEqual(GZ.applyOpenSession({ day: 'keep' }, GZ.packOpenSession(t)), false);
+});
+
+check('编辑历史记录与进行中同日草稿隔离，且保留 programId 与更正失败类型', function () {
+  var t = blank('A1');
+  t.programId = 'p1';
+  t.drafts = { A1: { A1_1: { v: null, done: 1, groups: [{ reps: 3, weight: 60 }] } } };
+  t.recordId = 'rec_old';
+  t.draft = { A1_1: { v: 10, done: 5 }, A1_2: { v: '完成', done: 3 } };
+  t.log = { slot: 'A1_1', screen: 'fail', fail: { kind: 'correct', index: 0, reps: 4, weight: 60 } };
+  var back = roundTrip(t);
+  assert.strictEqual(back.programId, 'p1');
+  assert.strictEqual(back.recordId, 'rec_old');
+  assert.strictEqual(back.draft.A1_1.v, 10);
+  assert.strictEqual(back.drafts.A1.A1_1.v, null);
+  assert.strictEqual(back.drafts.A1.A1_1.groups.length, 1);
+  assert.strictEqual(back.log.fail.kind, 'correct');
 });
 
 check('点末组图标后填的实际次数会留下，刷新后还在这一组', function () {

@@ -248,5 +248,92 @@ check('草稿组次能让未完成训练在重开后被认出来，但不是一�
   assert.strictEqual(GZ.sessionTouched({ day: 'A1', draft: draft, drafts: { A1: draft } }), true);
 });
 
+check('双重进阶（dual）逐组提交、撤销、更正、换动作和统计口径一致', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(db, GZ.templateDef(db, 'phul'));
+  var it = item(db, 'UP', 'UP1');
+  assert.strictEqual(it.inputType, 'sets');
+  assert.strictEqual(SL.isAmrapIndex(it, it.sets - 1), false);
+  var en = { v: null, done: 0 };
+  for (var i = 0; i < it.sets - 1; i++) {
+    en = SL.commitGroup(en, it, { reps: 5, weight: it.weight }, function () { return true; }).entry;
+    assert.strictEqual(en.sets, null);
+  }
+  en = SL.commitGroup(en, it, { reps: 5, weight: it.weight }, function () { return true; }).entry;
+  assert.deepStrictEqual(en.sets, [5, 5, 5]);
+  var vmDone = GZ.buildTrain(db, { day: 'UP', draft: { UP1: en } });
+  assert.strictEqual(vmDone.items[0].logged, true);
+  assert.strictEqual(vmDone.filled, 1);
+  // 更正其中一组同步更新 en.sets
+  var fixed = SL.correctGroup(en, it, 1, 4, it.weight);
+  assert.deepStrictEqual(fixed.sets, [5, 4, 5]);
+  // 撤销最后一组清空 en.sets
+  var undone = SL.undoLast(fixed, it);
+  assert.strictEqual(undone.entry.sets, null);
+  // 换动作暂存并清空 en.sets，切回原动作还原
+  var held = SL.holdForSwap(fixed, it.name);
+  assert.strictEqual(held.sets, null);
+  var back = SL.restoreHeld(held, it.name);
+  assert.deepStrictEqual(back.sets, [5, 4, 5]);
+  // 统计与分享、洞察不再出现 NaN 或丢记录
+  var Share = require('../source/utils/share.js');
+  var Insight = require('../source/utils/insight.js');
+  var draft = GZ.blankDraft(db, 'UP');
+  draft.UP1 = fixed;
+  var rec = GZ.saveRecord(db, { date: '2026-11-01', day: 'UP', entries: draft, createdAt: 1 });
+  var stats = GZ.buildStats(db);
+  assert.strictEqual(stats.kpi.reps, 14);
+  assert.strictEqual(Number.isNaN(stats.kpi.reps), false);
+  var dayShare = Share.build(db, { id: rec.id });
+  assert.ok(dayShare && dayShare.rows.length === 1);
+  assert.strictEqual(dayShare.reps, 14);
+  assert.strictEqual(dayShare.rows[0].result, '各组 5/4/5');
+  var ins = Insight.detail(db, it.name);
+  assert.ok(ins && ins.points.length === 1 && ins.points[0].reps === 14);
+});
+
+check('5/3/1 波浪组每组目标次数/重量、复盘涨幅与走势口径一致', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(db, GZ.templateDef(db, '531'));
+  // 跑完两整轮（第 1 周、第 2 周）后，第 3 周 F1M 为 75%×5, 85%×3, 95%×1+
+  ['F1', 'F2', 'F3', 'F4'].forEach(function (d, i) {
+    var dr = GZ.blankDraft(db, d); dr[d + 'M'].v = 5;
+    GZ.saveRecord(db, { date: '2026-11-0' + (i + 1), day: d, entries: dr, createdAt: i + 1 });
+  });
+  var rev1 = GZ.buildReview(db);
+  assert.strictEqual(rev1.liftTable[0].gain, '±0');
+  var st1 = GZ.buildStats(db);
+  assert.strictEqual(st1.kpi.t1Rate, 100);
+  ['F1', 'F2', 'F3', 'F4'].forEach(function (d, i) {
+    var dr = GZ.blankDraft(db, d); dr[d + 'M'].v = 3;
+    GZ.saveRecord(db, { date: '2026-11-1' + (i + 1), day: d, entries: dr, createdAt: 10 + i });
+  });
+  var it3 = item(db, 'F1', 'F1M');
+  assert.strictEqual(SL.targetOf(it3, 0).reps, 5);
+  assert.strictEqual(SL.targetOf(it3, 1).reps, 3);
+  assert.strictEqual(SL.targetOf(it3, 2).reps, 1);
+  assert.strictEqual(SL.targetOf(it3, 2).amrap, true);
+  var p0 = SL.defaultPending({}, it3);
+  assert.strictEqual(p0.reps, 5);
+  assert.strictEqual(p0.weight, it3.loads[0].weight);
+  var c0 = SL.commitGroup({}, it3, p0, function () { return true; });
+  assert.strictEqual(c0.ok, true);
+  assert.strictEqual(c0.entry.w, undefined);
+});
+
+check('T2 未完成状态更正：仍有不足组保持未完成，全部改达标才转完成', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  var it = item(db, 'A1', 'A1_2');
+  var batch = SL.commitActuals({ v: null, done: 0 }, it, [10, 8, 7], { miss: true }, function () { return true; });
+  assert.strictEqual(batch.entry.v, '未完成');
+  assert.strictEqual(batch.entry.reps, 25);
+  var part = SL.correctGroup(batch.entry, it, 1, 10, it.weight);
+  assert.strictEqual(part.v, '未完成');
+  assert.strictEqual(part.reps, 27);
+  var full = SL.correctGroup(part, it, 2, 10, it.weight);
+  assert.strictEqual(full.v, '完成');
+  assert.strictEqual(full.reps, undefined);
+});
+
 if (failed) { console.error('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nset-log ok');

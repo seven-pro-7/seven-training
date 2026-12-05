@@ -9,27 +9,37 @@
   var TIER_ORDER = { T1: 1, T2: 2, T3: 3 };
 
   function r1(v) { return Math.round(v * 10) / 10; }
-  function hasEntry(e, deload) { return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '')); }
+  function hasEntry(e, deload) {
+    if (GZ && GZ.entryHasData) return GZ.entryHasData(e, deload);
+    return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '') || (Array.isArray(e.sets) && e.sets.some(function (n) { return n !== null && n !== undefined && n !== ''; })));
+  }
   function md(date) { return date.slice(5).replace('-', '/'); }
 
   /**
    * 单次估算 1RM（Epley：1RM = 重量 × (1 + 次数 / 30)）。
    *   T1：沿用引擎里末组 AMRAP 的估算，可信度最高
-   *   T2：用「实际完成次数 ÷ 组数」当作每组次数，完成全部组数即至少做到了这么多，所以是偏保守的下限
+   *   T2 / 双重进阶 / 固定组次：用「实际完成次数 ÷ 组数」当作每组次数，超过 12 次按 12 次计
    *   T3：用末组次数，超过 12 次按 12 次计
-   * 自重动作没有外加重量，不估算。返回 null 表示这次不能估。
+   * 自重与有氧动作没有外加重量，不估算。返回 null 表示这次不能估。
    */
   function estimate(it) {
-    if (!it || it.deload || it.judgment === '跳过') return null;
+    if (!it || it.deload || it.judgment === '跳过' || it.inputMode === 'cardio') return null;
     var equip = GZ.equipOf(it.name, it.equip), w = Number(it.weight) || 0;
-    if (equip === '自重' || w <= 0) return null;
+    if (equip === '自重' || equip === '有氧' || w <= 0) return null;
+    if (it.inputMode === 'sets' || it.inputMode === 'fixed') {
+      var perDual = (Number(it.workReps) || 0) / (Number(it.sets) || 1);
+      if (!(perDual > 0)) return null;
+      var rd = Math.min(perDual, REP_CAP);
+      return { v: r1(w * (1 + rd / 30)), kind: '完成次数折算', conf: 'mid', reps: r1(perDual), capped: perDual > REP_CAP };
+    }
     if (it.tier === 'T1') {
       if (!(it.e1rm > 0)) return null;
       var a = Number(it.input) || 0;
       return { v: r1(it.e1rm), kind: '末组 AMRAP', conf: a <= 10 ? 'high' : 'mid', reps: a, capped: false };
     }
     if (it.tier === 'T2') {
-      var per = (Number(it.actualReps) || 0) / (Number(it.sets) || 1);
+      var tot = it.actualReps != null ? it.actualReps : it.workReps;
+      var per = (Number(tot) || 0) / (Number(it.sets) || 1);
       if (!(per > 0)) return null;
       var rr = Math.min(per, REP_CAP);
       return { v: r1(w * (1 + rr / 30)), kind: '完成次数折算', conf: 'mid', reps: r1(per), capped: per > REP_CAP };
@@ -42,6 +52,8 @@
 
   /** 一次动作的总次数 */
   function repsOf(it) {
+    if (!it || it.inputMode === 'cardio') return 0;
+    if (it.workReps != null && !isNaN(Number(it.workReps))) return Math.max(0, Number(it.workReps));
     if (it.tier === 'T2') return Math.max(0, Number(it.actualReps) || 0);
     return Math.max(0, (Number(it.sets) - 1) * Number(it.reps) + (Number(it.input) || 0));
   }
@@ -55,10 +67,10 @@
     rp.sessions.forEach(function (s, idx) {
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
-        if (!hasEntry(e, s.rec.deload) || it.deload || it.judgment === '跳过') return;
+        if (!hasEntry(e, s.rec.deload) || it.deload || it.judgment === '跳过' || it.inputMode === 'cardio') return;
         var equip = GZ.equipOf(it.name, it.equip), bw = equip === '自重';
         var est = estimate(it);
-        var last = it.tier === 'T2' ? null : (Number(it.input) || 0);
+        var last = (it.tier === 'T2' || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
         var pt = {
           sid: s.rec.id, date: s.rec.date, md: md(s.rec.date), day: s.rec.day, week: s.week, order: idx,
           tier: it.tier, badge: it.badge || it.tier, stage: it.stage, equip: equip, bw: bw, weight: Number(it.weight) || 0,

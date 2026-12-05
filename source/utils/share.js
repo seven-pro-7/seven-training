@@ -139,7 +139,10 @@
       avatar: /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar || '') && p.avatar.length < 180000 ? p.avatar : '',
       gender: g, showWeight: p.showWeight === true };
   }
-  function hasEntry(e, deload) { return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '')); }
+  function hasEntry(e, deload) {
+    if (GZ && GZ.entryHasData) return GZ.entryHasData(e, deload);
+    return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '') || (Array.isArray(e.sets) && e.sets.some(function (n) { return n !== null && n !== undefined && n !== ''; })));
+  }
   function cnDate(date) {
     if (!date || String(date).length < 10) return '';
     return (+String(date).slice(5, 7)) + '月' + (+String(date).slice(8, 10)) + '日';
@@ -254,7 +257,9 @@
         if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过') return;
         if (included.indexOf(s.rec.id) < 0) included.push(s.rec.id);
         var nsets = it.deload ? it.dSets : it.sets, nreps;
-        if (it.deload) { nreps = nsets * it.reps; estimated = true; }
+        if (it.inputMode === 'cardio') { nreps = 0; }
+        else if (it.deload) { nreps = nsets * it.reps; estimated = true; }
+        else if (it.workReps != null && !isNaN(Number(it.workReps))) { nreps = Number(it.workReps); }
         else if (it.tier === 'T2') {
           nreps = it.actualReps;
           if (e.v !== '完成' && it.actualReps == null) nreps = 0;
@@ -262,18 +267,24 @@
         else nreps = (nsets - 1) * it.reps + Number(it.input || 0);
         nreps = Math.max(0, Number(nreps) || 0);
         var equip = GZ.equipOf(it.name, it.equip), w = it.deload ? it.dWeight : it.weight;
-        var load = equip === '自重' ? '自重' : GZ.fmtW(w) + ' ' + GZ.unitOf(equip);
-        var result = it.deload ? '减载完成' : it.tier === 'T2' ? (e.v === '完成' ? '完成' : (it.actualReps == null ? '未完成 · 未记次数' : '实际 ' + it.actualReps + ' 次')) : '末组 ' + it.input + ' 次';
+        var isCardio = it.inputMode === 'cardio' || equip === '有氧';
+        var load = isCardio ? (it.input + ' 分钟') : equip === '自重' ? '自重' : GZ.fmtW(w) + ' ' + GZ.unitOf(equip);
+        var result = it.deload ? '减载完成'
+          : isCardio ? (it.input + ' 分钟')
+          : it.inputMode === 'sets' ? ('各组 ' + it.input)
+          : it.inputMode === 'fixed' ? '完成'
+          : (it.tier === 'T2' && !it.inputMode) ? (e.v === '完成' ? '完成' : (it.actualReps == null ? '未完成 · 未记次数' : '实际 ' + it.actualReps + ' 次'))
+          : '末组 ' + it.input + ' 次';
         if (it.judgment === '加重') adds++;
         var recordedVolume = Number(it.volume) || 0;
-        volume += recordedVolume; reps += nreps; sets += nsets;
+        volume += recordedVolume; reps += nreps; sets += isCardio ? 0 : nsets;
         var delta = 0;
-        if (!it.deload && it.nextWeight != null && w !== '' && w != null && !isNaN(Number(it.nextWeight)) && !isNaN(Number(w))) {
+        if (!it.deload && !isCardio && it.nextWeight != null && w !== '' && w != null && !isNaN(Number(it.nextWeight)) && !isNaN(Number(w))) {
           delta = Math.round((Number(it.nextWeight) - Number(w)) * 100) / 100;
         }
         rows.push({ day: s.rec.day, tier: it.tier, badge: it.badge || it.tier, name: it.name, load: load, stage: it.stage, result: result,
-          reps: nreps, sets: nsets, judgment: it.judgment, volume: recordedVolume, delta: delta, mark: progMark(it.judgment, delta),
-          work: load + (it.stage ? ' × ' + it.stage : '') });
+          reps: nreps, sets: isCardio ? 0 : nsets, judgment: it.judgment, volume: recordedVolume, delta: delta, mark: progMark(it.judgment, delta),
+          work: isCardio ? load : (load + (it.stage ? ' × ' + it.stage : '')) });
       });
     });
     if (!rows.length) return null;
