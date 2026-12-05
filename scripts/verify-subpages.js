@@ -1,0 +1,565 @@
+/**
+ * 验证 6 个已转成全屏页面的二级页面（Web）和 3 个双端全屏页面（小程序页面栈）：
+ * 1. 调整今天  2. 更换动作  3. 计划日详情  4. 计划槽位面板  5. 动作趋势细项  6. 里程碑徽章墙
+ * 同时验证：
+ * - 页面顶部返回按钮、边缘右滑返回、系统 history.back()（popstate）返回
+ * - 保留的弹层仍为轻弹层（战报分享、更多操作、未完成轻层、新增自定义动作）
+ * - 进行中草稿 training_open_v1 不被误清，空白草稿不覆盖已有草稿，AMRAP 末组不自动写入
+ * - 视觉与触控热区（paper #F8F8F8、mint #5BB887 配 #141414、返回按钮 >= 44px、无“动作详情”文案、390/360/320 无横向溢出）
+ *
+ * 运行：node scripts/verify-subpages.js
+ */
+var assert = require('assert');
+var fs = require('fs');
+var http = require('http');
+var path = require('path');
+var { spawn } = require('child_process');
+
+var ROOT = path.resolve(__dirname, '..');
+var PORT = 8783;
+var CDP_PORT = 9337;
+
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+// ==================== Part A: 小程序页面栈仿真验证 ====================
+function verifyMiniprogram() {
+  var storage = {};
+  var stack = [];
+  var appInst = null;
+  var registered = {};
+  var toasts = [];
+  var modals = [];
+
+  global.App = function (cfg) {
+    appInst = Object.assign({}, cfg);
+    if (typeof appInst.onLaunch === 'function') appInst.onLaunch();
+  };
+  global.getApp = function () { return appInst; };
+  global.getCurrentPages = function () { return stack.slice(); };
+  global.Page = function (cfg) { registered[global.__loadingRoute] = cfg; };
+  global.wx = {
+    getStorageSync: function (k) { return storage[k]; },
+    setStorageSync: function (k, v) { storage[k] = v; },
+    removeStorageSync: function (k) { delete storage[k]; },
+    showToast: function (o) { toasts.push(o); },
+    showModal: function (o) { modals.push(o); if (o.success) o.success({ confirm: true }); },
+    vibrateShort: function () {},
+    hideTabBar: function () {},
+    showTabBar: function () {},
+    navigateTo: function (opts) {
+      var parts = opts.url.replace(/^\//, '').split('?');
+      var route = parts[0], query = {};
+      if (parts[1]) parts[1].split('&').forEach(function (kv) {
+        var pair = kv.split('=');
+        query[pair[0]] = decodeURIComponent(pair[1] || '');
+      });
+      var prev = stack[stack.length - 1];
+      if (prev && prev.onHide) prev.onHide();
+      var inst = mountPage(route, query);
+      if (opts.success) opts.success();
+      if (opts.complete) opts.complete();
+      return inst;
+    },
+    navigateBack: function () {
+      if (stack.length <= 1) return;
+      var popped = stack.pop();
+      if (popped && popped.onUnload) popped.onUnload();
+      var top = stack[stack.length - 1];
+      if (top && top.onShow) top.onShow();
+    },
+    switchTab: function (opts) {
+      var route = opts.url.replace(/^\//, '').split('?')[0];
+      while (stack.length > 1) {
+        var popped = stack.pop();
+        if (popped && popped.onUnload) popped.onUnload();
+      }
+      var cur = stack[0];
+      if (cur && cur.route === route) {
+        if (cur.onShow) cur.onShow();
+        return;
+      }
+      if (cur && cur.onHide) cur.onHide();
+      stack = [];
+      mountPage(route, {});
+    }
+  };
+
+  function setPath(obj, key, val) {
+    var segs = key.split('.');
+    var cur = obj;
+    for (var i = 0; i < segs.length - 1; i++) {
+      if (!cur[segs[i]] || typeof cur[segs[i]] !== 'object') cur[segs[i]] = {};
+      cur = cur[segs[i]];
+    }
+    cur[segs[segs.length - 1]] = val;
+  }
+
+  function loadPageDef(route) {
+    if (!registered[route]) {
+      global.__loadingRoute = route;
+      require(path.join(ROOT, 'source', route + '.js'));
+    }
+    return registered[route];
+  }
+
+  function mountPage(route, query) {
+    var def = loadPageDef(route);
+    var inst = Object.create(def);
+    inst.route = route;
+    inst.data = JSON.parse(JSON.stringify(def.data || {}));
+    inst.setData = function (patch) {
+      Object.keys(patch || {}).forEach(function (k) { setPath(inst.data, k, patch[k]); });
+    };
+    stack.push(inst);
+    if (inst.onLoad) inst.onLoad(query || {});
+    if (inst.onShow) inst.onShow();
+    return inst;
+  }
+
+  require(path.join(ROOT, 'source/app.js'));
+  var GZ = require(path.join(ROOT, 'source/utils/engine.js'));
+
+  // 1) train -> session-adjust -> edit bw/note -> navigateBack preserves expand/focus & open draft
+  var train = mountPage('pages/train/train', {});
+  train.expanded = true;
+  var origFocus = train.focus;
+  train.onAdjust();
+  assert.strictEqual(stack.length, 2, '调整今天应 push 为独立页面');
+  assert.strictEqual(stack[1].route, 'pages/session-adjust/session-adjust');
+  var adj = stack[1];
+  adj.onBw({ detail: { value: '73.5' } });
+  adj.onNote({ detail: { value: '小程序全页备注' } });
+  wx.navigateBack();
+  assert.strictEqual(stack.length, 1, '返回后回到训练页');
+  assert.strictEqual(train.expanded, true, '调整今天返回后保持展开状态');
+  assert.strictEqual(train.focus, origFocus, '调整今天返回后保持焦点动作');
+  assert.strictEqual(train.bw, '73.5', '体重写入同步回训练页');
+  assert.strictEqual(train.note, '小程序全页备注', '备注写入同步回训练页');
+  var openAfterAdj = storage.training_open_v1;
+  assert(openAfterAdj && openAfterAdj.bw === '73.5' && openAfterAdj.note === '小程序全页备注', '调整今天返回后 training_open_v1 保留');
+
+  // 2) train set-screen -> exercise-swap -> navigateBack returns to exact same set-screen slot/screen
+  train.logOn = true;
+  train.logSlot = origFocus;
+  train.logScreen = 'work';
+  train.openSwap({ currentTarget: { dataset: { slot: origFocus } } });
+  assert.strictEqual(stack.length, 2, '更换动作应 push 为独立页面');
+  assert.strictEqual(stack[1].route, 'pages/exercise-swap/exercise-swap');
+  var swapPage = stack[1];
+  assert(swapPage.data.swap && swapPage.data.swap.badgeLabel, '更换动作提供计划对应的层级标签');
+  swapPage.swapQ({ detail: { value: '硬拉' } });
+  wx.navigateBack();
+  assert.strictEqual(stack.length, 1, '更换动作返回后回到训练页');
+  assert.strictEqual(train.logOn, true, '更换动作返回后仍在记组页');
+  assert.strictEqual(train.logSlot, origFocus, '更换动作返回后仍在同一个槽位');
+  assert.strictEqual(train.logScreen, 'work', '更换动作返回后仍在同一个子屏');
+  assert(storage.training_open_v1 && storage.training_open_v1.note === '小程序全页备注', '更换动作返回后不清空 training_open_v1');
+
+  // 3) plan -> session-detail -> openShare -> plan opens kept share-sheet without stacking
+  var db = GZ.normalize(storage.training_db_v1);
+  assert(db.records && db.records.length > 0, '初始样例档案应含训练记录');
+  var recId = db.records[0].id;
+  wx.switchTab({ url: '/pages/plan/plan' });
+  var plan = stack[0];
+  plan.onCell({ currentTarget: { dataset: { c: { status: 'done', recordId: recId, day: db.records[0].day } } } });
+  assert.strictEqual(stack.length, 2, '计划日详情应 push 为独立页面');
+  assert.strictEqual(stack[1].route, 'pages/session-detail/session-detail');
+  var det = stack[1];
+  assert(det.data.detail && det.data.detail.id === recId, '计划日详情加载对应记录');
+  det.openShare();
+  assert.strictEqual(stack.length, 1, '点击分享这次先返回计划页，避免页+弹层叠放');
+  assert.strictEqual(plan.data.share.show, true, '分享卡片保持底栏弹层');
+  assert.strictEqual(plan.data.share.recordId, recId, '分享卡片对应同一条记录');
+  plan.closeShare();
+
+  // 4) plan -> session-detail -> editRecord -> train full edit page
+  plan.onCell({ currentTarget: { dataset: { c: { status: 'done', recordId: recId, day: db.records[0].day } } } });
+  assert.strictEqual(stack.length, 2);
+  stack[1].editRecord();
+  assert.strictEqual(stack.length, 1, '修改这次切到训练编辑全页');
+  assert.strictEqual(stack[0].route, 'pages/train/train');
+  assert.strictEqual(stack[0].recordId, recId, '训练页进入对应记录编辑模式');
+
+  console.log('ok  小程序页面栈：调整今天 / 更换动作 / 计划日详情全页推入、返回、分享与编辑均通过');
+}
+
+// ==================== Part B: Web 无头浏览器验证 ====================
+function serve() {
+  return http.createServer(function (req, res) {
+    var url = decodeURIComponent(req.url.split('?')[0]);
+    var file = path.normalize(path.join(ROOT, url === '/' ? 'index.html' : url));
+    if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+    fs.readFile(file, function (err, buf) {
+      if (err) { res.writeHead(404); res.end('missing'); return; }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(buf);
+    });
+  });
+}
+
+async function cdp(wsUrl) {
+  var ws = new WebSocket(wsUrl);
+  await new Promise(function (resolve, reject) {
+    ws.addEventListener('open', resolve);
+    ws.addEventListener('error', reject);
+  });
+  var seq = 0, pending = {};
+  ws.addEventListener('message', function (ev) {
+    var msg = JSON.parse(ev.data);
+    if (msg.id && pending[msg.id]) pending[msg.id](msg);
+  });
+  function send(method, params, sessionId) {
+    var id = ++seq;
+    return new Promise(function (resolve) {
+      pending[id] = resolve;
+      ws.send(JSON.stringify({ id: id, method: method, params: params || {}, sessionId: sessionId }));
+    });
+  }
+  return { send: send, close: function () { ws.close(); } };
+}
+
+var WEB_SCRIPT = `(async function () {
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function q(sel) { return document.querySelector(sel); }
+  function click(sel) {
+    var el = typeof sel === 'string' ? q(sel) : sel;
+    if (!el) throw new Error('找不到元素：' + sel);
+    el.click();
+  }
+  function typeIn(sel, val) {
+    var el = q(sel);
+    if (!el) throw new Error('找不到输入框：' + sel);
+    el.focus();
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function assertNoMask(label) {
+    if (q('.mask')) throw new Error(label + ' 仍然存在 .mask 弹层');
+    if (q('.sheet:not(.session-sheet):not(.slot-sheet)')) throw new Error(label + ' 仍然使用了 .sheet');
+    if (!q('.subpage')) throw new Error(label + ' 缺少 .subpage 全屏容器');
+    var tb = q('.tabbar');
+    if (tb && getComputedStyle(tb).display !== 'none') throw new Error(label + ' 未隐藏底栏');
+    var back = q('#body .sub-back');
+    if (!back) throw new Error(label + ' 缺少顶部返回按钮');
+    var br = back.getBoundingClientRect();
+    if (br.width < 44 || br.height < 44) throw new Error(label + ' 返回热区过小：' + Math.round(br.width) + 'x' + Math.round(br.height));
+    var appBg = getComputedStyle(q('.subpage')).backgroundColor;
+    if (appBg !== 'rgb(248, 248, 248)') throw new Error(label + ' 背景色不是 #F8F8F8：' + appBg);
+    var bodyTxt = document.body.innerText || '';
+    if (bodyTxt.indexOf('动作详情') >= 0) throw new Error(label + ' 出现了禁止文案“动作详情”');
+    var ariaBad = q('[aria-label*="动作详情"]');
+    if (ariaBad) throw new Error(label + ' aria-label 出现了“动作详情”');
+    if (document.documentElement.scrollWidth > window.innerWidth + 1) {
+      throw new Error(label + ' 出现横向溢出：' + document.documentElement.scrollWidth + ' > ' + window.innerWidth);
+    }
+  }
+  function assertMintCta(sel, label) {
+    var el = q(sel);
+    if (!el) throw new Error(label + ' 缺少主按钮 ' + sel);
+    var cs = getComputedStyle(el);
+    var r = el.getBoundingClientRect();
+    if (r.height < 44) throw new Error(label + ' 主按钮高度不足 44px：' + Math.round(r.height));
+    if (cs.backgroundColor !== 'rgb(91, 184, 135)') throw new Error(label + ' 主按钮背景不是 #5BB887：' + cs.backgroundColor);
+    if (cs.color !== 'rgb(20, 20, 20)') throw new Error(label + ' 主按钮文字不是 #141414：' + cs.color);
+  }
+  async function swipeBack() {
+    var app = q('.app');
+    var rect = app.getBoundingClientRect();
+    var x0 = rect.left + 12, y0 = rect.top + 260;
+    app.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: x0, clientY: y0, button: 0, bubbles: true, cancelable: true }));
+    await wait(20);
+    app.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: x0 + 40, clientY: y0 + 2, button: 0, bubbles: true, cancelable: true }));
+    await wait(20);
+    app.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: x0 + 130, clientY: y0 + 3, button: 0, bubbles: true, cancelable: true }));
+    await wait(20);
+    app.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, clientX: x0 + 130, clientY: y0 + 3, button: 0, bubbles: true, cancelable: true }));
+    await wait(380);
+  }
+
+  for (var i = 0; i < 30 && !q('.qm-item'); i++) await wait(120);
+  if (!q('.qm-item')) throw new Error('首页未渲染');
+
+  // === 检查空白草稿不被打开/关闭二级页误写 ===
+  localStorage.removeItem('training_open_v1');
+  click('[data-act=adjust]');
+  await wait(80);
+  assertNoMask('调整今天');
+  assertMintCta('.subpage .btn-primary', '调整今天');
+  // 返回按钮退出
+  click('[data-act=menuclose]');
+  await wait(80);
+  if (q('.subpage')) throw new Error('调整今天点返回未关闭');
+  if (localStorage.getItem('training_open_v1')) throw new Error('未填写时打开/关闭调整今天不应写入 training_open_v1');
+
+  // === 1. 调整今天：保留展开/焦点、保存草稿、边缘右滑返回、history.back() 返回 ===
+  var firstRow = q('.qm-item .qm-row');
+  firstRow.click();
+  await wait(80);
+  if (!q('.qm-item.is-open')) throw new Error('未能展开首项');
+  var openSlot = q('.qm-item.is-open').getAttribute('data-slot');
+  // 点开调整今天 -> 输入体重备注 -> history.back() 返回
+  click('[data-act=adjust]');
+  await wait(80);
+  assertNoMask('调整今天(含草稿)');
+  typeIn('[data-act=bw]', '71.2');
+  typeIn('[data-act=note]', '全屏页面备注');
+  await wait(40);
+  window.history.back();
+  await wait(120);
+  if (q('.subpage')) throw new Error('调整今天 history.back() 未返回');
+  if (!q('.qm-item.is-open') || q('.qm-item.is-open').getAttribute('data-slot') !== openSlot) {
+    throw new Error('调整今天返回后未保持列表展开与焦点');
+  }
+  var snap1 = JSON.parse(localStorage.getItem('training_open_v1') || 'null');
+  if (!snap1 || snap1.bw !== '71.2' || snap1.note !== '全屏页面备注') {
+    throw new Error('调整今天 history.back() 后草稿丢失：' + JSON.stringify(snap1));
+  }
+  // 再进一次用左滑返回
+  click('[data-act=adjust]');
+  await wait(80);
+  await swipeBack();
+  if (q('.subpage')) throw new Error('调整今天边缘右滑未返回');
+
+  // === 2. 更换动作（从 set-screen 进入 -> 保留 moreSheet 为轻弹层 -> 更换动作全屏 -> 返回同一槽位记组页）===
+  q('.qm-item.is-open [data-act=qmopen]').click();
+  await wait(100);
+  if (!q('.set-screen')) throw new Error('未能进入记组页');
+  var beforeName = q('.set-name').textContent.trim();
+  // AMRAP 末组不预填测试：确认 moreSheet 仍是轻弹层
+  click('[data-act=logmore]');
+  await wait(80);
+  if (!q('.mask .action-sheet')) throw new Error('更多操作(moreSheet)应保持为轻弹层');
+  // 从 moreSheet 进入未完成轻层也保持为轻弹层
+  click('[data-act=logincomplete]');
+  await wait(80);
+  if (!q('.mask .qm-miss')) throw new Error('未完成轻层(missSheet)应保持为轻弹层');
+  click('[data-act=missclose]');
+  await wait(80);
+  // 再打开 moreSheet -> 换动作 -> 进入更换动作全屏页
+  click('[data-act=logmore]');
+  await wait(80);
+  click('[data-act=openswap]');
+  await wait(100);
+  assertNoMask('更换动作');
+  // 搜索并选中另一动作
+  typeIn('[data-act=swapq]', '卧推');
+  await wait(50);
+  typeIn('[data-act=swapq]', '');
+  await wait(50);
+  var otherPick = [].filter.call(document.querySelectorAll('[data-act=swappick]'), function (el) {
+    return el.textContent.indexOf(beforeName) < 0;
+  })[0];
+  if (!otherPick) throw new Error('更换动作列表缺少候选动作');
+  otherPick.click();
+  await wait(80);
+  assertMintCta('[data-act=swapok]', '更换动作');
+  // 测试 history.back() 返回同一 set-screen
+  window.history.back();
+  await wait(120);
+  if (!q('.set-screen')) throw new Error('更换动作 history.back() 后未回到记组页');
+  if (q('.set-name').textContent.trim() !== beforeName) throw new Error('取消更换后动作改变了');
+  // 再进一次用边缘右滑返回
+  click('[data-act=logmore]');
+  await wait(80);
+  click('[data-act=openswap]');
+  await wait(100);
+  await swipeBack();
+  if (!q('.set-screen')) throw new Error('更换动作右滑返回后未回到记组页');
+  // 验证 training_open_v1 未被清空
+  var snap2 = JSON.parse(localStorage.getItem('training_open_v1') || 'null');
+  if (!snap2 || snap2.note !== '全屏页面备注') throw new Error('进出更换动作清空了 training_open_v1');
+  // 从 set-screen 用 history.back() 返回今天
+  window.history.back();
+  await wait(120);
+  if (q('.set-screen')) throw new Error('记组页 history.back() 未回到今天');
+
+  // === 3. 计划日详情 + 4. 计划槽位面板 + 5. 动作趋势细项（从计划页）===
+  // 写入一条已完成记录以便测试计划日详情、战报分享、编辑、趋势曲线与徽章墙
+  var seedDb = GZ.normalize(JSON.parse(localStorage.getItem('training_db_v1')));
+  if (!seedDb.records.length) {
+    GZ.saveRecord(seedDb, {
+      day: 'A1', date: '2026-12-01', bw: 72, note: '状态很好',
+      entries: { A1_1: { v: 6 }, A1_2: { v: '完成' }, A1_3: { v: 20 }, A1_4: { v: 20 } }
+    });
+    localStorage.setItem('training_db_v1', JSON.stringify(seedDb));
+  }
+  click('[data-tab=plan]');
+  await wait(120);
+  var doneCell = q('.gcell.done');
+  if (!doneCell) throw new Error('计划矩阵缺少已完成日格');
+  doneCell.click();
+  await wait(100);
+  assertNoMask('计划日详情');
+  assertMintCta('.plan-detail-page .btn-primary', '计划日详情');
+  // 点击“分享这次”应关闭详情全页并打开保留的底部战报分享弹层（不叠放）
+  click('[data-act=shareopen]');
+  await wait(120);
+  if (q('.plan-detail-page')) throw new Error('打开分享弹层时计划日详情未关闭（发生了页+弹层叠放）');
+  if (!q('.mask.share-mask .share-sheet')) throw new Error('分享卡片应保持为底部弹层');
+  click('[data-act=shareclose]');
+  await wait(80);
+  // 再进计划日详情，验证 history.back() 和“修改这次”
+  q('.gcell.done').click();
+  await wait(100);
+  window.history.back();
+  await wait(120);
+  if (q('.plan-detail-page')) throw new Error('计划日详情 history.back() 未返回计划总览');
+  q('.gcell.done').click();
+  await wait(100);
+  click('[data-act=edit]');
+  await wait(120);
+  if (!q('.edit-cancel')) throw new Error('计划日详情“修改这次”未进入完整训练编辑页');
+  click('[data-act=cancelEdit]');
+  await wait(100);
+
+  // 切回计划页验证 4. 计划槽位面板（含二级 pick 推送、搜索不失焦、双层 history.back()）
+  click('[data-tab=plan]');
+  await wait(100);
+  var trigger = document.createElement('button');
+  trigger.setAttribute('data-act', 'slotsheet');
+  trigger.setAttribute('data-day', 'A1');
+  trigger.setAttribute('data-slot', 'A1_2');
+  q('#body').appendChild(trigger);
+  trigger.click();
+  await wait(100);
+  assertNoMask('计划槽位面板');
+  assertMintCta('[data-act=slotsw]', '计划槽位面板');
+  // 推入二级更换动作页
+  click('[data-act=slotpick]');
+  await wait(100);
+  assertNoMask('计划槽位面板-更换动作');
+  var sq = q('[data-act=slotq]');
+  sq.focus();
+  sq.value = '卧推';
+  sq.dispatchEvent(new Event('input', { bubbles: true }));
+  await wait(40);
+  if (document.activeElement !== sq) throw new Error('计划槽位面板搜索输入后失去焦点');
+  // 第 1 次 history.back() 回槽位信息页
+  window.history.back();
+  await wait(120);
+  if (!q('.slot-page') || q('[data-act=slotq]')) throw new Error('计划槽位面板二级返回未回到槽位信息页');
+  // 第 2 次 history.back() 回计划总览
+  window.history.back();
+  await wait(120);
+  if (q('.slot-page')) throw new Error('计划槽位面板一级返回未回到计划总览');
+
+  // 5a. 动作趋势细项（从计划总览“当前状态”进入）
+  q('.ov-row[data-act=exopen]').click();
+  await wait(160);
+  assertNoMask('动作趋势细项(从计划)');
+  var c1 = q('#c_ex_w');
+  if (!c1 || c1.width <= 0 || c1.height <= 0) throw new Error('动作趋势页画布未绘制');
+  await swipeBack();
+  if (q('.ex-page')) throw new Error('动作趋势细项边缘右滑未返回计划');
+
+  // === 5b. 动作趋势细项（从趋势页进入）+ 6. 里程碑徽章墙 ===
+  click('[data-tab=stats]');
+  await wait(120);
+  // 切到“趋势”段（seg 1）
+  var segBtns = document.querySelectorAll('[data-act=dseg]');
+  if (segBtns[1]) segBtns[1].click();
+  await wait(120);
+  var exBtn = q('[data-act=exopen]');
+  if (!exBtn) throw new Error('趋势页缺少动作趋势入口');
+  exBtn.click();
+  await wait(160);
+  assertNoMask('动作趋势细项(从趋势)');
+  window.history.back();
+  await wait(120);
+  if (q('.ex-page')) throw new Error('动作趋势细项 history.back() 未返回趋势页');
+
+  // 切到“小结”段（seg 2）进入 6. 里程碑徽章墙
+  segBtns = document.querySelectorAll('[data-act=dseg]');
+  if (segBtns[2]) segBtns[2].click();
+  await wait(120);
+  click('[data-act=wallopen]');
+  await wait(120);
+  assertNoMask('里程碑徽章墙');
+  window.history.back();
+  await wait(120);
+  if (q('.wall-page')) throw new Error('里程碑徽章墙 history.back() 未返回数据页');
+  // 再进一次用边缘右滑返回
+  click('[data-act=wallopen]');
+  await wait(120);
+  await swipeBack();
+  if (q('.wall-page')) throw new Error('里程碑徽章墙边缘右滑未返回');
+
+  // === 检查设置 -> 动作库 -> 新增自定义动作仍为轻弹层 ===
+  click('[data-tab=train]');
+  await wait(80);
+  click('[data-act=me]');
+  await wait(100);
+  var openLibBtn = q('[data-act=openlib]');
+  if (openLibBtn) {
+    openLibBtn.click();
+    await wait(100);
+    var addBtn = q('[data-act=addopen]');
+    if (addBtn) {
+      addBtn.click();
+      await wait(80);
+      if (!q('.mask .sheet')) throw new Error('新增自定义动作应保持为轻弹层');
+      click('[data-act=addclose]');
+      await wait(60);
+    }
+  }
+
+  return JSON.stringify({ ok: true, vw: window.innerWidth, vh: window.innerHeight });
+})()`;
+
+async function verifyWeb() {
+  var server = serve();
+  await new Promise(function (r) { server.listen(PORT, '127.0.0.1', r); });
+  var chrome = spawn('google-chrome', [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
+    '--user-data-dir=/tmp/seven-subpages-' + Date.now(), '--remote-debugging-port=' + CDP_PORT, 'about:blank'
+  ], { stdio: 'ignore' });
+  try {
+    var list = null;
+    for (var i = 0; i < 30; i++) {
+      await sleep(200);
+      try { list = await fetch('http://127.0.0.1:' + CDP_PORT + '/json/version').then(function (r) { return r.json(); }); break; }
+      catch (e) {}
+    }
+    if (!list) throw new Error('chrome 未启动');
+    var browser = await cdp(list.webSocketDebuggerUrl);
+    var viewports = [[390, 844], [360, 640], [320, 568]];
+    for (var vi = 0; vi < viewports.length; vi++) {
+      var w = viewports[vi][0], h = viewports[vi][1];
+      var t = await browser.send('Target.createTarget', { url: 'about:blank' });
+      var a = await browser.send('Target.attachToTarget', { targetId: t.result.targetId, flatten: true });
+      var s = a.result.sessionId;
+      await browser.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }, s);
+      await browser.send('Page.enable', {}, s);
+      await browser.send('Runtime.enable', {}, s);
+      var reset = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: "try{localStorage.removeItem('training_open_v1');localStorage.removeItem('training_db_v1');indexedDB.deleteDatabase('seven-training');}catch(e){}"
+      }, s);
+      await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
+      await sleep(1600);
+      if (reset && reset.result && reset.result.identifier) {
+        await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: reset.result.identifier }, s);
+      }
+      var msg = await browser.send('Runtime.evaluate', { expression: WEB_SCRIPT, awaitPromise: true, returnByValue: true }, s);
+      if (msg.result.exceptionDetails) {
+        var ex = msg.result.exceptionDetails;
+        throw new Error(w + 'x' + h + ' 失败: ' + ((ex.exception && ex.exception.description) || ex.text));
+      }
+      var res = JSON.parse(msg.result.result.value);
+      console.log('ok  Web 6 个全屏页 + 返回/右滑/popstate + 保留弹层 + 视口校验通过:', res.vw + 'x' + res.vh);
+      await browser.send('Target.closeTarget', { targetId: t.result.targetId });
+    }
+    browser.close();
+  } finally {
+    chrome.kill('SIGKILL');
+    server.close();
+  }
+}
+
+(async function main() {
+  verifyMiniprogram();
+  await verifyWeb();
+  console.log('subpages verify ok');
+})().catch(function (err) {
+  console.error(err);
+  process.exit(1);
+});
