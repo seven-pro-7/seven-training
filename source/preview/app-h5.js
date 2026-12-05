@@ -176,7 +176,7 @@
     if (!fromSync) Sync.schedule();
     return wrote !== false;
   }
-  var bootReady = false, restoredOpen = null;
+  var bootReady = false, restoredOpen = null, openBootUncertain = false;
   /** 启动：localStorage 与 IndexedDB 里留更新的那份。只有两边都没有档案时才写入空的初始档案 */
   function boot() {
     var read = readJson(KEY);
@@ -204,6 +204,7 @@
       var backup = got.timedOut ? null : got.value;
       var picked = GZ.pickOpenSession(local, backup || null);
       restoredOpen = GZ.sessionTouched(picked) ? picked : null;
+      openBootUncertain = !restoredOpen && (!!got.timedOut || read.status === 'error');
       if (!restoredOpen) return;
       if (read.status !== 'ok' || local !== restoredOpen) writeJson(OPEN_KEY, restoredOpen);
       else idbPut(OPEN_KEY, cloneJson(restoredOpen));
@@ -211,11 +212,38 @@
   }
   function tryRestoreOpen() {
     if (!restoredOpen) return;
-    GZ.applyOpenSession(S.train, restoredOpen);
-    if (S.train.recordId && !GZ.getRecord(load(), S.train.recordId)) {
-      S.train.recordId = null;
-      S.train.createdAt = null;
+    var db = load();
+    if (restoredOpen.programId && restoredOpen.programId !== GZ.activePid(db)) {
+      restoredOpen = null;
+      removeJson(OPEN_KEY);
+      return;
     }
+    if (restoredOpen.recordId && !GZ.getRecord(db, restoredOpen.recordId)) {
+      var stripped = JSON.parse(JSON.stringify(restoredOpen));
+      stripped.recordId = null;
+      stripped.createdAt = null;
+      stripped.draft = null;
+      stripped.day = null;
+      stripped.bw = '';
+      stripped.note = '';
+      stripped.deload = undefined;
+      stripped.date = GZ.today();
+      stripped.log = null;
+      stripped.gate = null;
+      stripped.gates = null;
+      stripped.miss = null;
+      stripped.missBuffer = null;
+      stripped.quickRetry = null;
+      stripped.swap = null;
+      stripped.rest = null;
+      if (!GZ.sessionTouched(stripped)) {
+        restoredOpen = null;
+        removeJson(OPEN_KEY);
+        return;
+      }
+      restoredOpen = stripped;
+    }
+    GZ.applyOpenSession(S.train, restoredOpen);
     rehydrateSwap();
     rehydrateRest();
   }
@@ -256,19 +284,25 @@
     if (!bootReady) return false;
     if (window.__SEVEN_FAIL_OPEN) return false;
     var t = S.train;
-    if (t.day && t.draft) {
+    if (t.day && t.draft && !t.recordId) {
       if (!t.drafts) t.drafts = {};
       t.drafts[t.day] = t.draft;
     }
-    if (t.day) {
+    if (t.day && !t.recordId) {
       if (!t.deloads) t.deloads = {};
       if (t.deload) t.deloads[t.day] = true; else delete t.deloads[t.day];
     }
     if (rest && rest.show && rest.until > Date.now()) {
       t.rest = { until: rest.until, total: rest.total, name: rest.name || '', slot: rest.slot || '', list: !!rest.list };
     } else t.rest = null;
+    t.programId = GZ.activePid(load());
     var snap = GZ.packOpenSession(t);
-    if (!GZ.sessionTouched(snap)) { removeJson(OPEN_KEY); return true; }
+    if (!GZ.sessionTouched(snap)) {
+      if (openBootUncertain) return true;
+      removeJson(OPEN_KEY);
+      return true;
+    }
+    openBootUncertain = false;
     return writeJson(OPEN_KEY, snap) !== false;
   }
   var LIVE_INPUT = { amrap: 1, setin: 1, '5rm': 1, reps: 1, winput: 1, note: 1, bw: 1, date: 1, logreps: 1, logw: 1, correps: 1, corw: 1, qreps: 1, qmiss: 1, gatereps: 1, swapw: 1, swapq: 1 };
@@ -621,9 +655,9 @@
     var db = load(), t = S.train;
     if (!t.day || !GZ.dayById(db, t.day)) t.day = GZ.recommend(db).day;
     if (!t.drafts) t.drafts = {};
-    if (!t.draft) t.draft = t.drafts[t.day] || GZ.blankDraft(db, t.day);
-    t.drafts[t.day] = t.draft;
-    if (t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
+    if (!t.draft) t.draft = t.recordId ? GZ.blankDraft(db, t.day) : (t.drafts[t.day] || GZ.blankDraft(db, t.day));
+    if (!t.recordId) t.drafts[t.day] = t.draft;
+    if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
     return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload });
   }
   function entry(slot) { var d = S.train.draft; return d[slot] || (d[slot] = { v: null, done: 0 }); }
@@ -1041,7 +1075,7 @@
     if (t.day) { if (!t.focusByDay) t.focusByDay = {}; t.focusByDay[t.day] = slot; t.focusKey = t.day + '|' + (t.recordId || ''); }
     var en = entry(slot); SL.migrate(en, it);
     if (t.gates && String(t.gates[slot] || '').trim() !== '') {
-      en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: en.pending && en.pending.weight != null ? en.pending.weight : it.weight });
+      en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: en.pending && en.pending.weight != null ? en.pending.weight : SL.setWeight(it, en, (en.groups || []).length), touched: true });
     }
     var screen = forced || 'work';
     if (!forced && (en.groups || []).length >= it.sets) screen = 'done';
@@ -1248,7 +1282,7 @@
     if (key === 'reps') {
       var cur = bag.reps === '' || bag.reps == null ? 0 : Number(bag.reps);
       bag.reps = SL.clampReps((isNaN(cur) ? 0 : cur) + Number(ds.d), ctx.it.inputType);
-      if (ds.k === 'logreps') bag.touched = true;
+      if (ds.k === 'logreps' || ds.k === 'correps') bag.touched = true;
     } else {
       var dir = Number(ds.d) < 0 ? -1 : 1;
       bag.weight = GZ.nudgeWeight(ctx.it.name, ctx.it.equip, Number(bag.weight) || 0, dir, ctx.it.wStep);
@@ -1540,6 +1574,15 @@
   }
   function retryQuick() {
     var t = S.train;
+    if (t.log && t.log.fail && t.log.fail.kind === 'correct') {
+      var ci = t.log.fail.index != null ? t.log.fail.index : (t.log.correct || 0);
+      t.log.correct = ci;
+      var cctx = logCtx(trainVM());
+      if (cctx) cctx.en.correctPending = { reps: t.log.fail.reps, weight: t.log.fail.weight, touched: true };
+      var okCor = saveCorrection();
+      if (okCor && t.log && t.log.screen !== 'fail') t.log.fail = null;
+      return okCor;
+    }
     if (t.log && t.log.retryBatch && t.log.retryBatch.batch) {
       var dit = itemBySlot(trainVM(), t.log.slot);
       return runBatch(dit, t.log.retryBatch.batch, { surface: 'detail', screen: t.log.retryBatch.screen || 'done' });
@@ -1561,14 +1604,16 @@
     var weight = wField ? wField.value : bag.weight;
     var next = SL.correctGroup(ctx.en, ctx.it, t.log.correct || 0, reps, weight);
     if (!next) { toast('填写本次次数'); return false; }
+    next.correctPending = null;
     t._writing = true;
     var prev = JSON.parse(JSON.stringify(ctx.en));
     putEntry(ctx.it.slotId, next);
     var ok = persistOpen();
     t._writing = false;
-    if (!ok) { putEntry(ctx.it.slotId, prev); t.log.screen = 'fail'; t.log.fail = { index: t.log.correct || 0, reps: reps, weight: weight }; return true; }
+    if (!ok) { putEntry(ctx.it.slotId, prev); t.log.screen = 'fail'; t.log.fail = { kind: 'correct', index: t.log.correct || 0, reps: reps, weight: weight }; return true; }
     t.log.screen = (next.groups || []).length >= ctx.it.sets ? 'done' : 'work';
     t.log.correct = null;
+    t.log.fail = null;
     return true;
   }
   function undoSet() {
@@ -1709,7 +1754,7 @@
         return true;
       case 'swapscope': t.swap.scope = ds.s; return true;
       case 'swapw': t.swap.weight = el.value; t.swap.weightTouched = true; return false;
-      case 'swaprestore': en = entry(t.swap.slotId); delete en.ex; en.w = null; t.swap.show = false; return true;
+      case 'swaprestore': return swapRestore();
       case 'swapok': return swapConfirm();
       case 'day':
         if (t.recordId || !ds.day || ds.day === t.day) return;
@@ -1947,7 +1992,7 @@
         if (en.done === i + 1 && en.done < it2.sets) beginRest(Number(ds.rest), ds.name);
         return true;
       case 'rest': beginRest(Number(ds.rest), ds.name); return false;
-      case 'cancelEdit': clearOpenChrome(); t.recordId = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; return true;
+      case 'cancelEdit': clearOpenChrome(); t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.focusKey = ''; return true;
       case 'submit': submit(); return false;
       case 'overview': leaveTrainTab(); S.tab = 'plan'; S.plan.view = ''; S.plan.from = 'train'; S.plan.slot = null; S.plan.detail = null; S.stats.ex = null; render(); return false;
       case 'opendetail':
@@ -1988,9 +2033,9 @@
     model.day = s.rec.day;
     return model;
   }
-  function resetAfterSave(doneDay) {
+  function resetAfterSave(doneDay, keepDraftDay) {
     var t = S.train;
-    dropTrainDay(doneDay);
+    if (!keepDraftDay) dropTrainDay(doneDay);
     t.recordId = null;
     t.createdAt = null;
     t.deload = undefined;
@@ -2059,7 +2104,7 @@
     var persisted = save(db);
     t._saving = false;
     if (!persisted) { toast('这次修改还没记到本机'); return false; }
-    resetAfterSave(doneDay);
+    resetAfterSave(doneDay, true);
     t.result = null;
     t.celebrate = null;
     persistOpen();
@@ -2105,7 +2150,7 @@
   function openSwap(slot) {
     var t = S.train, vm = trainVM(), it = vm.items.filter(function (x) { return x.slotId === slot; })[0];
     var ctx = GZ.swapContext(load(), t.day, slot);
-    t.swap = { show: true, slotId: slot, dayId: t.day, category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
+    t.swap = { show: true, slotId: slot, dayId: t.day, slotTier: (ctx && ctx.tier) || (it && it.tier) || 'T3', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
       isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW };
   }
   function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
@@ -2137,7 +2182,31 @@
     return h + '</div></div>';
   }
   function loggedSwap(en) {
-    return !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.held && Object.keys(en.held).length));
+    return !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.sets && en.sets.length) || (en.held && Object.keys(en.held).length));
+  }
+  function clearSlotTransient(slot) {
+    var t = S.train;
+    clearRestSlot(slot);
+    if (t.gate && t.gate.slot === slot) t.gate = null;
+    if (t.gates) delete t.gates[slot];
+    if (t.miss && t.miss.slot === slot) t.miss = null;
+    if (t.missBuffer) delete t.missBuffer[slot];
+    if (t.quickRetry && t.quickRetry.slot === slot) t.quickRetry = null;
+    if (t.closeConfirm && t.closeConfirm.slot === slot) t.closeConfirm = null;
+    if (t.log && t.log.slot === slot) {
+      var en = entry(slot);
+      var it = itemBySlot(trainVM(), slot);
+      t.log.hold = null;
+      t.log.holdReps = '';
+      t.log.iconHint = false;
+      t.log.gateReps = '';
+      t.log.correct = null;
+      t.log.fail = null;
+      t.log.retryBatch = null;
+      t.log.more = false;
+      t.log.wedit = false;
+      t.log.screen = (it && (en.groups || []).length >= it.sets) ? 'done' : 'work';
+    }
   }
   function retargetLogged(en, fromName, toName) {
     var stashed = SL.holdForSwap(en, fromName);
@@ -2146,16 +2215,40 @@
     Object.keys(en).forEach(function (k) { delete en[k]; });
     Object.assign(en, back, { held: keep });
   }
+  function swapRestore() {
+    var t = S.train, sw = t.swap;
+    if (!sw || !sw.slotId) return false;
+    var en = entry(sw.slotId);
+    var had = !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.sets && en.sets.length));
+    var applyRestore = function () {
+      var hadHeld = !!(en.held && en.held[sw.planName]);
+      retargetLogged(en, sw.curName, sw.planName);
+      delete en.ex;
+      if (!hadHeld) en.w = null;
+      dismissSwap();
+      clearSlotTransient(sw.slotId);
+      persistOpen();
+      render();
+    };
+    if (had) {
+      confirmBox('恢复原动作？', '已记下的组留在原来的动作上，不会算进「' + sw.planName + '」。', applyRestore);
+      return false;
+    }
+    applyRestore();
+    return false;
+  }
   function swapConfirm() {
     var t = S.train, sw = t.swap, en = entry(sw.slotId);
     var wEl = document.querySelector('[data-act=swapw]'); if (wEl) sw.weight = wEl.value;
     var had = loggedSwap(en);
     if (sw.scope === 'once' || sw.editing) {
       var applyOnce = function () {
+        var hadHeld = !!(en.held && en.held[sw.sel]);
         retargetLogged(en, sw.curName, sw.sel);
-        en.ex = sw.sel; en.w = Number(sw.weight) || 0;
+        en.ex = sw.sel;
+        if (!hadHeld || sw.weightTouched) en.w = Number(sw.weight) || 0;
         toast('本次改为 ' + sw.sel + ' · ' + sw.recText + (sw.recUnit === '自重' ? '' : ' ' + sw.recUnit));
-        sw.show = false; persistOpen(); render();
+        dismissSwap(); clearSlotTransient(sw.slotId); persistOpen(); render();
       };
       if (had) {
         confirmBox('更换这个动作？', '已记下的组留在原来的动作上，不会算进新动作。换回来还能看到。', applyOnce);
@@ -2173,7 +2266,7 @@
       retargetLogged(en, sw.curName, sw.sel);
       delete en.ex; en.w = null; en.editW = false;
       toast(r && r.base ? '已更换为 ' + sw.sel : '第 ' + r.fromWeek + ' 周起改为 ' + sw.sel);
-      sw.show = false; persistOpen(); render();
+      dismissSwap(); clearSlotTransient(sw.slotId); persistOpen(); render();
     };
     if (had) {
       confirmBox('更换这个动作？', '已记下的组留在原来的动作上，不会算进新动作。换回来还能看到。', applyPerm);
@@ -2475,9 +2568,12 @@
   }
   function resetTrain() {
     var t = S.train;
-    t.recordId = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.result = null; t.focusKey = '';
+    clearRestSlot();
+    clearOpenChrome();
+    t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.result = null; t.celebrate = null; t.focusKey = '';
     clearTrainDays();
     S.plan.cycle = 0; S.plan.ov = 0; S.plan.slot = null; S.plan.detail = null;
+    openBootUncertain = false;
     persistOpen();
   }
   function planAct(act, ds, el) {
@@ -3562,6 +3658,10 @@
     var body = document.getElementById('body'), y = body.scrollTop;
     var tb = document.getElementById('tabbar');
     var trainHome = !gateOnboard() && S.tab === 'train';
+    if (trainHome) {
+      var dbPre = load(), curPre = GZ.activeProgram(dbPre);
+      if (!(curPre && curPre.status !== 'active' && !S.train.recordId)) maybeAutoClose();
+    }
     var appEl = document.querySelector('.app');
     if (appEl) {
       var finishing = !!(S.train && (S.train.result || S.train.celebrate));
@@ -3855,7 +3955,7 @@
       bootReady = true;
       tryRestoreOpen();
       render();
-      persistOpen();
+      if (!openBootUncertain && restoredOpen) persistOpen();
       if (Sync.on()) Sync.run();
     });
   });

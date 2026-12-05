@@ -132,3 +132,47 @@
   font-weight: 400;
   color: #6B7280;
 }
+
+.app.on-train,
+.app.on-log {
+  --accent: #141414;
+  --accent-soft: #F3F3F4;
+}
+
+.app.on-train ::selection,
+.app.on-log ::selection {
+  background: #D8F0E4;
+  color: #141414;
+}
+
+.app.on-train input,
+.app.on-train textarea,
+.app.on-log input,
+.app.on-log textarea {
+  caret-color: #141414;
+}
+
+.app.on-train .ios-sw i {
+  background: #E8E8EE;
+}
+
+.app.on-train .ios-sw input:checked + i,
+.app.on-train .ios-sw.green input:checked + i {
+  background: #141414;
+}
+
+.app.on-train .swap-ok {
+  background: #5BB887;
+  color: #141414;
+  box-shadow: none;
+}
+
+.app.on-train .link,
+.app.on-train .edit-cancel {
+  color: #141414;
+}
+
+.app .rest-pop .rp-b.main {
+  background: #141414;
+  color: #FFFFFF;
+}

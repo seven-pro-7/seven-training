@@ -3253,6 +3253,50 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   font-weight: 400;
   color: #6B7280;
 }
+
+.app.on-train,
+.app.on-log {
+  --accent: #141414;
+  --accent-soft: #F3F3F4;
+}
+
+.app.on-train ::selection,
+.app.on-log ::selection {
+  background: #D8F0E4;
+  color: #141414;
+}
+
+.app.on-train input,
+.app.on-train textarea,
+.app.on-log input,
+.app.on-log textarea {
+  caret-color: #141414;
+}
+
+.app.on-train .ios-sw i {
+  background: #E8E8EE;
+}
+
+.app.on-train .ios-sw input:checked + i,
+.app.on-train .ios-sw.green input:checked + i {
+  background: #141414;
+}
+
+.app.on-train .swap-ok {
+  background: #5BB887;
+  color: #141414;
+  box-shadow: none;
+}
+
+.app.on-train .link,
+.app.on-train .edit-cancel {
+  color: #141414;
+}
+
+.app .rest-pop .rp-b.main {
+  background: #141414;
+  color: #FFFFFF;
+}
 </style></head>
 <body>
 
@@ -4928,7 +4972,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var sc = s.scheme || { step: 2.5, inc: 2.5 };
     var wk = waveWeek(week || 1), rows = WAVE[wk], tm0 = st.weight, inc = sc.inc || 2.5, step = sc.step || 2.5;
     var r = resultBase(s, st, tm0);
-    r.inputMode = 'wave'; r.sets = rows.length; r.autoWeight = tm0; r.stage = '第' + wk + '周';
+    r.inputMode = 'wave'; r.sets = rows.length; r.autoWeight = tm0; r.tm = tm0; r.stage = '第' + wk + '周';
     r.loads = rows.map(function (row) {
       return { pct: row[0], reps: row[1], weight: ceilTo(tm0 * row[0], inc), amrap: row[2] && wk !== 4 };
     });
@@ -5424,7 +5468,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       // 仅本次替换：起始重量默认取该动作上次做过的重量，没有则沿用原计划重量
       var subDefault = null;
       if (e.ex) {
-        var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db));
+        var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db, s0));
         if (e.ex === ef0.slot.name) { delete e.ex; }
         else {
           var subRec = recommendWeight(db, e.ex, s0.tier, { preferLast: true, rp: full, e1rm: hist && hist.e1rm });
@@ -5555,7 +5599,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var nw = (rp.counts[d.id] || 0) + 1;
       return { day: d.id, name: d.name, slots: d.slots.map(function (s0) {
         var ef = effectiveSlot(db, s0, nw, rp.hist), s = ef.slot;
-        var st = startState(s0, rp.states[s0.id], ef, nw, progressionOf(db)), last = null;
+        var st = startState(s0, rp.states[s0.id], ef, nw, progressionOf(db, s0)), last = null;
         for (var i = rp.sessions.length - 1; i >= 0; i--) {
           if (rp.sessions[i].rec.day === d.id) {
             var f = rp.sessions[i].items.filter(function (x) { return x.slotId === s.id; })[0];
@@ -5652,9 +5696,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       s.items.forEach(function (it) {
         if (judged[it.judgment] !== undefined) judged[it.judgment] += 1;
         if (it.deload || it.judgment === '跳过') return;
-        if (it.tier === 'T1') { t1n++; if (it.judgment === '加重' || it.judgment === '保持') t1ok++; reps += (it.sets - 1) * it.reps + Number(it.input); }
-        if (it.tier === 'T2') { t2n++; if (it.input === '完成') t2ok++; reps += it.actualReps || 0; }
-        if (it.tier === 'T3') { t3n++; if (it.judgment === '加重') t3add++; reps += (it.sets - 1) * it.reps + Number(it.input); }
+        var itReps = it.workReps != null ? Number(it.workReps) || 0 : (it.tier === 'T2' ? (it.actualReps || 0) : ((it.sets - 1) * it.reps + (Number(it.input) || 0)));
+        if (it.inputMode !== 'cardio') reps += Math.max(0, itReps);
+        var hitOk = it.judgment === '加重' || it.judgment === '保持' || it.judgment === '完成' || it.judgment === '纪录' || it.judgment === '建议负重';
+        if (it.tier === 'T1') { t1n++; if (hitOk) t1ok++; }
+        if (it.tier === 'T2') { t2n++; if (it.inputMode === 'sets' ? hitOk : it.input === '完成') t2ok++; }
+        if (it.tier === 'T3') { t3n++; if (it.judgment === '加重' || it.judgment === '建议负重') t3add++; }
       });
     });
     var pieSum = Object.keys(judged).reduce(function (a, k) { return a + judged[k]; }, 0);
@@ -5710,7 +5757,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           if (s2.rec.day === d.id) { var it = s2.items[si]; if (!it.sub && it.judgment !== '跳过' && it.inputMode !== 'cardio') arr[s2.week - 1] = it.weight; }
         });
         var cnt = rp.counts[d.id] || 0, ef = effectiveSlot(db, s, cnt + 1, rp.hist);
-        if (cnt < arr.length && s.prog !== 'cardio') arr[cnt] = startState(s, rp.states[s.id], ef, cnt + 1, progressionOf(db)).weight; // 下一次计划重量
+        if (cnt < arr.length && s.prog !== 'cardio') {
+          var nextSt = startState(s, rp.states[s.id], ef, cnt + 1, progressionOf(db, s));
+          var nextW = nextSt.weight;
+          if (ef.slot.prog === 'w531') nextW = waveTop(nextSt.weight, cnt + 1, (ef.slot.scheme && ef.slot.scheme.inc) || 2.5);
+          else if (ef.slot.scheme && ef.slot.scheme.link && rp.states[ef.slot.scheme.link]) nextW = ceilTo(rp.states[ef.slot.scheme.link].weight * (ef.slot.scheme.pct || 0.5), (ef.slot.scheme && ef.slot.scheme.inc) || 2.5);
+          arr[cnt] = nextW; // 下一次计划重量
+        }
         return { name: ef.slot.name, tier: s.tier, badge: slotBadge(ef.slot.prog ? ef.slot : s), data: arr };
       });
       return { day: d.id, name: d.name, cols: cols, nextIdx: rp.counts[d.id] || 0 };
@@ -5788,7 +5841,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     Object.keys(lifts0).forEach(function (key) {
       var info = lifts0[key], hist = [];
       S.forEach(function (s) { s.items.forEach(function (it) { if (it.slotId === info.slot.id && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
-      var st0 = rp.states[info.slot.id], start = hist.length ? hist[0].weight : initWeight(info.slot, P), last = hist[hist.length - 1];
+      var st0 = rp.states[info.slot.id], isWave = info.slot.prog === 'w531';
+      var start = isWave ? (hist.length && hist[0].tm != null ? hist[0].tm : initWeight(info.slot, P)) : (hist.length ? hist[0].weight : initWeight(info.slot, P));
+      var last = hist[hist.length - 1];
       var best = null; hist.forEach(function (it) { if (it.e1rm && (!best || it.e1rm > best)) best = it.e1rm; });
       var gain = fix(st0.weight - start);
       liftTable.push({ key: key, name: info.name, day: info.day.id, stage: st0.stage, n: hist.length,
@@ -5813,8 +5868,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (!hist.length) return;
         var first = hist[0], lastIt = hist[hist.length - 1], streak = 0;
         for (var i = hist.length - 1; i >= 0 && hist[i].judgment === '加重'; i--) streak++;
-        var gain = fix(lastIt.nextWeight - first.weight);
-        if (streak >= 2) insights.push({ type: 'up', text: info.name + ' 连续 ' + streak + ' 次加重，' + fmtW(first.weight) + '→' + fmtW(lastIt.nextWeight) + 'kg，节奏在线。' });
+        var firstW = first.tm != null ? first.tm : first.weight;
+        var gain = fix(lastIt.nextWeight - firstW);
+        if (streak >= 2) insights.push({ type: 'up', text: info.name + ' 连续 ' + streak + ' 次加重，' + fmtW(firstW) + '→' + fmtW(lastIt.nextWeight) + 'kg，节奏在线。' });
         // 单次加重已在「主项进度」表里展示，这里不再重复
         if (lastIt.judgment === '建议降阶') {
           var hold = isGZ ? curProg.stageDef('T1', lastIt.stage).hold : 3;
@@ -6035,7 +6091,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var d = dayById(db, dayId), s = null;
     d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
     var rp = replay(db), wk = (rp.counts[dayId] || 0) + 1, ef = effectiveSlot(db, s, wk, rp.hist), lastW = lastWeights(rp);
-    var curW = startState(s, rp.states[s.id], ef, wk, progressionOf(db)).weight;
+    var curW = startState(s, rp.states[s.id], ef, wk, progressionOf(db, s)).weight;
     var cat = slotCategory(db, s, ef.slot.name);
     return { rotates: rotationOn(db.params, s), dayId: dayId, slotId: slotId, tier: s.tier, name: ef.slot.name, week: wk, weight: curW, weightText: fmtW(curW), lastW: lastW, base: wk === 1, category: cat };
   }
@@ -6114,10 +6170,22 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function textFilled(v) {
     return v != null && String(v).trim() !== '';
   }
+  /** 一条槽位记录是否填了有效数据（兼容 GZCLP、dual sets、linear/wave/fixed/cardio 与减载周） */
+  function entryHasData(e, deload) {
+    if (!e || e.skip) return false;
+    if (deload) return true;
+    if (e.v !== null && e.v !== undefined && e.v !== '') return true;
+    if (Array.isArray(e.sets) && e.sets.length > 0) {
+      for (var i = 0; i < e.sets.length; i++) {
+        var n = e.sets[i];
+        if (n !== null && n !== undefined && n !== '' && !isNaN(Number(n))) return true;
+      }
+    }
+    return false;
+  }
   /** 还没提交的次数或重量。0 算填过；只把规定次数放进输入框、用户没改过，不算。 */
   function pendingFilled(p) {
     if (!p || typeof p !== 'object') return false;
-    if (p.reps === 0 || textFilled(p.reps)) return true;
     if (p.touched || p.weightTouched) return true;
     return false;
   }
@@ -6227,7 +6295,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       wedit: !!log.wedit,
       gateReps: log.gateReps != null ? String(log.gateReps) : '',
       more: !!log.more,
-      fail: log.fail ? { index: log.fail.index, reps: log.fail.reps, weight: log.fail.weight } : null,
+      fail: log.fail ? { kind: log.fail.kind || '', index: log.fail.index, reps: log.fail.reps, weight: log.fail.weight } : null,
       retryBatch: log.retryBatch ? JSON.parse(JSON.stringify(log.retryBatch)) : null
     };
   }
@@ -6256,11 +6324,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     t = t || {};
     var drafts = {};
     if (t.drafts) Object.keys(t.drafts).forEach(function (k) { drafts[k] = t.drafts[k]; });
-    if (t.day && t.draft) drafts[t.day] = t.draft;
+    if (t.day && t.draft && !t.recordId) drafts[t.day] = t.draft;
     return {
       v: 1,
       savedAt: Date.now(),
+      programId: t.programId || null,
       day: t.day || null,
+      draft: t.recordId && t.draft ? t.draft : null,
       drafts: drafts,
       deloads: t.deloads || null,
       focusByDay: t.focusByDay || null,
@@ -6288,6 +6358,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function applyOpenSession(t, snap) {
     if (!sessionTouched(snap)) return false;
     var copy = JSON.parse(JSON.stringify(snap));
+    t.programId = copy.programId || null;
     t.day = copy.day || null;
     t.drafts = copy.drafts || {};
     t.deloads = copy.deloads || {};
@@ -6302,7 +6373,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     t.recordId = copy.recordId || null;
     t.createdAt = copy.createdAt || null;
     t.deload = copy.deload;
-    t.draft = (t.day && t.drafts[t.day]) || null;
+    t.draft = copy.recordId && copy.draft ? copy.draft : ((t.day && t.drafts[t.day]) || null);
     t.log = copy.log || null;
     t.gate = copy.gate || null;
     t.gates = copy.gates || {};
@@ -7119,7 +7190,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     blankDraft: blankDraft, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
     setBaseline: setBaseline, baselineList: baselineList,
-    sessionTouched: sessionTouched, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
+    sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
     cycleOf: cycleOf, cycleLen: cycleLen, cycleStartWeek: cycleStartWeek, weekText: weekText,
@@ -7599,27 +7670,37 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var TIER_ORDER = { T1: 1, T2: 2, T3: 3 };
 
   function r1(v) { return Math.round(v * 10) / 10; }
-  function hasEntry(e, deload) { return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '')); }
+  function hasEntry(e, deload) {
+    if (GZ && GZ.entryHasData) return GZ.entryHasData(e, deload);
+    return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '') || (Array.isArray(e.sets) && e.sets.some(function (n) { return n !== null && n !== undefined && n !== ''; })));
+  }
   function md(date) { return date.slice(5).replace('-', '/'); }
 
   /**
    * 单次估算 1RM（Epley：1RM = 重量 × (1 + 次数 / 30)）。
    *   T1：沿用引擎里末组 AMRAP 的估算，可信度最高
-   *   T2：用「实际完成次数 ÷ 组数」当作每组次数，完成全部组数即至少做到了这么多，所以是偏保守的下限
+   *   T2 / 双重进阶 / 固定组次：用「实际完成次数 ÷ 组数」当作每组次数，超过 12 次按 12 次计
    *   T3：用末组次数，超过 12 次按 12 次计
-   * 自重动作没有外加重量，不估算。返回 null 表示这次不能估。
+   * 自重与有氧动作没有外加重量，不估算。返回 null 表示这次不能估。
    */
   function estimate(it) {
-    if (!it || it.deload || it.judgment === '跳过') return null;
+    if (!it || it.deload || it.judgment === '跳过' || it.inputMode === 'cardio') return null;
     var equip = GZ.equipOf(it.name, it.equip), w = Number(it.weight) || 0;
-    if (equip === '自重' || w <= 0) return null;
+    if (equip === '自重' || equip === '有氧' || w <= 0) return null;
+    if (it.inputMode === 'sets' || it.inputMode === 'fixed') {
+      var perDual = (Number(it.workReps) || 0) / (Number(it.sets) || 1);
+      if (!(perDual > 0)) return null;
+      var rd = Math.min(perDual, REP_CAP);
+      return { v: r1(w * (1 + rd / 30)), kind: '完成次数折算', conf: 'mid', reps: r1(perDual), capped: perDual > REP_CAP };
+    }
     if (it.tier === 'T1') {
       if (!(it.e1rm > 0)) return null;
       var a = Number(it.input) || 0;
       return { v: r1(it.e1rm), kind: '末组 AMRAP', conf: a <= 10 ? 'high' : 'mid', reps: a, capped: false };
     }
     if (it.tier === 'T2') {
-      var per = (Number(it.actualReps) || 0) / (Number(it.sets) || 1);
+      var tot = it.actualReps != null ? it.actualReps : it.workReps;
+      var per = (Number(tot) || 0) / (Number(it.sets) || 1);
       if (!(per > 0)) return null;
       var rr = Math.min(per, REP_CAP);
       return { v: r1(w * (1 + rr / 30)), kind: '完成次数折算', conf: 'mid', reps: r1(per), capped: per > REP_CAP };
@@ -7632,6 +7713,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   /** 一次动作的总次数 */
   function repsOf(it) {
+    if (!it || it.inputMode === 'cardio') return 0;
+    if (it.workReps != null && !isNaN(Number(it.workReps))) return Math.max(0, Number(it.workReps));
     if (it.tier === 'T2') return Math.max(0, Number(it.actualReps) || 0);
     return Math.max(0, (Number(it.sets) - 1) * Number(it.reps) + (Number(it.input) || 0));
   }
@@ -7645,10 +7728,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     rp.sessions.forEach(function (s, idx) {
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
-        if (!hasEntry(e, s.rec.deload) || it.deload || it.judgment === '跳过') return;
+        if (!hasEntry(e, s.rec.deload) || it.deload || it.judgment === '跳过' || it.inputMode === 'cardio') return;
         var equip = GZ.equipOf(it.name, it.equip), bw = equip === '自重';
         var est = estimate(it);
-        var last = it.tier === 'T2' ? null : (Number(it.input) || 0);
+        var last = (it.tier === 'T2' || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
         var pt = {
           sid: s.rec.id, date: s.rec.date, md: md(s.rec.date), day: s.rec.day, week: s.week, order: idx,
           tier: it.tier, badge: it.badge || it.tier, stage: it.stage, equip: equip, bw: bw, weight: Number(it.weight) || 0,
@@ -7958,7 +8041,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       avatar: /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar || '') && p.avatar.length < 180000 ? p.avatar : '',
       gender: g, showWeight: p.showWeight === true };
   }
-  function hasEntry(e, deload) { return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '')); }
+  function hasEntry(e, deload) {
+    if (GZ && GZ.entryHasData) return GZ.entryHasData(e, deload);
+    return !!e && !e.skip && (!!deload || (e.v !== null && e.v !== undefined && e.v !== '') || (Array.isArray(e.sets) && e.sets.some(function (n) { return n !== null && n !== undefined && n !== ''; })));
+  }
   function cnDate(date) {
     if (!date || String(date).length < 10) return '';
     return (+String(date).slice(5, 7)) + '月' + (+String(date).slice(8, 10)) + '日';
@@ -8073,7 +8159,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过') return;
         if (included.indexOf(s.rec.id) < 0) included.push(s.rec.id);
         var nsets = it.deload ? it.dSets : it.sets, nreps;
-        if (it.deload) { nreps = nsets * it.reps; estimated = true; }
+        if (it.inputMode === 'cardio') { nreps = 0; }
+        else if (it.deload) { nreps = nsets * it.reps; estimated = true; }
+        else if (it.workReps != null && !isNaN(Number(it.workReps))) { nreps = Number(it.workReps); }
         else if (it.tier === 'T2') {
           nreps = it.actualReps;
           if (e.v !== '完成' && it.actualReps == null) nreps = 0;
@@ -8081,18 +8169,24 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         else nreps = (nsets - 1) * it.reps + Number(it.input || 0);
         nreps = Math.max(0, Number(nreps) || 0);
         var equip = GZ.equipOf(it.name, it.equip), w = it.deload ? it.dWeight : it.weight;
-        var load = equip === '自重' ? '自重' : GZ.fmtW(w) + ' ' + GZ.unitOf(equip);
-        var result = it.deload ? '减载完成' : it.tier === 'T2' ? (e.v === '完成' ? '完成' : (it.actualReps == null ? '未完成 · 未记次数' : '实际 ' + it.actualReps + ' 次')) : '末组 ' + it.input + ' 次';
+        var isCardio = it.inputMode === 'cardio' || equip === '有氧';
+        var load = isCardio ? (it.input + ' 分钟') : equip === '自重' ? '自重' : GZ.fmtW(w) + ' ' + GZ.unitOf(equip);
+        var result = it.deload ? '减载完成'
+          : isCardio ? (it.input + ' 分钟')
+          : it.inputMode === 'sets' ? ('各组 ' + it.input)
+          : it.inputMode === 'fixed' ? '完成'
+          : (it.tier === 'T2' && !it.inputMode) ? (e.v === '完成' ? '完成' : (it.actualReps == null ? '未完成 · 未记次数' : '实际 ' + it.actualReps + ' 次'))
+          : '末组 ' + it.input + ' 次';
         if (it.judgment === '加重') adds++;
         var recordedVolume = Number(it.volume) || 0;
-        volume += recordedVolume; reps += nreps; sets += nsets;
+        volume += recordedVolume; reps += nreps; sets += isCardio ? 0 : nsets;
         var delta = 0;
-        if (!it.deload && it.nextWeight != null && w !== '' && w != null && !isNaN(Number(it.nextWeight)) && !isNaN(Number(w))) {
+        if (!it.deload && !isCardio && it.nextWeight != null && w !== '' && w != null && !isNaN(Number(it.nextWeight)) && !isNaN(Number(w))) {
           delta = Math.round((Number(it.nextWeight) - Number(w)) * 100) / 100;
         }
         rows.push({ day: s.rec.day, tier: it.tier, badge: it.badge || it.tier, name: it.name, load: load, stage: it.stage, result: result,
-          reps: nreps, sets: nsets, judgment: it.judgment, volume: recordedVolume, delta: delta, mark: progMark(it.judgment, delta),
-          work: load + (it.stage ? ' × ' + it.stage : '') });
+          reps: nreps, sets: isCardio ? 0 : nsets, judgment: it.judgment, volume: recordedVolume, delta: delta, mark: progMark(it.judgment, delta),
+          work: isCardio ? load : (load + (it.stage ? ' × ' + it.stage : '')) });
       });
     });
     if (!rows.length) return null;
@@ -9639,30 +9733,40 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   function isAmrapIndex(it, index) {
     if (!it || index < 0) return false;
-    if (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') return false;
+    if (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload' || it.inputType === 'sets') return false;
     if (it.dots && it.dots[index]) return !!it.dots[index].amrap;
     return index === (it.sets || 1) - 1 && it.inputType !== 'done';
   }
 
   function targetOf(it, index) {
-    var reps = it && it.reps != null ? it.reps : 0;
+    var pr = prescribedReps(it, index);
+    var reps = pr != null ? pr : (it && it.reps != null ? it.reps : 0);
     var amrap = isAmrapIndex(it, index);
     return { reps: reps, amrap: amrap, text: amrap ? (reps + '+') : String(reps) };
   }
 
   function groupsOf(en) { return (en && en.groups) || []; }
 
-  /** 旧草稿只有 done 前缀时，用规定次数补出可显示的组，不另造一条训练记录。 */
+  /** 旧草稿只有 done 前缀或 sets 数组时，补出可显示的组，不另造一条训练记录。 */
   function migrate(en, it) {
     en = en || {};
     if (!en.groups) en.groups = [];
+    if (!en.groups.length && it && it.inputType === 'sets' && Array.isArray(en.sets) && en.sets.length) {
+      for (var si = 0; si < en.sets.length && si < (it.sets || en.sets.length); si++) {
+        var sn = en.sets[si];
+        if (sn === null || sn === undefined || sn === '' || isNaN(Number(sn))) break;
+        en.groups.push({ reps: Number(sn), weight: setWeight(it, en, si) });
+      }
+      en.done = en.groups.length;
+      return en;
+    }
     var done = en.done || 0;
     if (!en.groups.length && done > 0 && it) {
-      var weight = it.weight;
       for (var i = 0; i < done && i < (it.sets || done); i++) {
         var last = i === (it.sets || done) - 1;
-        var reps = last && en.v != null && en.v !== '完成' && en.v !== '未完成' ? Number(en.v) : (it.reps || 0);
-        en.groups.push({ reps: reps, weight: weight });
+        var baseReps = prescribedReps(it, i);
+        var reps = last && en.v != null && en.v !== '完成' && en.v !== '未完成' ? Number(en.v) : (baseReps != null ? baseReps : (it.reps || 0));
+        en.groups.push({ reps: reps, weight: setWeight(it, en, i) });
       }
     }
     en.done = en.groups.length;
@@ -9673,22 +9777,42 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var n = groupsOf(en).length;
     en.done = n;
     var sets = it && it.sets || 0;
+    if (it && it.inputType === 'sets') {
+      if (n < sets) {
+        en.sets = null;
+        en.v = null;
+      } else {
+        en.sets = en.groups.map(function (g) { return g.reps; });
+        en.v = null;
+      }
+      return en;
+    }
     if (n < sets) {
-      if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) en.v = null;
-      else if (!it || it.inputType !== 'cardio') en.v = null;
+      if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) {
+        en.v = null;
+        delete en.reps;
+      } else if (!it || it.inputType !== 'cardio') {
+        en.v = null;
+        delete en.miss;
+      }
       return en;
     }
     var last = en.groups[n - 1];
-    if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) en.v = '完成';
-    else en.v = last ? last.reps : null;
+    if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) {
+      en.v = '完成';
+      delete en.reps;
+    } else {
+      en.v = last ? last.reps : null;
+    }
     return en;
   }
 
   function defaultPending(en, it) {
-    if (en && en.pending && en.pending.reps !== undefined && en.pending.reps !== null && en.pending.reps !== '') return en.pending;
+    if (en && en.pending && (en.pending.touched || en.pending.weightTouched || (en.pending.reps !== undefined && en.pending.reps !== null && en.pending.reps !== ''))) return en.pending;
     var index = groupsOf(en).length;
-    var target = targetOf(it, index);
-    var weight = en && en.w != null && en.w !== '' ? en.w : (it ? it.weight : 0);
+    var maxIdx = Math.max(0, ((it && it.sets) || 1) - 1);
+    var target = targetOf(it, Math.min(index, maxIdx));
+    var weight = setWeight(it, en, Math.min(index, maxIdx));
     // 末组 AMRAP 必须填实际次数，不能把规定次数预填进去。
     return { reps: target.amrap ? '' : target.reps, weight: weight };
   }
@@ -9703,13 +9827,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!it || index >= it.sets) return { ok: false, reason: 'full', entry: en };
     var reps = clampReps(pending && pending.reps, it.inputType);
     if (reps == null) return { ok: false, reason: 'empty', entry: en };
-    var weight = pending && pending.weight != null && pending.weight !== '' ? Number(pending.weight) : (it.weight || 0);
-    if (isNaN(weight) || weight < 0) weight = it.weight || 0;
+    var defW = setWeight(it, en, index);
+    var weight = pending && pending.weight != null && pending.weight !== '' ? Number(pending.weight) : defW;
+    if (isNaN(weight) || weight < 0) weight = defW;
     var next = Object.assign({}, en, {
       groups: en.groups.concat([{ reps: reps, weight: weight }]),
       pending: null
     });
-    if (weight !== it.weight) next.w = weight;
+    if (it.inputType !== 'wave' && weight !== it.weight) next.w = weight;
     syncEngine(next, it);
     if (write && write(next) === false) return { ok: false, reason: 'write', entry: en, pending: { reps: pending.reps, weight: weight } };
     return { ok: true, entry: next, index: index, last: index === it.sets - 1 };
@@ -9721,7 +9846,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var removed = en.groups[en.groups.length - 1];
     var next = Object.assign({}, en, {
       groups: en.groups.slice(0, -1),
-      pending: { reps: removed.reps, weight: removed.weight }
+      pending: { reps: removed.reps, weight: removed.weight, touched: true }
     });
     syncEngine(next, it);
     return { entry: next, removed: removed };
@@ -9736,6 +9861,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var w = weight != null && weight !== '' ? Number(weight) : en.groups[index].weight;
     if (isNaN(w) || w < 0) w = en.groups[index].weight;
     var prev = en.groups[index];
+    var wasMiss = en.v === '未完成';
     var groups = en.groups.map(function (g, i) {
       if (i !== index) return g;
       return {
@@ -9745,8 +9871,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       };
     });
     var next = Object.assign({}, en, { groups: groups });
-    if (index === groups.length - 1 && w !== (it && it.weight)) next.w = w;
+    if (it && it.inputType !== 'wave' && index === groups.length - 1 && w !== it.weight) next.w = w;
     syncEngine(next, it);
+    if (wasMiss && it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') && groups.length >= it.sets) {
+      var allHit = groups.every(function (g, i) {
+        var goal = prescribedReps(it, i);
+        return goal == null || g.reps >= goal;
+      });
+      if (!allHit) {
+        var sum = 0;
+        groups.forEach(function (g) { sum += g.reps; });
+        next.v = '未完成';
+        next.reps = sum;
+      }
+    }
     return next;
   }
 
@@ -9769,7 +9907,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
 
   function mirrorShape(next, it) {
-    if (it && it.inputType === 'sets') next.sets = (next.groups || []).map(function (g) { return g.reps; });
+    if (it && it.inputType === 'sets') {
+      next.sets = (next.groups || []).length >= (it.sets || 0) ? (next.groups || []).map(function (g) { return g.reps; }) : null;
+    }
     return next;
   }
 
@@ -9788,13 +9928,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (start + i >= it.sets) return { ok: false, reason: 'full', entry: en };
       var reps = clampReps(additions[i].reps, it.inputType);
       if (reps == null) return { ok: false, reason: 'empty', entry: en };
-      var weight = additions[i].weight != null && additions[i].weight !== '' ? Number(additions[i].weight) : (it.weight || 0);
-      if (isNaN(weight) || weight < 0) weight = it.weight || 0;
+      var defW = setWeight(it, en, start + i);
+      var weight = additions[i].weight != null && additions[i].weight !== '' ? Number(additions[i].weight) : defW;
+      if (isNaN(weight) || weight < 0) weight = defW;
       groups.push({ reps: reps, weight: weight });
     }
     var next = Object.assign({}, en, { groups: groups, pending: null });
     var lastW = groups[groups.length - 1].weight;
-    if (lastW !== (it.weight || 0)) next.w = lastW;
+    if (it.inputType !== 'wave' && lastW !== (it.weight || 0)) next.w = lastW;
     syncEngine(next, it);
     mirrorShape(next, it);
     if (write && write(next) === false) return { ok: false, reason: 'write', entry: en, pending: additions };
@@ -9844,29 +9985,43 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function holdForSwap(en, fromName) {
     en = en || {};
     var held = Object.assign({}, en.held || {});
-    if ((en.groups && en.groups.length) || en.v != null && en.v !== '' || en.done) {
+    var hasSets = Array.isArray(en.sets) && en.sets.length > 0;
+    if ((en.groups && en.groups.length) || (en.v != null && en.v !== '') || en.done || hasSets) {
       held[fromName] = {
         groups: (en.groups || []).slice(),
         done: en.done || 0,
         v: en.v,
         pending: en.pending || null,
-        w: en.w
+        w: en.w,
+        sets: hasSets ? en.sets.slice() : null,
+        miss: !!en.miss,
+        reps: en.reps
       };
     }
-    var next = Object.assign({}, en, { held: held, groups: [], done: 0, v: null, pending: null });
+    var next = Object.assign({}, en, { held: held, groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
+    delete next.reps;
     return next;
   }
 
   function restoreHeld(en, name) {
     var bag = en && en.held && en.held[name];
-    if (!bag) return Object.assign({}, en, { groups: [], done: 0, v: null, pending: null });
-    return Object.assign({}, en, {
+    if (!bag) {
+      var clean = Object.assign({}, en, { groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
+      delete clean.reps;
+      return clean;
+    }
+    var restored = Object.assign({}, en, {
       groups: (bag.groups || []).slice(),
       done: bag.done || (bag.groups || []).length,
       v: bag.v,
       pending: bag.pending || null,
-      w: bag.w
+      w: bag.w,
+      sets: bag.sets ? bag.sets.slice() : null,
+      miss: !!bag.miss
     });
+    if (bag.reps !== undefined) restored.reps = bag.reps;
+    else delete restored.reps;
+    return restored;
   }
 
   var ICON_HINT = '点组图标只选中末组，不按目标记下。';
@@ -10286,7 +10441,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!fromSync) Sync.schedule();
     return wrote !== false;
   }
-  var bootReady = false, restoredOpen = null;
+  var bootReady = false, restoredOpen = null, openBootUncertain = false;
   /** 启动：localStorage 与 IndexedDB 里留更新的那份。只有两边都没有档案时才写入空的初始档案 */
   function boot() {
     var read = readJson(KEY);
@@ -10314,6 +10469,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var backup = got.timedOut ? null : got.value;
       var picked = GZ.pickOpenSession(local, backup || null);
       restoredOpen = GZ.sessionTouched(picked) ? picked : null;
+      openBootUncertain = !restoredOpen && (!!got.timedOut || read.status === 'error');
       if (!restoredOpen) return;
       if (read.status !== 'ok' || local !== restoredOpen) writeJson(OPEN_KEY, restoredOpen);
       else idbPut(OPEN_KEY, cloneJson(restoredOpen));
@@ -10321,11 +10477,38 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function tryRestoreOpen() {
     if (!restoredOpen) return;
-    GZ.applyOpenSession(S.train, restoredOpen);
-    if (S.train.recordId && !GZ.getRecord(load(), S.train.recordId)) {
-      S.train.recordId = null;
-      S.train.createdAt = null;
+    var db = load();
+    if (restoredOpen.programId && restoredOpen.programId !== GZ.activePid(db)) {
+      restoredOpen = null;
+      removeJson(OPEN_KEY);
+      return;
     }
+    if (restoredOpen.recordId && !GZ.getRecord(db, restoredOpen.recordId)) {
+      var stripped = JSON.parse(JSON.stringify(restoredOpen));
+      stripped.recordId = null;
+      stripped.createdAt = null;
+      stripped.draft = null;
+      stripped.day = null;
+      stripped.bw = '';
+      stripped.note = '';
+      stripped.deload = undefined;
+      stripped.date = GZ.today();
+      stripped.log = null;
+      stripped.gate = null;
+      stripped.gates = null;
+      stripped.miss = null;
+      stripped.missBuffer = null;
+      stripped.quickRetry = null;
+      stripped.swap = null;
+      stripped.rest = null;
+      if (!GZ.sessionTouched(stripped)) {
+        restoredOpen = null;
+        removeJson(OPEN_KEY);
+        return;
+      }
+      restoredOpen = stripped;
+    }
+    GZ.applyOpenSession(S.train, restoredOpen);
     rehydrateSwap();
     rehydrateRest();
   }
@@ -10366,19 +10549,25 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!bootReady) return false;
     if (window.__SEVEN_FAIL_OPEN) return false;
     var t = S.train;
-    if (t.day && t.draft) {
+    if (t.day && t.draft && !t.recordId) {
       if (!t.drafts) t.drafts = {};
       t.drafts[t.day] = t.draft;
     }
-    if (t.day) {
+    if (t.day && !t.recordId) {
       if (!t.deloads) t.deloads = {};
       if (t.deload) t.deloads[t.day] = true; else delete t.deloads[t.day];
     }
     if (rest && rest.show && rest.until > Date.now()) {
       t.rest = { until: rest.until, total: rest.total, name: rest.name || '', slot: rest.slot || '', list: !!rest.list };
     } else t.rest = null;
+    t.programId = GZ.activePid(load());
     var snap = GZ.packOpenSession(t);
-    if (!GZ.sessionTouched(snap)) { removeJson(OPEN_KEY); return true; }
+    if (!GZ.sessionTouched(snap)) {
+      if (openBootUncertain) return true;
+      removeJson(OPEN_KEY);
+      return true;
+    }
+    openBootUncertain = false;
     return writeJson(OPEN_KEY, snap) !== false;
   }
   var LIVE_INPUT = { amrap: 1, setin: 1, '5rm': 1, reps: 1, winput: 1, note: 1, bw: 1, date: 1, logreps: 1, logw: 1, correps: 1, corw: 1, qreps: 1, qmiss: 1, gatereps: 1, swapw: 1, swapq: 1 };
@@ -10731,9 +10920,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var db = load(), t = S.train;
     if (!t.day || !GZ.dayById(db, t.day)) t.day = GZ.recommend(db).day;
     if (!t.drafts) t.drafts = {};
-    if (!t.draft) t.draft = t.drafts[t.day] || GZ.blankDraft(db, t.day);
-    t.drafts[t.day] = t.draft;
-    if (t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
+    if (!t.draft) t.draft = t.recordId ? GZ.blankDraft(db, t.day) : (t.drafts[t.day] || GZ.blankDraft(db, t.day));
+    if (!t.recordId) t.drafts[t.day] = t.draft;
+    if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
     return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload });
   }
   function entry(slot) { var d = S.train.draft; return d[slot] || (d[slot] = { v: null, done: 0 }); }
@@ -11151,7 +11340,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (t.day) { if (!t.focusByDay) t.focusByDay = {}; t.focusByDay[t.day] = slot; t.focusKey = t.day + '|' + (t.recordId || ''); }
     var en = entry(slot); SL.migrate(en, it);
     if (t.gates && String(t.gates[slot] || '').trim() !== '') {
-      en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: en.pending && en.pending.weight != null ? en.pending.weight : it.weight });
+      en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: en.pending && en.pending.weight != null ? en.pending.weight : SL.setWeight(it, en, (en.groups || []).length), touched: true });
     }
     var screen = forced || 'work';
     if (!forced && (en.groups || []).length >= it.sets) screen = 'done';
@@ -11358,7 +11547,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (key === 'reps') {
       var cur = bag.reps === '' || bag.reps == null ? 0 : Number(bag.reps);
       bag.reps = SL.clampReps((isNaN(cur) ? 0 : cur) + Number(ds.d), ctx.it.inputType);
-      if (ds.k === 'logreps') bag.touched = true;
+      if (ds.k === 'logreps' || ds.k === 'correps') bag.touched = true;
     } else {
       var dir = Number(ds.d) < 0 ? -1 : 1;
       bag.weight = GZ.nudgeWeight(ctx.it.name, ctx.it.equip, Number(bag.weight) || 0, dir, ctx.it.wStep);
@@ -11650,6 +11839,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function retryQuick() {
     var t = S.train;
+    if (t.log && t.log.fail && t.log.fail.kind === 'correct') {
+      var ci = t.log.fail.index != null ? t.log.fail.index : (t.log.correct || 0);
+      t.log.correct = ci;
+      var cctx = logCtx(trainVM());
+      if (cctx) cctx.en.correctPending = { reps: t.log.fail.reps, weight: t.log.fail.weight, touched: true };
+      var okCor = saveCorrection();
+      if (okCor && t.log && t.log.screen !== 'fail') t.log.fail = null;
+      return okCor;
+    }
     if (t.log && t.log.retryBatch && t.log.retryBatch.batch) {
       var dit = itemBySlot(trainVM(), t.log.slot);
       return runBatch(dit, t.log.retryBatch.batch, { surface: 'detail', screen: t.log.retryBatch.screen || 'done' });
@@ -11671,14 +11869,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var weight = wField ? wField.value : bag.weight;
     var next = SL.correctGroup(ctx.en, ctx.it, t.log.correct || 0, reps, weight);
     if (!next) { toast('填写本次次数'); return false; }
+    next.correctPending = null;
     t._writing = true;
     var prev = JSON.parse(JSON.stringify(ctx.en));
     putEntry(ctx.it.slotId, next);
     var ok = persistOpen();
     t._writing = false;
-    if (!ok) { putEntry(ctx.it.slotId, prev); t.log.screen = 'fail'; t.log.fail = { index: t.log.correct || 0, reps: reps, weight: weight }; return true; }
+    if (!ok) { putEntry(ctx.it.slotId, prev); t.log.screen = 'fail'; t.log.fail = { kind: 'correct', index: t.log.correct || 0, reps: reps, weight: weight }; return true; }
     t.log.screen = (next.groups || []).length >= ctx.it.sets ? 'done' : 'work';
     t.log.correct = null;
+    t.log.fail = null;
     return true;
   }
   function undoSet() {
@@ -11819,7 +12019,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         return true;
       case 'swapscope': t.swap.scope = ds.s; return true;
       case 'swapw': t.swap.weight = el.value; t.swap.weightTouched = true; return false;
-      case 'swaprestore': en = entry(t.swap.slotId); delete en.ex; en.w = null; t.swap.show = false; return true;
+      case 'swaprestore': return swapRestore();
       case 'swapok': return swapConfirm();
       case 'day':
         if (t.recordId || !ds.day || ds.day === t.day) return;
@@ -12057,7 +12257,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (en.done === i + 1 && en.done < it2.sets) beginRest(Number(ds.rest), ds.name);
         return true;
       case 'rest': beginRest(Number(ds.rest), ds.name); return false;
-      case 'cancelEdit': clearOpenChrome(); t.recordId = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; return true;
+      case 'cancelEdit': clearOpenChrome(); t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.focusKey = ''; return true;
       case 'submit': submit(); return false;
       case 'overview': leaveTrainTab(); S.tab = 'plan'; S.plan.view = ''; S.plan.from = 'train'; S.plan.slot = null; S.plan.detail = null; S.stats.ex = null; render(); return false;
       case 'opendetail':
@@ -12098,9 +12298,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     model.day = s.rec.day;
     return model;
   }
-  function resetAfterSave(doneDay) {
+  function resetAfterSave(doneDay, keepDraftDay) {
     var t = S.train;
-    dropTrainDay(doneDay);
+    if (!keepDraftDay) dropTrainDay(doneDay);
     t.recordId = null;
     t.createdAt = null;
     t.deload = undefined;
@@ -12169,7 +12369,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var persisted = save(db);
     t._saving = false;
     if (!persisted) { toast('这次修改还没记到本机'); return false; }
-    resetAfterSave(doneDay);
+    resetAfterSave(doneDay, true);
     t.result = null;
     t.celebrate = null;
     persistOpen();
@@ -12215,7 +12415,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function openSwap(slot) {
     var t = S.train, vm = trainVM(), it = vm.items.filter(function (x) { return x.slotId === slot; })[0];
     var ctx = GZ.swapContext(load(), t.day, slot);
-    t.swap = { show: true, slotId: slot, dayId: t.day, category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
+    t.swap = { show: true, slotId: slot, dayId: t.day, slotTier: (ctx && ctx.tier) || (it && it.tier) || 'T3', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
       isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW };
   }
   function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
@@ -12247,7 +12447,31 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return h + '</div></div>';
   }
   function loggedSwap(en) {
-    return !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.held && Object.keys(en.held).length));
+    return !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.sets && en.sets.length) || (en.held && Object.keys(en.held).length));
+  }
+  function clearSlotTransient(slot) {
+    var t = S.train;
+    clearRestSlot(slot);
+    if (t.gate && t.gate.slot === slot) t.gate = null;
+    if (t.gates) delete t.gates[slot];
+    if (t.miss && t.miss.slot === slot) t.miss = null;
+    if (t.missBuffer) delete t.missBuffer[slot];
+    if (t.quickRetry && t.quickRetry.slot === slot) t.quickRetry = null;
+    if (t.closeConfirm && t.closeConfirm.slot === slot) t.closeConfirm = null;
+    if (t.log && t.log.slot === slot) {
+      var en = entry(slot);
+      var it = itemBySlot(trainVM(), slot);
+      t.log.hold = null;
+      t.log.holdReps = '';
+      t.log.iconHint = false;
+      t.log.gateReps = '';
+      t.log.correct = null;
+      t.log.fail = null;
+      t.log.retryBatch = null;
+      t.log.more = false;
+      t.log.wedit = false;
+      t.log.screen = (it && (en.groups || []).length >= it.sets) ? 'done' : 'work';
+    }
   }
   function retargetLogged(en, fromName, toName) {
     var stashed = SL.holdForSwap(en, fromName);
@@ -12256,16 +12480,40 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     Object.keys(en).forEach(function (k) { delete en[k]; });
     Object.assign(en, back, { held: keep });
   }
+  function swapRestore() {
+    var t = S.train, sw = t.swap;
+    if (!sw || !sw.slotId) return false;
+    var en = entry(sw.slotId);
+    var had = !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.sets && en.sets.length));
+    var applyRestore = function () {
+      var hadHeld = !!(en.held && en.held[sw.planName]);
+      retargetLogged(en, sw.curName, sw.planName);
+      delete en.ex;
+      if (!hadHeld) en.w = null;
+      dismissSwap();
+      clearSlotTransient(sw.slotId);
+      persistOpen();
+      render();
+    };
+    if (had) {
+      confirmBox('恢复原动作？', '已记下的组留在原来的动作上，不会算进「' + sw.planName + '」。', applyRestore);
+      return false;
+    }
+    applyRestore();
+    return false;
+  }
   function swapConfirm() {
     var t = S.train, sw = t.swap, en = entry(sw.slotId);
     var wEl = document.querySelector('[data-act=swapw]'); if (wEl) sw.weight = wEl.value;
     var had = loggedSwap(en);
     if (sw.scope === 'once' || sw.editing) {
       var applyOnce = function () {
+        var hadHeld = !!(en.held && en.held[sw.sel]);
         retargetLogged(en, sw.curName, sw.sel);
-        en.ex = sw.sel; en.w = Number(sw.weight) || 0;
+        en.ex = sw.sel;
+        if (!hadHeld || sw.weightTouched) en.w = Number(sw.weight) || 0;
         toast('本次改为 ' + sw.sel + ' · ' + sw.recText + (sw.recUnit === '自重' ? '' : ' ' + sw.recUnit));
-        sw.show = false; persistOpen(); render();
+        dismissSwap(); clearSlotTransient(sw.slotId); persistOpen(); render();
       };
       if (had) {
         confirmBox('更换这个动作？', '已记下的组留在原来的动作上，不会算进新动作。换回来还能看到。', applyOnce);
@@ -12283,7 +12531,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       retargetLogged(en, sw.curName, sw.sel);
       delete en.ex; en.w = null; en.editW = false;
       toast(r && r.base ? '已更换为 ' + sw.sel : '第 ' + r.fromWeek + ' 周起改为 ' + sw.sel);
-      sw.show = false; persistOpen(); render();
+      dismissSwap(); clearSlotTransient(sw.slotId); persistOpen(); render();
     };
     if (had) {
       confirmBox('更换这个动作？', '已记下的组留在原来的动作上，不会算进新动作。换回来还能看到。', applyPerm);
@@ -12585,9 +12833,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function resetTrain() {
     var t = S.train;
-    t.recordId = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.result = null; t.focusKey = '';
+    clearRestSlot();
+    clearOpenChrome();
+    t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.result = null; t.celebrate = null; t.focusKey = '';
     clearTrainDays();
     S.plan.cycle = 0; S.plan.ov = 0; S.plan.slot = null; S.plan.detail = null;
+    openBootUncertain = false;
     persistOpen();
   }
   function planAct(act, ds, el) {
@@ -13672,6 +13923,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var body = document.getElementById('body'), y = body.scrollTop;
     var tb = document.getElementById('tabbar');
     var trainHome = !gateOnboard() && S.tab === 'train';
+    if (trainHome) {
+      var dbPre = load(), curPre = GZ.activeProgram(dbPre);
+      if (!(curPre && curPre.status !== 'active' && !S.train.recordId)) maybeAutoClose();
+    }
     var appEl = document.querySelector('.app');
     if (appEl) {
       var finishing = !!(S.train && (S.train.result || S.train.celebrate));
@@ -13965,7 +14220,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       bootReady = true;
       tryRestoreOpen();
       render();
-      persistOpen();
+      if (!openBootUncertain && restoredOpen) persistOpen();
       if (Sync.on()) Sync.run();
     });
   });
