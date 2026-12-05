@@ -21,30 +21,40 @@
 
   function isAmrapIndex(it, index) {
     if (!it || index < 0) return false;
-    if (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') return false;
+    if (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload' || it.inputType === 'sets') return false;
     if (it.dots && it.dots[index]) return !!it.dots[index].amrap;
     return index === (it.sets || 1) - 1 && it.inputType !== 'done';
   }
 
   function targetOf(it, index) {
-    var reps = it && it.reps != null ? it.reps : 0;
+    var pr = prescribedReps(it, index);
+    var reps = pr != null ? pr : (it && it.reps != null ? it.reps : 0);
     var amrap = isAmrapIndex(it, index);
     return { reps: reps, amrap: amrap, text: amrap ? (reps + '+') : String(reps) };
   }
 
   function groupsOf(en) { return (en && en.groups) || []; }
 
-  /** 旧草稿只有 done 前缀时，用规定次数补出可显示的组，不另造一条训练记录。 */
+  /** 旧草稿只有 done 前缀或 sets 数组时，补出可显示的组，不另造一条训练记录。 */
   function migrate(en, it) {
     en = en || {};
     if (!en.groups) en.groups = [];
+    if (!en.groups.length && it && it.inputType === 'sets' && Array.isArray(en.sets) && en.sets.length) {
+      for (var si = 0; si < en.sets.length && si < (it.sets || en.sets.length); si++) {
+        var sn = en.sets[si];
+        if (sn === null || sn === undefined || sn === '' || isNaN(Number(sn))) break;
+        en.groups.push({ reps: Number(sn), weight: setWeight(it, en, si) });
+      }
+      en.done = en.groups.length;
+      return en;
+    }
     var done = en.done || 0;
     if (!en.groups.length && done > 0 && it) {
-      var weight = it.weight;
       for (var i = 0; i < done && i < (it.sets || done); i++) {
         var last = i === (it.sets || done) - 1;
-        var reps = last && en.v != null && en.v !== '完成' && en.v !== '未完成' ? Number(en.v) : (it.reps || 0);
-        en.groups.push({ reps: reps, weight: weight });
+        var baseReps = prescribedReps(it, i);
+        var reps = last && en.v != null && en.v !== '完成' && en.v !== '未完成' ? Number(en.v) : (baseReps != null ? baseReps : (it.reps || 0));
+        en.groups.push({ reps: reps, weight: setWeight(it, en, i) });
       }
     }
     en.done = en.groups.length;
@@ -55,22 +65,42 @@
     var n = groupsOf(en).length;
     en.done = n;
     var sets = it && it.sets || 0;
+    if (it && it.inputType === 'sets') {
+      if (n < sets) {
+        en.sets = null;
+        en.v = null;
+      } else {
+        en.sets = en.groups.map(function (g) { return g.reps; });
+        en.v = null;
+      }
+      return en;
+    }
     if (n < sets) {
-      if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) en.v = null;
-      else if (!it || it.inputType !== 'cardio') en.v = null;
+      if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) {
+        en.v = null;
+        delete en.reps;
+      } else if (!it || it.inputType !== 'cardio') {
+        en.v = null;
+        delete en.miss;
+      }
       return en;
     }
     var last = en.groups[n - 1];
-    if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) en.v = '完成';
-    else en.v = last ? last.reps : null;
+    if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) {
+      en.v = '完成';
+      delete en.reps;
+    } else {
+      en.v = last ? last.reps : null;
+    }
     return en;
   }
 
   function defaultPending(en, it) {
-    if (en && en.pending && en.pending.reps !== undefined && en.pending.reps !== null && en.pending.reps !== '') return en.pending;
+    if (en && en.pending && (en.pending.touched || en.pending.weightTouched || (en.pending.reps !== undefined && en.pending.reps !== null && en.pending.reps !== ''))) return en.pending;
     var index = groupsOf(en).length;
-    var target = targetOf(it, index);
-    var weight = en && en.w != null && en.w !== '' ? en.w : (it ? it.weight : 0);
+    var maxIdx = Math.max(0, ((it && it.sets) || 1) - 1);
+    var target = targetOf(it, Math.min(index, maxIdx));
+    var weight = setWeight(it, en, Math.min(index, maxIdx));
     // 末组 AMRAP 必须填实际次数，不能把规定次数预填进去。
     return { reps: target.amrap ? '' : target.reps, weight: weight };
   }
@@ -85,13 +115,14 @@
     if (!it || index >= it.sets) return { ok: false, reason: 'full', entry: en };
     var reps = clampReps(pending && pending.reps, it.inputType);
     if (reps == null) return { ok: false, reason: 'empty', entry: en };
-    var weight = pending && pending.weight != null && pending.weight !== '' ? Number(pending.weight) : (it.weight || 0);
-    if (isNaN(weight) || weight < 0) weight = it.weight || 0;
+    var defW = setWeight(it, en, index);
+    var weight = pending && pending.weight != null && pending.weight !== '' ? Number(pending.weight) : defW;
+    if (isNaN(weight) || weight < 0) weight = defW;
     var next = Object.assign({}, en, {
       groups: en.groups.concat([{ reps: reps, weight: weight }]),
       pending: null
     });
-    if (weight !== it.weight) next.w = weight;
+    if (it.inputType !== 'wave' && weight !== it.weight) next.w = weight;
     syncEngine(next, it);
     if (write && write(next) === false) return { ok: false, reason: 'write', entry: en, pending: { reps: pending.reps, weight: weight } };
     return { ok: true, entry: next, index: index, last: index === it.sets - 1 };
@@ -103,7 +134,7 @@
     var removed = en.groups[en.groups.length - 1];
     var next = Object.assign({}, en, {
       groups: en.groups.slice(0, -1),
-      pending: { reps: removed.reps, weight: removed.weight }
+      pending: { reps: removed.reps, weight: removed.weight, touched: true }
     });
     syncEngine(next, it);
     return { entry: next, removed: removed };
@@ -118,6 +149,7 @@
     var w = weight != null && weight !== '' ? Number(weight) : en.groups[index].weight;
     if (isNaN(w) || w < 0) w = en.groups[index].weight;
     var prev = en.groups[index];
+    var wasMiss = en.v === '未完成';
     var groups = en.groups.map(function (g, i) {
       if (i !== index) return g;
       return {
@@ -127,8 +159,20 @@
       };
     });
     var next = Object.assign({}, en, { groups: groups });
-    if (index === groups.length - 1 && w !== (it && it.weight)) next.w = w;
+    if (it && it.inputType !== 'wave' && index === groups.length - 1 && w !== it.weight) next.w = w;
     syncEngine(next, it);
+    if (wasMiss && it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') && groups.length >= it.sets) {
+      var allHit = groups.every(function (g, i) {
+        var goal = prescribedReps(it, i);
+        return goal == null || g.reps >= goal;
+      });
+      if (!allHit) {
+        var sum = 0;
+        groups.forEach(function (g) { sum += g.reps; });
+        next.v = '未完成';
+        next.reps = sum;
+      }
+    }
     return next;
   }
 
@@ -151,7 +195,9 @@
   }
 
   function mirrorShape(next, it) {
-    if (it && it.inputType === 'sets') next.sets = (next.groups || []).map(function (g) { return g.reps; });
+    if (it && it.inputType === 'sets') {
+      next.sets = (next.groups || []).length >= (it.sets || 0) ? (next.groups || []).map(function (g) { return g.reps; }) : null;
+    }
     return next;
   }
 
@@ -170,13 +216,14 @@
       if (start + i >= it.sets) return { ok: false, reason: 'full', entry: en };
       var reps = clampReps(additions[i].reps, it.inputType);
       if (reps == null) return { ok: false, reason: 'empty', entry: en };
-      var weight = additions[i].weight != null && additions[i].weight !== '' ? Number(additions[i].weight) : (it.weight || 0);
-      if (isNaN(weight) || weight < 0) weight = it.weight || 0;
+      var defW = setWeight(it, en, start + i);
+      var weight = additions[i].weight != null && additions[i].weight !== '' ? Number(additions[i].weight) : defW;
+      if (isNaN(weight) || weight < 0) weight = defW;
       groups.push({ reps: reps, weight: weight });
     }
     var next = Object.assign({}, en, { groups: groups, pending: null });
     var lastW = groups[groups.length - 1].weight;
-    if (lastW !== (it.weight || 0)) next.w = lastW;
+    if (it.inputType !== 'wave' && lastW !== (it.weight || 0)) next.w = lastW;
     syncEngine(next, it);
     mirrorShape(next, it);
     if (write && write(next) === false) return { ok: false, reason: 'write', entry: en, pending: additions };
@@ -226,29 +273,43 @@
   function holdForSwap(en, fromName) {
     en = en || {};
     var held = Object.assign({}, en.held || {});
-    if ((en.groups && en.groups.length) || en.v != null && en.v !== '' || en.done) {
+    var hasSets = Array.isArray(en.sets) && en.sets.length > 0;
+    if ((en.groups && en.groups.length) || (en.v != null && en.v !== '') || en.done || hasSets) {
       held[fromName] = {
         groups: (en.groups || []).slice(),
         done: en.done || 0,
         v: en.v,
         pending: en.pending || null,
-        w: en.w
+        w: en.w,
+        sets: hasSets ? en.sets.slice() : null,
+        miss: !!en.miss,
+        reps: en.reps
       };
     }
-    var next = Object.assign({}, en, { held: held, groups: [], done: 0, v: null, pending: null });
+    var next = Object.assign({}, en, { held: held, groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
+    delete next.reps;
     return next;
   }
 
   function restoreHeld(en, name) {
     var bag = en && en.held && en.held[name];
-    if (!bag) return Object.assign({}, en, { groups: [], done: 0, v: null, pending: null });
-    return Object.assign({}, en, {
+    if (!bag) {
+      var clean = Object.assign({}, en, { groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
+      delete clean.reps;
+      return clean;
+    }
+    var restored = Object.assign({}, en, {
       groups: (bag.groups || []).slice(),
       done: bag.done || (bag.groups || []).length,
       v: bag.v,
       pending: bag.pending || null,
-      w: bag.w
+      w: bag.w,
+      sets: bag.sets ? bag.sets.slice() : null,
+      miss: !!bag.miss
     });
+    if (bag.reps !== undefined) restored.reps = bag.reps;
+    else delete restored.reps;
+    return restored;
   }
 
   var ICON_HINT = '点组图标只选中末组，不按目标记下。';

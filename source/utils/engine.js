@@ -1647,7 +1647,7 @@
     var sc = s.scheme || { step: 2.5, inc: 2.5 };
     var wk = waveWeek(week || 1), rows = WAVE[wk], tm0 = st.weight, inc = sc.inc || 2.5, step = sc.step || 2.5;
     var r = resultBase(s, st, tm0);
-    r.inputMode = 'wave'; r.sets = rows.length; r.autoWeight = tm0; r.stage = '第' + wk + '周';
+    r.inputMode = 'wave'; r.sets = rows.length; r.autoWeight = tm0; r.tm = tm0; r.stage = '第' + wk + '周';
     r.loads = rows.map(function (row) {
       return { pct: row[0], reps: row[1], weight: ceilTo(tm0 * row[0], inc), amrap: row[2] && wk !== 4 };
     });
@@ -2143,7 +2143,7 @@
       // 仅本次替换：起始重量默认取该动作上次做过的重量，没有则沿用原计划重量
       var subDefault = null;
       if (e.ex) {
-        var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db));
+        var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db, s0));
         if (e.ex === ef0.slot.name) { delete e.ex; }
         else {
           var subRec = recommendWeight(db, e.ex, s0.tier, { preferLast: true, rp: full, e1rm: hist && hist.e1rm });
@@ -2274,7 +2274,7 @@
       var nw = (rp.counts[d.id] || 0) + 1;
       return { day: d.id, name: d.name, slots: d.slots.map(function (s0) {
         var ef = effectiveSlot(db, s0, nw, rp.hist), s = ef.slot;
-        var st = startState(s0, rp.states[s0.id], ef, nw, progressionOf(db)), last = null;
+        var st = startState(s0, rp.states[s0.id], ef, nw, progressionOf(db, s0)), last = null;
         for (var i = rp.sessions.length - 1; i >= 0; i--) {
           if (rp.sessions[i].rec.day === d.id) {
             var f = rp.sessions[i].items.filter(function (x) { return x.slotId === s.id; })[0];
@@ -2371,9 +2371,12 @@
       s.items.forEach(function (it) {
         if (judged[it.judgment] !== undefined) judged[it.judgment] += 1;
         if (it.deload || it.judgment === '跳过') return;
-        if (it.tier === 'T1') { t1n++; if (it.judgment === '加重' || it.judgment === '保持') t1ok++; reps += (it.sets - 1) * it.reps + Number(it.input); }
-        if (it.tier === 'T2') { t2n++; if (it.input === '完成') t2ok++; reps += it.actualReps || 0; }
-        if (it.tier === 'T3') { t3n++; if (it.judgment === '加重') t3add++; reps += (it.sets - 1) * it.reps + Number(it.input); }
+        var itReps = it.workReps != null ? Number(it.workReps) || 0 : (it.tier === 'T2' ? (it.actualReps || 0) : ((it.sets - 1) * it.reps + (Number(it.input) || 0)));
+        if (it.inputMode !== 'cardio') reps += Math.max(0, itReps);
+        var hitOk = it.judgment === '加重' || it.judgment === '保持' || it.judgment === '完成' || it.judgment === '纪录' || it.judgment === '建议负重';
+        if (it.tier === 'T1') { t1n++; if (hitOk) t1ok++; }
+        if (it.tier === 'T2') { t2n++; if (it.inputMode === 'sets' ? hitOk : it.input === '完成') t2ok++; }
+        if (it.tier === 'T3') { t3n++; if (it.judgment === '加重' || it.judgment === '建议负重') t3add++; }
       });
     });
     var pieSum = Object.keys(judged).reduce(function (a, k) { return a + judged[k]; }, 0);
@@ -2429,7 +2432,13 @@
           if (s2.rec.day === d.id) { var it = s2.items[si]; if (!it.sub && it.judgment !== '跳过' && it.inputMode !== 'cardio') arr[s2.week - 1] = it.weight; }
         });
         var cnt = rp.counts[d.id] || 0, ef = effectiveSlot(db, s, cnt + 1, rp.hist);
-        if (cnt < arr.length && s.prog !== 'cardio') arr[cnt] = startState(s, rp.states[s.id], ef, cnt + 1, progressionOf(db)).weight; // 下一次计划重量
+        if (cnt < arr.length && s.prog !== 'cardio') {
+          var nextSt = startState(s, rp.states[s.id], ef, cnt + 1, progressionOf(db, s));
+          var nextW = nextSt.weight;
+          if (ef.slot.prog === 'w531') nextW = waveTop(nextSt.weight, cnt + 1, (ef.slot.scheme && ef.slot.scheme.inc) || 2.5);
+          else if (ef.slot.scheme && ef.slot.scheme.link && rp.states[ef.slot.scheme.link]) nextW = ceilTo(rp.states[ef.slot.scheme.link].weight * (ef.slot.scheme.pct || 0.5), (ef.slot.scheme && ef.slot.scheme.inc) || 2.5);
+          arr[cnt] = nextW; // 下一次计划重量
+        }
         return { name: ef.slot.name, tier: s.tier, badge: slotBadge(ef.slot.prog ? ef.slot : s), data: arr };
       });
       return { day: d.id, name: d.name, cols: cols, nextIdx: rp.counts[d.id] || 0 };
@@ -2507,7 +2516,9 @@
     Object.keys(lifts0).forEach(function (key) {
       var info = lifts0[key], hist = [];
       S.forEach(function (s) { s.items.forEach(function (it) { if (it.slotId === info.slot.id && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
-      var st0 = rp.states[info.slot.id], start = hist.length ? hist[0].weight : initWeight(info.slot, P), last = hist[hist.length - 1];
+      var st0 = rp.states[info.slot.id], isWave = info.slot.prog === 'w531';
+      var start = isWave ? (hist.length && hist[0].tm != null ? hist[0].tm : initWeight(info.slot, P)) : (hist.length ? hist[0].weight : initWeight(info.slot, P));
+      var last = hist[hist.length - 1];
       var best = null; hist.forEach(function (it) { if (it.e1rm && (!best || it.e1rm > best)) best = it.e1rm; });
       var gain = fix(st0.weight - start);
       liftTable.push({ key: key, name: info.name, day: info.day.id, stage: st0.stage, n: hist.length,
@@ -2532,8 +2543,9 @@
         if (!hist.length) return;
         var first = hist[0], lastIt = hist[hist.length - 1], streak = 0;
         for (var i = hist.length - 1; i >= 0 && hist[i].judgment === '加重'; i--) streak++;
-        var gain = fix(lastIt.nextWeight - first.weight);
-        if (streak >= 2) insights.push({ type: 'up', text: info.name + ' 连续 ' + streak + ' 次加重，' + fmtW(first.weight) + '→' + fmtW(lastIt.nextWeight) + 'kg，节奏在线。' });
+        var firstW = first.tm != null ? first.tm : first.weight;
+        var gain = fix(lastIt.nextWeight - firstW);
+        if (streak >= 2) insights.push({ type: 'up', text: info.name + ' 连续 ' + streak + ' 次加重，' + fmtW(firstW) + '→' + fmtW(lastIt.nextWeight) + 'kg，节奏在线。' });
         // 单次加重已在「主项进度」表里展示，这里不再重复
         if (lastIt.judgment === '建议降阶') {
           var hold = isGZ ? curProg.stageDef('T1', lastIt.stage).hold : 3;
@@ -2754,7 +2766,7 @@
     var d = dayById(db, dayId), s = null;
     d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
     var rp = replay(db), wk = (rp.counts[dayId] || 0) + 1, ef = effectiveSlot(db, s, wk, rp.hist), lastW = lastWeights(rp);
-    var curW = startState(s, rp.states[s.id], ef, wk, progressionOf(db)).weight;
+    var curW = startState(s, rp.states[s.id], ef, wk, progressionOf(db, s)).weight;
     var cat = slotCategory(db, s, ef.slot.name);
     return { rotates: rotationOn(db.params, s), dayId: dayId, slotId: slotId, tier: s.tier, name: ef.slot.name, week: wk, weight: curW, weightText: fmtW(curW), lastW: lastW, base: wk === 1, category: cat };
   }
@@ -2833,10 +2845,22 @@
   function textFilled(v) {
     return v != null && String(v).trim() !== '';
   }
+  /** 一条槽位记录是否填了有效数据（兼容 GZCLP、dual sets、linear/wave/fixed/cardio 与减载周） */
+  function entryHasData(e, deload) {
+    if (!e || e.skip) return false;
+    if (deload) return true;
+    if (e.v !== null && e.v !== undefined && e.v !== '') return true;
+    if (Array.isArray(e.sets) && e.sets.length > 0) {
+      for (var i = 0; i < e.sets.length; i++) {
+        var n = e.sets[i];
+        if (n !== null && n !== undefined && n !== '' && !isNaN(Number(n))) return true;
+      }
+    }
+    return false;
+  }
   /** 还没提交的次数或重量。0 算填过；只把规定次数放进输入框、用户没改过，不算。 */
   function pendingFilled(p) {
     if (!p || typeof p !== 'object') return false;
-    if (p.reps === 0 || textFilled(p.reps)) return true;
     if (p.touched || p.weightTouched) return true;
     return false;
   }
@@ -2946,7 +2970,7 @@
       wedit: !!log.wedit,
       gateReps: log.gateReps != null ? String(log.gateReps) : '',
       more: !!log.more,
-      fail: log.fail ? { index: log.fail.index, reps: log.fail.reps, weight: log.fail.weight } : null,
+      fail: log.fail ? { kind: log.fail.kind || '', index: log.fail.index, reps: log.fail.reps, weight: log.fail.weight } : null,
       retryBatch: log.retryBatch ? JSON.parse(JSON.stringify(log.retryBatch)) : null
     };
   }
@@ -2975,11 +2999,13 @@
     t = t || {};
     var drafts = {};
     if (t.drafts) Object.keys(t.drafts).forEach(function (k) { drafts[k] = t.drafts[k]; });
-    if (t.day && t.draft) drafts[t.day] = t.draft;
+    if (t.day && t.draft && !t.recordId) drafts[t.day] = t.draft;
     return {
       v: 1,
       savedAt: Date.now(),
+      programId: t.programId || null,
       day: t.day || null,
+      draft: t.recordId && t.draft ? t.draft : null,
       drafts: drafts,
       deloads: t.deloads || null,
       focusByDay: t.focusByDay || null,
@@ -3007,6 +3033,7 @@
   function applyOpenSession(t, snap) {
     if (!sessionTouched(snap)) return false;
     var copy = JSON.parse(JSON.stringify(snap));
+    t.programId = copy.programId || null;
     t.day = copy.day || null;
     t.drafts = copy.drafts || {};
     t.deloads = copy.deloads || {};
@@ -3021,7 +3048,7 @@
     t.recordId = copy.recordId || null;
     t.createdAt = copy.createdAt || null;
     t.deload = copy.deload;
-    t.draft = (t.day && t.drafts[t.day]) || null;
+    t.draft = copy.recordId && copy.draft ? copy.draft : ((t.day && t.drafts[t.day]) || null);
     t.log = copy.log || null;
     t.gate = copy.gate || null;
     t.gates = copy.gates || {};
@@ -3838,7 +3865,7 @@
     blankDraft: blankDraft, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
     setBaseline: setBaseline, baselineList: baselineList,
-    sessionTouched: sessionTouched, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
+    sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
     cycleOf: cycleOf, cycleLen: cycleLen, cycleStartWeek: cycleStartWeek, weekText: weekText,
