@@ -1032,29 +1032,39 @@
       moreRow('skip', IC_SKIP, skipLabel, esc(skipSub), slot) +
       '</div></div></section></div>';
   }
+  var BACK = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.2 4.2L6.4 10l5.8 5.8" stroke="#141414" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function subpageTop(backAct, backLabel, ariaLabel, rightHtml) {
+    return '<div class="sub-top"><button type="button" class="sub-back lib-back" data-act="' + backAct + '" aria-label="' + esc(ariaLabel || ('返回' + backLabel)) + '">' + BACK + '<span>' + esc(backLabel) + '</span></button>' + (rightHtml || '') + '</div>';
+  }
   function sessionMenu(vm, t) {
     if (!t.menu) return '';
+    var enter = t._subIn ? ' qm-enter' : '';
+    t._subIn = false;
     var deload = '';
     if (!vm.locked && (vm.deloadSuggest || vm.deload)) {
       deload = '<div class="deload-slim"><span class="dl-t">减载周</span><span class="dl-s">' + esc(vm.deloadTip || '降低负荷恢复') + '</span>' +
         '<label class="ios-sw"><input type="checkbox" data-act="deload" ' + (vm.deload ? 'checked' : '') + '><i></i></label></div>';
     }
-    return '<div class="mask" data-act="menuclose"><div class="sheet session-sheet" data-stop="1"><div class="grabber"></div>' +
-      '<span class="sheet-cap">' + esc(vm.weekText) + (vm.editing ? ' · 编辑记录' : '') + '</span><div class="sheet-title">调整今天</div>' +
+    var foot = vm.editing
+      ? '<div class="sub-foot"><button type="button" class="btn-ghost" data-act="cancelEdit">取消编辑</button></div>'
+      : '<div class="sub-foot"><button type="button" class="btn-primary" data-act="menuclose">完成</button></div>';
+    return '<div class="subpage session-page session-sheet' + enter + '">' +
+      subpageTop('menuclose', '今天', '返回今日列表') +
+      '<div class="sub-scroll has-foot">' +
+      '<p class="sub-kicker">' + esc(vm.weekText) + (vm.editing ? ' · 编辑记录' : '') + '</p>' +
+      '<h1 class="sub-title">调整今天</h1>' +
       (vm.editing ? '' : daySeg(vm)) + deload +
       '<div class="list"><div class="cell"><span class="flex1">日期</span><label class="date-pick session-date"><span class="num">' + esc(GZ.dateLabel(t.date)) + '</span>' +
       (vm.locked ? '' : '<input type="date" data-act="date" value="' + t.date + '">') + '</label></div>' +
       '<div class="cell"><span class="flex1">体重</span><input class="cell-in num" inputmode="decimal" data-act="bw" value="' + esc(t.bw) + '" placeholder="可选"><span class="unit">kg</span></div>' +
-      '<div class="cell note-cell"><textarea class="note" data-act="note" rows="2" placeholder="备注：状态、睡眠、技术要点">' + esc(t.note) + '</textarea></div></div>' +
-      (vm.editing ? '<div class="sheet-btns"><div class="btn-ghost" data-act="cancelEdit">取消编辑</div></div>' : '') +
-      '</div></div>';
+      '<div class="cell note-cell"><textarea class="note" data-act="note" rows="3" placeholder="备注：状态、睡眠、技术要点">' + esc(t.note) + '</textarea></div></div>' +
+      '</div>' + foot + '</div>';
   }
   function submitBar(vm) {
     if (!(vm.total > 0 && vm.filled === vm.total)) return '';
     return '<div class="submit-bar"><button type="button" class="sb-btn is-ready" data-act="submit">' + (vm.editing ? '保存修改' : '完成训练') + '</button></div>';
   }
 
-  var BACK = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.2 4.2L6.4 10l5.8 5.8" stroke="#141414" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function logCtx(vm) {
     var t = S.train, it = vm.items.filter(function (x) { return x.slotId === t.log.slot; })[0];
     if (!it) return null;
@@ -1217,7 +1227,6 @@
     if (t.log.more && screen === 'work') h += moreSheet(it);
     if (t.closeConfirm && t.closeConfirm.slot === it.slotId) h += closeConfirmSheet();
     if (t.miss && t.miss.slot === it.slotId) h += missSheet(it);
-    if (t.swap && t.swap.show) h += renderSwap();
     return h;
   }
   function logDots(it, en, current) {
@@ -1662,6 +1671,8 @@
     if (t.result) return renderFinish();
     var vm = trainVM(), h = '';
     ensureFocus(vm);
+    if (t.swap && t.swap.show) return renderSwap();
+    if (t.menu) return sessionMenu(vm, t);
     if (t.log && !vm.locked) return renderSetLog(vm);
     var it = Home.focusItem(vm, t.focus);
     var started = Home.sessionStarted(vm);
@@ -1689,9 +1700,8 @@
       h += homeAction(vm);
     }
     h += '</section>';
-    var extra = sessionMenu(vm, t);
+    var extra = '';
     if (t.miss) extra += missSheet(itemBySlot(vm, t.miss.slot));
-    if (t.swap && t.swap.show) extra += renderSwap();
     if (t.closeConfirm) extra += closeConfirmSheet();
     return homeShell(started && !vm.locked, h, extra);
   }
@@ -1741,13 +1751,19 @@
       case 'bkdismiss': localStorage.setItem(BK_DISMISS, GZ.today()); return true;
       case 'bkset': leaveTrainTab(); S.tab = 'settings'; S.settings.view = ''; render(); setTimeout(function () { var x = document.getElementById('syncSec'); if (x) x.scrollIntoView({ block: 'start' }); }, 30); return false;
       case 'editLocked': startEdit(ds.id); return true;
-      case 'openswap': t.more = ''; if (t.log) t.log.more = false; openSwap(ds.slot || (t.log && t.log.slot)); return true;
-      case 'closeswap': dismissSwap(); return true;
+      case 'openswap':
+        closeSheets();
+        t.more = ''; t.menu = false; t.miss = null; t.closeConfirm = null;
+        if (t.log) t.log.more = false;
+        openSwap(ds.slot || (t.log && t.log.slot));
+        t._subIn = true;
+        return true;
+      case 'closeswap': captureOpenInputs(); dismissSwap(); return true;
       case 'swapfit': if (t.swap.category && t.swap.category.locked) return false; t.swap.fit = ds.f; return true;
       case 'swapq': t.swap.q = el.value; updateSwapList(); return false;
       case 'swappick':
         var sw = t.swap;
-        if (ds.name === sw.curName) { sw.show = false; return true; }
+        if (ds.name === sw.curName) { dismissSwap(); return true; }
         sw.sel = ds.name;
         var sr = GZ.recommendWeight(load(), ds.name, sw.slotTier, { preferLast: true });
         sw.weight = String(sr.weight); sw.weightTouched = false; sw.recText = sr.text; sw.recUnit = sr.unit; sw.recNote = sr.note; sw.recSourceLabel = sr.sourceLabel || ''; sw.selEquip = sr.equip;
@@ -1921,9 +1937,17 @@
         t.more = '';
         return true;
       case 'adjust':
-      case 'menu': t.menu = !t.menu; t.more = ''; return true;
+      case 'menu':
+        if (t.menu) { captureOpenInputs(); t.menu = false; return true; }
+        closeSheets();
+        dismissSwap();
+        t.miss = null; t.closeConfirm = null; t.more = '';
+        if (t.log) t.log.more = false;
+        t.menu = true;
+        t._subIn = true;
+        return true;
       case 'me': leaveTrainTab(); S.tab = 'settings'; if (S.settings) S.settings.view = ''; render(); return false;
-      case 'menuclose': t.menu = false; return true;
+      case 'menuclose': captureOpenInputs(); t.menu = false; return true;
       case 'more': t.more = t.more === ds.slot ? '' : ds.slot; return true;
       case 'step':
         en = entry(ds.slot); vm = trainVM();
@@ -2160,26 +2184,34 @@
     var sg = document.getElementById('swapSeg'); if (sg) sg.style.display = sw.q ? 'none' : '';
   }
   function renderSwap() {
-    var sw = S.train.swap, lib = swapLib(), cat = sw.category, h = '';
-    h += '<div class="mask" data-act="closeswap"><div class="sheet swap-sheet" data-stop="1"><div class="grabber"></div>' +
-      '<span class="sheet-cap">' + esc(cat.label) + ' · 当前 ' + esc(sw.curName) + (sw.planName !== sw.curName ? '（原 ' + esc(sw.planName) + '）' : '') + '</span>' +
-      '<div class="row between"><div class="sheet-title">更换动作</div>' + (sw.isSub ? '<span class="link" data-act="swaprestore">恢复 ' + esc(sw.planName) + '</span>' : '') + '</div>' +
+    var t = S.train, sw = t.swap, lib = swapLib(), cat = sw.category, h = '';
+    var enter = t._subIn ? ' qm-enter' : '';
+    t._subIn = false;
+    var backLabel = t.log ? '记组' : '今天';
+    var rightAct = sw.isSub ? '<button type="button" class="sub-top-act" data-act="swaprestore">恢复 ' + esc(sw.planName) + '</button>' : '';
+    h += '<div class="subpage swap-page' + enter + '">' +
+      subpageTop('closeswap', backLabel, t.log ? '返回记组页' : '返回今日列表', rightAct) +
+      '<div class="sub-scroll' + (sw.sel ? ' has-foot' : '') + '">' +
+      '<p class="sub-kicker">' + esc(cat.label) + ' · 当前 ' + esc(sw.curName) + (sw.planName !== sw.curName ? '（原 ' + esc(sw.planName) + '）' : '') + '</p>' +
+      '<h1 class="sub-title">更换动作</h1>' +
       '<div class="search"><span class="search-ic">⌕</span><input class="search-in" data-act="swapq" value="' + esc(sw.q) + '" placeholder="搜索动作、部位或器械"></div>' +
       (cat.locked
         ? '<div class="sec-f t1-only">' + esc(cat.hint) + '</div>'
         : '<div id="swapSeg"' + (sw.q ? ' style="display:none"' : '') + '>' + seg(fitChoices(cat).map(function (x) { x.on = (x.data.indexOf('"' + sw.fit + '"') >= 0); return x; }), -1, 'swapfit') + '</div>' +
           (cat.hint ? '<div class="sec-f">' + esc(cat.hint) + '</div>' : '')) +
-      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div></div>';
+      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div></div>' +
+      '</div>';
     if (sw.sel) {
+      h += '<div class="sub-foot swap-dock">';
       if (!sw.editing) h += seg([{ html: '仅本次', on: sw.scope === 'once', data: ' data-s="once"' }, { html: '以后都用', on: sw.scope === 'perm', data: ' data-s="perm"' }], -1, 'swapscope', 'swap-scope');
       h += '<div class="swap-rec">' + equipTag(sw.selEquip) + '<div><div class="swap-rec-v">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div><div class="swap-rec-n">' + esc(sw.recSourceLabel || '') + (sw.recSourceLabel && sw.recNote ? ' · ' : '') + esc(sw.recNote) + '</div></div></div>';
       if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '"><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
         ? '本次用推荐重量练「' + esc(sw.sel) + '」，记录容量，不改变「' + esc(sw.planName) + '」的阶段和重量。'
         : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。' + (sw.rotates ? '下一轮仍按轮换计划自动编排（可在设置里锁定这个位置）。' : '')) + '</div>' +
-        '<button class="btn-primary swap-ok" data-act="swapok">确认更换</button>';
+        '<button type="button" class="btn-primary swap-ok" data-act="swapok">确认更换</button></div>';
     }
-    return h + '</div></div>';
+    return h + '</div>';
   }
   function loggedSwap(en) {
     return !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.sets && en.sets.length) || (en.held && Object.keys(en.held).length));
@@ -2333,8 +2365,26 @@
   }
 
   // ================= 计划 =================
+  function renderPlanDetailPage(d) {
+    var p = S.plan, enter = p._subIn ? ' qm-enter' : '';
+    p._subIn = false;
+    return '<div class="subpage plan-detail-page' + enter + '">' +
+      subpageTop('closeDetail', '计划', '返回计划总览') +
+      '<div class="sub-scroll has-foot">' +
+      '<p class="sub-kicker">' + esc(d.dateText) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
+      '<h1 class="sub-title">' + esc(d.day) + ' ' + esc(d.dayName) + '</h1>' +
+      '<div class="sess-card">' + sessionRows(d.items) + '</div>' +
+      (d.note ? '<div class="note-box">' + esc(d.note) + '</div>' : '') +
+      '</div><div class="sub-foot"><div class="sub-actions">' +
+      '<button type="button" class="btn-ghost" data-act="shareopen" data-id="' + esc(d.id) + '">分享这次</button>' +
+      '<button type="button" class="btn-primary" data-act="edit" data-id="' + esc(d.id) + '">修改这次</button>' +
+      '</div></div></div>';
+  }
   function renderPlan() {
     var p = S.plan;
+    if (p.detail) return renderPlanDetailPage(p.detail);
+    if (p.slot) return renderSlotSheet();
+    if (S.stats.ex) return renderExerciseSheet('计划');
     if (p.view === 'lib') return renderPlanLib();
     if (p.view === 'browse') return renderPlanBrowse();
     var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle }), h = '';
@@ -2373,14 +2423,6 @@
           '<div class="ov-right"><span class="num ov-w">' + s.weight + (s.isCardio ? '' : '<span class="ov-u"> kg</span>') + '</span><span class="ov-last"><span style="color:' + s.lastColor + '">' + s.last + '</span>' + (s.gain ? '<span class="green"> ' + s.gain + '</span>' : '') + '</span></div>' +
           '<span class="chev">›</span></div>';
       }).join('') + '</div>';
-    if (p.detail) {
-      var d = p.detail;
-      h += '<div class="mask" data-act="closeDetail"><div class="sheet" data-stop="1"><div class="grabber"></div><span class="sheet-cap">' + d.dateText + ' · ' + d.weekText + ' · 容量 ' + d.vol + ' kg</span><div class="sheet-title">' + d.day + ' ' + d.dayName + '</div>' +
-        sessionRows(d.items) +
-        (d.note ? '<div class="note-box">' + esc(d.note) + '</div>' : '') +
-        '<div class="sheet-btns"><div class="btn-ghost" data-act="shareopen" data-id="' + d.id + '">分享这次</div><div class="btn-ghost" data-act="edit" data-id="' + d.id + '">修改这次</div><div class="btn-ghost solid" data-act="closeDetail">完成</div></div></div></div>';
-    }
-    if (S.stats.ex) h += renderExerciseSheet();
     return h;
   }
   // ============ 计划页：单个位置的动作面板（调整重量 / 更换动作 / 锁定轮换） ============
@@ -2389,21 +2431,39 @@
     if (!info) return null;
     return { day: dayId, slot: slotId, info: info, mode: 'info', w: String(info.weight), q: '', fit: 'plan' };
   }
+  function updateSlotSwapList() {
+    var el = document.getElementById('slotSwapList'), sl = S.plan && S.plan.slot;
+    if (!el || !sl) return;
+    var cat = sl.info && sl.info.category;
+    el.innerHTML = '<div class="list">' + libRows(GZ.buildLibrary(load(), { category: cat, fit: sl.fit || 'plan', q: sl.q, current: sl.info.name }), { pick: true, empty: '没有找到' }) + '</div>';
+    var sg = document.getElementById('slotSeg'); if (sg) sg.style.display = sl.q ? 'none' : '';
+  }
   function renderSlotSheet() {
-    var sl = S.plan.slot; if (!sl) return '';
+    var p = S.plan, sl = p.slot; if (!sl) return '';
     var info = sl.info, h = '', pick = sl.mode === 'pick';
-    h += '<div class="mask" data-act="slotclose"><div class="sheet slot-sheet" data-stop="1"><div class="grabber"></div>' +
-      '<div class="row between"><span class="sheet-cap">' + info.dayId + ' · ' + esc(info.dayName) + '</span><span class="link" data-act="slotclose">关闭</span></div>' +
-      '<div class="slot-head">' + (info.category ? '<span class="tier">' + esc(info.category.label) + '</span>' : tier(info.tier, info.badge)) + '<span class="slot-name">' + esc(pick ? '更换动作 · 当前 ' + info.name : info.name) + '</span>' + (pick ? '' : equipTag(info.equip)) + '</div>';
+    var enter = p._subIn ? ' qm-enter' : '';
+    p._subIn = false;
     if (pick) {
       var cat = info.category;
-      h += '<div class="search"><span class="search-ic">⌕</span><input class="search-in" data-act="slotq" value="' + esc(sl.q) + '" placeholder="搜索动作、部位或器械"></div>' +
-        (cat && !cat.locked ? seg(fitChoices(cat).map(function (x) { x.on = x.data.indexOf('"' + (sl.fit || 'plan') + '"') >= 0; return x; }), -1, 'slotfit') : '') +
+      h += '<div class="subpage slot-page slot-sheet' + enter + '">' +
+        subpageTop('slotpickback', '返回', '返回槽位设置') +
+        '<div class="sub-scroll">' +
+        '<p class="sub-kicker">' + esc(info.dayId) + ' · ' + esc(info.dayName) + ' · 当前 ' + esc(info.name) + '</p>' +
+        '<h1 class="sub-title">更换动作</h1>' +
+        '<div class="search"><span class="search-ic">⌕</span><input class="search-in" data-act="slotq" value="' + esc(sl.q) + '" placeholder="搜索动作、部位或器械"></div>' +
+        (cat && !cat.locked ? '<div id="slotSeg"' + (sl.q ? ' style="display:none"' : '') + '>' + seg(fitChoices(cat).map(function (x) { x.on = x.data.indexOf('"' + (sl.fit || 'plan') + '"') >= 0; return x; }), -1, 'slotfit') + '</div>' : '') +
         '<div class="sec-f">' + esc(cat && cat.hint ? cat.hint : '') + '选中后从现在' + info.when + '这次开始用新动作。原动作的历史记录不受影响。</div>' +
-        '<div class="lib-list"><div class="list">' + libRows(GZ.buildLibrary(load(), { category: cat, fit: sl.fit || 'plan', q: sl.q, current: info.name }), { pick: true, empty: '没有找到' }) + '</div></div>';
-      return h + '</div></div>';
+        '<div class="lib-list" id="slotSwapList"><div class="list">' + libRows(GZ.buildLibrary(load(), { category: cat, fit: sl.fit || 'plan', q: sl.q, current: info.name }), { pick: true, empty: '没有找到' }) + '</div></div>' +
+        '</div></div>';
+      return h;
     }
-    h += '<div class="slot-now"><div class="slot-wbox"><span class="num slot-wv">' + (info.canAdjust ? info.weightText : '自重') + '</span><span class="slot-wu">' + (info.canAdjust ? esc(info.unitText) : '') + '</span></div>' +
+    var changed = Math.abs((Number(sl.w) || 0) - info.weight) > 0.01;
+    h += '<div class="subpage slot-page slot-sheet' + enter + '">' +
+      subpageTop('slotclose', '计划', '返回计划总览') +
+      '<div class="sub-scroll has-foot">' +
+      '<p class="sub-kicker">' + esc(info.dayId) + ' · ' + esc(info.dayName) + '</p>' +
+      '<div class="slot-head">' + (info.category ? '<span class="tier">' + esc(info.category.label) + '</span>' : tier(info.tier, info.badge)) + '<span class="slot-name">' + esc(info.name) + '</span>' + equipTag(info.equip) + '</div>' +
+      '<div class="slot-now"><div class="slot-wbox"><span class="num slot-wv">' + (info.canAdjust ? info.weightText : '自重') + '</span><span class="slot-wu">' + (info.canAdjust ? esc(info.unitText) : '') + '</span></div>' +
       '<div class="slot-meta"><span class="slot-reps">' + esc(info.repsText) + '</span>' +
       '<span class="slot-when">' + (info.adjusted ? '已手动调整 · ' : '') + '下次 ' + info.when + ' · ' + esc(info.weekText) + '</span></div></div>';
     if (info.canAdjust) {
@@ -2422,9 +2482,8 @@
     } else {
       h += '<div class="sec-f">' + esc(info.category ? info.category.label : '主项') + '固定在本训练日，不参与轮换，训练时可以临时替换。</div>';
     }
-    var changed = Math.abs((Number(sl.w) || 0) - info.weight) > 0.01;
-    h += '<button class="btn-primary slot-ok" data-act="slotsw">' + (changed ? '改成 ' + (Number(sl.w) || 0) + (info.canAdjust ? ' ' + esc(info.unitText) : '') : '完成') + '</button>';
-    return h + '</div></div>';
+    h += '</div><div class="sub-foot"><button type="button" class="btn-primary slot-ok" data-act="slotsw">' + (changed ? '改成 ' + (Number(sl.w) || 0) + (info.canAdjust ? ' ' + esc(info.unitText) : '') : '完成') + '</button></div></div>';
+    return h;
   }
   function stPill(status) {
     var cls = status === 'active' ? 'st-active' : status === 'paused' ? 'st-paused' : status === 'ended' ? 'st-ended' : 'st-new';
@@ -2597,7 +2656,7 @@
       p.cycle = next; return true;
     }
     if (act === 'go') { if (!goTrain(ds.day)) return false; return true; }
-    if (act === 'exopen') { closeSheets(); S.stats.ex = ds.name; return true; }
+    if (act === 'exopen') { closeSheets(); S.stats.ex = ds.name; S.stats._subIn = true; return true; }
     if (act === 'exclose') { S.stats.ex = null; return true; }
     if (act === 'overviewback') { S.tab = 'train'; p.from = ''; p.slot = null; p.detail = null; S.stats.ex = null; render(); return false; }
     if (act === 'openplan') { S.tab = 'plan'; p.view = ''; p.slot = null; p.detail = null; render(); return false; }
@@ -2665,18 +2724,33 @@
       return false;
     }
     if (act === 'cell') {
-      if (ds.status === 'done') { p.detail = GZ.buildReview(load()).logs.filter(function (l) { return l.id === ds.id; })[0]; return true; }
+      if (ds.status === 'done') {
+        var det = GZ.buildReview(load()).logs.filter(function (l) { return l.id === ds.id; })[0];
+        if (!det) return false;
+        closeSheets();
+        p.detail = det;
+        p._subIn = true;
+        return true;
+      }
       if (ds.status === 'next' || ds.status === 'ready') { if (!goTrain(ds.day)) return false; return true; }
       toast('推演值：假设每次都加重'); return false;
     }
-    if (act === 'slotsheet') { p.slot = slotState(ds.day, ds.slot); return true; }
+    if (act === 'slotsheet') {
+      var st = slotState(ds.day, ds.slot);
+      if (!st) return false;
+      closeSheets();
+      p.slot = st;
+      p._subIn = true;
+      return true;
+    }
     if (act === 'slotclose') { p.slot = null; return true; }
+    if (act === 'slotpickback') { if (p.slot) p.slot.mode = 'info'; return true; }
     if (act === 'slotpick') {
       if (p.slot.info.category && p.slot.info.category.locked) { toast(p.slot.info.category.label + '只能在训练时临时替换'); return false; }
-      p.slot.mode = 'pick'; p.slot.q = ''; p.slot.fit = 'plan'; return true;
+      p.slot.mode = 'pick'; p.slot.q = ''; p.slot.fit = 'plan'; p._subIn = true; return true;
     }
     if (act === 'slotfit') { p.slot.fit = ds.f; return true; }
-    if (act === 'slotq') { p.slot.q = el.value; return true; }
+    if (act === 'slotq') { p.slot.q = el.value; updateSlotSwapList(); return false; }
     if (act === 'swstep') {
       var inf = p.slot.info, cur = Number(p.slot.w) || 0;
       p.slot.w = String(GZ.nudgeWeight(inf.name, inf.equip, cur, Number(ds.d), inf.wStep));
@@ -2736,7 +2810,6 @@
       (s.prs.length ? s.prs.map(function (x) { return '<div class="cell pr tap" data-act="exopen" data-name="' + esc(x.name) + '" role="button" aria-label="查看' + esc(x.name) + '的详情">' + tier(x.tier, x.badge) + '<div class="pr-main"><span>' + x.name + '</span><span class="pr-sub">' + x.day + ' · ' + x.date + '</span></div><span class="num pr-w">' + x.w + '<span class="pr-u"> kg</span></span><span class="chev">›</span></div>'; }).join('') : '<div class="empty-tip">完成训练后显示</div>') + '</div>' +
       (s.prs.length ? '<div class="sec-f">点任意一个动作，查看它的重量曲线、容量和估算 1RM 趋势。</div>' : '');
     if (s.bw.length >= 2) h += '<div class="sec-h">体重</div><div class="card"><canvas id="c_bw" class="cv short"></canvas></div>';
-    if (st.ex) h += renderExerciseSheet();
     return h;
   }
   function ctxOf(id) {
@@ -2784,9 +2857,12 @@
     if ((c = ctxOf('c_ex_v'))) Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: (d.tiers || []).map(function (t) { return { name: t, color: col(t), data: tierData(se, t, 'volume') }; }), emptyText: '暂无容量数据' });
   }
   function fmtKg(v) { return GZ.fmtW(Math.round(v * 10) / 10); }
-  function renderExerciseSheet() {
+  function renderExerciseSheet(backLabel) {
     var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex);
     if (!d) { S.stats.ex = null; return ''; }
+    var label = backLabel || (S.tab === 'plan' ? '计划' : '趋势');
+    var enter = S.stats._subIn ? ' qm-enter' : '';
+    S.stats._subIn = false;
     var kp = function (l, v, u, sub) { return '<div class="ex-k"><span class="ex-kl">' + l + '</span><span class="ex-kv"><b class="num">' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</span><span class="ex-ks">' + sub + '</span></div>'; };
     var dt = function (x) { return x.slice(5).replace('-', '月') + '日'; };
     var perfLabel = d.bw ? '次数走势' : '重量走势';
@@ -2825,20 +2901,22 @@
     var hist = d.n
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
       : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">全部记录</span><span class="ex-src">共 0 次</span></div><p class="ss-empty">还没有训练记录。完成第一次训练后，这里会列出全部记录。</p></div>';
-    return '<div class="mask share-mask" data-act="exclose"><div class="sheet share-sheet" data-stop="1">' +
-      '<div class="share-head"><div class="grabber"></div><div class="share-toolbar"><span class="sheet-title ex-title">' + esc(d.name) + '</span><button class="share-close" data-act="exclose" aria-label="关闭动作详情">×</button></div>' +
-      '<p class="ex-sub">' + (d.tiers || []).map(function (t) { return tier(t, (d.tierLabel && d.tierLabel[t]) || t); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p></div>' +
-      '<div class="ss-body">' + kpis +
+    return '<div class="subpage ex-page' + enter + '">' +
+      subpageTop('exclose', label, '返回' + label) +
+      '<div class="sub-scroll">' +
+      '<h1 class="sub-title">' + esc(d.name) + '</h1>' +
+      '<p class="ex-sub">' + (d.tiers || []).map(function (t) { return tier(t, (d.tierLabel && d.tierLabel[t]) || t); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p>' +
+      kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
       e1sec + volsec + hist +
       '<details class="quote-source ex-method"><summary>估算方法</summary><p>1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>' +
-      '</div></div></div>';
+      '</div></div>';
   }
   function statsAct(act, ds, el) {
     var va = viewAct(act, el); if (va !== null) return va;
     if (act === 'lift') { S.stats.lift = Number(ds.i); return true; }
     if (act === 'wday') { S.stats.day = Number(ds.i); return true; }
-    if (act === 'exopen') { closeSheets(); S.stats.ex = ds.name; return true; }
+    if (act === 'exopen') { closeSheets(); S.stats.ex = ds.name; S.stats._subIn = true; return true; }
     if (act === 'exclose') { S.stats.ex = null; return true; }
   }
 
@@ -2934,10 +3012,11 @@
       }
       if (!viewingOther()) h += '<div class="sec-f" style="text-align:center">修改或删除任意一次记录，之后的重量与阶段会自动重算</div>';
     }
-    if (r.wall) h += renderBadgeWall();
     return h;
   }
   function renderData() {
+    if (S.stats.ex) return renderExerciseSheet('趋势');
+    if (S.review.wall) return renderBadgeWall();
     var h = planBar();
     h += seg([{ html: '记录' }, { html: '趋势' }, { html: '小结' }], S.data.seg, 'dseg');
     if (S.data.seg === 1) h += renderStats(true);
@@ -2964,7 +3043,7 @@
     if (act === 'weekpick') { if (r.share) { r.share.week = Number(el.value); r.share.funVariant = 0; } return true; }
     if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', ym: ds.ym || null, funVariant: 0, theme: 'sage', body: false, image: null, blob: null }; return true; }
     if (act === 'monthpick') { if (r.share) { r.share.ym = el.value; r.share.funVariant = 0; } return true; }
-    if (act === 'wallopen') { closeSheets(); r.wall = true; return true; }
+    if (act === 'wallopen') { closeSheets(); r.wall = true; r._subIn = true; return true; }
     if (act === 'wallclose') { r.wall = false; return true; }
     if (act === 'bodytoggle') { if (r.share) r.share.body = !!el.checked; return true; }
     if (act === 'badgeswap' || act === 'badgeagain') {
@@ -3070,6 +3149,8 @@
   }
   function renderBadgeWall() {
     var st = Share.badgeState(load());
+    var enter = S.review._subIn ? ' qm-enter' : '';
+    S.review._subIn = false;
     var WALL_ORDER = ['count', 'progress', 'strength', 'volume', 'session', 'streak', 'watch'];
     var near = st.nextGoals.slice(0, 3).map(function (g) {
       var d = st.byId[g.id], p = st.prog[g.id];
@@ -3088,10 +3169,15 @@
       }).join('') + '</div></div>';
     }).join('');
     var hasW = !!(load().params.watch && (load().params.watch.workouts || []).length);
-    return '<div class="mask share-mask" data-act="wallclose"><div class="sheet share-sheet" data-stop="1">' +
-      '<div class="share-head"><div class="grabber"></div><div class="share-toolbar"><span class="sheet-title">里程碑</span><button class="share-close" data-act="wallclose" aria-label="关闭徽章墙">×</button></div>' +
-      '<p class="wall-sum">已获得 <b class="num">' + st.earnedCount + '</b> / ' + st.total + ' 枚 · 彩色是已获得，灰色带进度条</p></div>' +
-      '<div class="ss-body">' + nearBlock + body + (hasW ? '' : '<p class="ss-hint">手表系列需要先在「我的 → 手表数据」导入快照。</p>') + '<p class="ss-hint">手表系列只统计 ' + esc(st.watchFrom ? st.watchFrom.replace(/-/g, '.') : '训练手记第一条记录') + ' 之后的数据。' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '重量按工作重量统计，需完成目标（加重或保持）才算。</p></div></div></div>';
+    return '<div class="subpage wall-page' + enter + '">' +
+      subpageTop('wallclose', '趋势', '返回趋势') +
+      '<div class="sub-scroll">' +
+      '<p class="sub-kicker">已获得 <b class="num">' + st.earnedCount + '</b> / ' + st.total + ' 枚 · 彩色是已获得，灰色带进度条</p>' +
+      '<h1 class="sub-title">里程碑</h1>' +
+      nearBlock + body +
+      (hasW ? '' : '<p class="ss-hint">手表系列需要先在「我的 → 手表数据」导入快照。</p>') +
+      '<p class="ss-hint">手表系列只统计 ' + esc(st.watchFrom ? st.watchFrom.replace(/-/g, '.') : '训练手记第一条记录') + ' 之后的数据。' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '重量按工作重量统计，需完成目标（加重或保持）才算。</p>' +
+      '</div></div>';
   }
   async function paintSharePreview() {
     var sh=S.review.share, box=document.getElementById('shareArtwork'); if(!sh||!box) return;
@@ -3645,6 +3731,76 @@
     paintLoggedLine();
   }
   kickMotion._n = 0;
+  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, bodytoggle: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, watchgo: 1 };
+  function isSubpage() {
+    if (gateOnboard()) return false;
+    if (S.tab === 'train') {
+      var t = S.train;
+      if (t.celebrate || t.result) return false;
+      return !!(t.menu || (t.swap && t.swap.show));
+    }
+    if (S.tab === 'plan') return !!(S.plan.detail || S.plan.slot || S.stats.ex);
+    if (S.tab === 'stats') return !!(S.stats.ex || S.review.wall);
+    return false;
+  }
+  function routeStack() {
+    if (gateOnboard()) return S.onboard.step === 2 ? ['onboard/2'] : [];
+    if (S.tab === 'train') {
+      var t = S.train;
+      if (t.celebrate || t.result) return [];
+      var st = [];
+      if (t.log) st.push('train/log:' + t.log.slot);
+      if (t.swap && t.swap.show) st.push('train/swap:' + t.swap.slotId);
+      else if (t.menu) st.push('train/adjust');
+      return st;
+    }
+    if (S.tab === 'plan') {
+      var p = S.plan;
+      if (p.detail) return ['plan/detail:' + p.detail.id];
+      if (p.slot) return p.slot.mode === 'pick' ? ['plan/slot:' + p.slot.day + ':' + p.slot.slot, 'plan/slot-pick'] : ['plan/slot:' + p.slot.day + ':' + p.slot.slot];
+      if (S.stats.ex) return ['plan/ex:' + S.stats.ex];
+      if (p.view === 'browse') return ['plan/lib', 'plan/browse:' + p.tpl];
+      if (p.view === 'lib') return ['plan/lib'];
+      return [];
+    }
+    if (S.tab === 'stats') {
+      if (S.stats.ex) return ['stats/ex:' + S.stats.ex];
+      if (S.review.wall) return ['stats/wall'];
+      return [];
+    }
+    if (S.tab === 'settings') return S.settings.view === 'lib' ? ['settings/lib'] : [];
+    if (S.tab === 'tools') return S.plan.view === 'browse' ? ['tools/browse:' + S.plan.tpl] : [];
+    return [];
+  }
+  var _histDepth = 0, _ignorePop = 0, _inPopstate = false;
+  var _lastRoute = '', _lastDepth = 0, _scrollByRoute = {};
+  function syncHistory() {
+    if (_inPopstate || !window.history || !window.history.pushState) return;
+    var target = routeStack().length;
+    try {
+      while (_histDepth < target) {
+        _histDepth++;
+        window.history.pushState({ sevenDepth: _histDepth }, '');
+      }
+      if (_histDepth > target) {
+        var diff = _histDepth - target;
+        _histDepth = target;
+        _ignorePop++;
+        window.history.go(-diff);
+      }
+    } catch (err) {}
+  }
+  function dismissActiveMask() {
+    if (!document.querySelector('.mask')) return false;
+    if (S.review && S.review.share) { S.review.share = null; S.review.returnTo = null; render(true); return true; }
+    if (S.tab === 'train' && S.train) {
+      if (S.train.closeConfirm) { S.train.closeConfirm = null; persistOpen(); render(true); return true; }
+      if (S.train.miss) { S.train._missLeave = true; S.train.miss = null; persistOpen(); render(true); return true; }
+      if (S.train.log && S.train.log.more) { S.train._sheetLeave = true; S.train.log.more = false; persistOpen(); render(true); return true; }
+    }
+    if (S.tab === 'settings' && S.settings && S.settings.add) { S.settings.add = false; render(true); return true; }
+    return false;
+  }
   function render(keepScroll) {
     if (S.train && S.train._detailLeave) {
       spawnDetailGhost();
@@ -3662,12 +3818,14 @@
       var dbPre = load(), curPre = GZ.activeProgram(dbPre);
       if (!(curPre && curPre.status !== 'active' && !S.train.recordId)) maybeAutoClose();
     }
+    var subpage = isSubpage();
     var appEl = document.querySelector('.app');
     if (appEl) {
       var finishing = !!(S.train && (S.train.result || S.train.celebrate));
       appEl.classList.toggle('on-train', trainHome);
-      appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log) && !finishing);
+      appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log) && !finishing && !subpage);
       appEl.classList.toggle('on-finish', trainHome && finishing);
+      appEl.classList.toggle('on-subpage', subpage);
     }
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');
@@ -3678,6 +3836,7 @@
       body.innerHTML = '<div class="pg-onboard"><div class="page">' + renderOnboarding() + '</div></div>';
       body.scrollTop = keepScroll ? y : 0;
       navState();
+      syncHistory();
       return;
     }
     if (tb) tb.style.display = '';
@@ -3685,11 +3844,25 @@
     var isLib = S.tab === 'settings' && S.settings.view === 'lib';
     var toolsBrowse = S.tab === 'tools' && S.plan.view === 'browse';
     document.getElementById('navTitle').textContent = isLib ? '动作库' : toolsBrowse ? '计划详情' : title;
-    var bigTitle = S.tab === 'train' || S.tab === 'plan' || S.tab === 'settings' || isLib || toolsBrowse ? '' : '<div class="pg-title">' + title + '</div>';
+    var bigTitle = S.tab === 'train' || S.tab === 'plan' || S.tab === 'settings' || isLib || toolsBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
     var shareHtml = S.review.share ? renderShareModal() : '';
     var shellCls = (PGCLS[S.tab] || ('pg-' + S.tab)) + (trainHome ? ' muse' : '');
     body.innerHTML = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + RENDER[S.tab]() + '</div>' + shareHtml + '</div>';
-    body.scrollTop = keepScroll ? y : 0;
+    var nextStack = routeStack(), nextRoute = nextStack.join('|'), nextDepth = nextStack.length;
+    if (nextRoute !== _lastRoute) {
+      if (nextDepth > _lastDepth) {
+        _scrollByRoute[S.tab + '|' + _lastRoute] = y;
+        body.scrollTop = 0;
+      } else if (nextDepth < _lastDepth && keepScroll) {
+        body.scrollTop = _scrollByRoute[S.tab + '|' + nextRoute] || 0;
+      } else {
+        body.scrollTop = 0;
+      }
+      _lastRoute = nextRoute;
+      _lastDepth = nextDepth;
+    } else {
+      body.scrollTop = keepScroll ? y : 0;
+    }
     navState();
     var hl = S.tab === 'tools' ? 'plan' : (S.tab === 'settings' ? '' : S.tab);
     document.querySelectorAll('.tb-item').forEach(function (el) {
@@ -3697,8 +3870,8 @@
       el.classList.toggle('on', on);
       el.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    if (S.tab === 'stats') requestAnimationFrame(drawStats);
-    else if (S.stats.ex) requestAnimationFrame(drawExercise);
+    if (S.stats.ex) requestAnimationFrame(drawExercise);
+    else if (S.tab === 'stats' && !S.review.wall) requestAnimationFrame(drawStats);
     if (S.review.share) paintSharePreview();
     if (S.tab === 'train' && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
@@ -3730,6 +3903,7 @@
       if (logEl && logEl.scrollIntoView) logEl.scrollIntoView({ block: 'nearest' });
     }
     kickMotion();
+    syncHistory();
   }
   /** 导航栏：一滚动就出现滚动边缘效果；滚过大标题后才显示小标题（iOS 大标题导航的行为） */
   function navState() {
@@ -3760,30 +3934,32 @@
       return;
     }
     if (type === 'input' && ['note', 'bw', 'swapq', 'libq', 'slotq', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
-    if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq')) return;
+    if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'slotq')) return;
     if (el.classList.contains('mask') && e.target.closest('[data-stop]')) return;
     var prevTab = S.tab;
     var actName = el.dataset.act;
-    var SHARE_ACT = { shareopen: 1, shareclose: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, bodytoggle: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, watchgo: 1 };
     var res = (!gateOnboard() && SHARE_ACT[actName]) ? reviewAct(actName, el.dataset, el) : (gateOnboard() ? onboardAct(actName, el.dataset, el) : ACT[S.tab](actName, el.dataset, el));
     if (!gateOnboard() && S.tab === 'train') persistOpen();
     if (res) render(prevTab === S.tab && !gateOnboard());
   }
-  /** 当前如果在子目录里，返回上一级要触发的动作；根页面和弹层里不响应 */
+  /** 当前如果在二级页面里，返回上一级要触发的动作；根页面和轻弹层里不响应 */
   function parentBack() {
     if (document.querySelector('.mask')) return null;
     if (gateOnboard()) {
       if (S.onboard.step !== 2) return null;
       return { act: S.onboard.force ? 'obcancel' : 'obback', onboard: true };
     }
-    var back = document.querySelector('#body .lib-back');
+    var back = document.querySelector('#body .lib-back, #body .set-top .back-btn');
     if (!back) return null;
     return { act: back.dataset.act, ds: back.dataset, el: back };
   }
   function runParentBack(back) {
     if (!back) return;
     if (back.onboard) { if (onboardAct(back.act, {}, null)) render(); return; }
-    var prevTab = S.tab, res = ACT[S.tab](back.act, back.ds, back.el);
+    var prevTab = S.tab;
+    if (prevTab === 'train') captureOpenInputs();
+    var res = SHARE_ACT[back.act] ? reviewAct(back.act, back.ds, back.el) : ACT[S.tab](back.act, back.ds, back.el);
+    if (!gateOnboard() && (prevTab === 'train' || S.tab === 'train')) persistOpen();
     if (res) render(prevTab === S.tab && !gateOnboard());
   }
   /** 从屏幕左侧右滑，跟手退出当前目录，松手超过一段距离才回到上一级 */
@@ -3897,7 +4073,29 @@
     window.addEventListener('beforeunload', flushOpen);
     window.addEventListener('freeze', flushOpen);
     window.addEventListener('online', function () { if (Sync.on()) Sync.run(); });
-    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.tab === 'stats') drawStats(); else if (S.stats.ex) drawExercise(); }, 120); });
+    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.stats.ex) drawExercise(); else if (S.tab === 'stats' && !S.review.wall) drawStats(); }, 120); });
+    _histDepth = (window.history && window.history.state && typeof window.history.state.sevenDepth === 'number') ? window.history.state.sevenDepth : 0;
+    window.addEventListener('popstate', function (e) {
+      var stDepth = (e.state && typeof e.state.sevenDepth === 'number') ? e.state.sevenDepth : 0;
+      if (_ignorePop > 0) {
+        _ignorePop--;
+        _histDepth = stDepth;
+        syncHistory();
+        return;
+      }
+      _histDepth = stDepth;
+      if (dismissActiveMask()) {
+        syncHistory();
+        return;
+      }
+      var back = parentBack();
+      if (back) {
+        _inPopstate = true;
+        runParentBack(back);
+        _inPopstate = false;
+      }
+      syncHistory();
+    });
     bindSwipeBack();
     document.addEventListener('keydown', function (e) {
       if (!S.train || S.tab !== 'train') return;

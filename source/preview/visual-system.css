@@ -176,3 +176,357 @@
   background: #141414;
   color: #FFFFFF;
 }
+
+/* Full-page secondary screens (push navigation) */
+.app.on-subpage {
+  --bg: #F8F8F8;
+  --card: #FFFFFF;
+  --label: #141414;
+  --label2: #6B7280;
+  --accent: #141414;
+  --accent-soft: #F3F3F4;
+  --line: #E8E8EE;
+  --sep: #E8E8EE;
+}
+
+.app.on-subpage .tabbar,
+.app.on-subpage .nav {
+  display: none;
+}
+
+.app.on-subpage #body {
+  padding-top: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #F8F8F8;
+}
+
+.app.on-subpage #body > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: #F8F8F8;
+}
+
+.app.on-subpage #body > div > .page {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  min-height: 100%;
+  background: #F8F8F8;
+}
+
+.app.on-subpage #body > div > .page::after {
+  display: none;
+}
+
+.app .subpage {
+  flex: 1 1 auto;
+  min-height: 100%;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: #F8F8F8;
+  color: #141414;
+  caret-color: #141414;
+}
+
+.app .subpage.qm-enter {
+  animation: qm-detail-in var(--duration-sheet-in, 240ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .subpage.qm-enter {
+    animation: qm-fade-in 150ms ease;
+  }
+}
+
+.app .sub-top {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: calc(env(safe-area-inset-top) + 8px) 12px 4px;
+  background: rgba(248, 248, 248, 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.app .sub-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px 0 4px;
+  margin: 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: #141414;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app .sub-back:active,
+.app .sub-top-act:active {
+  transform: scale(0.97);
+}
+
+.app .sub-top-act {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: #141414;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app .sub-scroll {
+  flex: 1 1 auto;
+  padding: 6px 20px calc(28px + env(safe-area-inset-bottom));
+}
+
+.app .sub-scroll.has-foot {
+  padding-bottom: 18px;
+}
+
+.app .sub-kicker {
+  margin: 0 4px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #6B7280;
+}
+
+.app .sub-title {
+  margin: 0 4px 16px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: #141414;
+}
+
+.app .sub-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(248, 248, 248, 0), #F8F8F8 18px);
+}
+
+.app .sub-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.app .sub-actions > button {
+  flex: 1;
+  margin: 0;
+}
+
+.app .subpage .btn-primary,
+.app .subpage .btn-ghost.solid {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 24px;
+  background: #5BB887;
+  color: #141414;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app .subpage .btn-ghost {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 24px;
+  background: #FFFFFF;
+  color: #141414;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px #E8E8EE;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app .subpage .btn-primary:active,
+.app .subpage .btn-ghost:active {
+  transform: scale(0.985);
+}
+
+.app .subpage .seg {
+  height: auto;
+  padding: 3px;
+  margin-bottom: 14px;
+}
+
+.app .subpage .seg-i {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app .subpage .cell {
+  min-height: 48px;
+}
+
+.app .subpage .st-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app .subpage .ios-sw i {
+  background: #E8E8EE;
+}
+
+.app .subpage .ios-sw input:checked + i,
+.app .subpage .ios-sw.green input:checked + i {
+  background: #141414;
+}
+
+.app .subpage .t-T1 {
+  background: #F3F3F4;
+  color: #141414;
+}
+
+.app .subpage .ss-sec,
+.app .subpage .ex-k {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+}
+
+.app .subpage .wall-near {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.app .subpage .wall-n {
+  background: #FFFFFF;
+  border: 0;
+  border-radius: 0;
+}
+
+.app .subpage .wall-b {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+}
+
+.app .subpage .wall-b.on {
+  background: #FFFFFF;
+  border-color: #5BB887;
+}
+
+.app .subpage .wall-bar span {
+  background: #5BB887;
+}
+
+.app .session-page .day-seg {
+  height: auto;
+  margin-bottom: 14px;
+}
+
+.app .session-page .deload-slim {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  margin-bottom: 12px;
+}
+
+.app .swap-page .lib-list,
+.app .slot-page .lib-list {
+  max-height: none;
+  overflow: visible;
+  margin: 10px 0 0;
+}
+
+.app .swap-page .swap-dock {
+  padding-top: 12px;
+  border-top: 1px solid #E8E8EE;
+  background: #F8F8F8;
+  max-height: 54vh;
+  overflow-y: auto;
+}
+
+.app .swap-page .swap-dock .swap-scope {
+  margin-top: 0;
+}
+
+.app .swap-page .swap-dock .swap-ok {
+  margin-top: 10px;
+}
+
+.app .plan-detail-page .sess-card {
+  background: #FFFFFF;
+  border-radius: 16px;
+  padding: 6px 16px;
+  border: 1px solid #E8E8EE;
+}
+
+.app .plan-detail-page .sess-row:last-child {
+  border-bottom: 0;
+}
+
+.app .plan-detail-page .note-box {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  margin-top: 12px;
+}
+
+.app .slot-page .slot-head {
+  margin: 0 4px 14px;
+}
+
+.app .slot-page .slot-now {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.app .ex-page .ex-sub {
+  margin: -8px 4px 16px;
+}
+
+.app .ex-page .ss-sec {
+  margin-top: 12px;
+}
+
+.app .ex-page .ex-method {
+  margin-top: 14px;
+}
+
+.app .wall-page .wall-g:first-child {
+  margin-top: 0;
+}

@@ -272,7 +272,7 @@ var PAGE = `(async function () {
   click('[data-act=swapok]');
   await wait(80);
   if (!window.__confirms) throw new Error('已有组时更换没有确认');
-  if (text('.set-name').indexOf('杠铃深蹲') < 0) throw new Error('拒绝更换后动作变了：' + text('.set-name'));
+  if ((text('.set-name') || text('.sub-kicker')).indexOf('杠铃深蹲') < 0) throw new Error('拒绝更换后动作变了：' + (text('.set-name') || text('.sub-kicker')));
   window.confirm = function () { window.__confirms += 1; return true; };
   click('[data-act=swapok]');
   await wait(120);

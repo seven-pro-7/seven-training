@@ -1,0 +1,97 @@
+page {
+  background: #F8F8F8;
+  color: #141414;
+}
+
+.sub-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #F8F8F8;
+  box-sizing: border-box;
+}
+
+.sub-body {
+  flex: 1;
+  padding: 20rpx 36rpx 200rpx;
+}
+
+.sub-kicker {
+  display: block;
+  margin: 0 8rpx 8rpx;
+  font-size: 24rpx;
+  color: #6B7280;
+}
+
+.sub-title {
+  margin: 0 8rpx 32rpx;
+  font-size: 52rpx;
+  font-weight: 700;
+  color: #141414;
+  line-height: 1.2;
+}
+
+.sess-card {
+  background: #FFFFFF;
+  border-radius: 32rpx;
+  padding: 12rpx 32rpx;
+  border: 1rpx solid #E8E8EE;
+}
+
+.sess-row:last-child {
+  border-bottom: 0;
+}
+
+.note-box {
+  margin-top: 24rpx;
+  padding: 24rpx 28rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E8E8EE;
+  border-radius: 24rpx;
+  color: #6B7280;
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+.sub-foot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20rpx 36rpx calc(28rpx + env(safe-area-inset-bottom));
+  background: #F8F8F8;
+  border-top: 1rpx solid #E8E8EE;
+}
+
+.sub-actions {
+  display: flex;
+  gap: 20rpx;
+}
+
+.sub-primary,
+.sub-ghost {
+  flex: 1;
+  min-height: 96rpx;
+  line-height: 96rpx;
+  border-radius: 48rpx;
+  font-size: 30rpx;
+  text-align: center;
+}
+
+.sub-primary {
+  background: #5BB887;
+  color: #141414;
+  font-weight: 700;
+}
+
+.sub-ghost {
+  background: #FFFFFF;
+  color: #141414;
+  font-weight: 600;
+  border: 1rpx solid #E8E8EE;
+}
+
+.sub-primary::after,
+.sub-ghost::after {
+  border: 0;
+}

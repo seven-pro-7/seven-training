@@ -3,8 +3,16 @@ const store = require('../../utils/store.js');
 const app = getApp();
 
 Page({
-  data: { vm: null, ovIdx: 0, detail: null, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
-  onShow() { this.refresh(); },
+  data: { vm: null, ovIdx: 0, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
+  onShow() {
+    this.refresh();
+    const g = app.globalData;
+    if (g && g.shareRecordId) {
+      const id = g.shareRecordId;
+      g.shareRecordId = null;
+      this.setData({ share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
+    }
+  },
   refresh() {
     const db = store.load();
     this.logs = GZ.buildReview(db).logs;
@@ -22,8 +30,10 @@ Page({
   onCell(e) {
     const c = e.currentTarget.dataset.c;
     if (c.status === 'done') {
-      const d = this.logs.find((l) => l.id === c.recordId);
-      if (d) this.setData({ detail: d });
+      if (c.recordId) {
+        this.setData({ 'share.show': false });
+        wx.navigateTo({ url: '/pages/session-detail/session-detail?id=' + encodeURIComponent(c.recordId) });
+      }
       return;
     }
     if (c.status === 'next' || c.status === 'ready') {
@@ -33,15 +43,13 @@ Page({
       wx.showToast({ title: '理想推演：假设每次都加重', icon: 'none' });
     }
   },
-  closeDetail() { this.setData({ detail: null }); },
   openShare(e) {
     const id = e.currentTarget.dataset.id;
-    this.setData({ detail: null, share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
+    this.setData({ share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
   },
   closeShare() { this.setData({ 'share.show': false }); },
   editRecord(e) {
     app.globalData.editRecordId = e.currentTarget.dataset.id;
-    this.setData({ detail: null });
     wx.switchTab({ url: '/pages/train/train' });
   },
   noop() {}

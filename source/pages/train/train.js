@@ -94,11 +94,11 @@ Page({
     const db = this.db();
     const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
     const it = (vm.items || []).find((x) => x.slotId === s.slotId);
-    if (!it) { this.swapState = null; this.setData({ 'swap.show': false }); return; }
+    if (!it) { this.swapState = null; return; }
     const ctx = GZ.swapContext(db, this.day, s.slotId);
     const keep = { q: s.q, sel: s.sel, scope: s.scope, weight: s.weight, weightTouched: !!s.weightTouched, tier: s.tier };
     this.swapState = {
-      show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, tier: keep.tier || it.tier,
+      show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, badgeLabel: it.badge || GZ.slotBadge(db, it.tier), tier: keep.tier || it.tier,
       q: keep.q || '', sel: keep.sel || '', scope: keep.scope || 'once', weightTouched: keep.weightTouched,
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId,
       rotates: ctx.rotates, week: ctx.week, weight: keep.weight || ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW
@@ -192,6 +192,15 @@ Page({
     if (this._restored) {
       this._restored = false;
       this.finishIfReady();
+      if (!this.data.result && typeof getCurrentPages === 'function' && getCurrentPages().length === 1) {
+        if (this.swapState && this.swapState.show) {
+          app.globalData.trainHost = this;
+          wx.navigateTo({ url: '/pages/exercise-swap/exercise-swap' });
+        } else if (this.menuOpen) {
+          app.globalData.trainHost = this;
+          wx.navigateTo({ url: '/pages/session-adjust/session-adjust' });
+        }
+      }
     }
   },
 
@@ -224,7 +233,8 @@ Page({
     const draft = GZ.blankDraft(db, rec.day);
     Object.keys(draft).forEach((k) => { if (rec.entries[k]) draft[k] = Object.assign({ done: 0 }, rec.entries[k]); });
     this.draft = draft;
-    this.setDate(rec.date); this.setData({ bw: rec.bw || '', note: rec.note || '' });
+    this.bw = rec.bw || ''; this.note = rec.note || '';
+    this.setDate(rec.date); this.setData({ bw: this.bw, note: this.note });
     this.refresh();
   },
   cancelEdit() {
@@ -247,7 +257,20 @@ Page({
   onStart() {
     if (this.data.home && this.data.home.slot) this.openLog(this.data.home.slot);
   },
-  onAdjust() { this.menuOpen = true; this.moreOpen = false; this.setData({ menuOpen: true, moreOpen: false }); },
+  openAdjustPage() {
+    if (this._navLock) return;
+    this._navLock = true;
+    this.moreOpen = false;
+    this.menuOpen = true;
+    this.setData({ moreOpen: false });
+    this.persistOpen();
+    app.globalData.trainHost = this;
+    wx.navigateTo({
+      url: '/pages/session-adjust/session-adjust',
+      complete: () => { this._navLock = false; }
+    });
+  },
+  onAdjust() { this.openAdjustPage(); },
   onFocus(e) {
     const slot = e.currentTarget.dataset.slot;
     if (!slot || slot === this.focus) return;
@@ -256,8 +279,8 @@ Page({
   onExpand() { this.expanded = !this.expanded; this.moreOpen = false; this.refresh(); },
   onExpandOpen() { if (!this.expanded) { this.expanded = true; this.moreOpen = false; this.refresh(); } },
   onMore() { this.moreOpen = !this.moreOpen; this.setData({ moreOpen: this.moreOpen }); },
-  onMenu() { this.moreOpen = false; this.menuOpen = !this.menuOpen; this.setData({ menuOpen: this.menuOpen, moreOpen: false }); },
-  onMenuClose() { this.menuOpen = false; this.setData({ menuOpen: false }); },
+  onMenu() { this.openAdjustPage(); },
+  onMenuClose() { this.menuOpen = false; this.persistOpen(); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
   goMe() { this.menuOpen = false; this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
   onEditLocked(e) { this.startEdit(e.currentTarget.dataset.id); },
@@ -296,19 +319,35 @@ Page({
   onReps(e) { this.entry(e.currentTarget.dataset.slot).reps = e.detail.value; this.refresh(); },
   // ---- 更换动作 ----
   openSwap(e) {
+    if (this._navLock) return;
     this.moreOpen = false;
-    const slot = e.currentTarget.dataset.slot, it = this.data.vm.items.find((x) => x.slotId === slot);
+    this.menuOpen = false;
+    const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.logSlot;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it) return;
     const db = this.db(), ctx = GZ.swapContext(db, this.day, slot);
     this.swapState = {
-      show: true, slotId: slot, dayId: this.day, slotTier: it.tier, tier: it.tier, q: '', sel: '', scope: 'once',
+      show: true, slotId: slot, dayId: this.day, slotTier: it.tier, badgeLabel: it.badge || GZ.slotBadge(db, it.tier), tier: it.tier, q: '', sel: '', scope: 'once',
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW
     };
     this.renderSwap();
+    this.setData({ moreOpen: false });
+    this.persistOpen();
+    this._navLock = true;
+    app.globalData.trainHost = this;
+    wx.navigateTo({
+      url: '/pages/exercise-swap/exercise-swap',
+      complete: () => { this._navLock = false; }
+    });
   },
   renderSwap() {
     const s = this.swapState;
-    s.lib = GZ.buildLibrary(this.db(), { tier: s.tier, q: s.q, current: s.curName });
-    this.setData({ swap: s });
+    if (!s) return;
+    const db = this.db();
+    s.lib = GZ.buildLibrary(db, { tier: s.tier, q: s.q, current: s.curName });
+    if (s.lib && s.lib.list) {
+      s.lib.list.forEach((item) => { item.badge = GZ.slotBadge(db, item.tier); });
+    }
   },
   closeSwap() {
     if (this.swapState) {
@@ -317,7 +356,6 @@ Page({
       this.swapState.q = '';
       this.swapState.weightTouched = false;
     }
-    this.setData({ 'swap.show': false });
     this.persistOpen();
   },
   swapTier(e) { if (this.swapState.slotTier === 'T1') return; this.swapState.tier = e.currentTarget.dataset.t; this.renderSwap(); },
@@ -330,14 +368,32 @@ Page({
     s.weight = String(rec.weight);
     s.weightTouched = false;
     s.recText = rec.text; s.recUnit = rec.unit; s.recNote = rec.note; s.recSourceLabel = rec.sourceLabel || ''; s.selEquip = rec.equip;
-    this.setData({ 'swap.sel': s.sel, 'swap.weight': s.weight, 'swap.recText': s.recText, 'swap.recUnit': s.recUnit, 'swap.recNote': s.recNote, 'swap.recSourceLabel': s.recSourceLabel, 'swap.selEquip': s.selEquip });
     this.persistOpen();
   },
-  swapScope(e) { this.swapState.scope = e.currentTarget.dataset.s; this.setData({ 'swap.scope': this.swapState.scope }); this.persistOpen(); },
+  swapScope(e) { this.swapState.scope = e.currentTarget.dataset.s; this.persistOpen(); },
   swapWeight(e) { this.swapState.weight = e.detail.value; this.swapState.weightTouched = true; this.persistOpen(); },
-  swapRestore() {
-    const en = this.entry(this.swapState.slotId); delete en.ex; en.w = null;
-    this.closeSwap(); this.refresh();
+  swapRestore(onDone) {
+    const s = this.swapState;
+    if (!s || !s.slotId) return;
+    const en = this.entry(s.slotId);
+    const had = !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== ''));
+    const go = () => {
+      const hadHeld = !!(en.held && en.held[s.planName]);
+      this.retargetLogged(en, s.curName, s.planName);
+      delete en.ex;
+      if (!hadHeld) en.w = null;
+      this.closeSwap(); this.refresh();
+      if (typeof onDone === 'function') onDone();
+    };
+    if (had) {
+      wx.showModal({
+        title: '恢复原动作？',
+        content: '已记下的组留在原来的动作上，不会算进「' + s.planName + '」。',
+        success: (r) => { if (r.confirm) go(); }
+      });
+      return;
+    }
+    go();
   },
   retargetLogged(en, fromName, toName) {
     const stashed = SL.holdForSwap(en, fromName);
@@ -363,10 +419,15 @@ Page({
     wx.showToast({ title: r && r.base ? '已更换为 ' + s.sel : '第 ' + r.fromWeek + ' 周起改为 ' + s.sel, icon: 'none' });
     return true;
   },
-  swapConfirm() {
+  swapConfirm(onDone) {
     const s = this.swapState, en = this.entry(s.slotId);
     const had = !!((en.groups && en.groups.length) || en.done || (en.v != null && en.v !== '') || (en.held && Object.keys(en.held).length));
-    const go = () => { if (this.applySwap(en, s)) { this.closeSwap(); this.refresh(); } };
+    const go = () => {
+      if (this.applySwap(en, s)) {
+        this.closeSwap(); this.refresh();
+        if (typeof onDone === 'function') onDone();
+      }
+    };
     if (had) {
       wx.showModal({
         title: '更换这个动作？',
