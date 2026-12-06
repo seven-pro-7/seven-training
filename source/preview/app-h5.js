@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Home = window.HomeCopy, SL = window.SetLog;
-  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', WATCH_KEY = 'training_watch_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1';
+  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', WATCH_KEY = 'training_watch_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', OPEN_MAP_KEY = 'training_open_map_v1';
   [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_watch_v1', 'gzclp_watch_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
     try { if (localStorage.getItem(pair[0]) == null && localStorage.getItem(pair[1]) != null) localStorage.setItem(pair[0], localStorage.getItem(pair[1])); } catch (e) {}
   });
@@ -34,7 +34,8 @@
     var rows = GZ.baselineList(db);
     if (!rows.length) return '<div class="sec-h">我的基线</div><div class="sec-f">练过的动作会自动出现在这里。</div>';
     return '<div class="sec-h">我的基线</div><div class="list">' + rows.map(function (b) {
-      return '<div class="cell"><span class="tier t-' + b.lastTier + '">' + esc(b.lastTier) + '</span><span class="flex1">' + esc(b.name) + '<span class="val"> · ' + esc(b.lastDate) + '</span></span>' +
+      var meta = (b.lastReps ? b.lastReps + ' 次' : '') + (b.lastDate ? (b.lastReps ? ' · ' : '') + b.lastDate : '');
+      return '<div class="cell">' + equipTag(b.equip) + '<span class="flex1">' + esc(b.name) + (meta ? '<span class="val"> · ' + esc(meta) + '</span>' : '') + '</span>' +
         '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '"><span class="f-u">kg</span></div>';
     }).join('') + '</div>';
   }
@@ -210,14 +211,31 @@
       else idbPut(OPEN_KEY, cloneJson(restoredOpen));
     });
   }
+  function readOpenMap() {
+    var r = readJson(OPEN_MAP_KEY);
+    return r.status === 'ok' && r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {};
+  }
+  function writeOpenMap(map) {
+    if (map && Object.keys(map).length) writeJson(OPEN_MAP_KEY, map);
+    else removeJson(OPEN_MAP_KEY);
+  }
   function tryRestoreOpen() {
-    if (!restoredOpen) return;
-    var db = load();
-    if (restoredOpen.programId && restoredOpen.programId !== GZ.activePid(db)) {
+    var db = load(), pid = GZ.activePid(db), map = readOpenMap();
+    if (restoredOpen && restoredOpen.programId && restoredOpen.programId !== pid) {
+      if (GZ.sessionTouched(restoredOpen)) {
+        map[restoredOpen.programId] = restoredOpen;
+        writeOpenMap(map);
+      }
       restoredOpen = null;
       removeJson(OPEN_KEY);
-      return;
+      if (map[pid] && GZ.sessionTouched(map[pid])) {
+        restoredOpen = map[pid];
+        delete map[pid];
+        writeOpenMap(map);
+        writeJson(OPEN_KEY, restoredOpen);
+      }
     }
+    if (!restoredOpen) return;
     if (restoredOpen.recordId && !GZ.getRecord(db, restoredOpen.recordId)) {
       var stripped = JSON.parse(JSON.stringify(restoredOpen));
       stripped.recordId = null;
@@ -295,7 +313,8 @@
     if (rest && rest.show && rest.until > Date.now()) {
       t.rest = { until: rest.until, total: rest.total, name: rest.name || '', slot: rest.slot || '', list: !!rest.list };
     } else t.rest = null;
-    t.programId = GZ.activePid(load());
+    var pid = GZ.activePid(load());
+    t.programId = pid;
     var snap = GZ.packOpenSession(t);
     if (!GZ.sessionTouched(snap)) {
       if (openBootUncertain) return true;
@@ -1740,7 +1759,9 @@
       '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="1">+</div></div></div>';
   }
   function fixedBlock(it) {
-    return '<div class="inrow col"><div class="in-hint">' + esc(it.amrapHint) + '</div><div class="seg seg-done"><div class="seg-i ' + (it.value === '完成' ? 'on ok' : '') + '" data-act="done" data-slot="' + it.slotId + '" data-v="完成">全部完成</div></div>' +
+    var missRow = it.value === '未完成' ? '<div class="subrow"><span class="in-hint">实际总次数（选填，不填则这次不计入容量）</span><input class="mini-in num" inputmode="numeric" data-act="reps" data-slot="' + it.slotId + '" value="' + esc(it.reps2) + '" placeholder="次数"></div>' : '';
+    return '<div class="inrow col"><div class="in-hint">' + esc(it.amrapHint) + '</div><div class="seg seg-done"><div class="seg-i ' + (it.value === '完成' ? 'on ok' : '') + '" data-act="done" data-slot="' + it.slotId + '" data-v="完成">全部完成</div>' +
+      '<div class="seg-i ' + (it.value === '未完成' ? 'on bad' : '') + '" data-act="done" data-slot="' + it.slotId + '" data-v="未完成">未完成</div></div>' + missRow +
       '<div class="rest-btn" data-act="rest" data-rest="' + it.rest + '" data-name="' + esc(it.name) + '">休息 ' + it.restText + '</div></div>';
   }
   function trainAct(act, ds, el) {
@@ -2401,9 +2422,11 @@
       h += '<div class="card hold-card"><div class="hold-t">' + (holding ? '已暂停' : '已结束') + '</div><div class="hold-s">' + (holding ? '训练进度停在这里。要继续或结束，请到工具里的计划库打开这套计划。' : '这套计划已结束，下面是当时的记录。') + '</div></div>';
     }
     var wide = vm.days.length > 4;
+    var hasCardioDay = (db.days || []).some(function (d) { return d.slots && d.slots[0] && d.slots[0].prog === 'cardio'; });
+    var matrixSub = db.params.progression === 'w531' ? '顶组 kg' : hasCardioDay ? (vm.mainLabel || '主项') + ' kg / 有氧分钟' : (vm.mainLabel || '主项') + ' 重量 kg';
     h += '<div class="card"><div class="card-title"><div class="cyc-nav"><span class="cyc-btn ' + (vm.canPrev ? '' : 'off') + '" data-act="cycle" data-d="-1">‹</span>' +
       '<span class="t cyc-label">' + vm.cycleText + (vm.isFuture ? ' · 预览' : vm.isCurCycle ? ' · 进行中' : '') + '</span>' +
-      '<span class="cyc-btn ' + (vm.canNext ? '' : 'off') + '" data-act="cycle" data-d="1">›</span></div><span class="s">' + (db.params.progression === 'w531' ? '顶组 kg' : (vm.mainLabel || '主项') + ' 重量 kg') + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
+      '<span class="cyc-btn ' + (vm.canNext ? '' : 'off') + '" data-act="cycle" data-d="1">›</span></div><span class="s">' + matrixSub + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
       vm.days.map(function (d) { return '<span class="gh num">' + d.id + '</span>'; }).join('') + '</div>';
     vm.rows.forEach(function (row) {
       h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">W' + row.wc + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
@@ -2611,7 +2634,7 @@
     h += '</div><div class="sec-f">';
     if (gz) h += (P.autoRotate !== false ? '每进入新一轮，T2/T3 会在同一模式里换成上一轮没练过的，T1 不变。' : '') + '完成一轮（' + weeks + ' 周 × ' + dayCount + ' 日）后进入下一轮。' + (P.deloadEnabled ? '每轮第 ' + (P.deloadEvery || 6) + ' 周减载：T1 −50%、T2 −40%、T3 少 1 组。' : '这套计划目前不安排减载周。');
     else if (wave) h += '5/3/1 每 ' + weeks + ' 周一个波浪，第 4 周本身就是减载。计划总长度 ' + (P.totalWeeks || weeks) + ' 周。';
-    else h += '这套计划每 ' + weeks + ' 周一轮，按自己的进阶加重，不使用 GZCLP 的减载周和动作轮换。';
+    else h += '这套计划每 ' + weeks + ' 周一轮，按自身的进阶规则推进，不启用减载周和自动轮换。';
     return h + '</div>';
   }
   function browseOps(inst, tpl) {
@@ -2625,7 +2648,7 @@
     if (!t.recordId && day && day !== t.day) { rememberTrain(); takeTrainDay(day); }
     S.tab = 'train'; return true;
   }
-  function resetTrain() {
+  function clearTrainStateOnly() {
     var t = S.train;
     clearRestSlot();
     clearOpenChrome();
@@ -2633,7 +2656,44 @@
     clearTrainDays();
     S.plan.cycle = 0; S.plan.ov = 0; S.plan.slot = null; S.plan.detail = null;
     openBootUncertain = false;
+  }
+  function resetTrain() {
+    clearTrainStateOnly();
     persistOpen();
+  }
+  /** 把当前计划未提交的训练草稿暂存进 OPEN_MAP_KEY，供切回时恢复。 */
+  function stashCurrentOpen() {
+    flushOpen();
+    var r = readJson(OPEN_KEY);
+    var curSnap = r.status === 'ok' ? r.value : null;
+    if (curSnap && GZ.sessionTouched(curSnap)) {
+      var pid = curSnap.programId || GZ.activePid(load());
+      var map = readOpenMap();
+      map[pid] = curSnap;
+      writeOpenMap(map);
+    }
+  }
+  /** 切换 / 暂停 / 恢复计划时：保留各计划各自未提交的训练草稿，不互串、不丢失。 */
+  function syncOpenAfterProgramChange(opts) {
+    opts = opts || {};
+    clearTrainStateOnly();
+    var pid = GZ.activePid(load()), map = readOpenMap(), dirty = false;
+    if (opts.dropPid && map[opts.dropPid]) {
+      delete map[opts.dropPid];
+      dirty = true;
+    }
+    var saved = !opts.skipRestore && map[pid];
+    if (saved && GZ.sessionTouched(saved)) {
+      delete map[pid];
+      dirty = true;
+      GZ.applyOpenSession(S.train, saved);
+      rehydrateSwap();
+      rehydrateRest();
+      writeJson(OPEN_KEY, saved);
+    } else {
+      removeJson(OPEN_KEY);
+    }
+    if (dirty) writeOpenMap(map);
   }
   function planAct(act, ds, el) {
     var p = S.plan;
@@ -2679,9 +2739,10 @@
       var cur = GZ.activeProgram(load());
       if (!cur || cur.status !== 'active') return false;
       confirmBox('暂停「' + cur.name + '」？', '暂停后不能记新的训练。进度和记录都保留，可以随时继续。', function () {
+        stashCurrentOpen();
         var dbn = load();
         try { GZ.pauseProgram(dbn); } catch (err) { toast(err.message || '无法暂停'); return; }
-        save(dbn); resetTrain(); toast('已暂停'); render();
+        save(dbn); syncOpenAfterProgramChange({ skipRestore: true }); toast('已暂停'); render();
       });
       return false;
     }
@@ -2692,9 +2753,10 @@
       var other = GZ.activeProgram(load());
       var extra = other && other.id !== target.id && other.status === 'active' ? '当前的「' + other.name + '」会暂停。' : '';
       confirmBox('继续「' + target.name + '」？', '继续后可以记新的训练。' + extra, function () {
+        stashCurrentOpen();
         var dbr = load();
         try { GZ.resumeProgram(dbr, pid); } catch (err) { toast(err.message || '无法继续'); return; }
-        save(dbr); resetTrain(); S.plan.view = ''; toast('已继续'); render();
+        save(dbr); syncOpenAfterProgramChange(); S.plan.view = ''; toast('已继续'); render();
       });
       return false;
     }
@@ -2703,9 +2765,10 @@
       var ep = GZ.programList(load()).filter(function (x) { return x.id === eid; })[0];
       if (!ep || ep.status === 'ended') return false;
       confirmBox('结束「' + ep.name + '」？', '结束后不能再练这套，也不能恢复。记录仍可在数据里查看。', function () {
+        stashCurrentOpen();
         var dbe = load();
         try { GZ.endProgram(dbe, eid); } catch (err) { toast(err.message || '无法结束'); return; }
-        save(dbe); resetTrain(); toast('已结束'); render();
+        save(dbe); syncOpenAfterProgramChange({ dropPid: eid, skipRestore: eid === GZ.activePid(dbe) }); toast('已结束'); render();
       });
       return false;
     }
@@ -2715,11 +2778,12 @@
       var curp = GZ.activeProgram(load());
       var note = curp && curp.status !== 'ended' ? '当前的「' + curp.name + '」会暂停，记录都保留。' : '起始重量按现在的 1RM 计算。';
       confirmBox('开始「' + cat.name + '」？', note, function () {
+        stashCurrentOpen();
         var dbn = load(), def = GZ.templateDef(dbn, ds.id);
         if (!def) { toast('没有这套计划'); return; }
         var tune = (S.plan.tune || {})[ds.id];
         if (tune) def.params = Object.assign({}, def.params, tune);
-        GZ.startProgram(dbn, def); save(dbn); if (S.plan.tune) delete S.plan.tune[ds.id]; resetTrain(); S.plan.view = ''; S.plan.from = 'train'; S.tab = 'plan'; toast('已开始 ' + def.name); render();
+        GZ.startProgram(dbn, def); save(dbn); if (S.plan.tune) delete S.plan.tune[ds.id]; syncOpenAfterProgramChange(); S.plan.view = ''; S.plan.from = 'train'; S.tab = 'plan'; toast('已开始 ' + def.name); render();
       });
       return false;
     }
@@ -2789,8 +2853,12 @@
       h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? 'kg' : '') + '</span><span class="cap hero-d">' + cur.bestDate + '</span></div>';
       if (cur.n < 2) {
         var need = 2 - cur.n;
+        var e1Prog = GZ.progressionOf(viewDb()).id;
+        var e1Hint = e1Prog === 'dual'
+          ? ('每次完成 ' + cur.day + ' 后会按工作组次数估算一次 1RM，至少 2 次才能画出趋势线')
+          : ('每次 ' + cur.day + ' 完成后会估算一次 1RM，至少 2 次才能画出趋势线');
         h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < cur.n ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-          '<div class="ec-t">再练 ' + need + ' 次' + esc(cur.name) + '就能看到趋势</div><div class="ec-s">每次 ' + cur.day + ' 的末组 AMRAP 会估算一次 1RM，至少 2 次才能画出趋势线</div></div>';
+          '<div class="ec-t">再练 ' + need + ' 次' + esc(cur.name) + '就能看到趋势</div><div class="ec-s">' + e1Hint + '</div></div>';
       } else h += '<canvas id="c_e1" class="cv"></canvas>' +
         '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">kg / 周</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">W' + s.totalWeeks + ' 预测</span></div></div>';
       if (cur.sampleTip && cur.n >= 2) h += '<div class="tip">' + cur.sampleTip + '</div>';
@@ -2901,6 +2969,10 @@
     var hist = d.n
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
       : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">全部记录</span><span class="ex-src">共 0 次</span></div><p class="ss-empty">还没有训练记录。完成第一次训练后，这里会列出全部记录。</p></div>';
+    var exProgId = GZ.progressionOf(exerciseDb()).id;
+    var methodCopy = exProgId === 'gzclp'
+      ? ('1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。')
+      : ('1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。按该动作有效工作组的重量与次数估算，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重与有氧动作不估算。');
     return '<div class="subpage ex-page' + enter + '">' +
       subpageTop('exclose', label, '返回' + label) +
       '<div class="sub-scroll">' +
@@ -2909,7 +2981,7 @@
       kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
       e1sec + volsec + hist +
-      '<details class="quote-source ex-method"><summary>估算方法</summary><p>1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>' +
+      '<details class="quote-source ex-method"><summary>估算方法</summary><p>' + methodCopy + '</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>' +
       '</div></div>';
   }
   function statsAct(act, ds, el) {
@@ -2959,8 +3031,9 @@
     S._review = vm;
     if (part !== 'log') h += renderCycleBento();
     if (part === 'summary' || (!part && r.tab === 0)) {
-      h += '<div class="card lt-card"><div class="card-title"><span class="t">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T1') + ' 进度</span><span class="s">起始 → 下次</span></div>' +
-        '<div class="lt-head"><span class="lt-c1">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T1') + '</span><span class="lt-c2">最近末组</span><span class="lt-c3">下次</span><span class="lt-c4">累计</span></div>' +
+      var revProgId = GZ.progressionOf(viewDb()).id;
+      h += '<div class="card lt-card"><div class="card-title"><span class="t">' + GZ.tierLabel(revProgId, 'T1') + ' 进度</span><span class="s">起始 → 下次</span></div>' +
+        '<div class="lt-head"><span class="lt-c1">' + GZ.tierLabel(revProgId, 'T1') + '</span><span class="lt-c2">' + (revProgId === 'dual' ? '最近各组' : '最近末组') + '</span><span class="lt-c3">下次</span><span class="lt-c4">累计</span></div>' +
         vm.liftTable.map(function (x) {
           return '<div class="lt-row"><div class="lt-c1"><span class="lt-n">' + esc(x.name) + '</span><span class="lt-s num">' + x.day + ' · ' + x.stage + (x.fail ? ' · <span class="amber">预警 ' + x.fail + '</span>' : '') + '</span></div>' +
             '<div class="lt-c2"><span class="num lt-v">' + x.last + '</span>' + (x.lastJ ? '<span class="lt-j" style="color:' + x.lastColor + '">' + x.lastJ + '</span>' : '') + '</div>' +
@@ -2990,7 +3063,12 @@
           '<div class="wk-k"><div class="wkk"><span class="num kv">' + w.volText + '</span><span class="ks">容量' + (w.dv ? '<span class="' + (w.dvUp ? 'dv-up' : 'dv-down') + '"> ' + w.dv + '</span>' : '') + '</span></div>' +
           '<div class="wkk"><span class="num kv">' + w.sessions + '/' + w.total + '</span><span class="ks">完成</span></div><div class="wkk"><span class="num kv accent">' + w.adds + '</span><span class="ks">加重</span></div>' +
           '<div class="wkk"><span class="num kv ' + (w.warns ? 'amber' : '') + '">' + w.warns + '</span><span class="ks">预警</span></div></div>' +
-          w.t1.map(function (t) { return '<div class="t1row"><span class="num t1d">' + t.day + '</span><span class="t1n">' + t.name + '</span><span class="num t1w">' + t.w + ' kg · ' + esc(t.stage || '') + ' · 末组 ' + (t.input === null ? '—' : t.input) + '</span><span class="jtag" style="color:' + t.color + '">' + t.j + '</span></div>'; }).join('') + '</div>';
+          w.t1.map(function (t) {
+            var meta = t.isCardio
+              ? (esc(t.stage || '') + ' · 实做 ' + (t.input === null ? '—' : t.input + ' 分钟'))
+              : (t.w + ' kg · ' + esc(t.stage || '') + ' · ' + (t.inputMode === 'sets' ? '各组 ' : '末组 ') + (t.input === null ? '—' : t.input));
+            return '<div class="t1row"><span class="num t1d">' + t.day + '</span><span class="t1n">' + t.name + '</span><span class="num t1w">' + meta + '</span><span class="jtag" style="color:' + t.color + '">' + t.j + '</span></div>';
+          }).join('') + '</div>';
       });
     }
     if (part === 'log' || (!part && r.tab !== 0 && r.tab !== 1)) {
@@ -3176,7 +3254,7 @@
       '<h1 class="sub-title">里程碑</h1>' +
       nearBlock + body +
       (hasW ? '' : '<p class="ss-hint">手表系列需要先在「我的 → 手表数据」导入快照。</p>') +
-      '<p class="ss-hint">手表系列只统计 ' + esc(st.watchFrom ? st.watchFrom.replace(/-/g, '.') : '训练手记第一条记录') + ' 之后的数据。' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '重量按工作重量统计，需完成目标（加重或保持）才算。</p>' +
+      '<p class="ss-hint">手表系列只统计 ' + esc(st.watchFrom ? st.watchFrom.replace(/-/g, '.') : '训练手记第一条记录') + ' 之后的数据。主项重量按工作重量统计，完成当次目标即可点亮。</p>' +
       '</div></div>';
   }
   async function paintSharePreview() {
@@ -3339,7 +3417,7 @@
     h += '<div class="filter-lab">部位</div>' + chips([{ id: '', k: 'part', label: '全部', on: !st.part }].concat(lib.parts.map(function (x) { return { id: x.id, k: 'part', label: x.label, n: x.n, on: st.part === x.id }; })), 'libfilter');
     h += '<div class="filter-lab">器械</div>' + chips([{ id: '', k: 'equip', label: '全部', on: !st.equip }].concat(lib.equips.map(function (x) { return { id: x.id, k: 'equip', label: x.id, n: x.n, on: st.equip === x.id }; })), 'libfilter');
     h += '<div id="libList"><div class="list">' + libRows(lib, {}) + '</div></div>';
-    h += '<button class="btn-primary add-btn" data-act="libadd">添加自定义动作</button><div class="sec-f" style="text-align:center">动作不区分 T1 / T2 / T3。换动作时，按当前计划给这个位置定的分类来选。</div>';
+    h += '<button class="btn-primary add-btn" data-act="libadd">添加自定义动作</button><div class="sec-f" style="text-align:center">动作按部位与动作模式归类；换动作时按当前计划该位置的要求筛选。</div>';
     if (st.add) {
       var a = st.add;
       h += '<div class="mask" data-act="addclose"><div class="sheet" data-stop="1"><div class="grabber"></div><div class="sheet-title">添加动作</div><div class="list">' +
@@ -3347,7 +3425,7 @@
         '<label class="cell tap pick-cell"><span class="f-l">部位</span><span class="f-v val">' + esc(a.part) + '</span><span class="chev">›</span><select data-act="addpart">' + GZ.PARTS.map(function (x) { return '<option ' + (x === a.part ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<label class="cell tap pick-cell"><span class="f-l">器械</span><span class="f-v val">' + esc(a.equip) + '</span><span class="chev">›</span><select data-act="addequip">' + GZ.EQUIPS.map(function (x) { return '<option ' + (x === a.equip ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<div class="cell"><span class="f-l">说明</span><input class="f-v" data-act="adddesc" maxlength="30" value="' + esc(a.desc) + '" placeholder="可选"></div></div>' +
-        '<div class="sec-f">部位决定它在动作库里的模式。计划里的主项、变式、孤立由那个训练位置决定，不写在动作上；GZCLP 里显示为 T1、T2、T3。</div>' +
+        '<div class="sec-f">部位决定它在动作库里的分类；训练层级由具体计划的动作槽位决定，不绑定在动作本身。</div>' +
         '<div class="sheet-btns"><div class="btn-ghost" data-act="addclose">取消</div><div class="btn-ghost solid" data-act="adddo">添加</div></div></div></div>';
     }
     return h;
@@ -3389,16 +3467,20 @@
       (st.wpaste ? '<div class="cell"><div class="flex1"><textarea class="imp" id="watchText" placeholder="粘贴手表快照 JSON"></textarea><span class="btn-small rust" style="margin-top:8px" data-act="watchdo">导入</span></div></div>' : '') +
       (wn || wsn ? '<div class="cell tap" data-act="watchclear"><span class="flex1 red">清除手表数据</span></div>' : '') + '</div>' +
       '<div class="sec-f">手表数据只在本机和你自己的私有云仓库里，用于里程碑和分享卡片；睡眠、心率默认不会出现在图片上。开启云同步后，COROS 的力量训练和睡眠会在北京时间 7:30、13:30、19:30、22:30 写入私有仓库的 training-watch.json。立即拉取只读取这份快照，不会直接连接手表；刚练完的那次要等下一次写入之后才能拉到。分享卡片按训练日期对上快照里的力量训练。手动导入只在自动同步不可用时备用，重复导入不会重复计数。</div>';
-    var isCurGz = (P.progression || 'gzclp') === 'gzclp';
+    var curProg = P.progression || 'gzclp';
+    var isCurGz = curProg === 'gzclp';
+    var showTM = isCurGz || curProg === 'w531';
     h += '<div class="sec-h">基础 1RM</div><div class="list">' +
-      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + '</span><span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
-      '<div class="cell"><span class="flex1">TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' +
+      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + '</span>' + (showTM ? '<span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' : '') + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
+      (showTM ? '<div class="cell"><span class="flex1">TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' : '') +
       '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg') + '</div></div>' +
-      '<div class="sec-f">' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '以四大项 1RM 推算；哑铃按单只、负重按外加重量、自重只记次数。训练时填写体重会自动同步这里。1RM 是四大项锚点，每个动作的起步重量在「我的基线」。</div>' +
+      '<div class="sec-f">' + (showTM
+        ? (GZ.tierLabel(curProg, 'T1') + '以四大项 1RM 推算；哑铃按单只、负重按外加重量、自重只记次数。训练时填写体重会自动同步这里。1RM 归属共享底座，用于估算新计划起始重量，不影响已记录的历史。')
+        : '四大项 1RM 归属共享底座，用于估算新计划与未练动作的起始重量；已练过或手动设定的动作优先按「我的基线」起步。训练时填写体重会自动同步这里。') + '</div>' +
       '<div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
     h += '\u0000adv\u0000';
-    h += '<div class="sec-h">加重步幅</div><div class="list">' +
-      GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') +
+    h += '<div class="sec-h">' + (isCurGz ? '加重步幅与器材' : '器材与取整') + '</div><div class="list">' +
+      (isCurGz ? GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') : '') +
       (isCurGz ? '<div class="cell"><span class="flex1">T3 加重阈值</span>' + inp('t3Threshold', P.t3Threshold, '次') + '</div>' : '') +
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
       '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>';
@@ -3445,12 +3527,12 @@
       (st.imp ? '<div class="cell"><div class="flex1"><textarea class="imp" id="impText" placeholder="粘贴导出的 JSON"></textarea><span class="btn-small rust" style="margin-top:8px" data-act="doImp">确认恢复（覆盖当前数据）</span></div></div>' : '') +
       '</div><div class="sec-f">共 ' + db.records.length + ' 条训练记录。' + (Sync.on() ? '已开启云同步；仍建议每周导出一次存到 iCloud「文件」，作为第二重备份。' : '数据只存在这台设备的浏览器里，建议开启云同步，或每周导出一次存到 iCloud「文件」。') + '</div>';
     h += '\u0000danger\u0000';
-    h += '<div class="list" style="margin-top:20px"><div class="cell tap" data-act="clear"><span class="flex1 red">清空训练记录</span></div><div class="cell tap" data-act="restore"><span class="flex1 red">恢复 Excel 默认</span></div></div>' +
-      '<div class="sec-f">修改参数后，所有历史判定与重量会按新参数重新推算</div>';
+    h += '<div class="list" style="margin-top:20px"><div class="cell tap" data-act="clear"><span class="flex1 red">清空当前计划记录</span></div></div>' +
+      '<div class="sec-f">' + (isCurGz ? '修改规则参数后，当前计划的历史判定与重量会按新参数重新推算。' : '基础 1RM、体重与器材设置由全部计划共用；清空仅作用于当前计划。') + '</div>';
     // 重新排列：常用在上，高级参数折叠
     var parts = {}, cur0 = 'base';
     h.split('\u0000').forEach(function (x, i) { if (i % 2 === 1) cur0 = x; else parts[cur0] = (parts[cur0] || '') + x; });
-    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">加重步幅 · 取整 · 判定规则</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
+    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">' + (isCurGz ? '加重步幅 · 取整 · 判定规则' : '取整 · 杠铃杆重 · 进阶策略') + '</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
     return (parts.base || '') + (parts.sync || '') + (parts.act || '') + (parts.data || '') + advHead + (st.adv ? '<div class="adv-body">' + (parts.adv || '') + '</div>' : '') + (parts.danger || '');
   }
   function setPath(o, p, v) { var ks = p.split('.'); for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; }
@@ -3471,7 +3553,7 @@
     markBackup(); render(true); toast('已下载备份文件');
   }
   function importText(txt) {
-    try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
+    try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; removeJson(OPEN_MAP_KEY); S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
     catch (e) { toast('文件内容不正确'); }
   }
   function importWatch(txt) {
@@ -3500,7 +3582,23 @@
         uploadShareAvatar(el.files && el.files[0]); return false;
       case 'editdir':
         S.onboard.force = true; S.onboard.step = 2; S.onboard.returnTab = 'settings'; return true;
-      case 'param': var v = parseFloat(el.value); if (isNaN(v) || v < 0) return true; if (ds.pct) v = v / 100; return mutate(function (db) { setPath(db.params, ds.k, v); });
+      case 'param':
+        var v = parseFloat(el.value); if (isNaN(v) || v < 0) return true; if (ds.pct) v = v / 100;
+        var isOneRM = ds.k && ds.k.indexOf('oneRM.') === 0;
+        var frozeTip = false;
+        mutate(function (db) {
+          if (isOneRM) {
+            var pid0 = GZ.activePid(db);
+            var hasCurRecs = (db.records || []).some(function (r) { return GZ.recPid(r) === pid0; });
+            if (hasCurRecs && !db.params.planOneRM && (!db.params.progression || db.params.progression === 'gzclp')) {
+              db.params.planOneRM = JSON.parse(JSON.stringify(db.params.oneRM));
+              frozeTip = true;
+            }
+          }
+          setPath(db.params, ds.k, v);
+        }, false);
+        toast(frozeTip ? '已更新底座 1RM（当前计划历史不受影响）' : '已更新，数据已重算');
+        return true;
       case 'mode': return mutate(function (db) { db.params.ruleMode = ds.v; }, ds.v === 'full' ? '已切换：完整三阶规则' : '已切换：严格按表格公式');
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
       case 'openlib': st.view = 'lib'; st.q = ''; render(); return false;
@@ -3574,8 +3672,15 @@
       case 'watchclear': confirmBox('清除手表数据？', '只清除导入的手表快照；训练记录不受影响。手表系列的里程碑会重新变为未获得。', function () { mutate(function (db) { db.params.watch = null; var c = Sync.cfg(); if (c) { c.watchAt = 0; c.watchErr = ''; localStorage.setItem(SYNC_KEY, JSON.stringify(c)); } }, '已清除手表数据'); st.wpaste = false; render(true); }); return false;
       case 'imp': st.imp = !st.imp; return true;
       case 'doImp': importText(document.getElementById('impText').value); return false;
-      case 'clear': confirmBox('清空全部训练记录？', '参数与动作配置保留，记录无法恢复。', function () { mutate(function (db) { GZ.clearRecords(db); }, '已清空'); S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); render(true); }); return false;
-      case 'restore': confirmBox('恢复 Excel 默认？', '参数、动作配置与记录将恢复为表格初始状态（含第 1 周 A1/B1 记录）。', function () { save(GZ.replaceDb(load(), GZ.defaults(true))); S.train = { day: null, draft: null, recordId: null, date: GZ.today(), bw: '', note: '', result: null }; persistOpen(); render(true); toast('已恢复'); }); return false;
+      case 'clear':
+        var curP = GZ.activeProgram(load());
+        var curName = curP ? curP.name : '当前计划';
+        confirmBox('清空「' + curName + '」的训练记录？', '仅清空当前计划的记录，其他已暂停或已结束的计划不受影响；参数与动作配置保留，记录无法恢复。', function () {
+          mutate(function (db) { GZ.clearRecords(db, GZ.activePid(db)); }, '已清空当前计划记录');
+          S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = '';
+          clearTrainDays(); clearOpenChrome(); persistOpen(); render(true);
+        });
+        return false;
     }
   }
 

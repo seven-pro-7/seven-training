@@ -55,7 +55,7 @@
     SESSION_VOLS.forEach(function (kg) { add('session', 'sess-' + kg, '单次 ' + kg / 1000 + ' 吨', '单次训练的容量（重量 × 次数）达到 ' + kg / 1000 + ' t', '💥', kg, false, 'sess', kg / 1000, 't'); });
     LIFT_ORDER.forEach(function (k) {
       LIFT_KG[k].forEach(function (kg) {
-        add('strength', 'lift-' + k + '-' + kg, LIFT_NAME[k] + ' ' + kg + ' kg', 'T1 ' + LIFT_NAME[k] + '的工作重量达到 ' + kg + ' kg，并完成目标（加重或保持）', LIFT_E[k], kg, false, 'lift-' + k, kg, 'kg');
+        add('strength', 'lift-' + k + '-' + kg, LIFT_NAME[k] + ' ' + kg + ' kg', '主项' + LIFT_NAME[k] + '的工作重量达到 ' + kg + ' kg，并完成目标', LIFT_E[k], kg, false, 'lift-' + k, kg, 'kg');
       });
     });
     MONTH_N.forEach(function (n) { add('streak', 'month-' + n, '单月 ' + n + ' 练', '同一个自然月内训练 ' + n + ' 次', '📆', n, false, 'month', n, '次'); });

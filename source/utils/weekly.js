@@ -105,7 +105,7 @@
     return {
       week: week, weeks: weeks, weekText: weekText, title: weekText + '训练周报', range: rangeText(cur),
       profile: p, name: p.name || '训练者', hasName: !!p.name,
-      sessions: cur.length, total: (db.days || []).length, days: days, deload: GZ.isDeloadWeek(week, db.params),
+      sessions: cur.length, total: (db.days || []).length, days: days, deload: GZ.isPlanDeloadWeek ? GZ.isPlanDeloadWeek(week, db.params) : GZ.isDeloadWeek(week, db.params),
       volume: volume, volumeText: volT, volDelta: volDelta, adds: adds, reps: reps, sets: sets,
       mains: mainRows, mainLabel: mainLabel, watch: watch, bodyLine: bodyLine,
       fun: fp.text, funEmoji: fp.e, funTag: fp.tag, funBasis: fp.basis, funIndex: fi, funTotal: nFun,

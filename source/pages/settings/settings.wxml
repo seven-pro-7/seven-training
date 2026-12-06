@@ -136,8 +136,7 @@
   <view class="sec-f">共 {{recordCount}} 条训练记录，数据只存在本机，建议每周备份一次</view>
 
   <view class="list" style="margin-top: 40rpx">
-    <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空训练记录</text></view>
-    <view class="cell tap" bindtap="restore"><text class="flex1 red">恢复 Excel 默认</text></view>
+    <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空当前计划记录</text></view>
   </view>
   <view class="sec-f">修改参数后，所有历史判定与重量会按新参数重新推算</view>
 </view>

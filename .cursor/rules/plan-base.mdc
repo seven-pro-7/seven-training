@@ -9,17 +9,18 @@ alwaysApply: true
 
 ## 共用（档案级，不进某一套计划）
 
-- 底座 `BASE_KEYS`：`bodyWeight`、`barWeight`、`plates`、`rounding`、`shareProfile`（含头像、昵称、性别）
+- 底座 `BASE_KEYS`：`oneRM`、`bodyWeight`、`barWeight`、`plates`、`rounding`、`shareProfile`（含头像、昵称、性别）
 - 切入 `onboarding`：资料与训练方向已下架，不在入口或设置里打开；字段仍留在档案里，不参与当前单机流程
-- 跨计划的 `oneRMProfile`：只用于新计划估算起始重量，不回写已暂停计划的历史
-- 跨计划的 `exerciseBaselines`：跟 `customLib` 一样留在档案上，不进某一套计划的 snap。非 GZCLP 播种走 `recommendWeight({ preferLast: false })`：跳过本计划上次重量，仍先用基线。GZCLP 的 T2/T3 首周是 `model` 槽，直接 `modelWeight`，不读基线。5/3/1 的训练最大重量仍按 1RM 向下取整
+- 跨计划的 `oneRMProfile`：基于底座 `oneRM` + 全部计划估算 e1RM，只用于新计划估算起始重量，不回写已暂停计划的历史
+- 跨计划的 `exerciseBaselines`：跟 `customLib` 一样留在档案上，不进某一套计划的 snap；记录 `lastWeight`、`lastReps`、`e1rm`，过滤减载周、5/3/1 第 4 周、BBB 固定容量组与临时替换，删改/清空记录时按剩余记录重算自动写入的基线。非 GZCLP 播种走 `recommendWeight({ preferLast: false, targetReps })`：跳过本计划上次重量，仍先用基线（自动写入基线与目标次数差 > 2 次时按 Epley 换算）。GZCLP 的 T2/T3 首周是 `model` 槽，直接 `modelWeight`，不读基线。5/3/1 的训练最大重量仍按 1RM 向下取整
 
 ## 独立（属于某一套计划）
 
 - `programs[]` 的模板、名称、状态、进阶 `progression`
 - 该计划的训练日、槽位、动作编排；非当前计划冻结在 `snap`
-- `PLAN_KEYS`：起始 1RM、周期、减载、轮换、判定模式、加重步幅等
-- `records[].programId`：记录只属于记下它的那套计划
+- `PLAN_KEYS`：计划冻结 1RM（`planOneRM`，避免修改共享底座 `oneRM` 时改写已有计划的历史）、周期、减载、轮换、判定模式、加重步幅等
+- `records[].programId`：记录只属于记下它的那套计划；「清空当前计划记录」只清当前激活计划，不波及暂停或已结束计划
+- 同一计划内跨训练日相同动作 + 相同进阶（`linear` / `dual`）+ 相同组次方案共用一条进阶链；不同进阶或不同次数区间保持独立（如 PPL 主项卧推 5×5+ 与轻日卧推 3×8–12 不合流）
 
 ## 命名
 

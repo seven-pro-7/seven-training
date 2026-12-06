@@ -79,13 +79,13 @@
    */
   var LIB = [
     // ---- T1：严格只保留四大项，不提供变式或其他复合动作 ----
-    ['T1', '杠铃深蹲', '下肢·蹲', '杠铃', '主项；末组 AMRAP ≥ 3 次加重，低于 3 次进入 6×2+', 'squat', 1, 2.5],
+    ['T1', '杠铃深蹲', '下肢·蹲', '杠铃', '主项；下肢复合力量基准动作', 'squat', 1, 2.5],
     ['T1', '传统硬拉', '下肢·髋铰链', '杠铃', '主项；髋主导拉起', 'deadlift', 1, 2.5],
     ['T1', '平板卧推', '上肢·水平推', '杠铃', '主项；胸大肌主导', 'bench', 1, 2.5],
     ['T1', '站姿实力推', '上肢·垂直推', '杠铃', '主项；站姿推举', 'ohp', 1, 2.5],
     // ---- T2：四大项的变式 + 次级复合动作 ----
     ['T2', '前蹲', '下肢·蹲', '杠铃', '股四头肌与核心；约为深蹲的 82%', 'squat', 0.82, 2.5],
-    ['T2', '杠铃深蹲', '下肢·蹲', '杠铃', '与 T1 同源，中等强度做容量', 'squat', 1, 2.5],
+    ['T2', '杠铃深蹲', '下肢·蹲', '杠铃', '下肢复合主动作，中等强度做容量', 'squat', 1, 2.5],
     ['T2', '箱式深蹲', '下肢·蹲', '杠铃', '坐箱停顿，强化底部发力；约为深蹲的 90%', 'squat', 0.9, 2.5],
     ['T2', '泽奇深蹲', '下肢·蹲', '杠铃', '肘托杠深蹲，躯干承重更强；约为深蹲的 80%', 'squat', 0.8, 2.5],
     ['T2', '罗马尼亚硬拉', '下肢·髋铰链', '杠铃', '腘绳肌主导；约为硬拉的 75%', 'deadlift', 0.75, 2.5],
@@ -652,10 +652,19 @@
     sortRecords(db.records).forEach(function (r) { if (Number(r.bw) > 0) db.params.bodyWeight = Number(r.bw); });
     // 第 1 周样例如果还按槽位 id 挂在新模板上，先把当时的动作名写回记录，避免回放污染新槽位。
     stampKnownSeed(db);
-    // 模板升级：未手动更换的槽位对齐最新编排。已经练过的位置保留原动作名，从下一次训练起换成新动作，避免把旧记录回放成另一个动作。
+    // 旧存档迁移：计划快照里的 oneRM 迁至 planOneRM，避免切计划时覆盖共享底座 oneRM
+    (db.programs || []).forEach(function (p) {
+      if (p && p.snap && p.snap.params && p.snap.params.oneRM) {
+        if (!p.snap.params.planOneRM) p.snap.params.planOneRM = clone(p.snap.params.oneRM);
+        delete p.snap.params.oneRM;
+      }
+    });
+    // 模板升级：仅对 GZCLP 计划执行。未手动更换的槽位对齐最新编排；已经练过的位置保留原动作名，从下一次训练起换成新动作。
     if (db.daysVersion !== DAYS_VERSION) {
+      var curP = activeProgram(db);
+      var activeIsGz = (!curP || curP.progression === 'gzclp') && (!db.params.progression || db.params.progression === 'gzclp');
       var carried = nextExerciseWeights(db);
-      applyGzclpTemplate(db, db.days, activePid(db), carried);
+      if (activeIsGz) applyGzclpTemplate(db, db.days, activePid(db), carried);
       (db.programs || []).forEach(function (p) {
         if (!p.snap || !p.snap.days || p.progression !== 'gzclp') return;
         applyGzclpTemplate(db, p.snap.days, p.id, carried);
@@ -752,7 +761,8 @@
     if (!inc || inc <= 0) return fix(w);
     return roundTo(w, inc);
   }
-  function tm(P, lift) { return fix(P.oneRM[lift] * P.tmRatio); }
+  function effectiveOneRM(P) { return (P && P.planOneRM) || (P && P.oneRM) || defaultParams().oneRM; }
+  function tm(P, lift) { return fix(effectiveOneRM(P)[lift] * P.tmRatio); }
   function initWeight(s, P) {
     if (!s.init) return 0;
     if (s.init.type === 'fixed') return Number(s.init.value) || 0;
@@ -948,7 +958,7 @@
       if (baselineSkipped(equip)) return;
       var tier = b.lastTier === 'T1' || b.lastTier === 'T2' || b.lastTier === 'T3' ? b.lastTier : 'T3';
       var source = b.source === 'manual' || b.source === 'imported' || b.source === 'trained' ? b.source : 'trained';
-      out[name] = {
+      var entry = {
         lastWeight: fix(w),
         lastDate: /^\d{4}-\d{2}-\d{2}$/.test(b.lastDate || '') ? b.lastDate : '',
         lastTier: tier,
@@ -956,6 +966,9 @@
         source: source,
         updatedAt: Number(b.updatedAt) > 0 ? Number(b.updatedAt) : 0
       };
+      if (Number(b.lastReps) > 0) entry.lastReps = Math.round(Number(b.lastReps));
+      if (Number(b.e1rm) > 0) entry.e1rm = fix(Number(b.e1rm));
+      out[name] = entry;
     });
     return out;
   }
@@ -965,12 +978,17 @@
       var b = map[name];
       return {
         name: name, lastWeight: b.lastWeight, weightText: fmtW(b.lastWeight),
-        lastDate: b.lastDate || '', lastTier: b.lastTier, equip: b.equip, source: b.source, unit: unitOf(b.equip)
+        lastDate: b.lastDate || '', lastTier: b.lastTier, lastReps: b.lastReps || 0, e1rm: b.e1rm || 0,
+        equip: b.equip, source: b.source, unit: unitOf(b.equip)
       };
     }).sort(function (a, b) {
       if (a.lastDate !== b.lastDate) return a.lastDate < b.lastDate ? 1 : -1;
       return a.name < b.name ? -1 : 1;
     });
+  }
+  function epley(w, reps) {
+    w = Number(w); reps = Number(reps);
+    return w > 0 && reps > 0 ? fix(w * (1 + Math.min(reps, 15) / 30)) : 0;
   }
   function setBaseline(db, name, weight, opts) {
     opts = opts || {};
@@ -985,7 +1003,7 @@
     var prev = map[name] || {};
     var tier = opts.tier || prev.lastTier || (lb && lb.tier) || 'T3';
     if (tier !== 'T1' && tier !== 'T2' && tier !== 'T3') tier = 'T3';
-    map[name] = {
+    var entry = {
       lastWeight: fix(w),
       lastDate: /^\d{4}-\d{2}-\d{2}$/.test(opts.date || '') ? opts.date : today(),
       lastTier: tier,
@@ -993,9 +1011,44 @@
       source: opts.source === 'trained' || opts.source === 'imported' ? opts.source : 'manual',
       updatedAt: Date.now()
     };
+    if (Number(opts.reps) > 0) {
+      entry.lastReps = Math.round(Number(opts.reps));
+      entry.e1rm = fix(epley(w, entry.lastReps));
+    }
+    map[name] = entry;
     return map[name];
   }
-  /** 保存成功后，把这次非跳过、非减载、有重量的工作组写进基线。更晚的日期才覆盖。 */
+  function itemBaselineReps(it) {
+    if (!it) return 0;
+    if (it.inputMode === 'sets' && it.sets > 0 && it.workReps > 0) {
+      return Math.max(1, Math.round(it.workReps / it.sets));
+    }
+    if (it.inputMode === 'passfail' || (it.tier === 'T2' && !it.inputMode)) return Number(it.reps) || 10;
+    var inp = Number(it.input);
+    if (inp > 0) return Math.round(inp);
+    return Number(it.reps) || 0;
+  }
+  function applySessionToBaselines(db, map, sess) {
+    if (!sess || !sess.rec || sess.rec.deload) return;
+    var date = sess.rec.date || today();
+    (sess.items || []).forEach(function (it) {
+      if (!it || it.deload || it.waveDeload || it.sub || it.inputMode === 'fixed' || it.inputMode === 'cardio' || it.judgment === '跳过' || !(it.weight > 0)) return;
+      var equip = baselineEquip(db, it.name, it.equip);
+      if (baselineSkipped(equip)) return;
+      var prev = map[it.name];
+      if (prev && prev.lastDate && date < prev.lastDate) return;
+      var w = fix(it.weight);
+      if (prev && prev.lastDate === date && prev.source === 'trained' && prev.lastWeight >= w) return;
+      var tier = it.tier === 'T1' || it.tier === 'T2' || it.tier === 'T3' ? it.tier : 'T3';
+      var reps = itemBaselineReps(it);
+      var est = it.e1rm || (reps > 0 ? epley(w, reps) : 0);
+      var entry = { lastWeight: w, lastDate: date, lastTier: tier, equip: equip, source: 'trained', updatedAt: Date.now() };
+      if (reps > 0) entry.lastReps = reps;
+      if (est > 0) entry.e1rm = fix(est);
+      map[it.name] = entry;
+    });
+  }
+  /** 保存成功后，把这次非跳过、非减载、非固定副项、非临时替换的有重量工作组写进基线。更晚的日期才覆盖。 */
   function touchBaselines(db, rec) {
     if (!rec || rec.deload) return;
     var root = rootOf(db);
@@ -1005,17 +1058,32 @@
     var sess = null;
     replay(view).sessions.forEach(function (s) { if (s.rec && s.rec.id === rec.id) sess = s; });
     if (!sess) return;
-    var map = ensureBaselines(db);
-    var date = rec.date || today();
-    sess.items.forEach(function (it) {
-      if (!it || it.deload || it.judgment === '跳过' || !(it.weight > 0)) return;
-      var equip = baselineEquip(db, it.name, it.equip);
-      if (baselineSkipped(equip)) return;
-      var prev = map[it.name];
-      if (prev && prev.lastDate && date < prev.lastDate) return;
-      var tier = it.tier === 'T1' || it.tier === 'T2' || it.tier === 'T3' ? it.tier : 'T3';
-      map[it.name] = { lastWeight: fix(it.weight), lastDate: date, lastTier: tier, equip: equip, source: 'trained', updatedAt: Date.now() };
+    applySessionToBaselines(db, ensureBaselines(db), sess);
+  }
+  /** 删除、编辑或清空训练记录后，按剩余记录重算自动写入（trained）的基线，不动手动录入（manual）。 */
+  function rebuildTrainedBaselines(db) {
+    var root = rootOf(db);
+    var map = ensureBaselines(root);
+    Object.keys(map).forEach(function (k) {
+      if (map[k] && map[k].source === 'trained') delete map[k];
     });
+    var allSess = [];
+    var seen = {};
+    var collect = function (pid) {
+      if (!pid || seen[pid]) return;
+      seen[pid] = 1;
+      var view = pid === activePid(root) ? root : planView(root, pid);
+      if (!view) return;
+      replay(view).sessions.forEach(function (s) { allSess.push(s); });
+    };
+    collect(activePid(root));
+    (root.programs || []).forEach(function (p) { if (p && p.id) collect(p.id); });
+    allSess.sort(function (a, b) {
+      var da = (a.rec && a.rec.date) || '', db2 = (b.rec && b.rec.date) || '';
+      if (da !== db2) return da < db2 ? -1 : 1;
+      return ((a.rec && a.rec.createdAt) || 0) - ((b.rec && b.rec.createdAt) || 0);
+    });
+    allSess.forEach(function (s) { applySessionToBaselines(root, map, s); });
   }
   var REC_SOURCE_LABEL = { last: '上次', baseline: '个人基线', model: '公式' };
   /**
@@ -1026,14 +1094,15 @@
    */
   /**
    * 纯模型推算（不读训练历史）：1RM × 动作系数 × 档位比例，再按器械档位取整。
-   * e1rm（可选）：训练中由 T1 末组 AMRAP 估算出的 1RM（Epley）。只取其 90% 参与，抵消高次数 AMRAP 的高估；
+   * e1rm（可选）：训练中由主项末组 AMRAP 估算出的 1RM（Epley）。只取其 90% 参与，抵消高次数 AMRAP 的高估；
    * 且只在高于设置里填的 1RM 时才采用——体现「随训练变强，换入的新动作起点跟着变高」。
    */
   function modelWeight(P, lb, tier, e1rm) {
     var tierKey = tier || (lb && lb.tier) || 'T3', equip = lb ? lb.equip : '杠铃', base = (lb && lb.base) || 'bench';
     var inc = (lb && lb.inc) || (EQUIP_RULE[equip] ? EQUIP_RULE[equip].inc : 2.5);
-    if (equip === '自重' || !lb || !lb.ratio) return { weight: 0, base: base, oneRM: P.oneRM[base], inc: 0, equip: equip, bw: true };
-    var rm = P.oneRM[base], est = e1rm && e1rm[base] ? fix(e1rm[base] * 0.9) : 0, fromE = est > rm;
+    var orm = effectiveOneRM(P);
+    if (equip === '自重' || !lb || !lb.ratio) return { weight: 0, base: base, oneRM: orm[base], inc: 0, equip: equip, bw: true };
+    var rm = orm[base], est = e1rm && e1rm[base] ? fix(e1rm[base] * 0.9) : 0, fromE = est > rm;
     if (fromE) rm = est;
     var w = rm * lb.ratio * TIER_PCT[tierKey];
     if (equip === '负重') w = Math.max(w, (Number(P.bodyWeight) || 70) * 0.05); // 起步至少加体重 5%
@@ -1043,7 +1112,7 @@
   }
   function recommendWeight(db, name, tier, opts) {
     opts = opts || {};
-    var P = db.params, lb = libFindIn(db, name);
+    var P = opts.params || db.params, lb = libFindIn(db, name);
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧') return { weight: 0, unit: '分钟', text: '—', source: 'cardio', sourceLabel: '', equip: equip, inc: 0, note: '记分钟，不记重量' };
     if (opts.preferLast !== false && equip !== '自重') {
@@ -1056,8 +1125,20 @@
     if (equip !== '自重') {
       var base = db.exerciseBaselines && db.exerciseBaselines[name];
       if (base && base.lastWeight > 0) {
-        return { weight: fix(base.lastWeight), unit: unitOf(equip), text: fmtW(base.lastWeight), source: 'baseline', sourceLabel: REC_SOURCE_LABEL.baseline, equip: equip, inc: (lb && lb.inc) || 0,
-          note: '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '') };
+        var inc = (lb && lb.inc) || (EQUIP_RULE[equip] ? EQUIP_RULE[equip].inc : 2.5);
+        var wOut = fix(base.lastWeight), noteOut = '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '');
+        var tReps = Number(opts.targetReps) || 0;
+        if (base.source === 'trained' && tReps > 0 && base.lastReps > 0 && base.e1rm > 0 && Math.abs(base.lastReps - tReps) > 2) {
+          var estW = base.e1rm / (1 + Math.min(tReps, 15) / 30);
+          if (equip === '杠铃') estW = Math.max(estW, P.barWeight || 20);
+          var snapped = equip === '哑铃' ? dumbbellSnap(estW, inc, 'round') : alignTo(estW, inc);
+          if (snapped > 0) {
+            wOut = fix(snapped);
+            noteOut = '个人基线换算（' + fmtW(base.lastWeight) + '×' + base.lastReps + ' → ' + Math.round(tReps) + '次）';
+          }
+        }
+        return { weight: wOut, unit: unitOf(equip), text: fmtW(wOut), source: 'baseline', sourceLabel: REC_SOURCE_LABEL.baseline, equip: equip, inc: (lb && lb.inc) || 0,
+          note: noteOut };
       }
     }
     var m = modelWeight(P, lb, tier, opts.e1rm);
@@ -1327,8 +1408,8 @@
    *   跨计划共享的是「1RM 档案」oneRMProfile：手动录入值 + 所有计划的估算 1RM，用于新计划的起始重量。
    */
   var LEGACY_PID = 'p-gzclp-1';
-  var BASE_KEYS = ['bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
-  var PLAN_KEYS = ['oneRM', 'tmRatio', 'steps', 't3Threshold', 'ruleMode', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
+  var BASE_KEYS = ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
+  var PLAN_KEYS = ['planOneRM', 'tmRatio', 'steps', 't3Threshold', 'ruleMode', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
   var PROGRAM_STATUS = { active: '进行中', paused: '已暂停', ended: '已结束' };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   function pickKeys(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined) r[k] = clone(o[k]); }); return r; }
@@ -1387,7 +1468,8 @@
     var v = Object.assign({}, db);
     Object.defineProperty(v, '__root', { value: root, enumerable: false });   // 视图里仍能找到真正的当前计划
     v.params = Object.assign({}, pickKeys(db.params, BASE_KEYS), clone(p.snap.params));
-    v.params.oneRM = Object.assign(defaultParams().oneRM, v.params.oneRM);
+    v.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
+    if (v.params.planOneRM) v.params.planOneRM = Object.assign(defaultParams().oneRM, v.params.planOneRM);
     v.params.steps = Object.assign(defaultParams().steps, v.params.steps);
     v.params.watch = db.params.watch;
     v.days = clone(p.snap.days); v.daysVersion = p.snap.daysVersion; v.activeProgramId = pid;
@@ -1395,7 +1477,11 @@
   }
   function freezeActive(db, status) {
     var p = activeProgram(db); if (!p) return;
-    p.snap = { params: pickKeys(db.params, PLAN_KEYS), days: clone(db.days), daysVersion: db.daysVersion };
+    var snapParams = pickKeys(db.params, PLAN_KEYS);
+    if (!snapParams.planOneRM && (p.progression === 'gzclp' || !p.progression)) {
+      snapParams.planOneRM = clone(db.params.oneRM);
+    }
+    p.snap = { params: snapParams, days: clone(db.days), daysVersion: db.daysVersion };
     p.status = status;
     if (status === 'paused') p.pausedAt = today();
   }
@@ -1403,9 +1489,12 @@
     var keep = pickKeys(db.params, BASE_KEYS);
     PLAN_KEYS.forEach(function (k) { delete db.params[k]; });
     var dp = defaultParams();
-    db.params = Object.assign(dp, keep, clone(p.snap.params), { watch: db.params.watch });
+    var snapParams = clone(p.snap.params || {});
+    delete snapParams.oneRM;
+    db.params = Object.assign(dp, keep, snapParams, { watch: db.params.watch });
     if (db.params.watch === undefined) delete db.params.watch;
-    db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
+    db.params.oneRM = Object.assign(defaultParams().oneRM, keep.oneRM);
+    if (db.params.planOneRM) db.params.planOneRM = Object.assign(defaultParams().oneRM, db.params.planOneRM);
     db.params.steps = Object.assign(defaultParams().steps, db.params.steps);
     db.days = clone(p.snap.days); db.daysVersion = p.snap.daysVersion;
     p.snap = null; db.activeProgramId = p.id;
@@ -1437,8 +1526,14 @@
     var cur = activeProgram(db);
     if (cur) freezeActive(db, cur.status === 'ended' ? 'ended' : 'paused');
     var id = def.id || ('p-' + uid().slice(1));
-    var p = { id: id, template: def.template || '', name: def.name || '新计划', progression: def.progression || 'gzclp', status: 'paused', startedAt: def.startedAt || today(), endedAt: '',
-      snap: { params: Object.assign(pickKeys(defaultParams(), PLAN_KEYS), clone(def.params || {}), { progression: def.progression || 'gzclp' }), days: clone(def.days || defaultDays()), daysVersion: DAYS_VERSION } };
+    var progId = def.progression || 'gzclp';
+    var dp = clone(def.params || {});
+    if (dp.oneRM) {
+      if (progId === 'gzclp' && !dp.planOneRM) dp.planOneRM = clone(dp.oneRM);
+      delete dp.oneRM;
+    }
+    var p = { id: id, template: def.template || '', name: def.name || '新计划', progression: progId, status: 'paused', startedAt: def.startedAt || today(), endedAt: '',
+      snap: { params: Object.assign(pickKeys(defaultParams(), PLAN_KEYS), dp, { progression: progId }), days: clone(def.days || defaultDays()), daysVersion: DAYS_VERSION } };
     db.programs.push(p);
     thaw(db, p); p.status = 'active';
     return p;
@@ -1575,9 +1670,9 @@
     3: [[0.75, 5, false], [0.85, 3, false], [0.95, 1, true]],
     4: [[0.40, 5, false], [0.50, 5, false], [0.60, 5, false]]
   };
-  function resultBase(s, st, w) {
+  function resultBase(s, st, w, progHint) {
     return {
-      slotId: s.id, tier: s.tier, badge: slotBadge(s), name: s.name, equip: s.equip, lift: s.lift,
+      slotId: s.id, tier: s.tier, badge: slotBadge(s, progHint), name: s.name, equip: s.equip, lift: s.lift,
       stage: st.stage, sets: 0, reps: 0, weight: w, planned: st.weight, manual: false, fail: st.fail || 0,
       input: null, judgment: '', nextStage: st.stage, nextWeight: st.weight, nextFail: st.fail || 0, nextCycleMiss: st.cycleMiss || 0,
       volume: 0, e1rm: null, delta: 0, deload: false, autoWeight: st.weight, loads: null, inputMode: ''
@@ -1585,8 +1680,10 @@
   }
   function dualEvaluate(s, st, e) {
     var sc = s.scheme || { sets: 3, repMin: 8, repMax: 12, step: 2.5 };
-    var step = atLeastPair(s.name, sc.step || 2.5), planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
-    var r = resultBase(s, st, w);
+    var rawStep = sc.step != null ? Number(sc.step) : 2.5;
+    var step = rawStep > 0 ? atLeastPair(s.name, rawStep) : 0;
+    var planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
+    var r = resultBase(s, st, w, 'dual');
     r.manual = mw !== null; r.sets = sc.sets; r.reps = sc.repMax; r.inputMode = 'sets'; r.autoWeight = planned;
     r.nextStage = sc.repMin + '–' + sc.repMax;
     var nums = [], i;
@@ -1600,17 +1697,19 @@
     if (e && e.skip) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = planned; return r; }
     if (nums.some(function (n) { return n === null || isNaN(n); })) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = planned; return r; }
     r.input = nums.join('/');
+    r.setReps = nums.slice();
     r.workReps = nums.reduce(function (a, n) { return a + n; }, 0);
     r.volume = fix(w * r.workReps);
     var best = Math.max.apply(null, nums);
     if (w > 0 && best > 0) r.e1rm = fix(w * (1 + Math.min(best, 12) / 30));
+    var bwNoLoad = equipOf(s.name, s.equip) === '自重' && !(w > 0);
     if (nums.every(function (n) { return n >= sc.repMax; })) {
-      var bwDual = equipOf(s.name, s.equip) === '自重' && !(w > 0);
-      if (bwDual) { r.judgment = '建议负重'; r.nextWeight = w; r.nextFail = 0; }
+      if (bwNoLoad) { r.judgment = '建议负重'; r.nextWeight = w; r.nextFail = 0; }
       else if (!(step > 0)) { r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0; }
       else { r.judgment = '加重'; r.nextWeight = advanceWeight(s.name, s.equip, w, step, step); r.nextFail = 0; }
     } else if (nums.some(function (n) { return n <= sc.repMin - 2; })) {
-      r.judgment = '减轻'; r.nextWeight = Math.max(step, advanceWeight(s.name, s.equip, w, -step, step)); r.nextFail = 0;
+      if (bwNoLoad || !(step > 0) || !(w > 0)) { r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0; }
+      else { r.judgment = '减轻'; r.nextWeight = Math.max(step, advanceWeight(s.name, s.equip, w, -step, step)); r.nextFail = 0; }
     } else {
       r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0;
     }
@@ -1620,7 +1719,7 @@
   function linearEvaluate(s, st, e) {
     var sc = s.scheme || { sets: 5, reps: 5, step: 2.5 };
     var step = atLeastPair(s.name, sc.step || 2.5), inc = atLeastPair(s.name, sc.inc || 2.5), planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
-    var r = resultBase(s, st, w);
+    var r = resultBase(s, st, w, 'linear');
     r.manual = mw !== null; r.sets = sc.sets; r.reps = sc.reps; r.inputMode = 'linear'; r.autoWeight = planned;
     r.nextStage = sc.sets + '×' + sc.reps + '+';
     var amrap = e && e.v !== null && e.v !== undefined && e.v !== '' ? Number(e.v) : null;
@@ -1646,8 +1745,9 @@
   function waveEvaluate(s, st, e, P, deload, week) {
     var sc = s.scheme || { step: 2.5, inc: 2.5 };
     var wk = waveWeek(week || 1), rows = WAVE[wk], tm0 = st.weight, inc = sc.inc || 2.5, step = sc.step || 2.5;
-    var r = resultBase(s, st, tm0);
+    var r = resultBase(s, st, tm0, 'w531');
     r.inputMode = 'wave'; r.sets = rows.length; r.autoWeight = tm0; r.tm = tm0; r.stage = '第' + wk + '周';
+    r.waveDeload = wk === 4;
     r.loads = rows.map(function (row) {
       return { pct: row[0], reps: row[1], weight: ceilTo(tm0 * row[0], inc), amrap: row[2] && wk !== 4 };
     });
@@ -1683,11 +1783,22 @@
     var sc = s.scheme || { sets: 5, reps: 10 };
     var sets = sc.sets, half = sc.halfOnDeload && waveWeek(week || 1) === 4;
     if (half) sets = Math.ceil(sc.sets / 2);
-    var mw = manualW(e), w = mw !== null ? mw : st.weight, r = resultBase(s, st, w);
+    var mw = manualW(e), w = mw !== null ? mw : st.weight, r = resultBase(s, st, w, 'fixed');
     r.manual = mw !== null; r.inputMode = 'fixed'; r.sets = sets; r.reps = sc.reps; r.autoWeight = st.weight; r.nextWeight = st.weight; r.nextStage = sets + '×' + sc.reps;
+    if (e && e.skip) { r.judgment = '跳过'; r.workReps = 0; return r; }
     var done = e && (e.v === '完成' || e.v === 1 || e.v === '1');
-    if (e && e.skip || !done) { r.judgment = '跳过'; r.workReps = 0; return r; }
-    r.input = '完成'; r.judgment = '完成'; r.workReps = sets * sc.reps; r.volume = fix(w * r.workReps);
+    var missed = e && (e.v === '未完成' || e.v === 0 || e.v === '0');
+    if (!done && !missed) { r.judgment = '跳过'; r.workReps = 0; return r; }
+    if (done) {
+      r.input = '完成'; r.judgment = '完成'; r.workReps = sets * sc.reps; r.actualReps = r.workReps; r.repsKnown = true;
+      r.volume = fix(w * r.workReps);
+      return applyLoadFactor(r);
+    }
+    var knownReps = e.reps !== undefined && e.reps !== null && e.reps !== '';
+    var actual = knownReps ? Math.max(0, Number(e.reps)) : null;
+    r.input = '未完成'; r.judgment = '未完成'; r.actualReps = actual; r.repsKnown = actual != null;
+    r.workReps = actual == null ? 0 : actual;
+    r.volume = actual == null ? 0 : fix(w * actual);
     return applyLoadFactor(r);
   }
   function cardioMinutes(s, st) {
@@ -1696,7 +1807,7 @@
     return Math.max(1, Math.round(m));
   }
   function cardioEvaluate(s, st, e) {
-    var planned = cardioMinutes(s, st), r = resultBase(s, st, 0);
+    var planned = cardioMinutes(s, st), r = resultBase(s, st, 0, 'cardio');
     r.inputMode = 'cardio'; r.sets = 1; r.reps = planned; r.autoWeight = 0;
     r.stage = planned + ' 分钟'; r.nextStage = r.stage; r.nextWeight = 0; r.weight = 0;
     if (e && e.skip) { r.judgment = '跳过'; return r; }
@@ -1968,12 +2079,25 @@
     var wc = cycleOf(week, P).wc;
     return wc % P.deloadEvery === 0;
   }
+  /** 计划级减载周判断：GZCLP 看 deloadEnabled/deloadEvery；5/3/1 看第 4 周波浪减载；其他计划无自动减载周。 */
+  function isPlanDeloadWeek(week, P) {
+    var prog = (P && P.progression) || 'gzclp';
+    if (prog === 'gzclp') return isDeloadWeek(week, P);
+    if (prog === 'w531') return waveWeek(week) === 4;
+    return false;
+  }
+  /** 同一计划内跨训练日共用进阶链的键：仅限 linear / dual，且必须同动作 + 同进阶 + 同组次方案。 */
+  function shareKeyOf(s) {
+    if (!s || (s.prog !== 'linear' && s.prog !== 'dual')) return '';
+    var sc = s.scheme || {};
+    if (s.prog === 'linear') return s.name + '|linear|' + (sc.sets || 5) + 'x' + (sc.reps || 5);
+    return s.name + '|dual|' + (sc.sets || 3) + 'x' + (sc.repMin || 8) + '-' + (sc.repMax || 12);
+  }
 
   /** opts.untilId：回放到某条记录之前（用于编辑历史记录） */
   function replay(db, opts) {
     opts = opts || {};
     var states = initialStates(db), counts = {}, sessions = [], hist = { lastW: {}, e1rm: {} };
-    DAY_ORDER.forEach(function (d) { counts[d] = 0; });
     db.days.forEach(function (d) { counts[d.id] = 0; });
     var pid = activePid(db), recs = sortRecords((db.records || []).filter(function (r) { return recPid(r) === pid; })), before = null;
     for (var i = 0; i < recs.length; i++) {
@@ -1988,18 +2112,30 @@
       var week = counts[rec.day], items = [], vol = { T1: 0, T2: 0, T3: 0 }, snapW = {};
       Object.keys(states).forEach(function (id) { snapW[id] = states[id] && states[id].weight; });
       day.slots.forEach(function (s) {
-        var res = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW).res;
+        var run = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW);
+        var res = run.res;
         applySessionBodyweight(res, rec.bw);
         items.push(res);
         vol[res.tier] = (vol[res.tier] || 0) + res.volume;
         if (res.detach) return;
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
-        states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
+        var nextSt = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
+        states[s.id] = nextSt;
+        var sk = (!res.sub && !res.deload && res.judgment !== '跳过') ? shareKeyOf(run.eff.slot) : '';
+        if (sk) {
+          db.days.forEach(function (d2) {
+            d2.slots.forEach(function (s2) {
+              if (s2.id === s.id) return;
+              var ef2 = effectiveSlot(db, s2, (counts[d2.id] || 0) + 1, hist).slot;
+              if (shareKeyOf(ef2) === sk) states[s2.id] = Object.assign({}, nextSt);
+            });
+          });
+        }
       });
       items.forEach(function (it) {
         if (it.deload || it.judgment === '跳过') return;
         if (it.weight > 0) hist.lastW[it.name] = it.weight;
-        if (it.tier === 'T1' && it.lift && it.e1rm) hist.e1rm[it.lift] = it.e1rm;
+        if (it.lift && it.e1rm && !it.waveDeload && (it.tier === 'T1' || it.inputMode === 'linear' || it.inputMode === 'wave')) hist.e1rm[it.lift] = it.e1rm;
       });
       sessions.push({ rec: rec, week: week, dayName: day.name, items: items, volume: fix(vol.T1 + vol.T2 + vol.T3), vol: vol, index: sessions.length });
     }
@@ -2177,7 +2313,7 @@
       var stepSlot = Object.assign({}, s, { name: res.name, equip: equipNow });
       var stepView = weightStepView(res.name, equipNow, showW, incOf(stepSlot, P) || 1);
       return {
-        slotId: s.id, tier: s.tier, badge: slotBadge(s), tierColor: TIER_COLORS[s.tier], name: res.name, equip: equipOf(res.name, res.equip), equipNote: EQUIP_NOTE[equipOf(res.name, res.equip)] || '',
+        slotId: s.id, tier: s.tier, badge: slotBadge(s, run.prog.id), tierColor: TIER_COLORS[s.tier], name: res.name, equip: equipOf(res.name, res.equip), equipNote: EQUIP_NOTE[equipOf(res.name, res.equip)] || '',
         unitText: unitOf(equipOf(res.name, res.equip)), isBW: equipOf(res.name, res.equip) === '自重',
         planName: s.name, sub: !!res.sub, changed: !!run.eff.change, changeNew: !!run.eff.resetNow,
         autoNew: !!(run.eff.auto && run.eff.resetNow), autoPrev: run.eff.auto && run.eff.change ? run.eff.change.prev : '',
@@ -2192,8 +2328,8 @@
         inputType: res.inputMode || (deload ? 'deload' : s.tier === 'T2' ? 'done' : 'amrap'),
         loads: res.loads || null,
         scheme: s.scheme || null,
-        amrapHint: res.inputMode === 'cardio' ? ('填实际分钟，达到 ' + def.reps + ' 分钟算完成') : res.inputMode === 'sets' && s.scheme ? ('全部做到 ' + s.scheme.repMax + ' 次加重，有一组 ≤ ' + (s.scheme.repMin - 2) + ' 次减轻') : res.inputMode === 'linear' && s.scheme ? ('末组至少 ' + s.scheme.reps + ' 次加重，连续 3 次失败减 10%') : res.inputMode === 'wave' ? '规定次数没完成，这一轮不加训练最大重量' : res.inputMode === 'fixed' ? '重量固定为训练最大重量的 50%，不自动加重' : gzInputHint(P, s, def, equipOf(res.name, res.equip), st.stage),
-        amrapTarget: res.inputMode === 'cardio' ? def.reps : deload ? null : s.tier === 'T1' ? (P.ruleMode === 'excel' ? 6 : def.reps) : s.tier === 'T3' ? P.t3Threshold : null,
+        amrapHint: res.inputMode === 'cardio' ? ('填实际分钟，达到 ' + def.reps + ' 分钟算完成') : res.inputMode === 'sets' && s.scheme ? ('全部做到 ' + s.scheme.repMax + ' 次加重，有一组 ≤ ' + (s.scheme.repMin - 2) + ' 次减轻') : res.inputMode === 'linear' && s.scheme ? ('末组至少 ' + s.scheme.reps + ' 次加重，连续 3 次失败减 10%') : res.inputMode === 'wave' ? '规定次数没完成，这一轮不加训练最大重量' : res.inputMode === 'fixed' ? ('重量固定为训练最大重量的 ' + Math.round(((s.scheme && s.scheme.pct) || 0.5) * 100) + '%，不自动加重') : gzInputHint(P, s, def, equipOf(res.name, res.equip), st.stage),
+        amrapTarget: res.inputMode === 'cardio' ? def.reps : res.inputMode === 'linear' || res.inputMode === 'wave' ? def.reps : res.inputMode ? null : deload ? null : s.tier === 'T1' ? (P.ruleMode === 'excel' ? 6 : def.reps) : s.tier === 'T3' ? P.t3Threshold : null,
         value: e.v, setsIn: e.sets || null, miss: !!e.miss, logged: doneLog, reps2: e.reps, skip: !!e.skip, new5RM: e.new5RM || '', done: e.done || 0, dots: dots,
         need5RM: s.tier === 'T1' && P.ruleMode !== 'excel' && st.stage === '10×1+',
         rest: REST[s.tier],
@@ -2241,21 +2377,39 @@
     var rows = [];
     for (var i = 0; i < N; i++) {
       var w = base + i;
-      var cells = db.days.map(function (d) {
+      var wDeload = isPlanDeloadWeek(w, P);
+      var cells = db.days.map(function (d, dIdx) {
         var key = d.id + '_' + w, s = byDayWeek[key], t1 = d.slots[0];
         if (s) {
           var it = s.items[0];
-          return { day: d.id, week: w, status: 'done', date: s.rec.date.slice(5), recordId: s.rec.id,
-            w: fmtW(it.deload ? it.dWeight : it.weight), j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload };
+          var isC = it.inputMode === 'cardio';
+          return { day: d.id, week: w, status: 'done', date: s.rec.date.slice(5), recordId: s.rec.id, isCardio: isC,
+            w: isC ? (it.input == null ? '—' : it.input + ' 分钟') : fmtW(it.deload ? it.dWeight : it.weight), j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload || !!it.waveDeload };
         }
         var cnt = rp.counts[d.id] || 0, ahead = w - cnt - 1; // 0 = 下一次
         var st = rp.states[t1.id], proj;
+        if (t1.prog === 'cardio') {
+          return { day: d.id, week: w, status: (d.id === rec.day && ahead === 0) ? 'next' : (ahead === 0 && w === rec.week ? 'ready' : 'todo'),
+            isCardio: true, w: st.stage || (cardioMinutes(t1, st) + ' 分钟'), j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: wDeload };
+        }
         if (t1.prog === 'w531') {
           var waveN = ((w - 1) % 4) + 1, pctW = { 1: 0.85, 2: 0.9, 3: 0.95, 4: 0.6 }[waveN];
           var tmW = st.weight + (t1.scheme.step || 0) * Math.max(0, Math.floor((w - 1) / 4) - Math.floor(cnt / 4));
           proj = ceilTo(tmW * pctW, (t1.scheme && t1.scheme.inc) || 2.5);
         } else if (t1.prog === 'linear') {
-          proj = st.weight + (t1.scheme.step || 0) * Math.max(0, w - cnt - 1);
+          var sk = shareKeyOf(t1), priorAdds = 0;
+          if (sk) {
+            db.days.forEach(function (d2, d2Idx) {
+              var c2 = rp.counts[d2.id] || 0;
+              var hasSib = d2.slots.some(function (sx) { return shareKeyOf(sx) === sk; });
+              if (!hasSib) return;
+              var maxW2 = d2Idx < dIdx ? w : w - 1;
+              if (maxW2 > c2) priorAdds += (maxW2 - c2);
+            });
+          } else {
+            priorAdds = Math.max(0, w - cnt - 1);
+          }
+          proj = st.weight + (t1.scheme.step || 0) * priorAdds;
         } else if (t1.prog) {
           proj = st.weight;
         } else {
@@ -2266,9 +2420,9 @@
           if (isDeloadWeek(w, P)) proj = roundTo(proj * 0.5, P.rounding);
         }
         return { day: d.id, week: w, status: (d.id === rec.day && ahead === 0) ? 'next' : (ahead === 0 && w === rec.week ? 'ready' : 'todo'),
-          w: fmtW(fix(proj)), j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: isDeloadWeek(w, P) };
+          w: fmtW(fix(proj)), j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: wDeload };
       });
-      rows.push({ week: w, wc: i + 1, deload: isDeloadWeek(w, P), cells: cells });
+      rows.push({ week: w, wc: i + 1, deload: wDeload, cells: cells });
     }
     var overview = db.days.map(function (d) {
       var nw = (rp.counts[d.id] || 0) + 1;
@@ -2289,7 +2443,7 @@
         } else if (s.scheme && s.scheme.link && rp.states[s.scheme.link]) {
           showW = ceilTo(rp.states[s.scheme.link].weight * (s.scheme.pct || 0.5), (s.scheme && s.scheme.inc) || 2.5);
         }
-        return { id: s.id, changed: !!ef.change, tier: s.tier, badge: slotBadge(s), tierColor: TIER_COLORS[s.tier], name: s.name, stage: st.stage, isCardio: s.prog === 'cardio', weight: s.prog === 'cardio' ? st.stage : fmtW(showW),
+        return { id: s.id, changed: !!ef.change, tier: s.tier, badge: slotBadge(s, progressionOf(db, s).id), tierColor: TIER_COLORS[s.tier], name: s.name, stage: st.stage, isCardio: s.prog === 'cardio', weight: s.prog === 'cardio' ? st.stage : fmtW(showW),
           gain: s.prog !== 'cardio' && st.weight - start > 0 ? '+' + fmtW(fix(st.weight - start)) : '', fail: st.fail,
           last: last ? last.judgment : '—', lastColor: last ? JUDGE_COLORS[last.judgment] : '#C7C7CC' };
       }) };
@@ -2308,7 +2462,7 @@
       cycleText: '第 ' + cycle + ' 轮', isCurCycle: cycle === curCycle, isFuture: cycle > curCycle,
       canPrev: cycle > 1, canNext: cycle < maxCycle,
       cycleDone: cycDone, cyclePlanned: cycPlanned, cycleProgress: Math.min(100, Math.round(cycDone / cycPlanned * 100)),
-      next: { day: rec.day, week: rec.week, name: dayById(db, rec.day).name, deload: isDeloadWeek(rec.week, P),
+      next: { day: rec.day, week: rec.week, name: dayById(db, rec.day).name, deload: isPlanDeloadWeek(rec.week, P),
         cycle: recCyc.cycle, weekInCycle: recCyc.wc, weekText: weekText(rec.week, P) } };
   }
 
@@ -2357,7 +2511,15 @@
     var map = {};
     var rp = replay(db);
     db.days.forEach(function (d) { d.slots.forEach(function (s) {
-      if (s.tier === 'T1') map[s.lift || s.id] = { slot: s, day: d, name: effectiveSlot(db, s, (rp.counts[d.id] || 0) + 1).slot.name };
+      if (s.tier !== 'T1') return;
+      var key = s.lift || s.id;
+      var name = effectiveSlot(db, s, (rp.counts[d.id] || 0) + 1).slot.name;
+      if (!map[key]) {
+        map[key] = { slot: s, day: d, name: name, slotIds: [s.id], days: [d.id] };
+      } else {
+        map[key].slotIds.push(s.id);
+        if (map[key].days.indexOf(d.id) < 0) map[key].days.push(d.id);
+      }
     }); });
     return map;
   }
@@ -2391,13 +2553,13 @@
       v1.push(Math.round(a)); v2.push(Math.round(b)); v3.push(Math.round(c));
     }
 
-    // e1RM + 回归（每个 T1 主项）
+    // e1RM + 回归（每个主项）
     var lifts = liftSlots(db), e1 = [];
     Object.keys(lifts).forEach(function (k) {
       var info = lifts[k], pts = [], wts = [];
       S.forEach(function (s) {
         s.items.forEach(function (it) {
-          if (it.slotId === info.slot.id && !it.deload && it.judgment !== '跳过' && !it.sub && it.name === info.name) {
+          if (info.slotIds.indexOf(it.slotId) >= 0 && !it.deload && !it.waveDeload && it.judgment !== '跳过' && !it.sub && it.name === info.name) {
             if (it.e1rm) pts.push([s.week, it.e1rm, s.rec.date]);
             wts.push([s.week, it.weight]);
           }
@@ -2407,23 +2569,24 @@
       var best = null; pts.forEach(function (p) { if (!best || p[1] > best[1]) best = p; });
       var series = [], regLine = [];
       for (var i = 1; i <= Math.max(P.totalWeeks, weeks); i++) {
-        var hit = pts.filter(function (p) { return p[0] === i; })[0];
+        var wkPts = pts.filter(function (p) { return p[0] === i; });
+        var hit = wkPts.length ? wkPts.reduce(function (a, b) { return b[1] > a[1] ? b : a; }) : null;
         series.push(hit ? fix(hit[1]) : null);
         regLine.push(reg ? fix(reg.predict(i)) : null);
       }
       var oneRM = k in P.oneRM ? P.oneRM[k] : null;
       e1.push({
-        key: k, name: info.name, day: info.day.id, series: series, regLine: regLine, n: pts.length,
+        key: k, name: info.name, day: info.days.join('/'), series: series, regLine: regLine, n: pts.length,
         best: best ? fmtW(Math.round(best[1] * 10) / 10) : '—', bestDate: best ? best[2] : '',
         slope: reg ? (reg.slope >= 0 ? '+' : '') + reg.slope.toFixed(2) : '—',
         r2: reg ? reg.r2.toFixed(2) : '—',
         predict: reg ? fmtW(Math.round(reg.predict(P.totalWeeks) * 10) / 10) : '—',
         oneRM: oneRM, vs1RM: best && oneRM ? Math.round((best[1] / oneRM - 1) * 1000) / 10 : null,
-        sampleTip: pts.length < 2 ? '至少 2 次 AMRAP 记录才能回归' : pts.length < 4 ? '样本较少，趋势仅供参考' : ''
+        sampleTip: pts.length < 2 ? '至少 2 次有效训练记录才能回归' : pts.length < 4 ? '样本较少，趋势仅供参考' : ''
       });
     });
 
-    // 每个训练日各动作的每周重量（复刻 Excel 折线图 K:O 列）
+    // 每个训练日各动作的每周重量
     var weightTrend = db.days.map(function (d) {
       var cols = d.slots.map(function (s, si) {
         var arr = [];
@@ -2439,7 +2602,7 @@
           else if (ef.slot.scheme && ef.slot.scheme.link && rp.states[ef.slot.scheme.link]) nextW = ceilTo(rp.states[ef.slot.scheme.link].weight * (ef.slot.scheme.pct || 0.5), (ef.slot.scheme && ef.slot.scheme.inc) || 2.5);
           arr[cnt] = nextW; // 下一次计划重量
         }
-        return { name: ef.slot.name, tier: s.tier, badge: slotBadge(ef.slot.prog ? ef.slot : s), data: arr };
+        return { name: ef.slot.name, tier: s.tier, badge: slotBadge(ef.slot.prog ? ef.slot : s, progressionOf(db, ef.slot).id), data: arr };
       });
       return { day: d.id, name: d.name, cols: cols, nextIdx: rp.counts[d.id] || 0 };
     });
@@ -2501,27 +2664,29 @@
       });
       var t1 = ss.map(function (s) {
         var it = s.items[0];
-        return { day: s.rec.day, name: it.name, manual: !!it.manual, stage: it.stage, w: fmtW(it.deload ? it.dWeight : it.weight), input: it.input, j: it.judgment, color: JUDGE_COLORS[it.judgment] };
+        var isC = it.inputMode === 'cardio';
+        return { day: s.rec.day, name: it.name, manual: !!it.manual, stage: it.stage, isCardio: isC, inputMode: it.inputMode || '',
+          w: isC ? '' : fmtW(it.deload ? it.dWeight : it.weight), input: it.input, j: it.judgment, color: JUDGE_COLORS[it.judgment] };
       });
       var dayFlags = db.days.map(function (d) { return { id: d.id, on: ss.some(function (s) { return s.rec.day === d.id; }) }; });
       var dv = prevVol && ss.length >= db.days.length ? Math.round((vol - prevVol) / prevVol * 100) : null;
       weekCards.push({ week: w, sessions: ss.length, total: db.days.length, vol: Math.round(vol), volText: (vol / 1000).toFixed(2) + ' t',
         dv: dv === null ? '' : (dv >= 0 ? '+' + dv : '' + dv) + '%', dvUp: dv !== null && dv >= 0,
-        adds: adds, warns: warns, t1: t1, days: dayFlags, deload: isDeloadWeek(w, P) });
+        adds: adds, warns: warns, t1: t1, days: dayFlags, deload: isPlanDeloadWeek(w, P) });
       prevVol = vol || prevVol;
     }
 
-    // 主项进度表：每个 T1 主项一行（起始 → 下次、最近末组、当前阶段、最佳 e1RM）
+    // 主项进度表：每个主项一行（起始 → 下次、最近记录、当前阶段、最佳 e1RM）
     var liftTable = [], lifts0 = liftSlots(db);
     Object.keys(lifts0).forEach(function (key) {
       var info = lifts0[key], hist = [];
-      S.forEach(function (s) { s.items.forEach(function (it) { if (it.slotId === info.slot.id && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
+      S.forEach(function (s) { s.items.forEach(function (it) { if (info.slotIds.indexOf(it.slotId) >= 0 && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
       var st0 = rp.states[info.slot.id], isWave = info.slot.prog === 'w531';
       var start = isWave ? (hist.length && hist[0].tm != null ? hist[0].tm : initWeight(info.slot, P)) : (hist.length ? hist[0].weight : initWeight(info.slot, P));
       var last = hist[hist.length - 1];
       var best = null; hist.forEach(function (it) { if (it.e1rm && (!best || it.e1rm > best)) best = it.e1rm; });
       var gain = fix(st0.weight - start);
-      liftTable.push({ key: key, name: info.name, day: info.day.id, stage: st0.stage, n: hist.length,
+      liftTable.push({ key: key, name: info.name, day: info.days.join('/'), stage: st0.stage, n: hist.length,
         start: fmtW(start), next: fmtW(st0.weight), gain: gain > 0 ? '+' + fmtW(gain) : gain < 0 ? fmtW(gain) : '±0', up: gain > 0,
         last: last ? String(last.input) : '—', lastJ: last ? last.judgment : '', lastColor: last ? JUDGE_COLORS[last.judgment] || '#6C6C70' : '#AEAEB2',
         best: best ? fmtW(Math.round(best * 10) / 10) : '—', fail: st0.fail || 0 });
@@ -2539,13 +2704,18 @@
       var lifts = liftSlots(db);
       Object.keys(lifts).forEach(function (key) {
         var info = lifts[key], hist = [];
-        S.forEach(function (s) { s.items.forEach(function (it) { if (it.slotId === info.slot.id && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
+        S.forEach(function (s) { s.items.forEach(function (it) { if (info.slotIds.indexOf(it.slotId) >= 0 && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
         if (!hist.length) return;
         var first = hist[0], lastIt = hist[hist.length - 1], streak = 0;
-        for (var i = hist.length - 1; i >= 0 && hist[i].judgment === '加重'; i--) streak++;
+        if (info.slot.prog === 'w531') {
+          var waveEnds = hist.filter(function (x) { return x.waveDeload; });
+          for (var wi = waveEnds.length - 1; wi >= 0 && waveEnds[wi].judgment === '加重'; wi--) streak++;
+        } else {
+          for (var i = hist.length - 1; i >= 0 && hist[i].judgment === '加重'; i--) streak++;
+        }
         var firstW = first.tm != null ? first.tm : first.weight;
         var gain = fix(lastIt.nextWeight - firstW);
-        if (streak >= 2) insights.push({ type: 'up', text: info.name + ' 连续 ' + streak + ' 次加重，' + fmtW(firstW) + '→' + fmtW(lastIt.nextWeight) + 'kg，节奏在线。' });
+        if (streak >= 2) insights.push({ type: 'up', text: info.name + (info.slot.prog === 'w531' ? ' 连续 ' + streak + ' 轮加重，TM ' : ' 连续 ' + streak + ' 次加重，') + fmtW(firstW) + '→' + fmtW(lastIt.nextWeight) + 'kg，节奏在线。' });
         // 单次加重已在「主项进度」表里展示，这里不再重复
         if (lastIt.judgment === '建议降阶') {
           var hold = isGZ ? curProg.stageDef('T1', lastIt.stage).hold : 3;
@@ -2553,6 +2723,9 @@
         }
         if (lastIt.judgment === '降阶') {
           insights.push({ type: 'warn', text: info.name + ' 已切到 ' + lastIt.nextStage + '，重量保持 ' + fmtW(lastIt.nextWeight) + 'kg，用更少次数顶住强度。' });
+        }
+        if (lastIt.judgment === '减载') {
+          insights.push({ type: 'warn', text: info.name + ' 连续 3 次未达目标，已减载 10% 至 ' + fmtW(lastIt.nextWeight) + 'kg 重新蓄力。' });
         }
         if (lastIt.judgment === '重置') {
           insights.push({ type: 'warn', text: isGZ ? (info.name + ' 完成一轮三阶，已重置回 5×3+ @ ' + fmtW(lastIt.nextWeight) + 'kg。') : (info.name + ' 进入新一轮周期，重量重置为 ' + fmtW(lastIt.nextWeight) + 'kg。') });
@@ -2579,7 +2752,7 @@
         if (lw.dv) insights.push({ type: lw.dvUp ? 'up' : 'tip', text: '第 ' + lw.week + ' 周容量 ' + lw.volText + '，环比 ' + lw.dv + '。' });
       }
       var rec = recommend(db, rp);
-      if (isDeloadWeek(rec.week, P)) {
+      if (isPlanDeloadWeek(rec.week, P)) {
         var dTip = isGZ ? '下一周是第 ' + rec.week + ' 周减载周：T1 −50%、T2 −40%、T3 少 1 组，不影响进阶链。' : curProg.id === 'w531' ? '下一周是第 4 周减载周（40%/50%/60%），促进恢复蓄力。' : '下一周是减载周，降低负荷与容量，促进充分恢复。';
         insights.push({ type: 'tip', text: dTip });
       }
@@ -2822,16 +2995,29 @@
     // 归属：显式指定 > 原记录的归属 > 当前计划。旧记录没有 programId 时保持「没有」（等价于第一个计划），不凭空改写
     var owner = rec.programId || (idx >= 0 ? recPid(db.records[idx]) : activePid(db));
     if (owner !== LEGACY_PID) r.programId = owner;
-    if (idx >= 0) db.records[idx] = r; else db.records.push(r);
-    touchBaselines(db, r);
+    if (idx >= 0) {
+      db.records[idx] = r;
+      rebuildTrainedBaselines(db);
+    } else {
+      db.records.push(r);
+      touchBaselines(db, r);
+    }
     return r;
   }
   // 删除会留下「删除标记」（tomb），多设备同步时另一台设备据此删除，而不是把记录同步回来
-  function deleteRecord(db, id) {
+  function deleteRecord(db, id, skipRebuild) {
     db.tomb = db.tomb || {}; db.tomb[id] = Date.now();
     db.records = db.records.filter(function (r) { return r.id !== id; });
+    if (!skipRebuild) rebuildTrainedBaselines(db);
   }
-  function clearRecords(db) { (db.records || []).slice().forEach(function (r) { deleteRecord(db, r.id); }); }
+  /** 清空记录：默认仅清空当前计划的记录，传 '*' 清空全部计划 */
+  function clearRecords(db, pid) {
+    var target = (pid === undefined || pid === null) ? activePid(db) : pid;
+    (db.records || []).slice().forEach(function (r) {
+      if (target === '*' || recPid(r) === target) deleteRecord(db, r.id, true);
+    });
+    rebuildTrainedBaselines(db);
+  }
   /** 整体替换（恢复备份 / 恢复默认）：旧数据里有、新数据里没有的记录记为删除，配置以新数据为准 */
   function replaceDb(oldDb, newDb) {
     var nd = normalize(newDb), keep = {}, tomb = Object.assign({}, (oldDb && oldDb.tomb) || {}, nd.tomb || {}), now = Date.now();
@@ -3226,14 +3412,14 @@
     },
     linear: {
       name: '线性加重进阶 (Linear Progression)',
-      summary: '每次训练达标即加重。连续 3 次未能完成规定次数则卸重 10%，重新向上攀登。',
+      summary: '每次训练达标即按固定步幅加重。连续 3 次未能完成规定次数则卸重 10%，重新向上攀登。',
       rules: [
         { title: '主项线性进阶', rows: [
-          ['规定组次全部完成', '达到目标次数（如 3×5+）', '下次训练加重（上肢 +2.5kg，下肢 +2.5~5kg）'],
-          ['末组 AMRAP', '最后一组尽力多做', '次数多于 5 次记为巩固；自适应模式下可适当多加'],
+          ['规定组次全部完成', '达到目标次数（如 3×5+）', '下次训练按固定步幅加重（上肢 +2.5kg，下肢 +2.5~5kg）'],
+          ['末组 AMRAP', '最后一组尽力多做', '达标即按固定步幅加重，多余次数记录个人突破与 e1RM'],
           ['连续 3 次未达标', '同一重量 3 次失败', '卸重 10%（工作重量 × 0.9），重新线性累积']] },
         { title: '变式与孤立进阶', rows: [
-          ['双重进阶', '区间 8–12 或 15–20 次', '所有组达到上限时加重回到下限；某组低于下限降重']] }
+          ['双重进阶', '区间 8–12 或 15–20 次', '所有组达到上限时加重回到下限；任一组低于下限 2 次及以上减轻一档']] }
       ],
       general: [
         '加重步幅：上肢动作 2.5kg（哑铃 10 kg 及以下沿用细档，10–20 kg 每档 2 kg，20 kg 起每档 2.5 kg），下肢深蹲硬拉 2.5~5kg',
@@ -3303,8 +3489,8 @@
       prog: prog, scheme: scheme
     };
   }
-  function seedFixed(db, name, tier) {
-    var rec = recommendWeight(db, name, tier, { preferLast: false });
+  function seedFixed(db, name, tier, opts) {
+    var rec = recommendWeight(db, name, tier, Object.assign({ preferLast: false }, opts || {}));
     return rec && rec.weight > 0 ? rec.weight : (rec && rec.weight === 0 ? 0 : 20);
   }
   /**
@@ -3315,19 +3501,21 @@
     if (tier === 'T1' && (lo >= 6 || hi >= 10)) return hi >= 15 ? 'T3' : 'T2';
     return tier;
   }
-  function dualSlot(db, id, tier, name, sets, lo, hi, step, lift) {
+  function dualSlot(db, id, tier, name, sets, lo, hi, step, lift, seedP) {
     var bw = equipOf(name) === '自重';
-    return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: bw ? 0 : step, weight: seedFixed(db, name, seedTierFor(tier, lo, hi)) }, lift || null);
+    var targetReps = Math.round((lo + hi) / 2);
+    return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: bw ? 0 : step, weight: seedFixed(db, name, seedTierFor(tier, lo, hi), { params: seedP, targetReps: targetReps }) }, lift || null);
   }
   function cardioSlot(id, name, minutes) {
     return libSlot(id, 'C', name, 'cardio', { minutes: minutes, weight: 0 }, null);
   }
-  function linSlot(db, id, tier, name, sets, reps, step, lift) {
-    return libSlot(id, tier, name, 'linear', { sets: sets, reps: reps, step: step, inc: 2.5, weight: seedFixed(db, name, 'T1') }, lift || null);
+  function linSlot(db, id, tier, name, sets, reps, step, lift, seedP) {
+    return libSlot(id, tier, name, 'linear', { sets: sets, reps: reps, step: step, inc: 2.5, weight: seedFixed(db, name, 'T1', { params: seedP, targetReps: reps }) }, lift || null);
   }
-  function phulDays(db) {
+  function phulDays(db, seedP) {
     function d(id, tier, name, sets, lo, hi, step, lift, seedTier, equip) {
-      return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: step, weight: seedFixed(db, name, seedTier || tier), equip: equip }, lift);
+      var targetReps = Math.round((lo + hi) / 2);
+      return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: step, weight: seedFixed(db, name, seedTier || tier, { params: seedP, targetReps: targetReps }), equip: equip }, lift);
     }
     return [
       { id: 'UP', name: '上肢力量', slots: [
@@ -3365,12 +3553,13 @@
       ] }
     ];
   }
-  function pplDays(db) {
+  function pplDays(db, seedP) {
     function lin(id, tier, name, sets, step, lift) {
-      return libSlot(id, tier, name, 'linear', { sets: sets, reps: 5, step: step, inc: 2.5, weight: seedFixed(db, name, 'T1') }, lift);
+      return libSlot(id, tier, name, 'linear', { sets: sets, reps: 5, step: step, inc: 2.5, weight: seedFixed(db, name, 'T1', { params: seedP, targetReps: 5 }) }, lift);
     }
     function acc(id, tier, name, sets, lo, hi, step) {
-      return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: step, weight: seedFixed(db, name, tier) }, null);
+      var targetReps = Math.round((lo + hi) / 2);
+      return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: step, weight: seedFixed(db, name, seedTierFor(tier, lo, hi), { params: seedP, targetReps: targetReps }) }, null);
     }
     var pushAcc = [
       acc('PX2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
@@ -3793,7 +3982,7 @@
       { id: 'lul3', name: '下 · 上 · 下', days: '每周 3 练', daysFit: ['2_3'], lean: 'female', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '三天里两天练下肢。想优先臀腿体态、又只有三天时间时用。' },
       { id: 'fb3', name: '全身 · 减脂向', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '三次全身训练，复合动作为主，用来在减脂时保住肌肉。这套只练力量，有氧另排。' },
       { id: 'mix3', name: '力量后有氧', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['reshape', 'recomp'], blurb: '三次全身力量，最后加 15 分钟单车、坡走或椭圆机。有氧约占一次训练的三分之一，力量仍是主体。' },
-      { id: 'cut3', name: '有氧为主', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss'], blurb: '每次四五个复合动作保住肌肉，再加 30 分钟有氧。有氧时间不少于力量，减脂优先。' },
+      { id: 'cut3', name: '有氧为主', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss'], blurb: '每次四个复合动作保住肌肉，再加 30 分钟有氧。有氧时间不少于力量，减脂优先。' },
       { id: 'cut4', name: '有氧日', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss'], blurb: '两天短力量、两天只做 40 分钟有氧。一周里有氧占大头，力量用来保住肌肉。' }
     ];
   }
@@ -3834,12 +4023,14 @@
       autoRotate: false, adaptive: false, ruleMode: 'full',
       oneRM: { bench: liftRM(db, 'bench'), squat: liftRM(db, 'squat'), deadlift: liftRM(db, 'deadlift'), ohp: liftRM(db, 'ohp') }
     };
+    var seedP = Object.assign({}, db.params, { oneRM: base.oneRM, planOneRM: null });
+    var seedDb = Object.assign({}, db, { params: seedP });
     if (id === 'gzclp') return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { oneRM: base.oneRM, autoRotate: true, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
     var built = {
       phul: ['PHUL', 'dual', phulDays, 12],
       ppl: ['Reddit PPL', 'linear', pplDays, 8],
       nsb: ['新手全身力量', 'linear', nsbDays, 8],
-      ath3: ['功能表现 · 全身', 'dual', athDays, 8],
+      ath3: ['功能表现 · 全身', 'linear', athDays, 8],
       fb3: ['全身 · 减脂向', 'dual', fb3Days, 8],
       mix3: ['力量后有氧', 'dual', mix3Days, 8],
       cut3: ['有氧为主', 'dual', cut3Days, 8],
@@ -3850,9 +4041,9 @@
       bro5: ['五分化增肌', 'dual', broDays, 8],
       pp4: ['推拉分化', 'dual', pp4Days, 8]
     }[id];
-    if (id === '531') return { template: '531', name: '5/3/1', progression: 'w531', days: fiveDays(db), params: Object.assign({}, base, { deloadEnabled: false, weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9 }) };
+    if (id === '531') return { template: '531', name: '5/3/1', progression: 'w531', days: fiveDays(seedDb), params: Object.assign({}, base, { deloadEnabled: false, weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' }) };
     if (!built) return null;
-    return { template: id, name: built[0], progression: built[1], days: built[2](db), params: Object.assign({}, base, { deloadEnabled: false, weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] }) };
+    return { template: id, name: built[0], progression: built[1], days: built[2](seedDb, seedP), params: Object.assign({}, base, { deloadEnabled: false, weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] }) };
   }
 
   return {
@@ -3861,10 +4052,10 @@
     defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
-    evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
+    evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, isPlanDeloadWeek: isPlanDeloadWeek, shareKeyOf: shareKeyOf, dayById: dayById,
     blankDraft: blankDraft, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
-    setBaseline: setBaseline, baselineList: baselineList,
+    setBaseline: setBaseline, baselineList: baselineList, rebuildTrainedBaselines: rebuildTrainedBaselines,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,

@@ -227,16 +227,16 @@ tabbar = ''.join(
 side = """
 <div class="side">
   <h1>训练<span>手记</span></h1>
-  <div>8 周 · A1 → B1 → A2 → B2 循环</div>
+  <div>多计划力量与体能训练追踪</div>
   <ul>
     <li><b>今天</b>：这一练的动作、记组和完成</li>
-    <li><b>计划</b>：当前计划总览；计划库从这里进入</li>
-    <li><b>趋势</b>：记录、趋势与小结</li>
-    <li><b>设置</b>：训练页右上角齿轮，个人资料、云同步、备份和进阶参数</li>
+    <li><b>计划</b>：当前计划总览；15 套内置计划库从这里进入</li>
+    <li><b>趋势</b>：记录、趋势、里程碑与小结</li>
+    <li><b>设置</b>：训练页右上角齿轮，共享底座 1RM、动作基线、云同步、备份与计划参数</li>
   </ul>
   <div>手机打开此链接 → 分享 → <b>添加到主屏幕</b>，即可全屏使用。</div>
   <div style="margin-top:14px">
-  <span class="tag">个人资料与设置 → 我的</span><span class="tag">今天练什么 → 训练</span><span class="tag">计划总览 → 训练</span><span class="tag">图表与日志 → 数据</span><span class="tag">计划库 → 工具</span>
+  <span class="tag">共享底座与设置 → 我的</span><span class="tag">今天练什么 → 今天</span><span class="tag">计划总览与计划库 → 计划</span><span class="tag">图表与日志 → 趋势</span>
   </div>
 </div>
 """
