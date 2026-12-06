@@ -209,7 +209,8 @@
         var e = (s.rec.entries || {})[it.slotId];
         if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过' || it.deload) return;
         if (it.judgment === '加重') adds++;
-        if (it.tier === 'T1' && it.lift && (it.judgment === '加重' || it.judgment === '保持') && GZ.equipOf(it.name, it.equip) !== '自重') {
+        var liftOk = it.judgment === '加重' || it.judgment === '保持' || (it.inputMode === 'wave' && (it.judgment === '完成' || it.judgment === '纪录'));
+        if (it.tier === 'T1' && it.lift && !it.waveDeload && liftOk && GZ.equipOf(it.name, it.equip) !== '自重') {
           lifts[it.lift] = Math.max(lifts[it.lift] || 0, Number(it.weight) || 0);
         }
       });

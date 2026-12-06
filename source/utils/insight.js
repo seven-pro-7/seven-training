@@ -192,7 +192,7 @@
     var latestE = e1pts.length ? e1pts[e1pts.length - 1] : null, firstE = e1pts.length ? e1pts[0] : null;
     var lift = lastPt.lift, ref = lift && P.oneRM && P.oneRM[lift] ? P.oneRM[lift] : null;
     var tip = '';
-    if (bw) tip = '自重动作没有外加重量，不估算 1RM；曲线显示' + (lastPt.tier === 'T2' ? '总次数' : '末组次数') + '。';
+    if (bw) tip = '自重动作没有外加重量，不估算 1RM；曲线显示' + (lastPt.last !== null ? '末组次数' : '总次数') + '。';
     else if (!e1pts.length) tip = '这个动作还没有可以估算 1RM 的记录。';
     else if (e1pts.length < 2) tip = '再练一次就能看到估算 1RM 的变化。';
     else if (e1pts.length < 4) tip = '样本较少，趋势仅供参考。';
