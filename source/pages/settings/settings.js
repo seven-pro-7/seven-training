@@ -126,11 +126,7 @@ Page({
     } catch (err) { wx.showToast({ title: 'JSON 格式不正确', icon: 'none' }); }
   },
   clearRecords() {
-    wx.showModal({ title: '清空全部训练记录？', content: '参数与动作配置保留，记录无法恢复。建议先导出备份。', confirmColor: '#FF3B30',
-      success: (r) => { if (r.confirm) this.mutate((db) => { GZ.clearRecords(db); }, '已清空'); } });
-  },
-  restore() {
-    wx.showModal({ title: '恢复 Excel 默认？', content: '参数、动作配置与记录将恢复为表格初始状态（含第 1 周 A1/B1 记录）。', confirmColor: '#FF3B30',
-      success: (r) => { if (r.confirm) { store.reset(true); this.refresh(); wx.showToast({ title: '已恢复', icon: 'none' }); } } });
+    wx.showModal({ title: '清空当前计划记录？', content: '仅清空当前计划的记录，其他计划不受影响；参数与动作配置保留，记录无法恢复。', confirmColor: '#FF3B30',
+      success: (r) => { if (r.confirm) this.mutate((db) => { GZ.clearRecords(db, GZ.activePid(db)); }, '已清空'); } });
   }
 });
