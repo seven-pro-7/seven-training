@@ -721,7 +721,23 @@
 }
 
 .app .pg-review .recap-bento {
-  margin: 12px 0 4px;
+  margin: 0 0 12px;
+}
+
+.app .pg-review .recap-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #5BB887;
+  color: #141414;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.app .pg-review .recap-empty-cta:active {
+  transform: scale(0.98);
 }
 
 .app .pg-review .recap-chips {

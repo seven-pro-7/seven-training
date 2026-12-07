@@ -2938,7 +2938,7 @@
         '<span class="bento-k"><i class="bento-dot sage"></i>月度报告</span>' +
         '<span class="bento-hero">' + esc(month.mon) + '</span>' +
         '<span class="bento-sub">' + month.days + ' 天 · ' + esc(month.volumeText) + ' t</span></button>'
-      : '<div class="bento-card bento-quiet"><span class="bento-k"><i class="bento-dot sage"></i>月度报告</span><span class="bento-sub">完成训练后生成月度战报</span></div>';
+      : '<div class="bento-card bento-quiet"><span class="bento-k"><i class="bento-dot sage"></i>月度报告</span><span class="bento-sub">暂无本月训练</span></div>';
     var wallCard = '<button type="button" class="bento-card" data-act="wallopen">' +
       '<span class="bento-k"><i class="bento-dot amber"></i>里程碑徽章</span>' +
       '<span class="bento-hero">' + bs.earnedCount + '<span class="bento-unit"> / ' + bs.total + '</span></span>' +
@@ -2954,7 +2954,9 @@
     if (!vm.logs.length) {
       h += '<div class="card recap-diag"><div class="recap-top"><span class="recap-status info">刚开始</span></div>' +
         '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按周复盘。</p>' +
-        '<p class="cap">先去「今天」完成一练，数据会自动长出来。</p></div>';
+        (viewingOther()
+          ? '<p class="cap">这套计划还没有训练记录。</p>'
+          : '<button type="button" class="recap-empty-cta" data-act="sharetrain">去「今天」完成第一练 ›</button>') + '</div>';
       h += renderReportCards();
     } else {
       // 1) 阶段诊断：结论 + 近况结构 + 下步关注 + 主项成长（不复读趋势页数字）
@@ -2968,7 +2970,8 @@
         return '<div class="ins"><div class="ins-ic ' + esc(i.type) + '">' + (RECAP_ICON[i.type] || 'i') + '</div><span class="ins-t">' + esc(i.text) + '</span></div>';
       }).join('');
       if (rc.lifts.length) h += '<div class="recap-sec-t">' + esc(mainLab) + ' 成长 · 起始 → 下次</div><div class="recap-lifts">' + rc.lifts.map(function (x) {
-        return '<button type="button" class="recap-lift" data-act="exopen" data-name="' + esc(x.name) + '" aria-label="查看' + esc(x.name) + '的趋势详情"><span class="recap-lift-head"><span class="recap-lift-n">' + esc(x.name) + '</span><span class="recap-lift-g num' + (x.up ? ' up' : '') + '">' + esc(x.gain) + ' kg</span></span>' +
+        var gainText = x.gain === '±0' ? '持平' : x.gain + ' kg';
+        return '<button type="button" class="recap-lift" data-act="exopen" data-name="' + esc(x.name) + '" aria-label="查看' + esc(x.name) + '的趋势详情"><span class="recap-lift-head"><span class="recap-lift-n">' + esc(x.name) + '</span><span class="recap-lift-g num' + (x.up ? ' up' : '') + '">' + esc(gainText) + '</span></span>' +
           '<span class="recap-lift-m num">' + esc(x.day) + ' · ' + esc(x.stage) + ' · ' + esc(x.start) + '→' + esc(x.next) + ' kg' + (x.fail ? ' · <em class="recap-lift-w">预警 ' + x.fail + '</em>' : '') + '</span></button>';
       }).join('') + '</div>';
       h += '</div>';
