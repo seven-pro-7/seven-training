@@ -530,3 +530,333 @@
 .app .wall-page .wall-g:first-child {
   margin-top: 0;
 }
+
+/* ===== 趋势 -> 复盘（合并记录与小结） ===== */
+.app .pg-review .recap-copy {
+  min-height: 44px;
+  padding: 0 4px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.app .pg-review .recap-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+
+.app .pg-review .recap-status,
+.app .pg-review .recap-focus,
+.app .pg-review .recap-sum {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.app .pg-review .recap-status {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.app .pg-review .recap-focus {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.app .pg-review .recap-sum {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.app .pg-review .recap-status.up,
+.app .pg-review .recap-focus.up,
+.app .pg-review .recap-sum.up {
+  background: #E3EFE4;
+  color: #1E5A34;
+}
+
+.app .pg-review .recap-status.warn,
+.app .pg-review .recap-focus.warn,
+.app .pg-review .recap-sum.warn {
+  background: #FFF2DC;
+  color: #9A5B00;
+}
+
+.app .pg-review .recap-status.tip,
+.app .pg-review .recap-focus.tip,
+.app .pg-review .recap-sum.tip {
+  background: #E8F1FD;
+  color: #175CD3;
+}
+
+.app .pg-review .recap-status.info,
+.app .pg-review .recap-focus.info,
+.app .pg-review .recap-sum.info {
+  background: #F3F3F4;
+  color: #4B5563;
+}
+
+.app .pg-review .recap-lead {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #141414;
+}
+
+.app .pg-review .recap-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.app .pg-review .recap-m {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #F8F8F8;
+  border: 1px solid #E8E8EE;
+  min-width: 0;
+}
+
+.app .pg-review .recap-mv {
+  font-size: 18px;
+  font-weight: 700;
+  color: #141414;
+  line-height: 1.2;
+}
+
+.app .pg-review .recap-ml {
+  font-size: 12px;
+  font-weight: 600;
+  color: #141414;
+}
+
+.app .pg-review .recap-ms {
+  font-size: 11px;
+  color: #6B7280;
+  line-height: 1.35;
+}
+
+.app .pg-review .recap-sec-t {
+  margin: 14px 0 8px;
+  padding-top: 12px;
+  border-top: 0.5px solid #E8E8EE;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6B7280;
+}
+
+.app .pg-review .recap-lifts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.app .pg-review .recap-lift {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #F8F8F8;
+  border: 1px solid #E8E8EE;
+  color: #141414;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.app .pg-review .recap-lift:active {
+  transform: scale(0.985);
+  background: #F3F3F4;
+}
+
+.app .pg-review .recap-lift-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.app .pg-review .recap-lift-n {
+  font-size: 14px;
+  font-weight: 600;
+  color: #141414;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app .pg-review .recap-lift-g {
+  font-size: 13px;
+  font-weight: 700;
+  color: #6B7280;
+  flex-shrink: 0;
+}
+
+.app .pg-review .recap-lift-g.up {
+  color: #1E5A34;
+}
+
+.app .pg-review .recap-lift-m {
+  font-size: 11px;
+  color: #6B7280;
+  line-height: 1.35;
+}
+
+.app .pg-review .recap-lift-w {
+  font-style: normal;
+  font-weight: 600;
+  color: #9A5B00;
+}
+
+.app .pg-review .recap-bento {
+  margin: 12px 0 4px;
+}
+
+.app .pg-review .recap-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 12px;
+  scrollbar-width: none;
+}
+
+.app .pg-review .recap-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.app .pg-review .recap-chips .chip {
+  min-height: 36px;
+  padding: 0 14px;
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  color: #141414;
+}
+
+.app .pg-review .recap-chips .chip.on {
+  background: #141414;
+  border-color: #141414;
+  color: #FFFFFF;
+}
+
+.app .pg-review .recap-week {
+  margin-bottom: 12px;
+}
+
+.app .pg-review .recap-wk-head {
+  flex: 1;
+  min-width: 0;
+}
+
+.app .pg-review .recap-range {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #6B7280;
+}
+
+.app .pg-review .recap-week .dflags {
+  margin-top: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.app .pg-review .recap-week-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid #E8E8EE;
+}
+
+.app .pg-review .recap-week-vol {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #141414;
+}
+
+.app .pg-review .recap-dv {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.app .pg-review .recap-dv.up {
+  background: #E3EFE4;
+  color: #1E5A34;
+}
+
+.app .pg-review .recap-dv.down {
+  background: #F3E6DC;
+  color: #8A5A32;
+}
+
+.app .pg-review .recap-wtoggle {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #F3F3F4;
+  color: #141414;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.app .pg-review .recap-logs {
+  margin-top: 10px;
+  border-radius: 16px;
+  background: #F8F8F8;
+  border: 1px solid #E8E8EE;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.app .pg-review .recap-logs .cell {
+  padding-left: 12px;
+  padding-right: 12px;
+  background: transparent;
+}
+
+.app .pg-review .recap-logs .log + .log .cell::before {
+  left: 12px;
+}
+
+.app .pg-review .recap-logs .log-day {
+  width: 34px;
+  font-size: 16px;
+}
+
+.app .pg-review .recap-logs .log-body {
+  padding: 4px 12px 12px;
+  background: #FFFFFF;
+  border-top: 0.5px solid #E8E8EE;
+}
+
+.app .pg-review .recap-log-r {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+

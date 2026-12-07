@@ -452,12 +452,12 @@ var WEB_SCRIPT = `(async function () {
   await swipeBack();
   if (q('.ex-page')) throw new Error('动作趋势细项边缘右滑未返回计划');
 
-  // === 5b. 动作趋势细项（从趋势页进入）+ 6. 里程碑徽章墙 ===
+  // === 5b. 动作趋势细项（从趋势页进入）+ 6. 里程碑徽章墙（从复盘页进入） ===
   click('[data-tab=stats]');
   await wait(120);
-  // 切到“趋势”段（seg 1）
   var segBtns = document.querySelectorAll('[data-act=dseg]');
-  if (segBtns[1]) segBtns[1].click();
+  if (segBtns.length !== 2) throw new Error('趋势 Tab 应只有「趋势 / 复盘」2 个分段，实际：' + segBtns.length);
+  if (segBtns[0]) segBtns[0].click();
   await wait(120);
   var exBtn = q('[data-act=exopen]');
   if (!exBtn) throw new Error('趋势页缺少动作趋势入口');
@@ -468,10 +468,30 @@ var WEB_SCRIPT = `(async function () {
   await wait(120);
   if (q('.ex-page')) throw new Error('动作趋势细项 history.back() 未返回趋势页');
 
-  // 切到“小结”段（seg 2）进入 6. 里程碑徽章墙
+  // 切到“复盘”段（seg 1）校验诊断卡、按周记录与 6. 里程碑徽章墙
   segBtns = document.querySelectorAll('[data-act=dseg]');
-  if (segBtns[2]) segBtns[2].click();
+  if (segBtns[1]) segBtns[1].click();
   await wait(120);
+  if (!q('.recap-diag')) throw new Error('复盘页缺少阶段复盘诊断卡');
+  if (!q('.recap-week')) throw new Error('复盘页缺少按周复盘与记录卡片');
+  if (q('.lt-card')) throw new Error('复盘页不应再保留重复的主项进度表');
+  if (q('.t1row')) throw new Error('复盘页不应再保留重复的周报主项行');
+  // 展开单次训练记录后应能看到明细与操作，不重复堆叠
+  var firstLogCell = q('.recap-logs [data-act=toggle]');
+  if (!firstLogCell) throw new Error('复盘页按周卡片内缺少可展开的单次记录');
+  firstLogCell.click();
+  await wait(80);
+  if (!q('.recap-logs .sess-row')) throw new Error('展开单次记录后未显示动作明细');
+  // 从复盘主项成长胶囊进入动作详情页
+  var liftBtn = q('.recap-lift[data-act=exopen]');
+  if (liftBtn) {
+    liftBtn.click();
+    await wait(160);
+    assertNoMask('动作趋势细项(从复盘)');
+    window.history.back();
+    await wait(120);
+    if (q('.ex-page')) throw new Error('从复盘进入动作趋势后 history.back() 未返回');
+  }
   click('[data-act=wallopen]');
   await wait(120);
   assertNoMask('里程碑徽章墙');

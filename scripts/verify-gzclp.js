@@ -1158,6 +1158,65 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
   assert.ok(GZ.platesFor(linUp.nextWeight, params, '杠铃').indexOf('差') < 0);
 });
 
+check('复盘 recap：零记录、预警口径、多周进行中负荷趋势与非 GZCLP 文案隔离', function () {
+  // 1) 零记录：结构完整、无无意义指标、保留小程序既有字段
+  var empty = GZ.normalize(GZ.defaults(false));
+  var rv0 = GZ.buildReview(empty);
+  assert.strictEqual(rv0.recap.status.key, 'empty');
+  assert.strictEqual(rv0.recap.metrics.length, 0);
+  assert.strictEqual(rv0.recap.actions.length, 0);
+  assert.strictEqual(rv0.recap.weekGroups.length, 0);
+  assert.strictEqual(rv0.recap.hasWarn, false);
+  assert.ok(Array.isArray(rv0.insights) && Array.isArray(rv0.liftTable) && Array.isArray(rv0.weeks) && Array.isArray(rv0.logs));
+
+  // 2) 多周进行中 + T3 减轻预警：周预警、单次预警、hasWarn 口径一致；第 2 周进行中不误标“首周基准”
+  var db = GZ.normalize(GZ.defaults(true));
+  db.params.ruleMode = 'gzclp';
+  GZ.saveRecord(db, {
+    id: 'w2_a1', date: '2026-10-20', day: 'A1', deload: false,
+    entries: { A1_1: { v: 5 }, A1_2: { v: '完成' }, A1_3: { v: 10 }, A1_4: { v: 18 }, A1_5: { v: 18 } }
+  });
+  var rv = GZ.buildReview(db);
+  assert.strictEqual(rv.recap.weekGroups.length, 2);
+  assert.strictEqual(rv.recap.weekGroups[0].week, 2);
+  assert.ok(rv.recap.weekGroups[0].warns >= 1, 'T3 减轻应计入周预警');
+  assert.strictEqual(rv.recap.hasWarn, true);
+  assert.strictEqual(rv.recap.weekGroups[0].logs[0].summary.type, 'warn');
+  var loadM = rv.recap.metrics.filter(function (m) { return m.label === '负荷趋势'; })[0];
+  assert.ok(loadM && loadM.sub.indexOf('首周基准') < 0, '第 2 周进行中不得误标首周基准');
+  // actions 剔除了累计 KPI 与 e1RM 回归复读
+  rv.recap.actions.forEach(function (a) {
+    assert.ok(!/^已完成 \d+\//.test(a.text), '不应复读总完成次数');
+    assert.ok(a.text.indexOf('回归斜率') < 0, '不应复读 e1RM 回归斜率');
+  });
+
+  // 3) 非 GZCLP 计划（双重进阶 PPL）：不泄漏 T1/T2/T3 文案，减轻预警能进下步关注
+  var db2 = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(db2, GZ.templateDef(db2, 'ppl'));
+  var d0 = db2.days[0], ents = {};
+  d0.slots.forEach(function (s, idx) {
+    if (s.prog === 'dual') {
+      var min = (s.scheme && s.scheme.repMin) || 8;
+      var max = (s.scheme && s.scheme.repMax) || 12;
+      var sets = (s.scheme && s.scheme.sets) || 3;
+      var arr = [];
+      for (var k = 0; k < sets; k++) arr.push(idx === 0 ? max : min - 2);
+      ents[s.id] = { sets: arr };
+    } else if (s.prog === 'cardio') {
+      ents[s.id] = { v: 20 };
+    } else {
+      ents[s.id] = { v: 5 };
+    }
+  });
+  GZ.saveRecord(db2, { id: 'ppl_1', date: '2026-10-21', day: d0.id, deload: false, entries: ents });
+  var rv2 = GZ.buildReview(db2);
+  assert.strictEqual(rv2.recap.mainLabel, '主项');
+  assert.strictEqual(rv2.recap.hasWarn, true);
+  assert.ok(rv2.recap.actions.some(function (a) { return a.type === 'warn'; }), '非 GZCLP 减轻预警应进入下步关注');
+  var allText = rv2.recap.status.text + ' ' + rv2.recap.actions.map(function (a) { return a.text; }).join(' ');
+  assert.ok(!/\bT[123]\b/.test(allText), '非 GZCLP 复盘文案不得包含 T1/T2/T3');
+});
+
 if (failed) {
   console.error('\n' + failed + ' failed');
   process.exit(1);
