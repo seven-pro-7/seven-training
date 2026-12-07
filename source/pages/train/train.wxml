@@ -170,7 +170,6 @@
                 </view>
               </view>
               <view class="ex-flags" wx:if="{{block.item.sub}}"><text class="ex-tag sub">替换 {{block.item.planName}}</text></view>
-              <view class="ex-flags" wx:elif="{{block.item.autoNew}}"><text class="ex-tag rot">本轮轮换 · 原 {{block.item.autoPrev}}</text></view>
               <view class="ex-flags" wx:elif="{{block.item.changeNew}}"><text class="ex-tag new">新动作</text></view>
             </view>
           </view>

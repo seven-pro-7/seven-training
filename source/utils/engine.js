@@ -313,7 +313,7 @@
       deloadEvery: 6,
       t1FailLimit: 2, // 旧字段。完整三阶已改为一次未达标即降阶，不再读取；保留以便旧档案原样读写
       adaptive: true, // 按末组 AMRAP 次数自适应加重：次数远超加重线时，一次多加 1~2 档
-      autoRotate: true // 每轮（8 周）自动轮换 T2/T3 动作
+      autoRotate: false // 保留兼容旧档案字段；GZCLP 按原版持续进阶，不按 8 周自动轮换
     };
   }
 
@@ -1794,7 +1794,7 @@
     { t: '优先纳入拉长位动作', d: '坐姿腿弯举比俯卧腿弯举、过头臂屈伸比下压有更多肌肉增长（Maeo 2021 MSSE；Maeo 2023 EJSS，MRI 测量）。' },
     { t: '新动作重新进阶', d: 'T2 从 3×10、T3 从 3×15+ 开始；起始重量取「按当前估算 1RM 推算」与「该动作上次重量 × 90%」中较大者。' }
   ];
-  function rotationOn(P, s) { return P.autoRotate !== false && s.tier !== 'T1' && !s.noRotate; }
+  function rotationOn() { return false; }
   /** 某个位置的候选池：预设池 + 同层级、同部位的自定义动作 */
   function rotationPool(db, s) {
     var def = ROTATION[s.id], pool = def ? def.pool.slice() : [];
@@ -2334,7 +2334,7 @@
         var eq = equipOf(name, s.equip);
         var def = isGZ ? ROTATION[s.id] : null;
         var b = slotBadge(s, curProg.id);
-        var role = isGZ ? (s.tier === 'T1' ? 'T1 · 四大项不轮换' : (def ? def.role : s.tier)) : (b + ' · ' + (s.prog === 'cardio' ? '有氧' : s.prog === 'linear' ? '线性加重' : s.prog === 'w531' ? '5/3/1波浪' : s.prog === 'fixed' ? 'BBB固定' : '双重进阶'));
+        var role = isGZ ? (s.tier === 'T1' ? 'T1 · 主项' : (def ? def.role : s.tier)) : (b + ' · ' + (s.prog === 'cardio' ? '有氧' : s.prog === 'linear' ? '线性加重' : s.prog === 'w531' ? '5/3/1波浪' : s.prog === 'fixed' ? 'BBB固定' : '双重进阶'));
         var pv = prev ? prev[s.id] : '';
         var isNew = isGZ && !!prev && name !== pv;
         if (isNew) changed++;
@@ -2347,8 +2347,8 @@
       }) };
     });
     return {
-      cycle: cycle, curCycle: cur, enabled: isGZ && P.autoRotate !== false, changed: changed, total: isGZ ? rotationSlots(db).length : 0,
-      isFuture: cycle > cur, isCur: isCur, days: days, principles: isGZ ? ROTATION_PRINCIPLES : []
+      cycle: cycle, curCycle: cur, enabled: false, changed: changed, total: isGZ ? rotationSlots(db).length : 0,
+      isFuture: cycle > cur, isCur: isCur, days: days, principles: []
     };
   }
 
@@ -2651,12 +2651,12 @@
     if (!s) return null;
     var vm = buildTrain(db, { day: dayId }), it = vm.items.filter(function (x) { return x.slotId === slotId; })[0];
     var fromWeek = (rp.counts[dayId] || 0) + 1, roundWeek = roundInfo(db, rp).week;
-    var cyc = cycleOf(fromWeek, P).cycle, plan = planCycles(db, cyc + 1), cat = slotCategory(db, s, it.name);
+    var cyc = cycleOf(fromWeek, P).cycle, cat = slotCategory(db, s, it.name);
     return { dayId: dayId, dayName: d.name, slotId: slotId, tier: s.tier, name: it.name, equip: it.equip, unitText: it.unitText,
       weight: it.weight, weightText: it.weightText, repsText: it.repsText, stage: it.stage, canAdjust: it.canAdjust, wStep: it.wStep, wStepText: it.wStepText,
       role: cat.label, why: cat.hint, category: cat,
-      rotTier: progressionOf(db, s).id === 'gzclp' && s.tier !== 'T1', autoRotate: P.autoRotate !== false, locked: !!s.noRotate,
-      nextCycle: cyc + 1, nextName: s.tier === 'T1' ? '' : plan.actual[cyc + 1][s.id],
+      rotTier: false, autoRotate: false, locked: !!s.noRotate,
+      nextCycle: cyc + 1, nextName: '',
       fromWeek: fromWeek, when: fromWeek === roundWeek ? '本周' : '下周', weekText: weekText(fromWeek, P),
       adjusted: (s.adjusts || []).some(function (a) { return a.fromWeek === fromWeek; }) };
   }
@@ -3196,7 +3196,7 @@
         '严格按表格：T1 仍是 ≥6 加重、3～5 保持、<3 切到 6×2+；T2 完成任何组次都加重并回到 3×10，3×6 失败也加重回到 3×10',
         '推荐重量：T1=1RM×76.5%；T2≈1RM×动作系数×65%；T3≈1RM×动作系数×50%',
         '哑铃档位：10 kg 及以下沿用原细档（常见每 1 kg 或每 2 kg），超过 10 kg 直到 20 kg 每档 +2 kg，从 20 kg 起每档 +2.5 kg',
-        '动作轮换：T1 四大项固定；T2/T3 每轮（8 周）在同一动作模式内自动换一次。换入的新动作从 3×10 或 3×15+ 重新开始，不接着上一轮没走完的 3×8 / 3×6',
+        '固定动作进阶：按 GZCLP 原版执行，不按 8 周自动轮换 T2/T3；所有位置沿各自阶段持续推进，直到触发降阶重置或手动更换动作',
         '记录原则：只填 AMRAP 次数或完成情况，阶段与重量自动推算'
       ]
     },
@@ -3780,7 +3780,7 @@
   }
   function templateCatalog() {
     return [
-      { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '深蹲、卧推、硬拉、实力推。T1 从 5×3+ 开始，完不成就退阶；T2、T3 每轮在同一模式里轮换。' },
+      { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '深蹲、卧推、硬拉、实力推。按原版 GZCLP 持续进阶：T1 三阶递进、T2 退阶重置、T3 达阈值加重，不按 8 周自动轮换。' },
       { id: '531', name: '5/3/1', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '四周一个循环。训练最大重量取 1RM 的 90%，主项按百分比波浪，BBB 同一动作 5×10、重量固定。' },
       { id: 'nsb', name: '新手全身力量', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '三个全身日。深蹲、卧推、硬拉和实力推完成规定次数就加重，适合刚开始建立力量。' },
       { id: 'ath3', name: '功能表现 · 全身', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'function', goals: ['strength', 'recomp'], blurb: '蹲、髋铰链、推、拉，加上单腿和核心。练的是能用出来的力量，不只是单项最大重量。' },
@@ -3834,7 +3834,7 @@
       autoRotate: false, adaptive: false, ruleMode: 'full',
       oneRM: { bench: liftRM(db, 'bench'), squat: liftRM(db, 'squat'), deadlift: liftRM(db, 'deadlift'), ohp: liftRM(db, 'ohp') }
     };
-    if (id === 'gzclp') return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { oneRM: base.oneRM, autoRotate: true, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
+    if (id === 'gzclp') return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { oneRM: base.oneRM, autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
     var built = {
       phul: ['PHUL', 'dual', phulDays, 12],
       ppl: ['Reddit PPL', 'linear', pplDays, 8],

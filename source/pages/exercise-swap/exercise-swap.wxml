@@ -50,7 +50,7 @@
         <text class="unit">{{swap.recUnit}}</text>
       </view>
     </view>
-    <view class="sec-f">{{swap.scope === 'once' || swap.editing ? '本次用推荐重量练「' + swap.sel + '」，记录容量，不改变「' + swap.planName + '」的阶段和重量。' : '从第 ' + swap.week + ' 周起，' + swap.dayId + ' 的这个位置改为「' + swap.sel + '」，按 ' + (swap.badgeLabel || swap.slotTier) + ' 规则从起始重量重新进阶；历史记录保持不变。' + (swap.rotates ? '下一轮仍按轮换计划自动编排（可在设置里锁定这个位置）。' : '')}}</view>
+    <view class="sec-f">{{swap.scope === 'once' || swap.editing ? '本次用推荐重量练「' + swap.sel + '」，记录容量，不改变「' + swap.planName + '」的阶段和重量。' : '从第 ' + swap.week + ' 周起，' + swap.dayId + ' 的这个位置改为「' + swap.sel + '」，按 ' + (swap.badgeLabel || swap.slotTier) + ' 规则从起始重量重新进阶；历史记录保持不变。'}}</view>
     <button class="sub-primary" bindtap="swapConfirm">确认更换</button>
   </view>
 </view>
