@@ -445,19 +445,20 @@ Page({
     const { slot, d } = e.currentTarget.dataset, en = this.entry(slot);
     const it = this.data.vm.items.find((x) => x.slotId === slot);
     const next = GZ.nudgeWeight(it.name, it.equip, it.weight, Number(d), it.wStep);
-    en.w = next === it.autoWeight ? null : next;
+    SL.syncWeight(en, it, next);
+    if (en.pending) { en.pending.weight = next; en.pending.weightTouched = en.w != null; }
     wx.vibrateShort && wx.vibrateShort({ type: 'light' });
     this.refresh();
   },
   applyWeight(e) {
     const en = this.entry(e.currentTarget.dataset.slot), raw = e.detail.value;
     const it = (this.data.vm.items || []).find((x) => x.slotId === e.currentTarget.dataset.slot);
-    const n = parseFloat(raw);
-    en.w = raw === '' || isNaN(n) || (it && n === it.autoWeight) ? null : n;
+    const clean = SL.syncWeight(en, it, raw);
+    if (en.pending) { en.pending.weight = clean != null ? clean : (it ? it.autoWeight : en.pending.weight); en.pending.weightTouched = en.w != null; }
   },
   onWTyping(e) { this.applyWeight(e); this.persistOpen(); },
   onWInput(e) { this.applyWeight(e); this.refresh(); },
-  onWReset(e) { const en = this.entry(e.currentTarget.dataset.slot); en.w = null; this.refresh(); },
+  onWReset(e) { const en = this.entry(e.currentTarget.dataset.slot); en.w = null; if (en.pending) en.pending.weightTouched = false; this.refresh(); },
   onSkip(e) {
     const slot = e.currentTarget.dataset.slot;
     const en = this.entry(slot);
@@ -640,7 +641,7 @@ Page({
     if (!it) return null;
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
-    if (!en.pending) en.pending = SL.defaultPending(en, it);
+    en.pending = SL.defaultPending(en, it);
     const groups = en.groups || [];
     const index = groups.length;
     let screen = this.logScreen;
@@ -863,7 +864,12 @@ Page({
     }
     const bag = en.pending || (en.pending = SL.defaultPending(en, it));
     if (key === 'reps') { bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType); bag.touched = true; }
-    else { bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep); bag.weightTouched = true; }
+    else {
+      const curW = bag.weight === '' || bag.weight == null || isNaN(Number(bag.weight)) ? it.weight : Number(bag.weight);
+      bag.weight = GZ.nudgeWeight(it.name, it.equip, curW, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep);
+      SL.syncWeight(en, it, bag.weight);
+      bag.weightTouched = it.inputType === 'wave' ? true : (en.w != null);
+    }
     this.refresh();
   },
   corStep(e) {

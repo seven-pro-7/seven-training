@@ -1069,7 +1069,7 @@
     if (!it) return null;
     var en = entry(it.slotId);
     SL.migrate(en, it);
-    if (!en.pending) en.pending = SL.defaultPending(en, it);
+    en.pending = SL.defaultPending(en, it);
     return { it: it, en: en };
   }
   function putEntry(slot, next) {
@@ -1084,7 +1084,8 @@
     if (t.day) { if (!t.focusByDay) t.focusByDay = {}; t.focusByDay[t.day] = slot; t.focusKey = t.day + '|' + (t.recordId || ''); }
     var en = entry(slot); SL.migrate(en, it);
     if (t.gates && String(t.gates[slot] || '').trim() !== '') {
-      en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: en.pending && en.pending.weight != null ? en.pending.weight : SL.setWeight(it, en, (en.groups || []).length), touched: true });
+      var wNow = en.pending && en.pending.weightTouched && en.pending.weight != null ? en.pending.weight : SL.setWeight(it, en, (en.groups || []).length);
+      en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: wNow, touched: true });
     }
     var screen = forced || 'work';
     if (!forced && (en.groups || []).length >= it.sets) screen = 'done';
@@ -1194,8 +1195,9 @@
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       if (!it.isBW && !it.isCardio) {
         h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
-        h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button></div>';
-        if (t.log.wedit) h += stepperHtml('logw', pending.weight, it.unitText || 'kg');
+        if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
+        h += '</div>';
+        if (it.canAdjust && t.log.wedit) h += stepperHtml('logw', pending.weight, it.unitText || 'kg');
       }
       h += logDots(it, en, cur);
       h += '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p>';
@@ -1257,6 +1259,17 @@
       S.train.gates[log.slot] = String(reps);
     }
   }
+  function normalizeLogWeight(ctx) {
+    if (!ctx || !ctx.en || !ctx.en.pending || ctx.it.inputType === 'wave') return;
+    var clean = SL.syncWeight(ctx.en, ctx.it, ctx.en.pending.weight);
+    if (clean == null) {
+      var idx = Math.min((ctx.en.groups || []).length, Math.max(0, (ctx.it.sets || 1) - 1));
+      ctx.en.pending.weight = SL.setWeight(ctx.it, ctx.en, idx);
+    } else {
+      ctx.en.pending.weight = clean;
+    }
+    ctx.en.pending.weightTouched = ctx.en.w != null;
+  }
   function logField(key, value) {
     var ctx = logCtx(trainVM()); if (!ctx) return false;
     if (key === 'reps' && S.train.log && S.train.log.hold != null) {
@@ -1264,9 +1277,18 @@
       return false;
     }
     ctx.en.pending = ctx.en.pending || SL.defaultPending(ctx.en, ctx.it);
+    var prevVal = ctx.en.pending[key];
     ctx.en.pending[key] = value;
     if (key === 'reps') ctx.en.pending.touched = true;
-    if (key === 'weight') ctx.en.pending.weightTouched = true;
+    if (key === 'weight') {
+      if (String(value) !== String(prevVal)) ctx.en.pending.weightTouched = true;
+      var clean = SL.syncWeight(ctx.en, ctx.it, value);
+      var big = document.querySelector('.set-screen .big-kg');
+      if (big) {
+        var idx = Math.min((ctx.en.groups || []).length, Math.max(0, (ctx.it.sets || 1) - 1));
+        big.textContent = clean != null ? GZ.fmtW(clean) : GZ.fmtW(SL.setWeight(ctx.it, ctx.en, idx));
+      }
+    }
     return false;
   }
   function logCorrectField(key, value) {
@@ -1286,15 +1308,23 @@
       S.train.log.holdReps = SL.clampReps((isNaN(held) ? 0 : held) + Number(ds.d), ctx.it.inputType);
       return true;
     }
-    var bag = (ds.k === 'correps' || ds.k === 'corw') ? (ctx.en.correctPending || (ctx.en.correctPending = { reps: 0, weight: ctx.it.weight })) : (ctx.en.pending || (ctx.en.pending = SL.defaultPending(ctx.en, ctx.it)));
+    var isCor = ds.k === 'correps' || ds.k === 'corw';
+    var g = isCor ? ((ctx.en.groups || [])[S.train.log.correct || 0] || { reps: 0, weight: ctx.it.weight }) : null;
+    var bag = isCor ? (ctx.en.correctPending || (ctx.en.correctPending = { reps: g.reps, weight: g.weight })) : (ctx.en.pending || (ctx.en.pending = SL.defaultPending(ctx.en, ctx.it)));
     if (key === 'reps') {
       var cur = bag.reps === '' || bag.reps == null ? 0 : Number(bag.reps);
       bag.reps = SL.clampReps((isNaN(cur) ? 0 : cur) + Number(ds.d), ctx.it.inputType);
       if (ds.k === 'logreps' || ds.k === 'correps') bag.touched = true;
     } else {
       var dir = Number(ds.d) < 0 ? -1 : 1;
-      bag.weight = GZ.nudgeWeight(ctx.it.name, ctx.it.equip, Number(bag.weight) || 0, dir, ctx.it.wStep);
-      bag.weightTouched = true;
+      var curW = bag.weight === '' || bag.weight == null || isNaN(Number(bag.weight)) ? ctx.it.weight : Number(bag.weight);
+      bag.weight = GZ.nudgeWeight(ctx.it.name, ctx.it.equip, curW, dir, ctx.it.wStep);
+      if (isCor) {
+        bag.weightTouched = true;
+      } else {
+        SL.syncWeight(ctx.en, ctx.it, bag.weight);
+        bag.weightTouched = ctx.it.inputType === 'wave' ? true : (ctx.en.w != null);
+      }
     }
     return true;
   }
@@ -1382,8 +1412,13 @@
       return runBatch(ctx.it, heldAdds, { surface: 'detail', screen: 'done' });
     }
     var field = document.querySelector('[data-act=logreps]');
+    var wField = document.querySelector('[data-act=logw]');
     var pending = ctx.en.pending || SL.defaultPending(ctx.en, ctx.it);
     if (field) pending.reps = String(field.value).trim() === '' ? '' : field.value;
+    if (wField) {
+      pending.weight = wField.value;
+      SL.syncWeight(ctx.en, ctx.it, wField.value);
+    }
     t._writing = true;
     var result = SL.commitGroup(ctx.en, ctx.it, pending, function (next) {
       var prev = JSON.parse(JSON.stringify(ctx.en));
@@ -1647,8 +1682,9 @@
   }
   function stepperHtml(act, value, unit) {
     var empty = value == null || String(value).trim() === '';
+    var mode = act === 'logw' || act === 'corw' ? 'decimal' : 'numeric';
     return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
-      '<input class="st-val" inputmode="numeric" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '"' + (empty ? ' placeholder="—"' : '') + ' aria-label="' + esc(unit) + '">' +
+      '<input class="st-val" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '"' + (empty ? ' placeholder="—"' : '') + ' aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
   }
   function renderTrainHold(cur) {
@@ -1896,6 +1932,11 @@
           t.log.correct = null;
           return true;
         }
+        if (t.log && t.log.screen === 'work') {
+          var backWEl = document.querySelector('[data-act=logw]');
+          if (backWEl) logField('weight', backWEl.value);
+          normalizeLogWeight(logCtx(trainVM()));
+        }
         foldLogInputs();
         if (t.log) persistOpen();
         t._detailLeave = !!t.log;
@@ -1911,7 +1952,16 @@
         return true;
       case 'lognext': openSetLog(ds.slot); return true;
       case 'logfix': if (t.log) { t.log.screen = 'correct'; t.log.correct = Number(ds.i); var cen = entry(t.log.slot); cen.correctPending = null; } return true;
-      case 'logwedit': if (t.log) t.log.wedit = !t.log.wedit; return true;
+      case 'logwedit':
+        if (t.log) {
+          if (t.log.wedit) {
+            var editWEl = document.querySelector('[data-act=logw]');
+            if (editWEl) logField('weight', editWEl.value);
+            normalizeLogWeight(logCtx(trainVM()));
+          }
+          t.log.wedit = !t.log.wedit;
+        }
+        return true;
       case 'logstep': return logStep(ds);
       case 'logreps':
         logField('reps', el.value);
@@ -2000,12 +2050,19 @@
         en = entry(ds.slot); vm = trainVM();
         var iw = vm.items.filter(function (x) { return x.slotId === ds.slot; })[0];
         var nw = GZ.nudgeWeight(iw.name, iw.equip, iw.weight, Number(ds.d), iw.wStep);
-        en.w = nw === iw.autoWeight ? null : nw; if (navigator.vibrate) navigator.vibrate(8); return true;
+        SL.syncWeight(en, iw, nw);
+        if (en.pending) { en.pending.weight = nw; en.pending.weightTouched = en.w != null; }
+        if (navigator.vibrate) navigator.vibrate(8); return true;
       case 'winput':
         en = entry(ds.slot); vm = trainVM();
-        var iw2 = vm.items.filter(function (x) { return x.slotId === ds.slot; })[0], n = parseFloat(el.value);
-        en.w = el.value === '' || isNaN(n) || n === iw2.autoWeight ? null : n; return true;
-      case 'wreset': entry(ds.slot).w = null; return true;
+        var iw2 = vm.items.filter(function (x) { return x.slotId === ds.slot; })[0];
+        var cleanW2 = SL.syncWeight(en, iw2, el.value);
+        if (en.pending) { en.pending.weight = cleanW2 != null ? cleanW2 : iw2.autoWeight; en.pending.weightTouched = en.w != null; }
+        return true;
+      case 'wreset':
+        en = entry(ds.slot); en.w = null;
+        if (en.pending) en.pending.weightTouched = false;
+        return true;
       case 'bw': t.bw = el.value; return false;
       case 'note': t.note = el.value; return false;
       case 'dot':
@@ -2762,10 +2819,21 @@
       p.slot.w = String(GZ.nudgeWeight(inf.name, inf.equip, cur, Number(ds.d), inf.wStep));
       return true;
     }
-    if (act === 'swin') { p.slot.w = el.value; return false; }
+    if (act === 'swin') {
+      p.slot.w = el.value;
+      var okBtn = document.querySelector('.slot-ok');
+      if (okBtn && p.slot.info) {
+        var inf0 = p.slot.info, w0 = Number(p.slot.w);
+        var changed0 = p.slot.w !== '' && !isNaN(w0) && w0 >= 0 && Math.abs(w0 - inf0.weight) >= 0.01;
+        okBtn.textContent = changed0 ? ('改成 ' + w0 + (inf0.canAdjust ? ' ' + inf0.unitText : '')) : '完成';
+      }
+      return false;
+    }
     if (act === 'slotsw') {
+      var swEl = document.querySelector('[data-act=swin]');
+      if (swEl) p.slot.w = swEl.value;
       var dbw = load(), wv = Number(p.slot.w), infw = p.slot.info;
-      if (isNaN(wv) || wv < 0) { toast('请填写重量'); return false; }
+      if (String(p.slot.w).trim() === '' || isNaN(wv) || wv < 0) { toast('请填写重量'); return false; }
       if (Math.abs(wv - infw.weight) < 0.01) { p.slot = null; return true; }
       var rr = GZ.adjustSlot(dbw, p.slot.day, p.slot.slot, wv);
       if (rr && rr.error) { toast(rr.error); return false; }
@@ -3960,7 +4028,7 @@
       persistOpen();
       return;
     }
-    if (type === 'input' && ['note', 'bw', 'swapq', 'libq', 'slotq', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
+    if (type === 'input' && ['note', 'bw', 'swapq', 'libq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
     if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'slotq')) return;
     if (el.classList.contains('mask') && e.target.closest('[data-stop]')) return;
     var prevTab = S.tab;
