@@ -150,103 +150,98 @@
       (milestoneCount ? '里程碑：' + msShow.slice(0, 3).map(function (m) { return m.title; }).join('、') + (milestoneCount > Math.min(3, msShow.length) ? ' 等 ' + milestoneCount + ' 枚' : '') + '\n' : '') +
       (bodyLine ? bodyLine + '\n' : '') + fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 #月度回顾';
 
+    // 按周汇总（仅基于本月已有记录，用于 3:4 分享卡三样式）
+    var weekOrder = [], weekMap = {};
+    cur.forEach(function (f) {
+      var wk = f.week || 0;
+      if (!weekMap[wk]) {
+        weekMap[wk] = {
+          week: wk,
+          weekText: wk ? GZ.weekText(wk, db.params) : '本月',
+          volume: 0, sets: 0, reps: 0, adds: 0,
+          sessions: []
+        };
+        weekOrder.push(wk);
+      }
+      var bucket = weekMap[wk];
+      bucket.volume = Math.round((bucket.volume + f.volume) * 100) / 100;
+      bucket.sets += f.sets;
+      bucket.reps += f.reps;
+      bucket.adds += f.adds;
+      bucket.sessions.push({
+        id: f.id,
+        day: f.day,
+        dayName: f.dayName || '',
+        date: f.date,
+        shortDate: Share.shortDate(f.date),
+        volume: Math.round(f.volume * 100) / 100,
+        sets: f.sets,
+        reps: f.reps,
+        adds: f.adds
+      });
+    });
+    var weekBuckets = weekOrder.map(function (wk) { return weekMap[wk]; });
+
     return { ym: ym, title: title, mon: monText(ym), ongoing: ongoing, profile: p, name: p.name || '训练者', hasName: !!p.name,
       n: t.n, days: t.days, daysInMonth: dim, activeWeeks: activeWeeks, volume: t.volume, volumeText: (t.volume / 1000).toFixed(2), reps: t.reps, sets: t.sets, adds: t.adds,
       prev: pt, prevMon: monText(pm), volDelta: volDelta, calendar: calendar, best: best ? { date: best.date, day: best.day, volume: Math.round(best.volume) } : null,
       topEx: topEx.slice(0, 3), prog: progRows, milestones: msShow, milestoneCount: milestoneCount, watch: watch, watchNote: watchNote, bodyLine: bodyLine,
+      weekBuckets: weekBuckets, sessionRows: cur, honestFun: Share.honestVolumeFun(t.volume),
       fun: fp.text, funEmoji: fp.e, funTag: fp.tag, funBasis: fp.basis, funIndex: fi, funTotal: nFun, copy: summary, caption: caption, months: ms };
   }
 
-  function paintCal(ctx, pal, x, y, w, calendar) {
-    if (!calendar || !calendar.length) return 0;
-    var gap = 8, dot = Math.min(26, Math.floor((w - gap * 6) / 7));
-    calendar.forEach(function (row, ri) {
-      row.forEach(function (cell, k) {
-        if (!cell) return;
-        var cx = x + k * (dot + gap), cy = y + ri * (dot + gap);
-        ctx.beginPath();
-        ctx.arc(cx + dot / 2, cy + dot / 2, Math.max(4, dot / 2 - 1), 0, Math.PI * 2);
-        ctx.fillStyle = cell.n ? pal.accent : pal.soft;
-        ctx.fill();
-        if (cell.n > 1) { ctx.lineWidth = 3; ctx.strokeStyle = pal.ink; ctx.stroke(); }
+  async function draw(canvas, data, style) {
+    var metaParts = [data.hasName ? data.name : '', data.ym ? data.ym.slice(2).replace('-', '.') : '', data.ongoing ? '进行中' : '月报'].filter(Boolean);
+    var buckets = data.weekBuckets || [];
+    var useSessions = buckets.length <= 1;
+    var rows;
+    if (useSessions) {
+      var list = (buckets[0] && buckets[0].sessions) ? buckets[0].sessions : (data.sessionRows || []);
+      rows = list.map(function (s) {
+        return {
+          name: s.day + (s.dayName ? ' · ' + s.dayName : ''),
+          shortName: s.day,
+          metaLine: (s.shortDate || Share.shortDate(s.date)) + ' · ' + (s.sets || 0) + ' 组',
+          shortMeta: s.shortDate || Share.shortDate(s.date),
+          volume: Number(s.volume) || 0,
+          added: (s.adds || 0) > 0,
+          bars: [Number(s.volume) || 0],
+          barNames: [s.day]
+        };
       });
-    });
-    return calendar.length * (dot + gap);
-  }
-  async function draw(canvas, data, theme) {
-    var P = H.Poster, avatar = await H.loadImage(data.profile && data.profile.avatar);
-    function pass(finalH) {
-      var ctx, pal;
-      if (!finalH) {
-        var opened = P.openPoster(canvas, theme);
-        ctx = opened.ctx; pal = opened.pal;
-      } else {
-        ctx = canvas.getContext('2d');
-        pal = P.palette(theme);
-        P.closePoster(canvas, ctx, pal, finalH);
-      }
-      var y = 48;
-      y = P.paintIdentity(ctx, pal, y, avatar, {
-        name: data.name,
-        sub: (data.profile && (data.profile.handle || data.profile.signature)) || '',
-        title: data.title + '训练月报',
-        tag: data.ongoing ? '进行中' : '月报'
+    } else {
+      rows = buckets.map(function (w) {
+        return {
+          name: w.weekText,
+          shortName: w.weekText,
+          metaLine: w.sessions.length + ' 次训练 · ' + w.sets + ' 组',
+          shortMeta: w.sessions.length + ' 次 · ' + w.sets + ' 组',
+          volume: Number(w.volume) || 0,
+          added: (w.adds || 0) > 0,
+          bars: w.sessions.map(function (s) { return Number(s.volume) || 0; }),
+          barNames: w.sessions.map(function (s) { return s.day; })
+        };
       });
-      var colW = (P.PIN - P.PGAP) / 2;
-      var calH = ((data.calendar || []).length || 1) * 34;
-      var colH = 268 + calH;
-      var hero = P.volHero(data.volume);
-      var deltaChip = data.volDelta === null ? '第一个有记录的月份' : '较上月 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%';
-      P.paintMini(ctx, pal, P.PX, y, colW, colH, {
-        icon: '📅', title: '本月出勤', value: String(data.n), unit: '次',
-        chip: data.days + ' 天 · ' + (data.activeWeeks || 0) + ' 周', tone: 'up',
-        paint: function (c, p, x, yy, w) { paintCal(c, p, x, yy, w, data.calendar); }
-      });
-      P.paintMini(ctx, pal, P.PX + colW + P.PGAP, y, colW, colH, {
-        icon: '🔥', title: '月度总容量', value: hero.v, unit: hero.u,
-        chip: deltaChip, tone: data.volDelta != null && data.volDelta < 0 ? 'down' : 'up'
-      });
-      y += colH + P.PGAP;
-      if (data.prog && data.prog.length) {
-        y = P.paintSection(ctx, pal, y, {
-          icon: '🏋️', title: '主项月度进步', trail: data.prog.length + ' 项', inner: data.prog.length * 108,
-          paint: function (c, p, x, yy, w) {
-            var max = 1;
-            data.prog.forEach(function (row) { if (row.e1 > max) max = row.e1; });
-            data.prog.forEach(function (row, i) {
-              var ry = yy + i * 108;
-              H.font(c, 30, 650);
-              H.text(c, P.ellipsis(c, row.name, w * 0.62), x, ry, 30, p.ink, 650);
-              c.textAlign = 'right';
-              H.text(c, row.e1 + ' kg', x + w, ry, 30, p.ink, 700);
-              c.textAlign = 'left';
-              var note = row.prior == null ? '本月首次记录' : (row.delta > 0 ? '较上月 +' + row.delta + ' kg' : row.delta < 0 ? '较上月 ' + row.delta + ' kg' : '与上月持平');
-              H.text(c, note, x, ry + 40, 24, row.delta > 0 ? p.chipInk : p.muted, 500);
-              P.fillRound(c, x, ry + 76, w, 14, 7, p.soft);
-              P.fillRound(c, x, ry + 76, Math.max(10, w * (row.e1 / max)), 14, 7, row.delta < 0 ? p.down : p.accent);
-            });
-          }
-        });
-        y += P.PGAP;
-      }
-      if (data.milestones && data.milestones.length) {
-        y = P.paintBadges(ctx, pal, y, { title: '本月解锁里程碑', items: data.milestones, trail: (data.milestoneCount || data.milestones.length) + ' 枚', limit: 6 });
-        y += P.PGAP;
-      }
-      y = P.paintFun(ctx, pal, y, { icon: '⚡', title: '月度趣味换算', emoji: data.funEmoji, text: data.fun, basis: data.funBasis, trail: data.funTag || '' });
-      if (data.bodyLine) {
-        y += P.PGAP;
-        H.font(ctx, 30, 600);
-        var bl = H.wrap(ctx, data.bodyLine, P.PIN - 64);
-        y = P.paintSection(ctx, pal, y, {
-          icon: '⌚', title: '手表记录', inner: Math.max(40, bl.length * 42),
-          paint: function (c, p, x, yy) { bl.forEach(function (l, i) { H.text(c, l, x, yy + i * 42, 30, p.ink, 600); }); }
-        });
-      }
-      return y + 64;
     }
-    pass(pass(0));
-    return canvas;
+    var sub = '出勤 ' + data.n + ' 次 · ' + data.days + ' 天 · ' + (data.activeWeeks || 0) + ' 周' +
+      (data.volDelta !== null && data.volDelta !== undefined ? ' · 较上月 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%' : '');
+    var spec = {
+      brand: '训练手记',
+      meta: metaParts.join(' · '),
+      title: data.title + ' · 训练月报',
+      heroLabel: '本月容量',
+      totalVolume: Number(data.volume) || 0,
+      adds: Number(data.adds) || 0,
+      monolithSub: sub,
+      monolithSection: useSessions ? '各课次容量' : '各周容量',
+      mosaicCaption: useSessions ? '色块高度 = 该课次容量占比 · 按时间顺序 · 非排行' : '色块高度 = 该周容量占比 · 按时间顺序 · 非排行',
+      scoreSub: '柱高 = 单次训练容量 · 本月共用刻度',
+      scoreBarUnit: '单次',
+      scoreNote: '柱高对应单次训练容量，各次课次与动作编排不同。',
+      rows: rows,
+      funLine: data.honestFun || Share.honestVolumeFun(data.volume)
+    };
+    return Share.V2.drawCard(canvas, spec, style);
   }
 
   return { months: months, build: build, draw: draw, ymText: ymText, prevYm: prevYm };

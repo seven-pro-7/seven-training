@@ -36,13 +36,22 @@
     var volDelta = prevVol > 0 ? Math.round((volume - prevVol) / prevVol * 100) : null;
     var adds = 0, reps = 0, sets = 0;
     var mains = {};
+    var sessionRows = [];
     cur.forEach(function (s) {
+      var sVol = 0, sSets = 0, sReps = 0, sAdds = 0, exBars = [];
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
         if (!H.hasEntry(e, s.rec.deload) || it.judgment === '跳过') return;
-        if (it.judgment === '加重') adds++;
-        sets += Number(it.deload ? it.dSets : it.sets) || 0;
-        reps += Number(it.workReps) || 0;
+        var iv = Number(it.volume) || 0;
+        var isets = Number(it.deload ? it.dSets : it.sets) || 0;
+        var ireps = Number(it.workReps) || 0;
+        sVol += iv;
+        sSets += isets;
+        sReps += ireps;
+        if (it.judgment === '加重') { adds++; sAdds++; }
+        sets += isets;
+        reps += ireps;
+        exBars.push({ name: it.name, volume: iv });
         if (it.tier !== 'T1' || it.deload) return;
         var w = Number(it.weight) || 0;
         var row = mains[it.name] || { name: it.name, badge: it.badge || GZ.tierLabel(GZ.progressionOf(db).id, 'T1'), tier: it.tier, weight: 0, e1: 0, adds: 0 };
@@ -51,6 +60,21 @@
         if (it.judgment === '加重') row.adds++;
         mains[it.name] = row;
       });
+      if (exBars.length) {
+        sessionRows.push({
+          id: s.rec.id,
+          day: s.rec.day,
+          dayName: s.dayName || '',
+          date: s.rec.date || '',
+          shortDate: Share.shortDate(s.rec.date || ''),
+          volume: Math.round(sVol * 100) / 100,
+          sets: sSets,
+          reps: sReps,
+          adds: sAdds,
+          itemsCount: exBars.length,
+          exBars: exBars
+        });
+      }
     });
     var mainRows = Object.keys(mains).map(function (k) { return mains[k]; });
     var days = (db.days || []).map(function (d) {
@@ -108,97 +132,47 @@
       sessions: cur.length, total: (db.days || []).length, days: days, deload: GZ.isDeloadWeek(week, db.params),
       volume: volume, volumeText: volT, volDelta: volDelta, adds: adds, reps: reps, sets: sets,
       mains: mainRows, mainLabel: mainLabel, watch: watch, bodyLine: bodyLine,
+      sessionRows: sessionRows, honestFun: Share.honestVolumeFun(volume),
       fun: fp.text, funEmoji: fp.e, funTag: fp.tag, funBasis: fp.basis, funIndex: fi, funTotal: nFun,
       copy: summary, caption: caption
     };
   }
 
-  function paintDots(ctx, pal, x, y, w, days) {
-    var n = days.length || 1, gap = 12;
-    var r = Math.min(30, Math.floor((w - gap * (n - 1)) / n / 2));
-    days.forEach(function (d, i) {
-      var cx = x + i * (r * 2 + gap);
-      ctx.beginPath();
-      ctx.arc(cx + r, y + r, r, 0, Math.PI * 2);
-      ctx.fillStyle = d.on ? pal.accent : pal.soft;
-      ctx.fill();
-      if (!d.on) { ctx.lineWidth = 2; ctx.strokeStyle = pal.line; ctx.stroke(); }
-      ctx.textAlign = 'center';
-      H.font(ctx, r > 22 ? 22 : 18, 700);
-      ctx.fillStyle = d.on ? '#FFFFFF' : pal.muted;
-      ctx.fillText(d.id, cx + r, y + r - (r > 22 ? 14 : 12));
-      ctx.textAlign = 'left';
+  async function draw(canvas, data, style) {
+    var metaParts = [data.hasName ? data.name : '', data.range || '', '周报'].filter(Boolean);
+    var rows = (data.sessionRows || []).map(function (s) {
+      var bars = (s.exBars || []).map(function (b) { return Number(b.volume) || 0; });
+      var barNames = (s.exBars || []).map(function (b) { return b.name; });
+      return {
+        name: s.day + (s.dayName ? ' · ' + s.dayName : ''),
+        shortName: s.day,
+        metaLine: (s.shortDate || Share.shortDate(s.date)) + ' · ' + s.itemsCount + ' 项 · ' + s.sets + ' 组',
+        shortMeta: (s.shortDate || Share.shortDate(s.date)) + ' · ' + s.itemsCount + '项',
+        volume: Number(s.volume) || 0,
+        added: (s.adds || 0) > 0,
+        bars: bars.length ? bars : [Number(s.volume) || 0],
+        barNames: barNames.length ? barNames : [s.day]
+      };
     });
-  }
-
-  async function draw(canvas, data, theme) {
-    var Poster = H.Poster, avatar = await H.loadImage(data.profile && data.profile.avatar);
-    function pass(finalH) {
-      var ctx, pal;
-      if (!finalH) {
-        var opened = Poster.openPoster(canvas, theme);
-        ctx = opened.ctx; pal = opened.pal;
-      } else {
-        ctx = canvas.getContext('2d');
-        pal = Poster.palette(theme);
-        Poster.closePoster(canvas, ctx, pal, finalH);
-      }
-      var y = 48;
-      y = Poster.paintIdentity(ctx, pal, y, avatar, {
-        name: data.name,
-        sub: (data.profile && (data.profile.handle || data.profile.signature)) || '',
-        title: data.title,
-        tag: data.range || ''
-      });
-      var colW = (Poster.PIN - Poster.PGAP) / 2, colH = 392;
-      var hero = Poster.volHero(data.volume);
-      var deltaChip = data.volDelta === null ? '本周第一份对照' : '较上周 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%';
-      var attendChip = data.deload ? '减载周' : (data.sessions >= data.total ? '本周全勤' : '完成 ' + data.sessions + '/' + data.total + ' 次');
-      Poster.paintMini(ctx, pal, Poster.PX, y, colW, colH, {
-        icon: '📅', title: '本周出勤', value: data.sessions + ' / ' + data.total, unit: '次',
-        chip: attendChip, tone: 'up',
-        paint: function (c, p, x, yy, w) { paintDots(c, p, x, yy, w, data.days || []); }
-      });
-      Poster.paintMini(ctx, pal, Poster.PX + colW + Poster.PGAP, y, colW, colH, {
-        icon: '🔥', title: '周总容量', value: hero.v, unit: hero.u,
-        chip: deltaChip, tone: data.volDelta != null && data.volDelta < 0 ? 'down' : 'up'
-      });
-      y += colH + Poster.PGAP;
-      var mains = data.mains || [];
-      if (mains.length) {
-        y = Poster.paintSection(ctx, pal, y, {
-          icon: '📈', title: '本周' + data.mainLabel + '进展', trail: '本周加重 ' + data.adds + ' 项',
-          inner: mains.length * 108,
-          paint: function (c, p, x, yy, w) {
-            mains.forEach(function (row, i) {
-              var ry = yy + i * 108;
-              Poster.fillRound(c, x, ry, w, 92, 20, p.soft);
-              H.font(c, 30, 650);
-              H.text(c, Poster.ellipsis(c, row.name, w * 0.55), x + 20, ry + 16, 30, p.ink, 650);
-              H.text(c, '估算 1RM ' + (row.e1 ? row.e1 + ' kg' : '—'), x + 20, ry + 54, 24, p.muted, 500);
-              c.textAlign = 'right';
-              H.text(c, H.num(row.weight, row.weight % 1 ? 1 : 0) + ' kg', x + w - 20, ry + 16, 30, p.ink, 700);
-              H.text(c, row.adds ? '加重 ' + row.adds + ' 次' : '本周保持', x + w - 20, ry + 54, 24, row.adds ? p.chipInk : p.muted, 650);
-              c.textAlign = 'left';
-            });
-          }
-        });
-        y += Poster.PGAP;
-      }
-      y = Poster.paintFun(ctx, pal, y, { icon: '⚡', title: '本周累计相当于', emoji: data.funEmoji, text: data.fun, basis: data.funBasis, trail: data.funTag || '' });
-      if (data.bodyLine) {
-        y += Poster.PGAP;
-        H.font(ctx, 30, 600);
-        var bl = H.wrap(ctx, data.bodyLine, Poster.PIN - 64);
-        y = Poster.paintSection(ctx, pal, y, {
-          icon: '⌚', title: '手表周汇总', inner: Math.max(40, bl.length * 42),
-          paint: function (c, p, x, yy) { bl.forEach(function (l, i) { H.text(c, l, x, yy + i * 42, 30, p.ink, 600); }); }
-        });
-      }
-      return y + 64;
-    }
-    pass(pass(0));
-    return canvas;
+    var sub = '完成 ' + data.sessions + '/' + data.total + ' 次训练 · ' + (data.sets || 0) + ' 组' +
+      (data.volDelta !== null && data.volDelta !== undefined ? ' · 较上周 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%' : '');
+    var spec = {
+      brand: '训练手记',
+      meta: metaParts.join(' · '),
+      title: data.weekText + ' · 训练周报',
+      heroLabel: '本周容量',
+      totalVolume: Number(data.volume) || 0,
+      adds: Number(data.adds) || 0,
+      monolithSub: sub,
+      monolithSection: '各课次容量',
+      mosaicCaption: '色块高度 = 该课次容量占比 · 本周顺序 · 非排行',
+      scoreSub: '柱高 = 单项动作容量 · 本周共用刻度',
+      scoreBarUnit: '动作',
+      scoreNote: '每组柱对应一节训练里的各动作容量，柱矮只代表该动作容量较小。',
+      rows: rows,
+      funLine: data.honestFun || Share.honestVolumeFun(data.volume)
+    };
+    return Share.V2.drawCard(canvas, spec, style);
   }
 
   return { weeks: weeksOf, build: build, draw: draw };
