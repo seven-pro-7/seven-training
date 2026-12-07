@@ -15,6 +15,50 @@ function setPath(obj, path, val) {
   o[ks[ks.length - 1]] = val;
 }
 
+function syncOpenTargets(targets, opts) {
+  opts = opts || {};
+  const snap = store.loadOpen();
+  if (!snap) return;
+  let touched = false;
+  function applyEntry(de, target) {
+    if (!de || de.ex) return;
+    if (opts.swap) {
+      if (!(de.groups && de.groups.length)) {
+        delete de.w;
+        de.pending = null;
+        touched = true;
+      }
+      return;
+    }
+    if (de.w != null) { delete de.w; touched = true; }
+    if (de.pending) {
+      if (target && target.weight != null) de.pending.weight = target.weight;
+      else delete de.pending.weight;
+      de.pending.weightTouched = false;
+      touched = true;
+    }
+  }
+  if (opts.allParams) {
+    const sweep = (d) => {
+      if (!d || typeof d !== 'object') return;
+      Object.keys(d).forEach((k) => {
+        const de = d[k];
+        if (!de || de.ex || !de.pending || de.pending.weightTouched) return;
+        delete de.pending.weight;
+        touched = true;
+      });
+    };
+    sweep(snap.draft);
+    if (snap.drafts) Object.keys(snap.drafts).forEach((day) => sweep(snap.drafts[day]));
+  } else if (targets && targets.length) {
+    targets.forEach((target) => {
+      if (snap.draft && snap.day === target.dayId && snap.draft[target.slotId]) applyEntry(snap.draft[target.slotId], target);
+      if (snap.drafts && snap.drafts[target.dayId] && snap.drafts[target.dayId][target.slotId]) applyEntry(snap.drafts[target.dayId][target.slotId], target);
+    });
+  }
+  if (touched) store.saveOpen(snap);
+}
+
 Page({
   data: { p: null, profile: { name: '', handle: '', signature: '', showWeight: false }, lifts: [], steps: [], days: [], dIdx: 0, libNames: { T1: [], T2: [], T3: [] }, libCount: 0, customCount: 0, liftNames: LIFT_NAMES, showImport: false, recordCount: 0, tmPct: 90, backupText: '', ruleNote: '' },
   onShow() { this.refresh(); },
@@ -71,20 +115,33 @@ Page({
     if (isNaN(v) || v < 0) return this.refresh();
     if (e.currentTarget.dataset.pct) v = v / 100;
     this.mutate((db) => setPath(db.params, k, v));
+    if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(k || '')) syncOpenTargets(null, { allParams: true });
   },
   onMode(e) { const v = e.currentTarget.dataset.v; this.mutate((db) => { db.params.ruleMode = v; }, v === 'full' ? '已切换：完整三阶规则' : '已切换：严格表格公式'); },
   onDeload(e) { this.mutate((db) => { db.params.deloadEnabled = e.detail.value; }); },
   onAdaptive(e) { this.mutate((db) => { db.params.adaptive = e.detail.value; }, e.detail.value ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重'); },
   onDayTab(e) { this.setData({ dIdx: Number(e.currentTarget.dataset.i) }); },
 
-  slotMut(si, fn, tip) { const di = this.data.dIdx; this.mutate((db) => fn(db.days[di].slots[si], db), tip); },
+  slotMut(si, fn, tip) {
+    const di = this.data.dIdx;
+    let target = null;
+    this.mutate((db) => {
+      const day = db.days[di], s = day.slots[si];
+      target = { dayId: day.id, slotId: s.id };
+      fn(s, db);
+    }, tip);
+    if (target) syncOpenTargets([target]);
+  },
   onEx(e) {
     const si = Number(e.currentTarget.dataset.si), slot = this.data.days[this.data.dIdx].slots[si];
     const name = slot.opts[Number(e.detail.value)];
     if (!name || name === slot.name) return;
-    const db = store.load(), r = GZ.swapSlot(db, this.data.days[this.data.dIdx].id, slot.id, name, null);
+    const dayId = this.data.days[this.data.dIdx].id;
+    const db = store.load(), r = GZ.swapSlot(db, dayId, slot.id, name, null);
     if (r && r.error) return wx.showToast({ title: r.error, icon: 'none' });
-    store.save(db); this.refresh();
+    store.save(db);
+    syncOpenTargets([{ dayId, slotId: slot.id }], { swap: true });
+    this.refresh();
     wx.showToast({ title: r && r.base ? '已更换为 ' + name : '第 ' + r.fromWeek + ' 周起改为 ' + name, icon: 'none' });
   },
   openLib() { wx.navigateTo({ url: '/pages/library/library' }); },
@@ -103,10 +160,19 @@ Page({
   onApplyRec(e) {
     const si = Number(e.currentTarget.dataset.si), di = this.data.dIdx, view = this.data.days[di].slots[si];
     const db = store.load(), day = db.days[di], s = day.slots[si], rec = GZ.recommendWeight(db, view.name, s.tier, { preferLast: false });
-    const ef = GZ.effectiveSlot(db, s, (GZ.replay(db).counts[day.id] || 0) + 1);
-    if (ef.change) GZ.swapSlot(db, day.id, s.id, view.name, rec.weight);
-    else s.init = { type: 'fixed', value: rec.weight };
-    store.save(db); this.refresh(); wx.showToast({ title: '已采用推荐 ' + rec.text + (rec.unit === '自重' ? '' : ' ' + rec.unit), icon: 'none' });
+    const wk = (GZ.replay(db).counts[day.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
+    let synced = [];
+    if (ef.change) {
+      GZ.swapSlot(db, day.id, s.id, view.name, rec.weight);
+    } else if (wk > 1) {
+      const rr = GZ.adjustSlot(db, day.id, s.id, rec.weight);
+      if (rr && rr.synced) synced = rr.synced;
+    } else {
+      s.init = { type: 'fixed', value: rec.weight };
+    }
+    store.save(db);
+    syncOpenTargets([{ dayId: day.id, slotId: s.id, weight: rec.weight }].concat(synced));
+    this.refresh(); wx.showToast({ title: '已采用推荐 ' + rec.text + (rec.unit === '自重' ? '' : ' ' + rec.unit), icon: 'none' });
   },
 
   exportData() {

@@ -440,12 +440,36 @@ Page({
   },
 
   // ---- 手动调整重量 ----
+  syncWeightToPlan(it, en, weight, opts) {
+    opts = opts || {};
+    const vm = this.data.vm;
+    if (!vm || !it || !en || this.recordId || vm.editing || vm.deload || it.sub || en.ex || !it.canAdjust || it.inputType === 'wave') return;
+    const db = this.db();
+    const res = opts.reset
+      ? GZ.clearSlotAdjust(db, this.day, it.slotId)
+      : GZ.adjustSlot(db, this.day, it.slotId, weight);
+    if (!res || res.error) return;
+    if (res.changed) store.save(db);
+    if (res.synced && res.synced.length && this.drafts) {
+      res.synced.forEach((target) => {
+        const dayDraft = this.drafts[target.dayId];
+        const de = dayDraft && dayDraft[target.slotId];
+        if (!de || de.ex) return;
+        delete de.w;
+        if (de.pending) {
+          if (target.weight != null) de.pending.weight = target.weight;
+          de.pending.weightTouched = false;
+        }
+      });
+    }
+  },
   onEditW(e) { const en = this.entry(e.currentTarget.dataset.slot); en.editW = !en.editW; this.expanded = true; this.moreOpen = false; this.refresh(); },
   onWStep(e) {
     const { slot, d } = e.currentTarget.dataset, en = this.entry(slot);
     const it = this.data.vm.items.find((x) => x.slotId === slot);
     const next = GZ.nudgeWeight(it.name, it.equip, it.weight, Number(d), it.wStep);
     SL.syncWeight(en, it, next);
+    this.syncWeightToPlan(it, en, next);
     if (en.pending) { en.pending.weight = next; en.pending.weightTouched = en.w != null; }
     wx.vibrateShort && wx.vibrateShort({ type: 'light' });
     this.refresh();
@@ -454,11 +478,22 @@ Page({
     const en = this.entry(e.currentTarget.dataset.slot), raw = e.detail.value;
     const it = (this.data.vm.items || []).find((x) => x.slotId === e.currentTarget.dataset.slot);
     const clean = SL.syncWeight(en, it, raw);
+    if (clean != null) this.syncWeightToPlan(it, en, clean);
     if (en.pending) { en.pending.weight = clean != null ? clean : (it ? it.autoWeight : en.pending.weight); en.pending.weightTouched = en.w != null; }
   },
   onWTyping(e) { this.applyWeight(e); this.persistOpen(); },
   onWInput(e) { this.applyWeight(e); this.refresh(); },
-  onWReset(e) { const en = this.entry(e.currentTarget.dataset.slot); en.w = null; if (en.pending) en.pending.weightTouched = false; this.refresh(); },
+  onWReset(e) {
+    const slot = e.currentTarget.dataset.slot, en = this.entry(slot);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === slot);
+    delete en.w;
+    this.syncWeightToPlan(it, en, null, { reset: true });
+    if (en.pending) {
+      en.pending.weight = it && it.baseWeight != null ? it.baseWeight : (it ? it.autoWeight : en.pending.weight);
+      en.pending.weightTouched = false;
+    }
+    this.refresh();
+  },
   onSkip(e) {
     const slot = e.currentTarget.dataset.slot;
     const en = this.entry(slot);
@@ -868,6 +903,7 @@ Page({
       const curW = bag.weight === '' || bag.weight == null || isNaN(Number(bag.weight)) ? it.weight : Number(bag.weight);
       bag.weight = GZ.nudgeWeight(it.name, it.equip, curW, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep);
       SL.syncWeight(en, it, bag.weight);
+      this.syncWeightToPlan(it, en, bag.weight);
       bag.weightTouched = it.inputType === 'wave' ? true : (en.w != null);
     }
     this.refresh();
@@ -916,6 +952,9 @@ Page({
       return;
     }
     if (!result.ok) return;
+    if (result.entry && result.entry.groups && result.entry.groups[result.index]) {
+      this.syncWeightToPlan(it, result.entry, result.entry.groups[result.index].weight);
+    }
     if (result.last) { this.logScreen = 'done'; this.restUntil = 0; this.clearTimer(); }
     else {
       this.restUntil = Date.now() + (it.rest || 60) * 1000;
@@ -935,6 +974,9 @@ Page({
     const prev = JSON.parse(JSON.stringify(en));
     this.replaceEntry(this.logSlot, undone.entry);
     if (!this.persistOpen()) { this.replaceEntry(this.logSlot, prev); wx.showToast({ title: '这一组还没从本机撤下', icon: 'none' }); return; }
+    if (undone.removed && undone.removed.weight != null) {
+      this.syncWeightToPlan(it, undone.entry, undone.removed.weight);
+    }
     this.restUntil = 0;
     this.clearTimer();
     this.logScreen = 'work';
@@ -945,8 +987,9 @@ Page({
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     const en = this.entry(this.logSlot);
     const bag = en.correctPending || {};
-    const g = (en.groups || [])[this.logCorrect || 0] || {};
-    const next = SL.correctGroup(en, it, this.logCorrect || 0, bag.reps != null ? bag.reps : g.reps, bag.weight != null ? bag.weight : g.weight);
+    const corIdx = this.logCorrect || 0;
+    const g = (en.groups || [])[corIdx] || {};
+    const next = SL.correctGroup(en, it, corIdx, bag.reps != null ? bag.reps : g.reps, bag.weight != null ? bag.weight : g.weight);
     if (!next) { wx.showToast({ title: '填写本次次数', icon: 'none' }); return; }
     this._writing = true;
     const prev = JSON.parse(JSON.stringify(en));
@@ -956,9 +999,12 @@ Page({
     if (!ok) {
       this.replaceEntry(this.logSlot, prev);
       this.logScreen = 'fail';
-      this.logFail = { index: this.logCorrect || 0, reps: bag.reps, weight: bag.weight };
+      this.logFail = { index: corIdx, reps: bag.reps, weight: bag.weight };
       this.refresh();
       return;
+    }
+    if (corIdx === (next.groups || []).length - 1 && next.groups[corIdx]) {
+      this.syncWeightToPlan(it, next, next.groups[corIdx].weight);
     }
     this.logScreen = (next.groups || []).length >= it.sets ? 'done' : 'work';
     this.refresh();
