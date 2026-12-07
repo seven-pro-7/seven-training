@@ -172,31 +172,73 @@ check('回放记住上次完成的 3×10，并在 3×6 失败时用它重置', f
   assert.strictEqual(last.nextWeight, 52.5);
 });
 
-check('一轮结束时 3×8 会在新动作上从 3×10 重新开始；关闭轮换则接着练', function () {
+check('去除 8 周自动轮换：满 8 周进入第 9 周仍按原版 GZCLP 延续原动作与阶段（含旧档案 autoRotate=true）', function () {
   var db = GZ.normalize(GZ.defaults(false));
+  assert.strictEqual(db.params.autoRotate, false);
   db.records = [];
+  var seq = 1;
   for (var w = 1; w <= 8; w++) {
-    db.records.push({ id: 'rot' + w, date: '2026-03-' + String(w).padStart(2, '0'), day: 'A2', createdAt: w,
+    var dStr = '2026-03-' + String(w).padStart(2, '0');
+    db.records.push({ id: 'rot_a1_' + w, date: dStr, day: 'A1', createdAt: seq++,
+      entries: { A1_1: { v: 4 }, A1_2: { v: '完成' }, A1_3: { v: '完成' }, A1_4: { v: 16 }, A1_5: { v: 16 } } });
+    db.records.push({ id: 'rot_b1_' + w, date: dStr, day: 'B1', createdAt: seq++,
+      entries: { B1_1: { v: 4 }, B1_2: { v: '完成' }, B1_3: { v: '完成' }, B1_4: { v: 16 }, B1_5: { v: 16 } } });
+    db.records.push({ id: 'rot_a2_' + w, date: dStr, day: 'A2', createdAt: seq++,
       entries: { A2_1: { v: 4 }, A2_2: { v: '完成' }, A2_3: { v: w === 1 ? '未完成' : '完成' }, A2_4: { v: 16 }, A2_5: { v: 16 } } });
+    db.records.push({ id: 'rot_b2_' + w, date: dStr, day: 'B2', createdAt: seq++,
+      entries: { B2_1: { v: 4 }, B2_2: { v: '完成' }, B2_3: { v: '完成' }, B2_4: { v: 16 }, B2_5: { v: 16 } } });
   }
   var rp = GZ.replay(db);
   assert.strictEqual(rp.states.A2_3.stage, '3×8');
-  assert.ok(rp.states.A2_3.weight > rp.sessions[0].items.filter(function (it) { return it.slotId === 'A2_3'; })[0].weight);
+  var w8Weight = rp.states.A2_3.weight;
+  var firstA2 = rp.sessions.filter(function (x) { return x.rec.day === 'A2'; })[0];
+  assert.ok(w8Weight > firstA2.items.filter(function (it) { return it.slotId === 'A2_3'; })[0].weight);
   var s = slotOf(db, 'A2_3');
+  assert.strictEqual(GZ.rotationOn(db.params, s), false);
   var ef = GZ.effectiveSlot(db, s, 9, rp.hist);
   var st = GZ.startState(s, rp.states.A2_3, ef, 9, GZ.progressionOf(db, s));
-  assert.strictEqual(ef.slot.name, '杠铃划船');
-  assert.strictEqual(ef.resetNow, true);
-  assert.strictEqual(st.stage, '3×10');
-  db.params.autoRotate = false;
-  var rp2 = GZ.replay(db);
-  var ef2 = GZ.effectiveSlot(db, s, 9, rp2.hist);
-  var st2 = GZ.startState(s, rp2.states.A2_3, ef2, 9, GZ.progressionOf(db, s));
-  assert.strictEqual(ef2.slot.name, '坐姿划船');
-  assert.strictEqual(st2.stage, '3×8');
+  assert.strictEqual(ef.slot.name, '坐姿划船');
+  assert.strictEqual(ef.resetNow, false);
+  assert.ok(!ef.auto);
+  assert.strictEqual(st.stage, '3×8');
+  assert.strictEqual(st.weight, w8Weight);
+
+  // 旧档案即使保存了 autoRotate: true，也不会在第 9 周触发自动轮换或重置阶段
+  db.params.autoRotate = true;
+  assert.strictEqual(GZ.rotationOn(db.params, s), false);
+  var rpLegacy = GZ.replay(db);
+  var efLegacy = GZ.effectiveSlot(db, s, 9, rpLegacy.hist);
+  var stLegacy = GZ.startState(s, rpLegacy.states.A2_3, efLegacy, 9, GZ.progressionOf(db, s));
+  assert.strictEqual(efLegacy.slot.name, '坐姿划船');
+  assert.strictEqual(efLegacy.resetNow, false);
+  assert.strictEqual(stLegacy.stage, '3×8');
+  assert.strictEqual(stLegacy.weight, w8Weight);
+
+  // 第 9 周（第 2 轮第 1 周）所有训练日的 T1/T2/T3 都保持原动作、无自动轮换标记
+  ['A1', 'B1', 'A2', 'B2'].forEach(function (dayId) {
+    var vm9 = GZ.buildTrain(db, { day: dayId });
+    assert.strictEqual(vm9.week, 9);
+    assert.strictEqual(vm9.cycle, 2);
+    vm9.items.forEach(function (it) {
+      assert.strictEqual(it.autoNew, false, it.slotId + ' should not auto-rotate at week 9');
+      assert.strictEqual(it.name, slotOf(db, it.slotId).name, it.slotId + ' should keep original exercise at week 9');
+    });
+  });
+  var a2vm9 = GZ.buildTrain(db, { day: 'A2' });
+  var a23 = a2vm9.items.filter(function (it) { return it.slotId === 'A2_3'; })[0];
+  assert.strictEqual(a23.name, '坐姿划船');
+  assert.strictEqual(a23.stage, '3×8');
+  assert.strictEqual(a23.weight, w8Weight);
+
+  // 手动永久换动作后，跨到第 9 周仍保持手动所选动作，不被自动覆盖
+  GZ.swapSlot(db, 'A2', 'A2_4', '过头绳索臂屈伸', 20);
+  var s4 = slotOf(db, 'A2_4');
+  var ef4 = GZ.effectiveSlot(db, s4, 9, GZ.replay(db).hist);
+  assert.strictEqual(ef4.slot.name, '过头绳索臂屈伸');
+  assert.ok(!ef4.auto);
 });
 
-check('四天都有背部拉动，16 个 T2/T3 不重复，轮换池和槽位一致', function () {
+check('四天都有背部拉动，16 个 T2/T3 不重复，候选池和槽位一致且跨轮不自动轮换', function () {
   var db = GZ.normalize(GZ.defaults(false));
   var aux = [], pulls = { A1: 0, B1: 0, A2: 0, B2: 0 }, squatT2 = 0, hingeT2 = 0;
   db.days.forEach(function (d) {
@@ -240,13 +282,20 @@ check('四天都有背部拉动，16 个 T2/T3 不重复，轮换池和槽位一
     var p1 = GZ.libFindIn(db, t1.name).part, p2 = GZ.libFindIn(db, t2.name).part;
     assert.notStrictEqual(p1, p2, id + ' stacks ' + p1);
   });
+  var plan1 = GZ.planCycles(db, 1).actual[1];
   for (var c = 1; c <= 3; c++) {
     var plan = GZ.planCycles(db, c).actual[c], seen = {};
     Object.keys(plan).forEach(function (id) {
       assert.ok(!seen[plan[id]], 'cycle ' + c + ' repeats ' + plan[id]);
+      assert.strictEqual(plan[id], plan1[id], 'cycle ' + c + ' should not auto-rotate ' + id);
       seen[plan[id]] = 1;
     });
   }
+  var info = GZ.slotInfo(db, 'A1', 'A1_2');
+  assert.strictEqual(info.rotTier, false);
+  assert.strictEqual(info.autoRotate, false);
+  assert.strictEqual(info.nextName, '');
+  assert.strictEqual(GZ.templateDef(db, 'gzclp').params.autoRotate, false);
 });
 
 check('旧模板升级：没练过直接换；练过则从下次训练起换', function () {

@@ -720,7 +720,6 @@
   }
   function flagHtml(it) {
     if (it.sub) return '<div class="ex-flags"><span class="ex-tag sub">替换 ' + esc(it.planName) + '</span></div>';
-    if (it.autoNew) return '<div class="ex-flags"><span class="ex-tag rot">本轮轮换 · 原 ' + esc(it.autoPrev) + '</span></div>';
     if (it.changeNew) return '<div class="ex-flags"><span class="ex-tag new">新动作</span></div>';
     return '';
   }
@@ -2208,7 +2207,7 @@
       if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '"><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
         ? '本次用推荐重量练「' + esc(sw.sel) + '」，记录容量，不改变「' + esc(sw.planName) + '」的阶段和重量。'
-        : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。' + (sw.rotates ? '下一轮仍按轮换计划自动编排（可在设置里锁定这个位置）。' : '')) + '</div>' +
+        : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。') + '</div>' +
         '<button type="button" class="btn-primary swap-ok" data-act="swapok">确认更换</button></div>';
     }
     return h + '</div>';
@@ -2425,7 +2424,7 @@
       }).join('') + '</div>';
     return h;
   }
-  // ============ 计划页：单个位置的动作面板（调整重量 / 更换动作 / 锁定轮换） ============
+  // ============ 计划页：单个位置的动作面板（调整重量 / 更换动作） ============
   function slotState(dayId, slotId) {
     var info = GZ.slotInfo(load(), dayId, slotId);
     if (!info) return null;
@@ -2475,12 +2474,11 @@
     }
     if (info.category && !info.category.locked) {
       h += '<div class="list"><div class="cell tap" data-act="slotpick"><span class="flex1">更换动作</span><span class="val">' +
-        esc(info.rotTier && info.nextName ? '第 ' + info.nextCycle + ' 轮换成 ' + info.nextName : info.category.label) + '</span><span class="chev">›</span></div>' +
-        (info.rotTier ? '<div class="cell"><span class="flex1">锁定，不参与自动轮换</span><label class="ios-sw green"><input type="checkbox" data-act="slotlock" ' + (info.locked ? 'checked' : '') + '><i></i></label></div>' : '') +
+        esc(info.category.label) + '</span><span class="chev">›</span></div>' +
         '</div>' +
-        '<div class="sec-f">' + esc(info.why || info.category.hint) + (info.rotTier ? '。锁定后这个位置每轮都用同一个动作，除非你手动更换。' : '') + '</div>';
+        '<div class="sec-f">' + esc(info.why || info.category.hint) + '</div>';
     } else {
-      h += '<div class="sec-f">' + esc(info.category ? info.category.label : '主项') + '固定在本训练日，不参与轮换，训练时可以临时替换。</div>';
+      h += '<div class="sec-f">' + esc(info.category ? info.category.label : '主项') + '固定在本训练日，训练时可以临时替换。</div>';
     }
     h += '</div><div class="sub-foot"><button type="button" class="btn-primary slot-ok" data-act="slotsw">' + (changed ? '改成 ' + (Number(sl.w) || 0) + (info.canAdjust ? ' ' + esc(info.unitText) : '') : '完成') + '</button></div></div>';
     return h;
@@ -2593,7 +2591,7 @@
     var next = Object.assign({}, cycleSource(db, tpl));
     fn(next, prog);
     S.plan.tune = S.plan.tune || {};
-    S.plan.tune[tpl] = { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks, deloadEnabled: next.deloadEnabled, deloadEvery: next.deloadEvery, autoRotate: next.autoRotate };
+    S.plan.tune[tpl] = { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks, deloadEnabled: next.deloadEnabled, deloadEvery: next.deloadEvery };
     toast('开始这套计划时会用这些设置'); return true;
   }
   function planCycleCard(db, tpl, dayCount) {
@@ -2606,12 +2604,11 @@
     if (gz) {
       h += '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + tpl + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
       if (P.deloadEnabled) h += '<div class="cell"><span class="flex1">每轮第</span>' + inp('every', P.deloadEvery || 6, '周减载') + '</div>';
-      h += '<div class="cell"><span class="flex1">每轮自动轮换 T2/T3</span><label class="ios-sw green"><input type="checkbox" data-act="planrot" data-id="' + tpl + '" ' + (P.autoRotate !== false ? 'checked' : '') + '><i></i></label></div>';
     }
     h += '</div><div class="sec-f">';
-    if (gz) h += (P.autoRotate !== false ? '每进入新一轮，T2/T3 会在同一模式里换成上一轮没练过的，T1 不变。' : '') + '完成一轮（' + weeks + ' 周 × ' + dayCount + ' 日）后进入下一轮。' + (P.deloadEnabled ? '每轮第 ' + (P.deloadEvery || 6) + ' 周减载：T1 −50%、T2 −40%、T3 少 1 组。' : '这套计划目前不安排减载周。');
+    if (gz) h += '按 GZCLP 原版固定动作持续进阶（不自动轮换 T2/T3），完成一轮（' + weeks + ' 周 × ' + dayCount + ' 日）后进入下一轮。' + (P.deloadEnabled ? '每轮第 ' + (P.deloadEvery || 6) + ' 周减载：T1 −50%、T2 −40%、T3 少 1 组。' : '这套计划目前不安排减载周。');
     else if (wave) h += '5/3/1 每 ' + weeks + ' 周一个波浪，第 4 周本身就是减载。计划总长度 ' + (P.totalWeeks || weeks) + ' 周。';
-    else h += '这套计划每 ' + weeks + ' 周一轮，按自己的进阶加重，不使用 GZCLP 的减载周和动作轮换。';
+    else h += '这套计划每 ' + weeks + ' 周一轮，按自己的进阶加重，不使用 GZCLP 的减载周规则。';
     return h + '</div>';
   }
   function browseOps(inst, tpl) {
@@ -2674,7 +2671,6 @@
       });
     }
     if (act === 'plandel') return writePlanCycle(ds.id || p.tpl, function (params) { params.deloadEnabled = !!el.checked; });
-    if (act === 'planrot') return writePlanCycle(ds.id || p.tpl, function (params) { params.autoRotate = !!el.checked; }, el.checked ? '已开启：每轮自动轮换 T2/T3' : '已关闭自动轮换');
     if (act === 'pausecur') {
       var cur = GZ.activeProgram(load());
       if (!cur || cur.status !== 'active') return false;
@@ -2757,11 +2753,6 @@
       return true;
     }
     if (act === 'swin') { p.slot.w = el.value; return false; }
-    if (act === 'slotlock') {
-      var dbl = load(); GZ.setNoRotate(dbl, p.slot.day, p.slot.slot, el.checked); save(dbl);
-      var back = slotState(p.slot.day, p.slot.slot); p.slot = back;
-      toast(el.checked ? '已锁定，不再自动轮换' : '已恢复自动轮换'); return true;
-    }
     if (act === 'slotsw') {
       var dbw = load(), wv = Number(p.slot.w), infw = p.slot.info;
       if (isNaN(wv) || wv < 0) { toast('请填写重量'); return false; }
