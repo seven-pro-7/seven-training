@@ -260,6 +260,135 @@ var CHECK_WEIGHT_RELOAD_AND_CORRECT = `(async function () {
   return JSON.stringify({ typedW: typedW, corWAfter: corWAfter, listAfterCor: listAfterCor, records: records(), ok: true });
 })()`;
 
+var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
+  var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function click(sel) {
+    var el = document.querySelector(sel);
+    if (!el) throw new Error('找不到 ' + sel);
+    el.click();
+  }
+  function type(sel, val) {
+    var el = document.querySelector(sel);
+    if (!el) throw new Error('找不到 ' + sel);
+    el.focus();
+    el.value = String(val);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // 1) 上一步在今日训练把 A1_1 更正到了 70 kg：切到计划总览，矩阵与当前状态都应直接显示 70
+  click('[data-tab="plan"]');
+  await sleep(160);
+  var firstCell = document.querySelector('.gcell.next .cw');
+  var ovRow = document.querySelector('.ov-row .ov-w');
+  if (!firstCell || firstCell.textContent.trim() !== '70') {
+    throw new Error('计划矩阵没有同步今日改重: ' + (firstCell && firstCell.textContent));
+  }
+  if (!ovRow || ovRow.textContent.replace(/\\s+/g, '') !== '70kg') {
+    throw new Error('计划当前状态没有同步今日改重: ' + (ovRow && ovRow.textContent));
+  }
+  var dbBefore = JSON.parse(localStorage.getItem('training_db_v1') || '{}');
+  var a1Slot = dbBefore.days[0].slots[0];
+  if (!a1Slot.adjusts || a1Slot.adjusts[0].weight !== 70) {
+    throw new Error('db.days[0].slots[0].adjusts 未落盘 70: ' + JSON.stringify(a1Slot.adjusts));
+  }
+
+  // 2) 进入计划详情（templatePreview），也应显示实时同步的 70 kg
+  click('[data-act="openlib"]');
+  await sleep(140);
+  click('.lib-card[data-id="gzclp"]');
+  await sleep(140);
+  var browseW = document.querySelector('.ov-row .ov-w');
+  if (!browseW || browseW.textContent.trim() !== '70 kg') {
+    throw new Error('计划详情预览没有同步实时重量: ' + (browseW && browseW.textContent));
+  }
+  click('[data-act="backlib"]');
+  await sleep(120);
+  click('[data-act="libback"]');
+  await sleep(140);
+
+  // 3) 反向同步：从计划页槽位面板把 A1_1 改为 75 kg，切回今日训练列表与详情都直接显示 75（不被旧草稿 en.w=70 盖住）
+  var trigger = document.createElement('button');
+  trigger.setAttribute('data-act', 'slotsheet');
+  trigger.setAttribute('data-day', 'A1');
+  trigger.setAttribute('data-slot', 'A1_1');
+  document.querySelector('#body').appendChild(trigger);
+  trigger.click();
+  await sleep(120);
+  type('[data-act="swin"]', '75');
+  await sleep(80);
+  click('[data-act="slotsw"]');
+  await sleep(120);
+  click('[data-act="slotclose"]');
+  await sleep(120);
+
+  click('[data-tab="train"]');
+  await sleep(160);
+  var list75 = (document.querySelector('.qm-item[data-slot="A1_1"] .qm-wt') || {}).textContent || '';
+  if (list75.replace(/\\s+/g, '') !== '75kg') {
+    throw new Error('计划页改重 75 未反向同步到今日训练列表: ' + list75);
+  }
+  click('.qm-item[data-slot="A1_1"] [data-act="qmopen"]');
+  await sleep(140);
+  var big75 = (document.querySelector('.set-screen .big-kg') || {}).textContent || '';
+  if (big75.trim() !== '75') {
+    throw new Error('计划页改重 75 未反向同步到今日单动作页: ' + big75);
+  }
+  click('[data-act="logback"]');
+  await sleep(140);
+
+  // 4) 仅本次临时替换动作改重不得覆盖原计划槽位重量
+  click('[data-act="qmexpand"][data-slot="A1_2"]');
+  await sleep(120);
+  click('[data-act="qmopen"][data-slot="A1_2"]');
+  await sleep(140);
+  click('[data-act="logmore"]');
+  await sleep(100);
+  click('[data-act="openswap"]');
+  await sleep(140);
+  var otherPick = [].filter.call(document.querySelectorAll('[data-act="swappick"]'), function (el) {
+    return el.getAttribute('data-name') && el.getAttribute('data-name') !== '罗马尼亚硬拉';
+  })[0];
+  if (!otherPick) throw new Error('找不到可临时替换的动作');
+  otherPick.click();
+  await sleep(100);
+  click('[data-act="swapok"]');
+  await sleep(140);
+  click('[data-act="logwedit"]');
+  await sleep(100);
+  type('[data-act="logw"]', '95');
+  await sleep(100);
+  click('[data-act="logback"]');
+  await sleep(140);
+  var dbAfterSub = JSON.parse(localStorage.getItem('training_db_v1') || '{}');
+  var a1Slot2 = dbAfterSub.days[0].slots[1];
+  if ((a1Slot2.adjusts || []).length !== 0) {
+    throw new Error('仅本次临时替换调重误写入了原槽位计划重量: ' + JSON.stringify(a1Slot2.adjusts));
+  }
+
+  // 5) 在单动作页把 A1_1 改回默认 60 kg，计划矩阵应同步回到 60 且清理冗余 adjusts
+  click('[data-act="qmexpand"][data-slot="A1_1"]');
+  await sleep(120);
+  click('[data-act="qmopen"][data-slot="A1_1"]');
+  await sleep(120);
+  click('[data-act="logwedit"]');
+  await sleep(100);
+  type('[data-act="logw"]', '60');
+  await sleep(100);
+  click('[data-act="logback"]');
+  await sleep(140);
+  click('[data-tab="plan"]');
+  await sleep(160);
+  var resetCell = document.querySelector('.gcell.next .cw');
+  if (!resetCell || resetCell.textContent.trim() !== '60') {
+    throw new Error('恢复默认重量后计划矩阵未同步回到 60: ' + (resetCell && resetCell.textContent));
+  }
+  var dbReset = JSON.parse(localStorage.getItem('training_db_v1') || '{}');
+  if ((dbReset.days[0].slots[0].adjusts || []).length !== 0) {
+    throw new Error('恢复默认重量后应清除冗余 adjusts: ' + JSON.stringify(dbReset.days[0].slots[0].adjusts));
+  }
+  return JSON.stringify({ matrix70: firstCell.textContent.trim(), browse70: browseW.textContent.trim(), revSync75: list75.replace(/\\s+/g, ''), reset60: resetCell.textContent.trim(), ok: true });
+})()`;
+
 async function main() {
   var server = serve();
   await new Promise(function (r) { server.listen(PORT, '127.0.0.1', r); });
@@ -318,10 +447,11 @@ async function main() {
   var adjust = await run(CHECK_ADJUST);
   await reload();
   var weightSync = await run(CHECK_WEIGHT_RELOAD_AND_CORRECT);
+  var planSync = await run(CHECK_PLAN_BIDIRECTIONAL_SYNC);
   browser.close();
   chrome.kill();
   server.close();
-  if (!adjust.ok || adjust.records !== 0 || !weightSync.ok || weightSync.records !== 0) throw new Error('草稿被写成了正式记录 ' + JSON.stringify({ adjust: adjust, weightSync: weightSync }));
+  if (!adjust.ok || adjust.records !== 0 || !weightSync.ok || weightSync.records !== 0 || !planSync.ok) throw new Error('草稿或计划同步校验失败 ' + JSON.stringify({ adjust: adjust, weightSync: weightSync, planSync: planSync }));
   console.log('open browser ok');
 }
 

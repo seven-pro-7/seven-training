@@ -1217,6 +1217,114 @@ check('复盘 recap：零记录、预警口径、多周进行中负荷趋势与�
   assert.ok(!/\bT[123]\b/.test(allText), '非 GZCLP 复盘文案不得包含 T1/T2/T3');
 });
 
+check('重量全盘同步：计划矩阵、总览、详情预览、同计划同刺激跨日同步、边界与多计划隔离', function () {
+  // 1) GZCLP 调重后：buildPlan 矩阵(next + 推演)、overview、slotInfo、templatePreview(live) 全部同步
+  var db = GZ.normalize(GZ.defaults(false));
+  var baseW = GZ.slotInfo(db, 'A1', 'A1_1').weight;
+  var newW = baseW + 7.5;
+  var r1 = GZ.adjustSlot(db, 'A1', 'A1_1', newW);
+  assert.strictEqual(r1.changed, true);
+  assert.strictEqual(r1.weight, newW);
+  assert.strictEqual(r1.baseWeight, baseW);
+  assert.strictEqual(r1.synced.length, 0, 'GZCLP T1 深蹲与 T2 深蹲不同刺激，不能互相覆盖');
+
+  var pl = GZ.buildPlan(db);
+  var w1A1 = pl.rows[0].cells.filter(function (c) { return c.day === 'A1'; })[0];
+  var w2A1 = pl.rows[1].cells.filter(function (c) { return c.day === 'A1'; })[0];
+  assert.strictEqual(w1A1.w, GZ.fmtW(newW), '计划矩阵下一次单元格应同步新重量');
+  assert.strictEqual(w2A1.w, GZ.fmtW(newW + GZ.stepOf(db.days[0].slots[0], db.params)), '未来周推演应从调整后的新重量起算');
+
+  var ovA1 = pl.overview.filter(function (o) { return o.day === 'A1'; })[0];
+  var ovSq = ovA1.slots.filter(function (s) { return s.id === 'A1_1'; })[0];
+  assert.strictEqual(ovSq.weight, GZ.fmtW(newW), '当前状态总览应同步新重量');
+  assert.strictEqual(ovSq.adjusted, true);
+  assert.strictEqual(ovSq.gain, '', '未练过的新手调整重量不应误显示训练涨幅');
+
+  // B2 的 T2 深蹲不能被 T1 深蹲改重污染
+  var b2Sq = GZ.slotInfo(db, 'B2', 'B2_2');
+  assert.notStrictEqual(b2Sq.weight, newW, 'GZCLP T2 深蹲（3x10）不得被 T1 深蹲（5x3+）覆盖');
+
+  // 计划详情预览(templatePreview)对进行中计划应反映真实调整重量
+  var prevLive = GZ.templatePreview(db, 'gzclp');
+  assert.strictEqual(prevLive.live, true);
+  assert.strictEqual(prevLive.days[0].slots[0].weight, GZ.fmtW(newW) + ' kg');
+
+  // 调回默认重量或 clearSlotAdjust 应清理冗余 adjusts
+  var rReset = GZ.adjustSlot(db, 'A1', 'A1_1', baseW);
+  assert.strictEqual(rReset.cleared, true);
+  assert.strictEqual((db.days[0].slots[0].adjusts || []).length, 0);
+  assert.strictEqual(GZ.buildPlan(db).rows[0].cells[0].w, GZ.fmtW(baseW));
+
+  GZ.adjustSlot(db, 'A1', 'A1_1', newW);
+  var rClr = GZ.clearSlotAdjust(db, 'A1', 'A1_1');
+  assert.strictEqual(rClr.cleared, true);
+  assert.strictEqual(GZ.slotInfo(db, 'A1', 'A1_1').weight, baseW);
+
+  // 减载周下 slotInfo 仍返回正常计划工作重量，不返回减载 50%
+  var delDb = GZ.normalize(GZ.defaults(false));
+  delDb.params.deloadEnabled = true;
+  delDb.params.deloadEvery = 2;
+  ['A1', 'B1', 'A2', 'B2'].forEach(function (dayId, idx) {
+    var dObj = delDb.days.filter(function (x) { return x.id === dayId; })[0];
+    var e = {};
+    dObj.slots.forEach(function (s) { e[s.id] = s.tier === 'T2' ? { v: '完成' } : { v: s.tier === 'T1' ? 5 : 18 }; });
+    GZ.saveRecord(delDb, { id: 'r_d' + idx, date: '2026-10-0' + (idx + 1), day: dayId, deload: false, entries: e });
+  });
+  var delVm = GZ.buildTrain(delDb, { day: 'A1' });
+  assert.strictEqual(delVm.deload, true);
+  var delInfo = GZ.slotInfo(delDb, 'A1', 'A1_1');
+  assert.ok(delInfo.weight > delVm.items[0].weight, '减载周打开槽位面板应显示正常计划重量而非减载重量');
+
+  // 2) PPL 同计划同刺激跨日同步 vs 不同刺激隔离 vs 多计划隔离
+  GZ.adjustSlot(db, 'A1', 'A1_1', newW); // 先在 GZCLP 留一个调整值
+  var gzBefore = GZ.slotInfo(db, 'A1', 'A1_1').weight;
+  GZ.startProgram(db, GZ.templateDef(db, 'ppl')); // GZCLP 暂停，PPL 激活
+
+  // GA1 与 GB1 都是 杠铃深蹲 linear 3x5+（同动作+同进阶+同刺激），应同步
+  var gaBase = GZ.slotInfo(db, 'GA', 'GA1').weight;
+  var rPplSq = GZ.adjustSlot(db, 'GA', 'GA1', gaBase + 5);
+  assert.strictEqual(rPplSq.synced.length, 1, 'PPL 腿A 深蹲应自动同步到腿B 同刺激深蹲');
+  assert.strictEqual(rPplSq.synced[0].dayId, 'GB');
+  assert.strictEqual(rPplSq.synced[0].slotId, 'GB1');
+  assert.strictEqual(GZ.slotInfo(db, 'GB', 'GB1').weight, gaBase + 5);
+
+  // PA1（平板卧推 linear 5x5+）与 PBL（平板卧推 dual 3x8-12）不同刺激，不得互相覆盖
+  var pa1Base = GZ.slotInfo(db, 'PA', 'PA1').weight;
+  var pblBefore = GZ.slotInfo(db, 'PB', 'PBL').weight;
+  var rPplBench = GZ.adjustSlot(db, 'PA', 'PA1', pa1Base + 5);
+  assert.strictEqual(rPplBench.synced.length, 0, 'PPL 推A 5x5+ 卧推不得同步到推B 3x8-12 卧推');
+  assert.strictEqual(GZ.slotInfo(db, 'PB', 'PBL').weight, pblBefore);
+
+  // PAA2 与 PBA2 都是 哑铃侧平举 dual 3x15-20（同刺激），应同步
+  var paa2Base = GZ.slotInfo(db, 'PA', 'PAA2').weight;
+  var rPplLat = GZ.adjustSlot(db, 'PA', 'PAA2', paa2Base + 2);
+  assert.ok(rPplLat.synced.some(function (x) { return x.dayId === 'PB' && x.slotId === 'PBA2'; }), '推A/推B 同刺激哑铃侧平举应同步');
+  assert.strictEqual(GZ.slotInfo(db, 'PB', 'PBA2').weight, paa2Base + 2);
+
+  // 多计划隔离：已暂停的 GZCLP 仍保留自己的调整值，且 templatePreview('gzclp') 显示它暂停时的真实重量
+  var prevPaused = GZ.templatePreview(db, 'gzclp');
+  assert.strictEqual(prevPaused.live, true);
+  assert.strictEqual(prevPaused.status, 'paused');
+  assert.strictEqual(prevPaused.days[0].slots[0].weight, GZ.fmtW(gzBefore) + ' kg');
+  // 未开始的模板（phul）走预估，live=false
+  var prevUnstarted = GZ.templatePreview(db, 'phul');
+  assert.strictEqual(prevUnstarted.live, false);
+
+  // 3) 5/3/1 第 4 周波浪减载保存时不得用 60% 减载重覆盖 exerciseBaselines
+  var wDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(wDb, GZ.templateDef(wDb, '531'));
+  GZ.setBaseline(wDb, '平板卧推', 75, { source: 'manual' });
+  // 跑完前 3 周的 F1（卧推日）
+  ['2026-10-01', '2026-10-08', '2026-10-15'].forEach(function (dt, i) {
+    GZ.saveRecord(wDb, { id: 'w531_' + i, date: dt, day: 'F1', deload: false, entries: { F1M: { v: 6 }, F1B: { v: '完成' }, F1A1: { sets: [10, 10, 10] }, F1A2: { sets: [12, 12, 12] } } });
+  });
+  var w4Vm = GZ.buildTrain(wDb, { day: 'F1' });
+  assert.strictEqual(w4Vm.items[0].stage, '第4周');
+  var w3Base = wDb.exerciseBaselines['平板卧推'].weight;
+  GZ.saveRecord(wDb, { id: 'w531_3', date: '2026-10-22', day: 'F1', deload: false, entries: { F1M: { v: 5 }, F1B: { v: '完成' }, F1A1: { sets: [10, 10, 10] }, F1A2: { sets: [12, 12, 12] } } });
+  assert.strictEqual(wDb.exerciseBaselines['平板卧推'].weight, w3Base, '5/3/1 第4周 60% 减载不得覆盖卧推基线');
+});
+
 if (failed) {
   console.error('\n' + failed + ' failed');
   process.exit(1);

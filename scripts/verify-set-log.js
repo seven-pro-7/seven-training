@@ -395,6 +395,24 @@ check('单动作页调重立即写回 en.w，还原计划重量清回默认，�
   assert.strictEqual(SL.syncWeight(wEn, wIt, 99), null);
   assert.strictEqual(wEn.w, undefined);
   assert.strictEqual(SL.setWeight(wIt, wEn, 0), wIt.loads[0].weight);
+
+  // 同步计划后（autoWeight == 调整值，baseWeight == 原默认），syncWeight 对比 baseWeight：
+  // 维持调整值仍保留 en.w，改回 baseWeight 清掉 en.w；而编辑历史记录仍对比 autoWeight
+  var adjDb = GZ.normalize(GZ.defaults(false));
+  var origW = item(adjDb, 'A1', 'A1_1').weight;
+  GZ.adjustSlot(adjDb, 'A1', 'A1_1', origW + 5);
+  var adjIt = item(adjDb, 'A1', 'A1_1');
+  assert.strictEqual(adjIt.autoWeight, origW + 5);
+  assert.strictEqual(adjIt.baseWeight, origW);
+  var adjEn = {};
+  SL.syncWeight(adjEn, adjIt, origW + 5);
+  assert.strictEqual(adjEn.w, origW + 5, '实时态下与调整后 autoWeight 一致但异于 baseWeight 仍保留 en.w');
+  SL.syncWeight(adjEn, adjIt, origW);
+  assert.strictEqual(adjEn.w, undefined, '改回 baseWeight 应清掉 en.w');
+  var editIt = Object.assign({}, adjIt, { editing: true });
+  var editEn = {};
+  SL.syncWeight(editEn, editIt, origW);
+  assert.strictEqual(editEn.w, origW, '编辑历史记录时改回原重应保留 en.w 以覆盖历史 adjust');
 });
 
 if (failed) { console.error('\n' + failed + ' failed'); process.exit(1); }
