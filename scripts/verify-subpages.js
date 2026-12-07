@@ -155,6 +155,40 @@ function verifyMiniprogram() {
   assert.strictEqual(train.logScreen, 'work', '更换动作返回后仍在同一个子屏');
   assert(storage.training_open_v1 && storage.training_open_v1.note === '小程序全页备注', '更换动作返回后不清空 training_open_v1');
 
+  // 2.5) 小程序单动作页改重 / 列表改重 / 更正重量双向同步与重进持久化
+  var slotId = train.logSlot;
+  var origWeight = train.data.log.weight;
+  train.logStep({ currentTarget: { dataset: { k: 'w', d: '1' } } });
+  var steppedWeight = train.data.log.weight;
+  assert(steppedWeight > origWeight, '小程序单动作页步进加重量应生效');
+  train.logBack();
+  var listItemAfterStep = train.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0];
+  assert.strictEqual(listItemAfterStep.weight, steppedWeight, '小程序单动作页改重后返回列表必须立即同步');
+  // 模拟重进训练页（刷新/重新加载草稿）
+  stack = [];
+  var trainReload = mountPage('pages/train/train', {});
+  var listItemReload = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0];
+  assert.strictEqual(listItemReload.weight, steppedWeight, '小程序重进训练页后列表重量应保留');
+  trainReload.openLog(slotId);
+  assert.strictEqual(trainReload.data.log.weight, steppedWeight, '小程序重进单动作页后重量应与列表一致');
+  // 记一组 -> 更正该组重量 -> 返回列表同步
+  trainReload.logSave();
+  trainReload.logSkipRest();
+  trainReload.logFix({ currentTarget: { dataset: { i: '0' } } });
+  trainReload.corStep({ currentTarget: { dataset: { k: 'w', d: '1' } } });
+  var corW = trainReload.data.log.corW;
+  assert(corW > steppedWeight, '小程序更正页加重量应生效');
+  trainReload.logCorrectSave();
+  trainReload.logBack();
+  var listItemAfterCor = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0];
+  assert.strictEqual(listItemAfterCor.weight, corW, '小程序更正重量后返回列表必须立即同步');
+  // 列表改重 -> 打开单动作页不能残留旧 pending.weight
+  trainReload.onWStep({ currentTarget: { dataset: { slot: slotId, d: '1' } } });
+  var listStepped = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0].weight;
+  trainReload.openLog(slotId);
+  assert.strictEqual(trainReload.data.log.weight, listStepped, '小程序列表改重后打开单动作页应立即同步');
+  trainReload.logBack();
+
   // 3) plan -> session-detail -> openShare -> plan opens kept share-sheet without stacking
   var db = GZ.normalize(storage.training_db_v1);
   assert(db.records && db.records.length > 0, '初始样例档案应含训练记录');

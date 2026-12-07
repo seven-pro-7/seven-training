@@ -335,5 +335,67 @@ check('T2 未完成状态更正：仍有不足组保持未完成，全部改达�
   assert.strictEqual(full.reps, undefined);
 });
 
+check('单动作页调重立即写回 en.w，还原计划重量清回默认，临时替换与波浪/双重进阶口径正确', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  var it = item(db, 'A1', 'A1_1');
+  var en = {};
+  var bumped = it.autoWeight + 5;
+  assert.strictEqual(SL.syncWeight(en, it, bumped), bumped);
+  assert.strictEqual(en.w, bumped);
+  var draft = GZ.blankDraft(db, 'A1');
+  draft.A1_1 = en;
+  var vm = GZ.buildTrain(db, { day: 'A1', draft: draft });
+  var listItem = vm.items.filter(function (x) { return x.slotId === 'A1_1'; })[0];
+  assert.strictEqual(listItem.weight, bumped);
+  assert.strictEqual(listItem.manual, true);
+
+  // 改回计划重量时清掉 en.w，不再标成手动覆盖
+  assert.strictEqual(SL.syncWeight(en, it, it.autoWeight), it.autoWeight);
+  assert.strictEqual(en.w, undefined);
+
+  // 未手动碰过 pending.weight 时，外部改重（如减载/调重）后重开单动作页同步最新重量
+  var en2 = { pending: { reps: 3, weight: it.autoWeight } };
+  var deloadVm = GZ.buildTrain(db, { day: 'A1', draft: { A1_1: en2 }, deload: true });
+  var deloadItem = deloadVm.items.filter(function (x) { return x.slotId === 'A1_1'; })[0];
+  assert.strictEqual(SL.defaultPending(en2, deloadItem).weight, deloadItem.weight);
+
+  // 临时替换（sub）必须保留数值型 en.w，哪怕等于 autoWeight
+  var subEn = { ex: '前蹲', w: 50 };
+  var subVm = GZ.buildTrain(db, { day: 'A1', draft: { A1_1: subEn } });
+  var subIt = subVm.items.filter(function (x) { return x.slotId === 'A1_1'; })[0];
+  SL.syncWeight(subEn, subIt, 55);
+  assert.strictEqual(subEn.w, 55);
+  SL.syncWeight(subEn, subIt, subIt.autoWeight);
+  assert.strictEqual(subEn.w, subIt.autoWeight);
+
+  // 更正最后一组重量会同步 en.w 和 pending.weight；撤销一组会把 en.w 退回该组重量
+  var c1 = SL.commitGroup({}, it, { reps: 3, weight: bumped }, function () { return true; });
+  assert.strictEqual(c1.entry.w, bumped);
+  c1.entry.pending = { reps: 3, weight: bumped };
+  var cor = SL.correctGroup(c1.entry, it, 0, 3, bumped + 2.5);
+  assert.strictEqual(cor.w, bumped + 2.5);
+  assert.strictEqual(cor.pending.weight, bumped + 2.5);
+  var undone = SL.undoLast(cor, it);
+  assert.strictEqual(undone.entry.w, bumped + 2.5);
+  assert.strictEqual(undone.entry.pending.weight, bumped + 2.5);
+
+  // 双重进阶（dual）有 loads 时仍优先读 en.w
+  var dualDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(dualDb, GZ.templateDef(dualDb, 'phul'));
+  var dualIt = item(dualDb, 'UP', 'UP1');
+  var dualEn = {};
+  SL.syncWeight(dualEn, dualIt, dualIt.autoWeight + 5);
+  assert.strictEqual(SL.setWeight(dualIt, dualEn, 0), dualIt.autoWeight + 5);
+
+  // 5/3/1 波浪组不改 en.w，仍按每组 loads 取重量
+  var wDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(wDb, GZ.templateDef(wDb, '531'));
+  var wIt = item(wDb, 'F1', 'F1M');
+  var wEn = {};
+  assert.strictEqual(SL.syncWeight(wEn, wIt, 99), null);
+  assert.strictEqual(wEn.w, undefined);
+  assert.strictEqual(SL.setWeight(wIt, wEn, 0), wIt.loads[0].weight);
+});
+
 if (failed) { console.error('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nset-log ok');

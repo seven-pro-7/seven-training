@@ -169,7 +169,95 @@ var CHECK_ADJUST = `(async function () {
   var pending = snap && snap.drafts && snap.drafts.A1 && snap.drafts.A1.A1_1 && snap.drafts.A1.A1_1.pending;
   if (!pending || String(pending.reps) !== '11') throw new Error('刷新后已折进草稿的末组次数丢了 ' + JSON.stringify(pending));
   if (document.body.innerText.indexOf('训练完成') >= 0) throw new Error('未提交却进入了训练完成');
-  return JSON.stringify({ bw: bw.value, note: note.value, reps: pending.reps, records: records(), ok: true });
+  click('[data-act=menuclose]');
+  await wait(80);
+  // 1) 单动作页通过步进器改重 -> 返回列表立即同步
+  await expandSquat();
+  var beforeText = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
+  click('[data-act=qmopen]');
+  await wait(120);
+  click('[data-act=logwedit]');
+  await wait(60);
+  var wBefore = Number(document.querySelector('[data-act=logw]').value);
+  click('[data-act=logstep][data-k=logw][data-d="1"]');
+  await wait(80);
+  var wStepped = Number(document.querySelector('[data-act=logw]').value);
+  if (!(wStepped > wBefore)) throw new Error('步进器加重量没生效：' + wBefore + ' -> ' + wStepped);
+  click('[data-act=logback]');
+  await wait(120);
+  var listAfterStep = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
+  if (listAfterStep.indexOf(String(wStepped)) < 0) throw new Error('步进改重返回列表未同步：期望含 ' + wStepped + '，实际 ' + listAfterStep + '（原 ' + beforeText + '）');
+  // 2) 单动作页直接输入重量 -> .big-kg 实时更新 -> 返回列表立即同步
+  click('[data-act=qmopen]');
+  await wait(120);
+  click('[data-act=logwedit]');
+  await wait(60);
+  var typedW = wStepped + 5;
+  typeInto('[data-act=logw]', String(typedW));
+  await wait(40);
+  var liveBig = (document.querySelector('.set-screen .big-kg') || {}).textContent || '';
+  if (liveBig !== String(typedW)) throw new Error('直接输入重量时大号重量未同步：' + liveBig);
+  click('[data-act=logback]');
+  await wait(120);
+  var listAfterType = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
+  if (listAfterType.indexOf(String(typedW)) < 0) throw new Error('直接输入重量返回列表未同步：期望含 ' + typedW + '，实际 ' + listAfterType);
+  return JSON.stringify({ bw: bw.value, note: note.value, reps: pending.reps, wBefore: wBefore, wStepped: wStepped, typedW: typedW, listAfterType: listAfterType, records: records(), ok: true });
+})()`;
+
+var CHECK_WEIGHT_RELOAD_AND_CORRECT = `(async function () {
+  ${HELPERS}
+  await boot();
+  var snap = openSnap();
+  var typedW = snap && snap.drafts && snap.drafts.A1 && snap.drafts.A1.A1_1 && snap.drafts.A1.A1_1.w;
+  if (!(typedW > 0)) throw new Error('刷新后草稿里的重量丢了 ' + JSON.stringify(snap && snap.drafts && snap.drafts.A1 && snap.drafts.A1.A1_1));
+  var openLoad = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
+  if (openLoad.indexOf(String(typedW)) < 0) throw new Error('刷新后列表重量没保留：期望含 ' + typedW + '，实际 ' + openLoad);
+  // 列表点第 1 组图标记组，应采用改后的重量
+  var set1 = document.querySelectorAll('.qm-item.is-open [data-act=qmset]')[0];
+  set1.click();
+  await wait(120);
+  snap = openSnap();
+  var g0 = snap && snap.drafts && snap.drafts.A1 && snap.drafts.A1.A1_1 && snap.drafts.A1.A1_1.groups && snap.drafts.A1.A1_1.groups[0];
+  if (!g0 || Number(g0.weight) !== Number(typedW)) throw new Error('列表记组仍用旧重量：' + JSON.stringify(g0));
+  // 进单动作页 -> 更正第 1 组 -> 点 corw 步进器（不能把次数清空成 0）-> 保存 -> 返回列表同步
+  click('[data-act=qmopen]');
+  await wait(120);
+  click('[data-act=logfix][data-i="0"]');
+  await wait(80);
+  var corRepsBefore = document.querySelector('[data-act=correps]').value;
+  click('[data-act=logstep][data-k=corw][data-d="1"]');
+  await wait(80);
+  var corRepsAfter = document.querySelector('[data-act=correps]').value;
+  var corWAfter = Number(document.querySelector('[data-act=corw]').value);
+  if (corRepsAfter !== corRepsBefore || Number(corRepsAfter) === 0) throw new Error('更正页点重量步进把次数改坏了：' + corRepsBefore + ' -> ' + corRepsAfter);
+  if (!(corWAfter > typedW)) throw new Error('更正页加重量未生效：' + typedW + ' -> ' + corWAfter);
+  click('[data-act=logcorrectsave]');
+  await wait(100);
+  click('[data-act=logback]');
+  await wait(120);
+  var listAfterCor = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
+  if (listAfterCor.indexOf(String(corWAfter)) < 0) throw new Error('更正重量后返回列表未同步：期望含 ' + corWAfter + '，实际 ' + listAfterCor);
+  // 切到计划页 -> 槽位改重：直接输入应实时更新主按钮并保存生效
+  click('.tb-item[data-tab=plan]');
+  await wait(150);
+  var slotBtn = document.querySelector('[data-act=openslot]');
+  if (slotBtn) {
+    slotBtn.click();
+    await wait(120);
+    var swIn = document.querySelector('[data-act=swin]');
+    if (swIn) {
+      var targetSw = Number(swIn.value) + 5;
+      typeInto('[data-act=swin]', String(targetSw));
+      await wait(40);
+      var okTxt = (document.querySelector('.slot-ok') || {}).textContent || '';
+      if (okTxt.indexOf(String(targetSw)) < 0) throw new Error('计划槽位输入重量未实时更新按钮：' + okTxt);
+      click('[data-act=slotsw]');
+      await wait(120);
+      var swNow = document.querySelector('[data-act=swin]');
+      if (!swNow || Number(swNow.value) !== targetSw) throw new Error('计划槽位改重保存失败：' + (swNow && swNow.value));
+    }
+  }
+  return JSON.stringify({ typedW: typedW, corWAfter: corWAfter, listAfterCor: listAfterCor, records: records(), ok: true });
 })()`;
 
 async function main() {
@@ -228,10 +316,12 @@ async function main() {
   if (back.bw !== '72.4') throw new Error('bw');
   await reload();
   var adjust = await run(CHECK_ADJUST);
+  await reload();
+  var weightSync = await run(CHECK_WEIGHT_RELOAD_AND_CORRECT);
   browser.close();
   chrome.kill();
   server.close();
-  if (!adjust.ok || adjust.records !== 0) throw new Error('草稿被写成了正式记录 ' + JSON.stringify(adjust));
+  if (!adjust.ok || adjust.records !== 0 || !weightSync.ok || weightSync.records !== 0) throw new Error('草稿被写成了正式记录 ' + JSON.stringify({ adjust: adjust, weightSync: weightSync }));
   console.log('open browser ok');
 }
 

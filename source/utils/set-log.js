@@ -96,13 +96,39 @@
   }
 
   function defaultPending(en, it) {
-    if (en && en.pending && (en.pending.touched || en.pending.weightTouched || (en.pending.reps !== undefined && en.pending.reps !== null && en.pending.reps !== ''))) return en.pending;
     var index = groupsOf(en).length;
     var maxIdx = Math.max(0, ((it && it.sets) || 1) - 1);
-    var target = targetOf(it, Math.min(index, maxIdx));
     var weight = setWeight(it, en, Math.min(index, maxIdx));
+    if (en && en.pending && (en.pending.touched || en.pending.weightTouched || (en.pending.reps !== undefined && en.pending.reps !== null && en.pending.reps !== ''))) {
+      if (!en.pending.weightTouched) en.pending.weight = weight;
+      return en.pending;
+    }
+    var target = targetOf(it, Math.min(index, maxIdx));
     // 末组 AMRAP 必须填实际次数，不能把规定次数预填进去。
     return { reps: target.amrap ? '' : target.reps, weight: weight };
+  }
+
+  /** 把单动作页改过的工作重量写回 en.w，让列表、草稿持久化与后续记组立即一致。波浪组不写 en.w。 */
+  function syncWeight(en, it, rawWeight) {
+    if (!en || !it || it.inputType === 'wave') return null;
+    var isSub = !!(it.sub || en.ex);
+    var hasAuto = it.autoWeight != null && !isNaN(Number(it.autoWeight));
+    var empty = rawWeight === null || rawWeight === undefined || String(rawWeight).trim() === '';
+    var n = empty ? NaN : Number(rawWeight);
+    if (isNaN(n) || n < 0) {
+      if (isSub && hasAuto) en.w = Number(it.autoWeight);
+      else if (!isSub) delete en.w;
+      return null;
+    }
+    var clean = Math.round(n * 100) / 100;
+    if (!isSub && hasAuto && Math.abs(clean - Number(it.autoWeight)) < 1e-9) {
+      delete en.w;
+    } else if (!isSub && !hasAuto && en.w == null && it.weight != null && Math.abs(clean - Number(it.weight)) < 1e-9) {
+      return clean;
+    } else {
+      en.w = clean;
+    }
+    return clean;
   }
 
   /**
@@ -122,7 +148,7 @@
       groups: en.groups.concat([{ reps: reps, weight: weight }]),
       pending: null
     });
-    if (it.inputType !== 'wave' && weight !== it.weight) next.w = weight;
+    syncWeight(next, it, weight);
     syncEngine(next, it);
     if (write && write(next) === false) return { ok: false, reason: 'write', entry: en, pending: { reps: pending.reps, weight: weight } };
     return { ok: true, entry: next, index: index, last: index === it.sets - 1 };
@@ -136,6 +162,10 @@
       groups: en.groups.slice(0, -1),
       pending: { reps: removed.reps, weight: removed.weight, touched: true }
     });
+    if (it && it.inputType !== 'wave') {
+      syncWeight(next, it, removed.weight);
+      if (next.w != null) next.pending.weightTouched = true;
+    }
     syncEngine(next, it);
     return { entry: next, removed: removed };
   }
@@ -159,7 +189,12 @@
       };
     });
     var next = Object.assign({}, en, { groups: groups });
-    if (it && it.inputType !== 'wave' && index === groups.length - 1 && w !== it.weight) next.w = w;
+    if (it && it.inputType !== 'wave' && index === groups.length - 1) {
+      syncWeight(next, it, w);
+      if (next.pending) {
+        next.pending = Object.assign({}, next.pending, { weight: w, weightTouched: next.w != null });
+      }
+    }
     syncEngine(next, it);
     if (wasMiss && it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') && groups.length >= it.sets) {
       var allHit = groups.every(function (g, i) {
@@ -188,9 +223,11 @@
 
   /** 这一组的工作重量。波浪组用该组重量，否则用本次调整重量或计划重量。 */
   function setWeight(it, en, index) {
+    var waveLoad = it && it.inputType === 'wave' && it.loads && it.loads[index];
+    if (waveLoad && waveLoad.weight != null && waveLoad.weight !== '' && !isNaN(Number(waveLoad.weight))) return Number(waveLoad.weight);
+    if (en && en.w != null && en.w !== '' && !isNaN(Number(en.w))) return Number(en.w);
     var load = it && it.loads && it.loads[index];
     if (load && load.weight != null && load.weight !== '' && !isNaN(Number(load.weight))) return Number(load.weight);
-    if (en && en.w != null && en.w !== '' && !isNaN(Number(en.w))) return Number(en.w);
     return it && it.weight != null ? (Number(it.weight) || 0) : 0;
   }
 
@@ -223,7 +260,7 @@
     }
     var next = Object.assign({}, en, { groups: groups, pending: null });
     var lastW = groups[groups.length - 1].weight;
-    if (it.inputType !== 'wave' && lastW !== (it.weight || 0)) next.w = lastW;
+    syncWeight(next, it, lastW);
     syncEngine(next, it);
     mirrorShape(next, it);
     if (write && write(next) === false) return { ok: false, reason: 'write', entry: en, pending: additions };
@@ -389,6 +426,7 @@
     defaultPending: defaultPending,
     prescribedReps: prescribedReps,
     setWeight: setWeight,
+    syncWeight: syncWeight,
     commitGroup: commitGroup,
     commitBatch: commitBatch,
     commitActuals: commitActuals,
