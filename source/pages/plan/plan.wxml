@@ -68,7 +68,7 @@
         <text class="ov-sub">{{item.stage}}<text class="amber" wx:if="{{item.fail > 0}}"> · 预警 {{item.fail}}</text></text>
       </view>
       <view class="ov-right">
-        <text class="num ov-w">{{item.weight}}<text class="ov-u"> kg</text></text>
+        <text class="num ov-w">{{item.weight}}<text class="ov-u" wx:if="{{!item.isCardio && !item.isBW}}"> kg</text></text>
         <text class="ov-last"><text style="color: {{item.lastColor}}">{{item.last}}</text><text class="green" wx:if="{{item.gain}}"> {{item.gain}}</text></text>
       </view>
     </view>

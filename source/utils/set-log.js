@@ -112,18 +112,19 @@
   function syncWeight(en, it, rawWeight) {
     if (!en || !it || it.inputType === 'wave') return null;
     var isSub = !!(it.sub || en.ex);
-    var hasAuto = it.autoWeight != null && !isNaN(Number(it.autoWeight));
+    var refRaw = (!isSub && !it.editing && it.baseWeight != null) ? it.baseWeight : it.autoWeight;
+    var hasRef = refRaw != null && !isNaN(Number(refRaw));
     var empty = rawWeight === null || rawWeight === undefined || String(rawWeight).trim() === '';
     var n = empty ? NaN : Number(rawWeight);
     if (isNaN(n) || n < 0) {
-      if (isSub && hasAuto) en.w = Number(it.autoWeight);
+      if (isSub && it.autoWeight != null && !isNaN(Number(it.autoWeight))) en.w = Number(it.autoWeight);
       else if (!isSub) delete en.w;
       return null;
     }
     var clean = Math.round(n * 100) / 100;
-    if (!isSub && hasAuto && Math.abs(clean - Number(it.autoWeight)) < 1e-9) {
+    if (!isSub && hasRef && Math.abs(clean - Number(refRaw)) < 1e-9) {
       delete en.w;
-    } else if (!isSub && !hasAuto && en.w == null && it.weight != null && Math.abs(clean - Number(it.weight)) < 1e-9) {
+    } else if (!isSub && !hasRef && en.w == null && it.weight != null && Math.abs(clean - Number(it.weight)) < 1e-9) {
       return clean;
     } else {
       en.w = clean;

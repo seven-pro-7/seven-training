@@ -188,7 +188,7 @@
                 <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="1" bindtap="onWStep">+</view>
               </view>
               <text class="we-step">每次 {{block.item.wStepText}} kg</text>
-              <text class="link we-reset" wx:if="{{block.item.manual}}" data-slot="{{block.item.slotId}}" bindtap="onWReset">恢复 {{block.item.autoText}}</text>
+              <text class="link we-reset" wx:if="{{block.item.manual}}" data-slot="{{block.item.slotId}}" bindtap="onWReset">恢复 {{block.item.baseText || block.item.autoText}}</text>
             </view>
             <block wx:if="{{!block.item.skip}}">
               <view class="dots" wx:if="{{block.item.inputType !== 'cardio'}}">

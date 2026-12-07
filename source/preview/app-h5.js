@@ -767,7 +767,7 @@
       h += '<div class="wedit"><div class="stepper"><div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="-1">−</div>' +
         '<input class="st-val wide num" inputmode="decimal" data-act="winput" data-slot="' + it.slotId + '" value="' + it.weightText + '">' +
         '<div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="1">+</div></div><span class="we-step">每次 ' + it.wStepText + ' kg</span>' +
-        (it.manual ? '<span class="link we-reset" data-act="wreset" data-slot="' + it.slotId + '">恢复 ' + it.autoText + '</span>' : '') + '</div>';
+        (it.manual ? '<span class="link we-reset" data-act="wreset" data-slot="' + it.slotId + '">恢复 ' + (it.baseText || it.autoText) + '</span>' : '') + '</div>';
     }
     if (!it.skip) {
       if (it.inputType !== 'sets' && it.inputType !== 'fixed' && it.inputType !== 'cardio') {
@@ -801,7 +801,7 @@
     }
     if (it.recSourceLabel || it.manual || it.plates || it.fail > 0) {
       h += '<div class="ex-sub">' + (it.recSourceLabel ? '<span>' + esc(it.recSourceLabel) + '</span>' : '') +
-        (it.manual ? '<span class="accent">已手动调整 · 建议 ' + it.autoText + ' kg</span>' : '') +
+        (it.manual ? '<span class="accent">已手动调整 · 建议 ' + (it.baseText || it.autoText) + ' kg</span>' : '') +
         (it.plates ? '<span>' + it.plates + '</span>' : '') +
         (it.fail > 0 ? '<span class="amber">已预警 ' + it.fail + ' 次</span>' : '') + '</div>';
     }
@@ -1259,7 +1259,73 @@
       S.train.gates[log.slot] = String(reps);
     }
   }
-  function normalizeLogWeight(ctx) {
+  function syncOpenDraftSlots(list, opts) {
+    opts = opts || {};
+    var t = S.train;
+    if (!t || t.recordId || !list || !list.length) return;
+    var touched = false;
+    list.forEach(function (target) {
+      var buckets = [];
+      if (t.draft && t.day === target.dayId && t.draft[target.slotId]) buckets.push(t.draft[target.slotId]);
+      if (t.drafts && t.drafts[target.dayId] && t.drafts[target.dayId][target.slotId] && buckets.indexOf(t.drafts[target.dayId][target.slotId]) < 0) {
+        buckets.push(t.drafts[target.dayId][target.slotId]);
+      }
+      buckets.forEach(function (de) {
+        if (!de || de.ex) return;
+        if (opts.swap) {
+          if (!(de.groups && de.groups.length)) {
+            delete de.w;
+            de.pending = null;
+            touched = true;
+          }
+          return;
+        }
+        if (opts.clearW || target.cleared) {
+          if (de.w != null) { delete de.w; touched = true; }
+        } else if (target.weight != null) {
+          if (de.w !== target.weight) { de.w = target.weight; touched = true; }
+        }
+        if (de.pending) {
+          if (target.weight != null) de.pending.weight = target.weight;
+          de.pending.weightTouched = false;
+          touched = true;
+        }
+      });
+    });
+    if (touched && opts.persist) persistOpen();
+  }
+  function syncParamChangeToOpenDraft() {
+    var t = S.train;
+    if (!t || t.recordId) return;
+    var touched = false;
+    function sweep(d) {
+      if (!d || typeof d !== 'object') return;
+      Object.keys(d).forEach(function (k) {
+        var de = d[k];
+        if (!de || de.ex || !de.pending || de.pending.weightTouched) return;
+        delete de.pending.weight;
+        touched = true;
+      });
+    }
+    sweep(t.draft);
+    if (t.drafts) Object.keys(t.drafts).forEach(function (day) { sweep(t.drafts[day]); });
+    if (touched) persistOpen();
+  }
+  function syncWeightToPlan(vm, it, en, weight, opts) {
+    opts = opts || {};
+    var t = S.train;
+    if (!vm || !it || !en || t.recordId || vm.editing || vm.deload || it.sub || en.ex || !it.canAdjust || it.inputType === 'wave') return;
+    var db = load();
+    var res = opts.reset
+      ? GZ.clearSlotAdjust(db, vm.day, it.slotId)
+      : GZ.adjustSlot(db, vm.day, it.slotId, weight);
+    if (!res || res.error) return;
+    if (res.changed) save(db);
+    if (res.synced && res.synced.length) {
+      syncOpenDraftSlots(res.synced, { clearW: true });
+    }
+  }
+  function normalizeLogWeight(ctx, vm) {
     if (!ctx || !ctx.en || !ctx.en.pending || ctx.it.inputType === 'wave') return;
     var clean = SL.syncWeight(ctx.en, ctx.it, ctx.en.pending.weight);
     if (clean == null) {
@@ -1267,11 +1333,12 @@
       ctx.en.pending.weight = SL.setWeight(ctx.it, ctx.en, idx);
     } else {
       ctx.en.pending.weight = clean;
+      syncWeightToPlan(vm || trainVM(), ctx.it, ctx.en, clean);
     }
     ctx.en.pending.weightTouched = ctx.en.w != null;
   }
   function logField(key, value) {
-    var ctx = logCtx(trainVM()); if (!ctx) return false;
+    var vm = trainVM(), ctx = logCtx(vm); if (!ctx) return false;
     if (key === 'reps' && S.train.log && S.train.log.hold != null) {
       S.train.log.holdReps = value;
       return false;
@@ -1283,6 +1350,7 @@
     if (key === 'weight') {
       if (String(value) !== String(prevVal)) ctx.en.pending.weightTouched = true;
       var clean = SL.syncWeight(ctx.en, ctx.it, value);
+      if (clean != null) syncWeightToPlan(vm, ctx.it, ctx.en, clean);
       var big = document.querySelector('.set-screen .big-kg');
       if (big) {
         var idx = Math.min((ctx.en.groups || []).length, Math.max(0, (ctx.it.sets || 1) - 1));
@@ -1301,7 +1369,7 @@
     return false;
   }
   function logStep(ds) {
-    var ctx = logCtx(trainVM()); if (!ctx) return false;
+    var vm = trainVM(), ctx = logCtx(vm); if (!ctx) return false;
     var key = ds.k === 'logw' || ds.k === 'corw' ? 'weight' : 'reps';
     if (key === 'reps' && (ds.k === 'logreps') && S.train.log && S.train.log.hold != null) {
       var held = S.train.log.holdReps === '' || S.train.log.holdReps == null ? 0 : Number(S.train.log.holdReps);
@@ -1323,6 +1391,7 @@
         bag.weightTouched = true;
       } else {
         SL.syncWeight(ctx.en, ctx.it, bag.weight);
+        syncWeightToPlan(vm, ctx.it, ctx.en, bag.weight);
         bag.weightTouched = ctx.it.inputType === 'wave' ? true : (ctx.en.w != null);
       }
     }
@@ -1411,13 +1480,15 @@
       t.log.iconHint = false;
       return runBatch(ctx.it, heldAdds, { surface: 'detail', screen: 'done' });
     }
+    var vm = trainVM(), ctx = logCtx(vm); if (!ctx) return false;
     var field = document.querySelector('[data-act=logreps]');
     var wField = document.querySelector('[data-act=logw]');
     var pending = ctx.en.pending || SL.defaultPending(ctx.en, ctx.it);
     if (field) pending.reps = String(field.value).trim() === '' ? '' : field.value;
     if (wField) {
       pending.weight = wField.value;
-      SL.syncWeight(ctx.en, ctx.it, wField.value);
+      var cleanCommitW = SL.syncWeight(ctx.en, ctx.it, wField.value);
+      if (cleanCommitW != null) syncWeightToPlan(vm, ctx.it, ctx.en, cleanCommitW);
     }
     t._writing = true;
     var result = SL.commitGroup(ctx.en, ctx.it, pending, function (next) {
@@ -1436,6 +1507,9 @@
       return true;
     }
     if (!result.ok) return false;
+    if (result.entry && result.entry.groups && result.entry.groups[result.index]) {
+      syncWeightToPlan(vm, ctx.it, result.entry, result.entry.groups[result.index].weight);
+    }
     if (result.last) t.log.screen = 'done';
     else { t.log.screen = 'rest'; beginRest(ctx.it.rest || 60, ctx.it.name, ctx.it.slotId); }
     return true;
@@ -1639,13 +1713,14 @@
   }
   function saveCorrection() {
     var t = S.train; if (t._writing) return false;
-    var ctx = logCtx(trainVM()); if (!ctx) return false;
+    var vm = trainVM(), ctx = logCtx(vm); if (!ctx) return false;
     var bag = ctx.en.correctPending || {};
     var repsField = document.querySelector('[data-act=correps]');
     var wField = document.querySelector('[data-act=corw]');
     var reps = repsField ? repsField.value : bag.reps;
     var weight = wField ? wField.value : bag.weight;
-    var next = SL.correctGroup(ctx.en, ctx.it, t.log.correct || 0, reps, weight);
+    var corIdx = t.log.correct || 0;
+    var next = SL.correctGroup(ctx.en, ctx.it, corIdx, reps, weight);
     if (!next) { toast('填写本次次数'); return false; }
     next.correctPending = null;
     t._writing = true;
@@ -1653,20 +1728,26 @@
     putEntry(ctx.it.slotId, next);
     var ok = persistOpen();
     t._writing = false;
-    if (!ok) { putEntry(ctx.it.slotId, prev); t.log.screen = 'fail'; t.log.fail = { kind: 'correct', index: t.log.correct || 0, reps: reps, weight: weight }; return true; }
+    if (!ok) { putEntry(ctx.it.slotId, prev); t.log.screen = 'fail'; t.log.fail = { kind: 'correct', index: corIdx, reps: reps, weight: weight }; return true; }
+    if (corIdx === (next.groups || []).length - 1 && next.groups[corIdx]) {
+      syncWeightToPlan(vm, ctx.it, next, next.groups[corIdx].weight);
+    }
     t.log.screen = (next.groups || []).length >= ctx.it.sets ? 'done' : 'work';
     t.log.correct = null;
     t.log.fail = null;
     return true;
   }
   function undoSet() {
-    var ctx = logCtx(trainVM()); if (!ctx) return false;
+    var vm = trainVM(), ctx = logCtx(vm); if (!ctx) return false;
     var undone = SL.undoLast(ctx.en, ctx.it);
     if (!undone) return false;
     var prev = JSON.parse(JSON.stringify(ctx.en));
     putEntry(ctx.it.slotId, undone.entry);
     var ok = persistOpen();
     if (!ok) { putEntry(ctx.it.slotId, prev); toast('这一组还没从本机撤下'); return false; }
+    if (undone.removed && undone.removed.weight != null) {
+      syncWeightToPlan(vm, ctx.it, undone.entry, undone.removed.weight);
+    }
     clearRestSlot(ctx.it.slotId);
     S.train.log.screen = 'work'; S.train.log.correct = null;
     return true;
@@ -2051,17 +2132,25 @@
         var iw = vm.items.filter(function (x) { return x.slotId === ds.slot; })[0];
         var nw = GZ.nudgeWeight(iw.name, iw.equip, iw.weight, Number(ds.d), iw.wStep);
         SL.syncWeight(en, iw, nw);
+        syncWeightToPlan(vm, iw, en, nw);
         if (en.pending) { en.pending.weight = nw; en.pending.weightTouched = en.w != null; }
         if (navigator.vibrate) navigator.vibrate(8); return true;
       case 'winput':
         en = entry(ds.slot); vm = trainVM();
         var iw2 = vm.items.filter(function (x) { return x.slotId === ds.slot; })[0];
         var cleanW2 = SL.syncWeight(en, iw2, el.value);
+        if (cleanW2 != null) syncWeightToPlan(vm, iw2, en, cleanW2);
         if (en.pending) { en.pending.weight = cleanW2 != null ? cleanW2 : iw2.autoWeight; en.pending.weightTouched = en.w != null; }
         return true;
       case 'wreset':
-        en = entry(ds.slot); en.w = null;
-        if (en.pending) en.pending.weightTouched = false;
+        en = entry(ds.slot); vm = trainVM();
+        var iw3 = vm.items.filter(function (x) { return x.slotId === ds.slot; })[0];
+        delete en.w;
+        syncWeightToPlan(vm, iw3, en, null, { reset: true });
+        if (en.pending) {
+          en.pending.weight = iw3 && iw3.baseWeight != null ? iw3.baseWeight : (iw3 ? iw3.autoWeight : en.pending.weight);
+          en.pending.weightTouched = false;
+        }
         return true;
       case 'bw': t.bw = el.value; return false;
       case 'note': t.note = el.value; return false;
@@ -2483,7 +2572,7 @@
         return '<div class="ov-row tap" data-act="exopen" data-name="' + esc(s.name) + '" role="button" aria-label="查看' + esc(s.name) + '的数据趋势">' +
           tier(s.tier, s.badge) +
           '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + s.stage + (s.fail > 0 ? '<span class="amber"> · 预警 ' + s.fail + '</span>' : '') + '</span></div>' +
-          '<div class="ov-right"><span class="num ov-w">' + s.weight + (s.isCardio ? '' : '<span class="ov-u"> kg</span>') + '</span><span class="ov-last"><span style="color:' + s.lastColor + '">' + s.last + '</span>' + (s.gain ? '<span class="green"> ' + s.gain + '</span>' : '') + '</span></div>' +
+          '<div class="ov-right"><span class="num ov-w">' + s.weight + (s.isCardio || s.isBW ? '' : '<span class="ov-u"> kg</span>') + '</span><span class="ov-last"><span style="color:' + s.lastColor + '">' + s.last + '</span>' + (s.gain ? '<span class="green"> ' + s.gain + '</span>' : '') + '</span></div>' +
           '<span class="chev">›</span></div>';
       }).join('') + '</div>';
     return h;
@@ -2618,7 +2707,9 @@
       });
       h += '</div>';
     });
-    h += '<div class="sec-f">起始重量按现在的 1RM 估算。开始之后，这套计划才会计入训练记录。</div>';
+    h += '<div class="sec-f">' + (prev.live
+      ? '当前显示这套计划的实际安排与重量，在今日训练或计划页改过的重量会保持同步。'
+      : '起始重量按现在的 1RM 估算。开始之后，这套计划才会计入训练记录。') + '</div>';
     return h;
   }
   // ================= 工具：计划库 + 以后的计算器 =================
@@ -2708,6 +2799,7 @@
       var rs = GZ.swapSlot(dbp, p.slot.day, p.slot.slot, ds.name, rw.weight);
       if (rs && rs.error) { toast(rs.error); return false; }
       save(dbp);
+      syncOpenDraftSlots([{ dayId: p.slot.day, slotId: p.slot.slot }], { swap: true, persist: true });
       p.slot = slotState(p.slot.day, p.slot.slot);
       toast('已改为 ' + ds.name + (rw.unit === '自重' ? '' : ' · 起始 ' + rw.text + ' ' + rw.unit) + '，' + inf2.when + '生效'); return true;
     }
@@ -2838,8 +2930,10 @@
       var rr = GZ.adjustSlot(dbw, p.slot.day, p.slot.slot, wv);
       if (rr && rr.error) { toast(rr.error); return false; }
       save(dbw);
+      syncOpenDraftSlots([{ dayId: p.slot.day, slotId: p.slot.slot, weight: rr.weight, cleared: rr.cleared }].concat(rr.synced || []), { clearW: true, persist: true });
       p.slot = slotState(p.slot.day, p.slot.slot);
-      toast(infw.name + ' 改为 ' + wv + (infw.canAdjust ? ' ' + infw.unitText : '') + ' · ' + infw.when + '生效'); return true;
+      var syncHint = rr.synced && rr.synced.length ? ' · 已同步同计划同刺激动作' : '';
+      toast(infw.name + ' 改为 ' + wv + (infw.canAdjust ? ' ' + infw.unitText : '') + ' · ' + infw.when + '生效' + syncHint); return true;
     }
     if (act === 'closeDetail') { p.detail = null; return true; }
     if (act === 'edit') { p.detail = null; startEdit(ds.id); return true; }
@@ -3624,7 +3718,11 @@
         uploadShareAvatar(el.files && el.files[0]); return false;
       case 'editdir':
         S.onboard.force = true; S.onboard.step = 2; S.onboard.returnTab = 'settings'; return true;
-      case 'param': var v = parseFloat(el.value); if (isNaN(v) || v < 0) return true; if (ds.pct) v = v / 100; return mutate(function (db) { setPath(db.params, ds.k, v); });
+      case 'param':
+        var v = parseFloat(el.value); if (isNaN(v) || v < 0) return true; if (ds.pct) v = v / 100;
+        mutate(function (db) { setPath(db.params, ds.k, v); });
+        if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(ds.k || '')) syncParamChangeToOpenDraft();
+        return true;
       case 'mode': return mutate(function (db) { db.params.ruleMode = ds.v; }, ds.v === 'full' ? '已切换：完整三阶规则' : '已切换：严格按表格公式');
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
       case 'openlib': st.view = 'lib'; st.q = ''; render(); return false;
