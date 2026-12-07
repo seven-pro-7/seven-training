@@ -152,6 +152,133 @@
     if (!isFinite(x)) return '0';
     return (Math.abs(x - Math.round(x)) < 0.001) ? String(Math.round(x)) : String(x);
   }
+  var STYLES = [
+    { id: 'monolith', label: '题眼巨数' },
+    { id: 'mosaic', label: '容量色块' },
+    { id: 'score', label: '组次谱面' }
+  ];
+  var DEFAULT_STYLE = 'monolith';
+  function normStyle(s) {
+    return (s === 'mosaic' || s === 'score' || s === 'monolith') ? s : DEFAULT_STYLE;
+  }
+  function shortDate(date) {
+    if (!date || String(date).length < 10) return String(date || '');
+    return String(date).slice(2, 10).replace(/-/g, '.');
+  }
+  function honestVolumeFun(volume) {
+    var v = Number(volume) || 0;
+    if (!(v > 0)) return '本次无外加负荷容量记录。';
+    var scales = [
+      [150000, '头', '蓝鲸', '体重', '150 吨/头'],
+      [41000, '架', '波音 737 空机', '重量', '41 吨/架'],
+      [12000, '辆', '公交车', '重量', '12 吨/辆'],
+      [1000, '辆', '小型车', '重量', '1 吨/辆'],
+      [250, '架', '三角钢琴', '重量', '250 kg/架'],
+      [60, '台', '家用冰箱', '重量', '60 kg/台'],
+      [10, '件', '快递箱', '重量', '10 kg/件'],
+      [2.5, '块', '红砖', '重量', '2.5 kg/块']
+    ];
+    var pick = scales[scales.length - 1];
+    for (var i = 0; i < scales.length; i++) {
+      if (v >= scales[i][0]) { pick = scales[i]; break; }
+    }
+    var ratio = v / pick[0];
+    var digits = ratio >= 100 ? 0 : 1;
+    var countText = Number(ratio.toFixed(digits)).toLocaleString('zh-CN', { maximumFractionDigits: digits });
+    return '相当于约 ' + countText + ' ' + pick[1] + pick[2] + '的' + pick[3] + '。按约 ' + pick[4] + '计。这不是一次举起。';
+  }
+  function extractRowBreakdown(it, e, equip, w, nsets, nreps, recordedVolume, isCardio, bw) {
+    if (isCardio) {
+      var minText = (it.input || 0) + ' 分钟';
+      return { setReps: [], setVols: [], setSummary: minText, metaLine: minText, shortMeta: minText };
+    }
+    var setReps = [];
+    var setWeights = [];
+    var lf = it.loadFactor || (GZ && GZ.loadFactor ? GZ.loadFactor(it.name, it.equip) : 1);
+    var baseW = equip === '自重' ? (it.bodyweightUsed && bw > 0 ? bw : 0) : (Number(w) || 0);
+    if (it.deload) {
+      var dSets = Math.max(1, Number(nsets) || 1);
+      var dReps = Number(it.reps) || 0;
+      for (var di = 0; di < dSets; di++) { setReps.push(dReps); setWeights.push(baseW); }
+    } else if (it.inputMode === 'wave' && Array.isArray(it.loads) && it.loads.length) {
+      it.loads.forEach(function (ld, idx) {
+        var r = idx === it.loads.length - 1 ? Number(it.input || 0) : Number(ld.reps || 0);
+        setReps.push(Math.max(0, r));
+        setWeights.push(Number(ld.weight) || baseW);
+      });
+    } else if (it.inputMode === 'sets' && Array.isArray(e && e.sets) && e.sets.length) {
+      e.sets.forEach(function (v) {
+        setReps.push(Math.max(0, Number(v) || 0));
+        setWeights.push(baseW);
+      });
+    } else if (it.inputMode === 'fixed' || (it.tier === 'T2' && !it.inputMode)) {
+      if (e && e.v === '完成') {
+        var t2Sets = Math.max(1, Number(nsets) || 1);
+        var t2Reps = Number(it.reps) || 0;
+        for (var t2i = 0; t2i < t2Sets; t2i++) { setReps.push(t2Reps); setWeights.push(baseW); }
+      } else if (Array.isArray(e && e.groups) && e.groups.length) {
+        e.groups.forEach(function (g) {
+          setReps.push(Math.max(0, Number(g.reps) || 0));
+          setWeights.push(g.weight != null && g.weight !== '' ? Number(g.weight) : baseW);
+        });
+      } else if (nreps > 0) {
+        var cnt = Math.max(1, Number(nsets) || 1);
+        var base = Math.floor(nreps / cnt), rem = nreps - base * cnt;
+        for (var k = 0; k < cnt; k++) { setReps.push(base + (k < rem ? 1 : 0)); setWeights.push(baseW); }
+      }
+    } else {
+      var groupsOk = Array.isArray(e && e.groups) && e.groups.length === nsets;
+      if (groupsOk) {
+        var gSum = e.groups.reduce(function (a, g) { return a + (Number(g.reps) || 0); }, 0);
+        if (Math.abs(gSum - nreps) < 0.01) {
+          e.groups.forEach(function (g) {
+            setReps.push(Math.max(0, Number(g.reps) || 0));
+            setWeights.push(g.weight != null && g.weight !== '' ? Number(g.weight) : baseW);
+          });
+        } else {
+          groupsOk = false;
+        }
+      }
+      if (!groupsOk) {
+        var sCount = Math.max(1, Number(nsets) || 1);
+        var leadReps = Number(it.reps) || 0;
+        var lastReps = Math.max(0, Number(it.input || 0));
+        for (var si = 0; si < sCount - 1; si++) { setReps.push(leadReps); setWeights.push(baseW); }
+        setReps.push(lastReps);
+        setWeights.push(baseW);
+      }
+    }
+    var allSame = setReps.length > 0 && setReps.every(function (x) { return x === setReps[0]; });
+    var setSummary = !setReps.length ? (nreps > 0 ? nreps + ' 次' : '未记次数')
+      : allSame ? (setReps.length + '×' + setReps[0])
+      : setReps.join('+');
+    var setVols = setReps.map(function (r, idx) {
+      return Math.max(0, (setWeights[idx] || 0) * lf * r);
+    });
+    var rawSum = setVols.reduce(function (a, b) { return a + b; }, 0);
+    if (recordedVolume > 0 && rawSum > 0 && Math.abs(rawSum - recordedVolume) > 0.01) {
+      var scale = recordedVolume / rawSum;
+      setVols = setVols.map(function (v) { return Math.round(v * scale * 100) / 100; });
+    } else if (recordedVolume <= 0) {
+      setVols = setReps.map(function () { return 0; });
+    }
+    var wText = GZ.fmtW(w);
+    var metaLine, shortMeta;
+    if (equip === '自重') {
+      metaLine = '自重 · ' + setSummary;
+      shortMeta = '自重 · ' + setSummary;
+    } else if (equip === '哑铃') {
+      metaLine = wText + ' kg · ' + setSummary + ' · 单只';
+      shortMeta = wText + ' · ' + setSummary;
+    } else if (equip === '负重') {
+      metaLine = wText + ' kg · ' + setSummary + ' · 外加';
+      shortMeta = wText + ' · ' + setSummary;
+    } else {
+      metaLine = wText + ' kg · ' + setSummary;
+      shortMeta = wText + ' · ' + setSummary;
+    }
+    return { setReps: setReps, setVols: setVols, setSummary: setSummary, metaLine: metaLine, shortMeta: shortMeta };
+  }
   /** 海报上的推进徽章：加重写出公斤差，保持与降阶用原判定名 */
   function progMark(judgment, delta) {
     if (!judgment || judgment === '跳过') return '';
@@ -282,9 +409,12 @@
         if (!it.deload && !isCardio && it.nextWeight != null && w !== '' && w != null && !isNaN(Number(it.nextWeight)) && !isNaN(Number(w))) {
           delta = Math.round((Number(it.nextWeight) - Number(w)) * 100) / 100;
         }
-        rows.push({ day: s.rec.day, tier: it.tier, badge: it.badge || it.tier, name: it.name, load: load, stage: it.stage, result: result,
+        var bd = extractRowBreakdown(it, e, equip, w, nsets, nreps, recordedVolume, isCardio, bw);
+        rows.push({ day: s.rec.day, tier: it.tier, badge: it.badge || it.tier, name: it.name, equip: equip, isCardio: isCardio,
+          load: load, stage: it.stage, result: result, added: it.judgment === '加重',
           reps: nreps, sets: isCardio ? 0 : nsets, judgment: it.judgment, volume: recordedVolume, delta: delta, mark: progMark(it.judgment, delta),
-          work: isCardio ? load : (load + (it.stage ? ' × ' + it.stage : '')) });
+          work: isCardio ? load : (load + (it.stage ? ' × ' + it.stage : '')),
+          setReps: bd.setReps, setVols: bd.setVols, setSummary: bd.setSummary, metaLine: bd.metaLine, shortMeta: bd.shortMeta });
       });
     });
     if (!rows.length) return null;
@@ -320,11 +450,11 @@
     var fun = fn.text;
     var weekText = GZ.weekText(pick.week, db.params);
     return { recordId: pick.id, day: pick.day, dayName: pick.dayName, week: pick.week, weekText: weekText, seq: pick.seq, label: pick.label,
-      date: selected, isToday: selected === GZ.today(), profile: p, name: p.name || '训练者', hasName: !!p.name,
+      date: selected, shortDate: shortDate(selected), isToday: selected === GZ.today(), profile: p, name: p.name || '训练者', hasName: !!p.name,
       copy: summary, volume: Math.round(volume * 100) / 100, volumeText: (volume / 1000).toFixed(2),
       reps: Math.round(reps), sets: sets, adds: adds, estimated: estimated, rows: rows,
       sessions: 1, days: pick.day + ' ' + pick.dayName, trainingDays: pick.seq, weight: p.showWeight && bw !== null ? bw : null,
-      fun: fun, funEmoji: fn.e, funTag: fn.tag, funBasis: fn.basis, funIndex: fn.index, funTotal: fn.total,
+      fun: fun, honestFun: honestVolumeFun(volume), funEmoji: fn.e, funTag: fn.tag, funBasis: fn.basis, funIndex: fn.index, funTotal: fn.total,
       badges: chosen.map(function (id) { return badgeBrief(state, id); }), badgeCands: cands.map(function (id) { return badgeBrief(state, id); }),
       badgeEarned: state.earnedCount, badgeAll: state.total, watchBody: wk ? { min: wk.min, sets: wk.sets, avgHr: wk.avgHr, kcal: wk.kcal } : null, watchNote: watchNote, bodyLine: bodyLine,
       caption: (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + selected + ' · ' + pick.day + ' ' + pick.dayName + ' · 第 ' + pick.seq + ' 次训练\n' +
@@ -588,88 +718,495 @@
     roundPath: roundPath
   };
 
-  async function draw(canvas, data, theme) {
-    var avatar = await loadImage(data.profile && data.profile.avatar);
-    function pass(finalH) {
-      var ctx, pal;
-      if (!finalH) {
-        var opened = openPoster(canvas, theme);
-        ctx = opened.ctx; pal = opened.pal;
-      } else {
-        ctx = canvas.getContext('2d');
-        pal = palette(theme);
-        closePoster(canvas, ctx, pal, finalH);
+  // ===== 分享卡 v2：1080×1440（3:4）· 题眼巨数 / 容量色块 / 组次谱面 =====
+  var V2_TOKENS = {
+    W: 1080,
+    H: 1440,
+    PAD: 72,
+    INW: 1080 - 144,
+    paper: '#F8F8F8',
+    ink: '#141414',
+    mint: '#5BB887',
+    mintMid: '#B5DFC7',
+    mintSoft: '#E2F2E9',
+    mintBorder: '#CBE5D6',
+    rust: '#E06A3C',
+    muted: '#6B7280',
+    hairline: '#E8E8EE',
+    selected: '#F3F3F4'
+  };
+  function v2Font(ctx, size, weight) {
+    ctx.font = (weight || 400) + ' ' + size + 'px Inter, "Noto Sans SC", "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+  }
+  function v2Text(ctx, str, x, y, size, color, weight) {
+    v2Font(ctx, size, weight);
+    ctx.fillStyle = color;
+    ctx.fillText(String(str), x, y);
+  }
+  function v2Num(n) {
+    var v = Math.round(Number(n) || 0);
+    return v.toLocaleString('en-US');
+  }
+  function v2Hairline(ctx, x, y, w, h) {
+    ctx.fillStyle = V2_TOKENS.hairline;
+    ctx.fillRect(x, y, w, h || 1.5);
+  }
+  function v2DrawHeader(ctx, spec) {
+    var T = V2_TOKENS;
+    v2Text(ctx, spec.brand || '训练手记', T.PAD, 72, 28, T.ink, 700);
+    if (spec.isSample) {
+      v2Font(ctx, 20, 500);
+      var sw = Math.ceil(ctx.measureText('示例').width) + 28;
+      fillRound(ctx, T.W - T.PAD - sw, 72, sw, 36, 10, T.selected);
+      ctx.textAlign = 'center';
+      v2Text(ctx, '示例', T.W - T.PAD - sw / 2, 80, 20, T.muted, 500);
+      ctx.textAlign = 'left';
+    }
+    if (spec.meta) {
+      v2Font(ctx, 24, 400);
+      v2Text(ctx, ellipsis(ctx, spec.meta, T.INW), T.PAD, 114, 24, T.muted, 400);
+    }
+    v2Font(ctx, 48, 700);
+    v2Text(ctx, ellipsis(ctx, spec.title || '', T.INW), T.PAD, 180, 48, T.ink, 700);
+  }
+  function v2DrawFooter(ctx, funLine, withDivider) {
+    var T = V2_TOKENS;
+    if (withDivider) v2Hairline(ctx, T.PAD, 1280, T.INW, 1.5);
+    var textY = withDivider ? 1316 : 1348;
+    v2Font(ctx, 25, 400);
+    var lines = wrap(ctx, funLine || '', T.INW).slice(0, 2);
+    lines.forEach(function (line, i) {
+      v2Text(ctx, line, T.PAD, textY + i * 38, 25, T.muted, 400);
+    });
+  }
+  function v2DrawRustTag(ctx, x, y, size, onMint) {
+    var T = V2_TOKENS;
+    v2Font(ctx, size, 700);
+    var tw = Math.ceil(ctx.measureText('加重').width);
+    if (onMint) {
+      var ph = size + 12, pw = tw + 18;
+      fillRound(ctx, x, y - 5, pw, ph, 8, T.paper);
+      v2Text(ctx, '加重', x + 9, y + 1, size, T.rust, 700);
+      return pw;
+    }
+    v2Text(ctx, '加重', x, y, size, T.rust, 700);
+    return tw;
+  }
+  function v2DrawSubWithAdds(ctx, baseText, adds, x, y, size, maxW) {
+    var T = V2_TOKENS;
+    v2Font(ctx, size, 400);
+    if (!(adds > 0)) {
+      v2Text(ctx, ellipsis(ctx, baseText || '', maxW), x, y, size, T.muted, 400);
+      return;
+    }
+    var tailNum = ' ' + adds + ' 项';
+    v2Font(ctx, size, 700);
+    var rustW = ctx.measureText('加重').width;
+    v2Font(ctx, size, 400);
+    var sepW = ctx.measureText(' · ').width;
+    var tailW = ctx.measureText(tailNum).width;
+    var baseTrim = ellipsis(ctx, baseText || '', Math.max(80, maxW - sepW - rustW - tailW));
+    var cx = x;
+    v2Text(ctx, baseTrim, cx, y, size, T.muted, 400);
+    cx += ctx.measureText(baseTrim).width;
+    v2Text(ctx, ' · ', cx, y, size, T.muted, 400);
+    cx += sepW;
+    v2Text(ctx, '加重', cx, y, size, T.rust, 700);
+    cx += rustW;
+    v2Text(ctx, tailNum, cx, y, size, T.muted, 400);
+  }
+  function v2PrepareRows(rows, maxCount) {
+    var list = (rows || []).slice();
+    if (list.length <= maxCount) return list;
+    var kept = list.slice(0, maxCount - 1);
+    var rest = list.slice(maxCount - 1);
+    var restVol = 0, restAdded = false, restBars = [];
+    rest.forEach(function (r) {
+      restVol += Number(r.volume) || 0;
+      if (r.added) restAdded = true;
+      if (Array.isArray(r.bars)) restBars = restBars.concat(r.bars);
+      else restBars.push(Number(r.volume) || 0);
+    });
+    kept.push({
+      name: '其余 ' + rest.length + ' 项',
+      shortName: '其余 ' + rest.length + ' 项',
+      metaLine: rest.map(function (r) { return r.name; }).join('、'),
+      shortMeta: rest.length + ' 项合计',
+      volume: Math.round(restVol * 100) / 100,
+      added: restAdded,
+      bars: restBars
+    });
+    return kept;
+  }
+  function v2DrawMonolith(ctx, spec) {
+    var T = V2_TOKENS;
+    v2DrawHeader(ctx, spec);
+    v2Text(ctx, spec.heroLabel || '本次容量', T.PAD, 280, 24, T.muted, 600);
+    var valStr = v2Num(spec.totalVolume);
+    var heroSize = 166;
+    v2Font(ctx, heroSize, 700);
+    while (heroSize > 96 && ctx.measureText(valStr).width > T.INW - 110) {
+      heroSize -= 8;
+      v2Font(ctx, heroSize, 700);
+    }
+    v2Text(ctx, valStr, T.PAD - 4, 322, heroSize, T.ink, 700);
+    var nw = ctx.measureText(valStr).width;
+    v2Text(ctx, 'kg', T.PAD - 4 + nw + 16, 322 + Math.round(heroSize * 0.64), 44, T.muted, 700);
+    v2DrawSubWithAdds(ctx, spec.monolithSub || '', spec.adds || 0, T.PAD, 506, 25, T.INW);
+    v2Hairline(ctx, T.PAD, 562, T.INW, 1.5);
+    v2Text(ctx, spec.monolithSection || '各动作容量', T.PAD, 590, 22, T.muted, 600);
+
+    var rows = v2PrepareRows(spec.rows, 8);
+    var totalVol = Number(spec.totalVolume) || 0;
+    var startY = 636, availH = 610;
+    var n = rows.length || 1;
+    var pitch = Math.min(118, Math.floor(availH / n));
+    var compact = pitch < 96;
+    var nameSz = compact ? 27 : 33;
+    var metaSz = compact ? 20 : 23;
+    var volSz = compact ? 30 : 36;
+    var unitSz = compact ? 19 : 22;
+
+    rows.forEach(function (r, idx) {
+      var ry = startY + idx * pitch;
+      var volStr = v2Num(r.volume);
+      v2Font(ctx, unitSz, 500);
+      var uw = ctx.measureText(' kg').width;
+      v2Font(ctx, volSz, 700);
+      var vw = ctx.measureText(volStr).width;
+      var rightReserved = vw + uw + 28;
+      var addReserved = r.added ? 64 : 0;
+      var maxNameW = Math.max(160, T.INW - rightReserved - addReserved);
+
+      v2Font(ctx, nameSz, 700);
+      var dispName = ellipsis(ctx, r.name || '', maxNameW);
+      v2Text(ctx, dispName, T.PAD, ry, nameSz, T.ink, 700);
+      if (r.added) {
+        var dnw = ctx.measureText(dispName).width;
+        v2DrawRustTag(ctx, T.PAD + dnw + 14, ry + Math.round((nameSz - 20) / 2), 20, false);
       }
-      var pf = data.profile || {};
-      var sub = [pf.handle, data.weight != null ? '体重 ' + data.weight + ' kg' : '', !pf.handle && pf.signature ? pf.signature : ''].filter(Boolean).join(' · ');
-      var y = 48;
-      y = paintIdentity(ctx, pal, y, avatar, {
-        name: data.name, sub: sub,
-        title: data.day + ' · ' + data.dayName,
-        tag: cnDate(data.date)
-      });
-      var colW = (PIN - PGAP) / 2, colH = 318;
-      var hero = volHero(data.volume);
-      var useWatch = !!(data.bodyLine && data.watchBody && data.watchBody.kcal);
-      var right = useWatch
-        ? { icon: '🎯', title: '训练推进', value: trimNum(data.watchBody.kcal), unit: 'kcal', chip: (data.watchBody.min || 0) + ' 分钟', tone: 'up' }
-        : { icon: '🎯', title: '训练推进', value: String(data.rows.length), unit: '项', chip: data.adds ? '下次加重 ' + data.adds + ' 项' : '完成 ' + data.rows.length + ' 项', tone: 'up' };
-      paintMini(ctx, pal, PX, y, colW, colH, { icon: '🔥', title: '本次容量', value: hero.v, unit: hero.u, chip: '有效 ' + (data.sets || 0) + ' 组', tone: 'up' });
-      paintMini(ctx, pal, PX + colW + PGAP, y, colW, colH, right);
-      y += colH + PGAP;
-      var rowH = 100, rowGap = 14;
-      var inner = data.rows.length ? data.rows.length * rowH + Math.max(0, data.rows.length - 1) * rowGap : 40;
-      y = paintSection(ctx, pal, y, {
-        icon: '🏋️', title: '动作明细', trail: data.rows.length + ' 项', inner: inner,
-        paint: function (c, p, x, yy, w) {
-          data.rows.forEach(function (r, i) {
-            var ry = yy + i * (rowH + rowGap);
-            fillRound(c, x, ry, w, rowH, 22, p.soft);
-            var mark = r.badge || r.tier || '';
-            font(c, 22, 700);
-            var mw = Math.max(44, Math.ceil(c.measureText(mark).width) + 20);
-            fillRound(c, x + 16, ry + 30, mw, 40, 12, tierColor(p, r.tier));
-            c.textAlign = 'center'; c.fillStyle = '#FFFFFF';
-            c.fillText(mark, x + 16 + mw / 2, ry + 40);
-            c.textAlign = 'left';
-            var nameX = x + 16 + mw + 16;
-            font(c, 32, 650);
-            text(c, ellipsis(c, r.name, w * 0.42), nameX, ry + 16, 32, p.ink, 650);
-            text(c, ellipsis(c, r.stage || r.result || '', w * 0.42), nameX, ry + 56, 24, p.muted, 500);
-            c.textAlign = 'right';
-            font(c, 28, 700);
-            text(c, ellipsis(c, r.work || r.load, w * 0.38), x + w - 18, ry + 16, 28, p.ink, 700);
-            if (r.mark) {
-              font(c, 24, 650);
-              var bw = Math.ceil(c.measureText(r.mark).width) + 28;
-              var up = r.judgment === '加重';
-              fillRound(c, x + w - 18 - bw, ry + 54, bw, 36, 18, up ? p.chip : '#FFFFFF');
-              text(c, r.mark, x + w - 32, ry + 62, 24, up ? p.chipInk : p.muted, 650);
-            }
-            c.textAlign = 'left';
-          });
+
+      var metaY = ry + nameSz + (compact ? 7 : 11);
+      v2Font(ctx, metaSz, 400);
+      v2Text(ctx, ellipsis(ctx, r.metaLine || '', T.INW - rightReserved), T.PAD, metaY, metaSz, T.muted, 400);
+
+      ctx.textAlign = 'right';
+      v2Text(ctx, 'kg', T.W - T.PAD, ry + (compact ? 18 : 26), unitSz, T.muted, 500);
+      v2Text(ctx, volStr, T.W - T.PAD - uw - 2, ry + (compact ? 8 : 14), volSz, T.ink, 700);
+      ctx.textAlign = 'left';
+
+      var barY = metaY + metaSz + (compact ? 12 : 16);
+      fillRound(ctx, T.PAD, barY, T.INW, 5, 2.5, T.hairline);
+      var ratio = totalVol > 0 ? Math.max(0, Math.min(1, (Number(r.volume) || 0) / totalVol)) : 0;
+      if (ratio > 0) {
+        fillRound(ctx, T.PAD, barY, Math.max(10, Math.round(T.INW * ratio)), 5, 2.5, T.mint);
+      }
+    });
+
+    v2DrawFooter(ctx, spec.funLine, true);
+  }
+  function v2DrawMosaic(ctx, spec) {
+    var T = V2_TOKENS;
+    v2DrawHeader(ctx, spec);
+    var valStr = v2Num(spec.totalVolume);
+    var heroSize = 104;
+    v2Font(ctx, heroSize, 700);
+    while (heroSize > 70 && ctx.measureText(valStr).width > T.INW - 220) {
+      heroSize -= 6;
+      v2Font(ctx, heroSize, 700);
+    }
+    v2Text(ctx, valStr, T.PAD - 2, 266, heroSize, T.ink, 700);
+    var nw = ctx.measureText(valStr).width;
+    v2Text(ctx, spec.heroLabel || '本次容量', T.PAD + nw + 18, 286, 22, T.muted, 600);
+    v2Text(ctx, 'kg', T.PAD + nw + 18, 320, 36, T.muted, 700);
+
+    if (spec.adds > 0) {
+      var tailNum = ' ' + spec.adds + ' 项';
+      v2Font(ctx, 23, 400);
+      var tailW = ctx.measureText(tailNum).width;
+      v2Font(ctx, 23, 700);
+      var rustW = ctx.measureText('加重').width;
+      var rx = T.W - T.PAD - tailW - rustW;
+      v2Text(ctx, '加重', rx, 326, 23, T.rust, 700);
+      v2Text(ctx, tailNum, rx + rustW, 326, 23, T.muted, 400);
+    }
+
+    v2Font(ctx, 22, 400);
+    v2Text(ctx, ellipsis(ctx, spec.mosaicCaption || '色块高度 = 该动作容量占比 · 课次顺序 · 非排行', T.INW), T.PAD, 424, 22, T.muted, 400);
+
+    var rows = v2PrepareRows(spec.rows, 8);
+    var totalVol = Number(spec.totalVolume) || 0;
+    var maxVol = 0;
+    rows.forEach(function (r) { if ((Number(r.volume) || 0) > maxVol) maxVol = Number(r.volume) || 0; });
+
+    var stageY = 466, stageH = 838;
+    var n = rows.length || 1;
+    var gap = n > 6 ? 10 : 14;
+    var usable = stageH - gap * Math.max(0, n - 1);
+    var minH = Math.min(72, Math.floor(usable / n * 0.65));
+    var heights = [];
+    if (totalVol > 0) {
+      var remain = Math.max(0, usable - minH * n);
+      var used = 0;
+      for (var i = 0; i < n; i++) {
+        var share = (Number(rows[i].volume) || 0) / totalVol;
+        var h = i === n - 1 ? Math.max(minH, usable - used) : Math.round(minH + remain * share);
+        heights.push(h);
+        used += h;
+      }
+    } else {
+      var eqH = Math.floor(usable / n);
+      for (var j = 0; j < n; j++) heights.push(eqH);
+    }
+
+    var cy = stageY;
+    rows.forEach(function (r, idx) {
+      var bh = heights[idx];
+      var vol = Number(r.volume) || 0;
+      var rel = maxVol > 0 ? vol / maxVol : 0;
+      var pct = totalVol > 0 ? Math.round(vol / totalVol * 100) : 0;
+      var fill = rel >= 0.85 ? T.mint : rel >= 0.48 ? T.mintMid : T.mintSoft;
+      var onFullMint = rel >= 0.85;
+      fillRound(ctx, T.PAD, cy, T.INW, bh, 20, fill);
+
+      var tight = bh < 92;
+      var nameSz = tight ? 25 : 33;
+      var subSz = tight ? 19 : 22;
+      var volSz = tight ? 28 : 36;
+      var unitSz = tight ? 18 : 22;
+      var subColor = onFullMint ? '#1F3A2B' : '#4B5563';
+
+      var volStr = v2Num(vol);
+      v2Font(ctx, unitSz, 500);
+      var uw = ctx.measureText(' kg').width;
+      v2Font(ctx, volSz, 700);
+      var vw = ctx.measureText(volStr).width;
+      var rightPad = 32, leftPad = 32;
+      var rightReserved = vw + uw + rightPad + 24;
+      var addReserved = r.added ? 80 : 0;
+      var textBlockH = nameSz + (tight ? 6 : 10) + subSz;
+      var ty = cy + Math.max(10, Math.round((bh - textBlockH) / 2));
+
+      v2Font(ctx, nameSz, 700);
+      var dispName = ellipsis(ctx, r.name || '', Math.max(140, T.INW - leftPad - rightReserved - addReserved));
+      v2Text(ctx, dispName, T.PAD + leftPad, ty, nameSz, T.ink, 700);
+      if (r.added) {
+        var dnw = ctx.measureText(dispName).width;
+        v2DrawRustTag(ctx, T.PAD + leftPad + dnw + 14, ty + Math.round((nameSz - 19) / 2), 19, rel >= 0.48);
+      }
+
+      var subStr = (r.metaLine ? r.metaLine + ' · ' : '') + pct + '%';
+      v2Font(ctx, subSz, 400);
+      v2Text(ctx, ellipsis(ctx, subStr, T.INW - leftPad - rightReserved), T.PAD + leftPad, ty + nameSz + (tight ? 6 : 10), subSz, subColor, 400);
+
+      var vy = cy + Math.round((bh - volSz) / 2);
+      ctx.textAlign = 'right';
+      v2Text(ctx, 'kg', T.W - T.PAD - rightPad, vy + Math.round(volSz - unitSz - 2), unitSz, subColor, 500);
+      v2Text(ctx, volStr, T.W - T.PAD - rightPad - uw - 2, vy, volSz, T.ink, 700);
+      ctx.textAlign = 'left';
+
+      cy += bh + gap;
+    });
+
+    v2DrawFooter(ctx, spec.funLine, false);
+  }
+  function v2DrawScore(ctx, spec) {
+    var T = V2_TOKENS;
+    v2DrawHeader(ctx, spec);
+    v2Text(ctx, spec.heroLabel || '本次容量', T.PAD, 264, 24, T.muted, 600);
+    var valStr = v2Num(spec.totalVolume);
+    var heroSize = 128;
+    v2Font(ctx, heroSize, 700);
+    while (heroSize > 86 && ctx.measureText(valStr).width > T.INW - 110) {
+      heroSize -= 6;
+      v2Font(ctx, heroSize, 700);
+    }
+    v2Text(ctx, valStr, T.PAD - 3, 300, heroSize, T.ink, 700);
+    var nw = ctx.measureText(valStr).width;
+    v2Text(ctx, 'kg', T.PAD - 3 + nw + 16, 300 + Math.round(heroSize * 0.62), 40, T.muted, 700);
+    v2DrawSubWithAdds(ctx, spec.scoreSub || '柱高 = 单组容量 · 同课共用刻度', spec.adds || 0, T.PAD, 444, 24, T.INW);
+
+    var groups = v2PrepareRows(spec.rows, 7).map(function (r) {
+      var bars = Array.isArray(r.bars) && r.bars.length ? r.bars.slice() : [Number(r.volume) || 0];
+      return {
+        name: r.shortName || r.name || '',
+        fullName: r.name || '',
+        shortMeta: r.shortMeta || r.metaLine || '',
+        volume: Number(r.volume) || 0,
+        added: !!r.added,
+        bars: bars,
+        barNames: r.barNames || null
+      };
+    });
+
+    var maxBar = 0, maxOwner = '';
+    groups.forEach(function (g) {
+      g.bars.forEach(function (b, bi) {
+        if (b > maxBar) {
+          maxBar = b;
+          maxOwner = (g.barNames && g.barNames[bi]) ? g.barNames[bi] : g.fullName;
         }
       });
-      y += PGAP;
-      y = paintFun(ctx, pal, y, { icon: '⚡', title: '趣味能量换算', emoji: data.funEmoji, text: data.fun, basis: data.funBasis, trail: data.funTag || '' });
-      if (data.badges && data.badges.length) {
-        y += PGAP;
-        y = paintBadges(ctx, pal, y, { title: '达成里程碑', items: data.badges, trail: '1 枚' });
-      }
-      if (data.bodyLine && !useWatch) {
-        y += PGAP;
-        font(ctx, 30, 600);
-        var bl = wrap(ctx, data.bodyLine, PIN - 64);
-        y = paintSection(ctx, pal, y, {
-          icon: '⌚', title: '手表记录', inner: Math.max(40, bl.length * 42),
-          paint: function (c, p, x, yy) { bl.forEach(function (l, i) { text(c, l, x, yy + i * 42, 30, p.ink, 600); }); }
-        });
-      }
-      return y + 64;
+    });
+
+    var caption = spec.scoreCaption || (
+      maxBar > 0
+        ? '组次谱面 · 从左到右按课次 · 最高柱 = ' + v2Num(maxBar) + ' kg' + (maxOwner ? '（' + maxOwner + (spec.scoreBarUnit || '单组') + '）' : '')
+        : '组次谱面 · 从左到右按课次'
+    );
+    v2Font(ctx, 22, 400);
+    v2Text(ctx, ellipsis(ctx, caption, T.INW), T.PAD, 502, 22, T.muted, 400);
+
+    var yTop = 556, yBase = 1024, maxBarH = yBase - yTop;
+    v2Hairline(ctx, T.PAD, yBase, T.INW, 1.5);
+
+    var G = groups.length || 1;
+    var totalBars = groups.reduce(function (a, g) { return a + g.bars.length; }, 0) || 1;
+    var barGap = totalBars <= 18 ? 8 : totalBars <= 28 ? 5 : 3;
+    var groupGap = G <= 4 ? 44 : G <= 5 ? 36 : G <= 6 ? 24 : 16;
+    var availBarW = T.INW - groupGap * Math.max(0, G - 1) - barGap * Math.max(0, totalBars - G);
+    var barW = Math.max(8, Math.min(46, Math.floor(availBarW / totalBars)));
+
+    // Compute per-group horizontal span ensuring label readability
+    var minLabelSlot = Math.min(130, Math.floor((T.INW - groupGap * Math.max(0, G - 1)) / G));
+    var clusterWidths = groups.map(function (g) {
+      return g.bars.length * barW + Math.max(0, g.bars.length - 1) * barGap;
+    });
+    var slotWidths = clusterWidths.map(function (cw) { return Math.max(cw, minLabelSlot); });
+    var totalSpan = slotWidths.reduce(function (a, b) { return a + b; }, 0) + groupGap * Math.max(0, G - 1);
+    if (totalSpan > T.INW) {
+      var scaleW = (T.INW - groupGap * Math.max(0, G - 1)) / slotWidths.reduce(function (a, b) { return a + b; }, 0);
+      slotWidths = slotWidths.map(function (sw, idx) { return Math.max(clusterWidths[idx], Math.floor(sw * scaleW)); });
+      totalSpan = slotWidths.reduce(function (a, b) { return a + b; }, 0) + groupGap * Math.max(0, G - 1);
     }
-    pass(pass(0));
+    var extraGap = G > 1 ? Math.min(28, Math.floor(Math.max(0, T.INW - totalSpan) / (G - 1))) : 0;
+    var effGroupGap = groupGap + extraGap;
+
+    var gx = T.PAD;
+    groups.forEach(function (g, gi) {
+      var slotW = slotWidths[gi];
+      var labelW = Math.max(76, slotW + Math.floor(effGroupGap * 0.65));
+      var bx = gx;
+      g.bars.forEach(function (v) {
+        var bh = (maxBar > 0 && v > 0) ? Math.max(14, Math.round((v / maxBar) * maxBarH)) : 8;
+        var by = yBase - bh;
+        var rel = maxBar > 0 ? v / maxBar : 0;
+        var fill = rel >= 0.58 ? T.mint : rel >= 0.30 ? T.mintMid : T.mintSoft;
+        var rad = Math.min(8, Math.floor(barW / 2));
+        fillRound(ctx, bx, by, barW, bh, rad, fill);
+        if (rel < 0.30) {
+          roundPath(ctx, bx + 0.75, by + 0.75, barW - 1.5, bh - 1.5, Math.max(0, rad - 0.5));
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = T.mintBorder;
+          ctx.stroke();
+        }
+        bx += barW + barGap;
+      });
+
+      var nameSz = G >= 6 ? 20 : 23;
+      var metaSz = G >= 6 ? 16 : 18;
+      var volSz = G >= 6 ? 21 : 24;
+      v2Font(ctx, nameSz, 700);
+      v2Text(ctx, ellipsis(ctx, g.name, labelW), gx, yBase + 22, nameSz, T.ink, 700);
+      v2Font(ctx, metaSz, 400);
+      v2Text(ctx, ellipsis(ctx, g.shortMeta, labelW), gx, yBase + 22 + nameSz + 10, metaSz, T.muted, 400);
+      v2Text(ctx, v2Num(g.volume), gx, yBase + 22 + nameSz + 10 + metaSz + 10, volSz, T.ink, 700);
+
+      gx += slotW + effGroupGap;
+    });
+
+    if (spec.scoreNote) {
+      fillRound(ctx, T.PAD, 1170, T.INW, 68, 16, T.selected);
+      v2Font(ctx, 22, 400);
+      v2Text(ctx, ellipsis(ctx, spec.scoreNote, T.INW - 48), T.PAD + 24, 1192, 22, T.muted, 400);
+    }
+
+    v2DrawFooter(ctx, spec.funLine, true);
+  }
+  function drawCardV2(canvas, spec, style) {
+    var mode = normStyle(style);
+    canvas.width = V2_TOKENS.W;
+    canvas.height = V2_TOKENS.H;
+    var ctx = canvas.getContext('2d');
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = V2_TOKENS.paper;
+    ctx.fillRect(0, 0, V2_TOKENS.W, V2_TOKENS.H);
+    if (mode === 'mosaic') v2DrawMosaic(ctx, spec);
+    else if (mode === 'score') v2DrawScore(ctx, spec);
+    else v2DrawMonolith(ctx, spec);
     return canvas;
   }
+  var V2 = {
+    TOKENS: V2_TOKENS,
+    STYLES: STYLES,
+    DEFAULT_STYLE: DEFAULT_STYLE,
+    normStyle: normStyle,
+    shortDate: shortDate,
+    honestVolumeFun: honestVolumeFun,
+    drawCard: drawCardV2
+  };
+
+  function buildDayScoreNote(rows) {
+    var liftRow = null, liftLastReps = 0;
+    var minRow = null, minAvg = Infinity, maxRow = null, maxPeak = 0;
+    (rows || []).forEach(function (r) {
+      var bars = r.setVols || [];
+      if (!bars.length) return;
+      var peak = Math.max.apply(null, bars);
+      if (peak > maxPeak) { maxPeak = peak; maxRow = r; }
+      var pos = bars.filter(function (v) { return v > 0; });
+      if (pos.length) {
+        var avg = pos.reduce(function (a, b) { return a + b; }, 0) / pos.length;
+        if (avg < minAvg) { minAvg = avg; minRow = r; }
+      }
+      if (!liftRow && bars.length >= 2 && bars[bars.length - 1] > bars[0] && r.setReps && r.setReps.length === bars.length) {
+        liftRow = r;
+        liftLastReps = r.setReps[r.setReps.length - 1];
+      }
+    });
+    if (liftRow && minRow && minRow !== liftRow) {
+      return liftRow.name + '末组 ' + liftLastReps + ' 次把柱拉高；' + minRow.name + '柱矮是单组容量小，不是没做完。';
+    }
+    if (minRow && maxRow && minRow !== maxRow) {
+      return minRow.name + '柱矮是单组容量小，不是没做完；最高单组来自' + maxRow.name + '。';
+    }
+    return '柱高按单组容量等比绘制，矮柱只代表单组容量较小，不是没做完。';
+  }
+
+  async function draw(canvas, data, style) {
+    var metaParts = [data.hasName ? data.name : '', data.shortDate || shortDate(data.date), data.weekText, data.day].filter(Boolean);
+    var rows = (data.rows || []).map(function (r) {
+      return {
+        name: r.name,
+        shortName: r.name,
+        metaLine: r.metaLine || r.work || r.load || '',
+        shortMeta: r.shortMeta || r.metaLine || '',
+        volume: Number(r.volume) || 0,
+        added: !!r.added || r.judgment === '加重',
+        bars: Array.isArray(r.setVols) && r.setVols.length ? r.setVols : [Number(r.volume) || 0]
+      };
+    });
+    var spec = {
+      brand: '训练手记',
+      meta: metaParts.join(' · '),
+      title: data.day + (data.dayName ? ' · ' + data.dayName : ''),
+      heroLabel: '本次容量',
+      totalVolume: Number(data.volume) || 0,
+      adds: Number(data.adds) || 0,
+      monolithSub: (data.rows ? data.rows.length : 0) + ' 项动作 · 重量 × 组 × 次之和',
+      monolithSection: '各动作容量',
+      mosaicCaption: '色块高度 = 该动作容量占比 · 课次顺序 · 非排行',
+      scoreSub: '柱高 = 单组容量 · 同课共用刻度',
+      scoreBarUnit: '单组',
+      scoreNote: buildDayScoreNote(data.rows),
+      rows: rows,
+      funLine: data.honestFun || honestVolumeFun(data.volume),
+      isSample: !!data.isSample
+    };
+    return drawCardV2(canvas, spec, style);
+  }
   return { PROFILE: PROFILE, profile: profile, dates: dates, sessionList: sessionList, build: build, draw: draw, chooseFun: chooseFun, funPool: funPool, THINGS: THINGS, FOODS: FOODS, badgeState: badgeState, validSessions: validSessions, allFacts: allFacts, sessionVolume: sessionVolume, progMark: progMark, volHero: volHero,
+    STYLES: STYLES, DEFAULT_STYLE: DEFAULT_STYLE, normStyle: normStyle, shortDate: shortDate, honestVolumeFun: honestVolumeFun, V2: V2,
     H: { font: font, rounded: rounded, text: text, fit: fit, wrap: wrap, loadImage: loadImage, secLabel: secLabel, compare: compare, num: num, hashSeed: hashSeed, shuffled: shuffled, hasEntry: hasEntry, FOODS: FOODS, Poster: Poster, volHero: volHero, progMark: progMark, cnDate: cnDate, trimNum: trimNum } };
 });
