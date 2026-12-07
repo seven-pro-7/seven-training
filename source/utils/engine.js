@@ -1009,6 +1009,7 @@
     var date = rec.date || today();
     sess.items.forEach(function (it) {
       if (!it || it.deload || it.judgment === '跳过' || !(it.weight > 0)) return;
+      if (it.inputMode === 'wave' && it.stage === '第4周') return;
       var equip = baselineEquip(db, it.name, it.equip);
       if (baselineSkipped(equip)) return;
       var prev = map[it.name];
@@ -1892,11 +1893,27 @@
    */
   function startState(s, st, ef, week, prog) {
     prog = prog || PROGRESSIONS.gzclp;
-    var out = ef.resetNow ? prog.freshState(ef.slot, ef.change.weight) : st;
+    var raw = ef.resetNow ? prog.freshState(ef.slot, ef.change.weight) : st;
+    var baseW = raw && raw.weight != null ? raw.weight : 0;
     var adj = null;
     (s.adjusts || []).forEach(function (a) { if (a.fromWeek === week) adj = a; });
-    if (adj) out = Object.assign({}, out, { weight: adj.weight });
-    return out;
+    if (adj && Math.abs(Number(adj.weight) - Number(baseW)) >= 1e-9) {
+      return Object.assign({}, raw, { weight: fix(Number(adj.weight)), baseWeight: baseW, adjusted: true });
+    }
+    return Object.assign({}, raw, { baseWeight: baseW, adjusted: false });
+  }
+  function snapWeightsForDay(db, day, states, week, hist) {
+    var snapW = {};
+    Object.keys(states).forEach(function (id) { snapW[id] = states[id] && states[id].weight; });
+    if (day && day.slots) {
+      day.slots.forEach(function (sl) {
+        if (sl.scheme && sl.scheme.link) return;
+        var ef = effectiveSlot(db, sl, week, hist);
+        var st = startState(sl, states[sl.id], ef, week, progressionOf(db, ef.slot));
+        if (st && st.weight != null) snapW[sl.id] = st.weight;
+      });
+    }
+    return snapW;
   }
   /** 执行一个槽位：处理“更换起始周重置”、“调整重量”和“仅本次替换” */
   function runSlot(db, s, st, e, week, deload, hist, snapW) {
@@ -1989,8 +2006,7 @@
       var day = dayById(db, rec.day);
       if (!day) continue;
       counts[rec.day] += 1;
-      var week = counts[rec.day], items = [], vol = { T1: 0, T2: 0, T3: 0 }, snapW = {};
-      Object.keys(states).forEach(function (id) { snapW[id] = states[id] && states[id].weight; });
+      var week = counts[rec.day], items = [], vol = { T1: 0, T2: 0, T3: 0 }, snapW = snapWeightsForDay(db, day, states, week, hist);
       day.slots.forEach(function (s) {
         var res = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW).res;
         applySessionBodyweight(res, rec.bw);
@@ -2156,13 +2172,14 @@
           if (manualW(e) === null) e.w = subDefault;
         }
       }
-      var snapW = {};
-      Object.keys(states).forEach(function (id) { snapW[id] = states[id] && states[id].weight; });
+      var snapW = snapWeightsForDay(db, day, states, week, hist);
       var run = runSlot(db, s0, states[s0.id], e, week, deload, hist, snapW), res = run.res, st = run.st, s = run.eff.slot;
       var def = res.loads && res.loads.length ? { sets: res.loads.length, reps: res.loads[res.loads.length - 1].reps } : (res.inputMode ? { sets: res.sets, reps: res.reps } : run.prog.stageDef(s.tier, st.stage));
       var showW = deload && res.dWeight != null && !res.loads ? res.dWeight : res.weight;
       if (res.sub && !deload) showW = res.weight;
-      var shownManual = res.sub ? manualW(e) !== subDefault : res.manual;
+      var baseW = res.sub ? subDefault : (deload ? res.autoWeight : (st.baseWeight != null ? st.baseWeight : res.autoWeight));
+      var planAdjusted = !res.sub && !deload && !!st.adjusted;
+      var shownManual = res.sub ? manualW(e) !== subDefault : (res.manual || (planAdjusted && Math.abs(showW - baseW) >= 1e-9));
       var equipNow = equipOf(res.name, res.equip);
       var recHit = !deload && equipNow !== '有氧' && equipNow !== '自重' ? recommendWeight(db, res.name, s.tier, { preferLast: true, rp: full, e1rm: hist && hist.e1rm }) : null;
       var recSourceLabel = recHit && recHit.sourceLabel && !shownManual && Math.abs(Number(showW) - Number(recHit.weight)) < 0.051 ? recHit.sourceLabel : '';
@@ -2191,7 +2208,9 @@
         canAdjust: equipOf(res.name, res.equip) !== '自重' && res.inputMode !== 'wave' && res.inputMode !== 'cardio',
         plates: platesFor(showW, P, equipOf(res.name, res.equip)), fail: res.sub ? 0 : (st.fail || 0),
         restText: fmtRest(REST[s.tier]),
-        manual: res.sub ? manualW(e) !== subDefault : res.manual, autoWeight: res.sub ? subDefault : res.autoWeight, autoText: fmtW(res.sub ? subDefault : res.autoWeight), wStep: stepView.wStep, wStepText: stepView.text, editW: !!e.editW,
+        manual: shownManual, planAdjusted: planAdjusted, editing: !!opts.recordId,
+        baseWeight: baseW, baseText: fmtW(baseW),
+        autoWeight: res.sub ? subDefault : res.autoWeight, autoText: fmtW(res.sub ? subDefault : res.autoWeight), wStep: stepView.wStep, wStepText: stepView.text, editW: !!e.editW,
         repsText: res.inputMode === 'cardio' ? (def.reps + ' 分钟') : res.inputMode === 'sets' && s.scheme ? (res.sets + '×' + s.scheme.repMin + '–' + s.scheme.repMax) : (res.loads ? res.loads.map(function (ld) { return (ld.pct ? Math.round(ld.pct * 100) + '%×' : '') + ld.reps + (ld.amrap ? '+' : ''); }).join(' · ') : showSets + '×' + def.reps + (res.inputMode === 'linear' || (s.tier !== 'T2' && !deload && !res.inputMode) ? '+' : '')),
         inputType: res.inputMode || (deload ? 'deload' : s.tier === 'T2' ? 'done' : 'amrap'),
         loads: res.loads || null,
@@ -2256,7 +2275,8 @@
             w: fmtW(it.deload ? it.dWeight : it.weight), j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload };
         }
         var cnt = rp.counts[d.id] || 0, ahead = w - cnt - 1; // 0 = 下一次
-        var st = rp.states[t1.id], proj;
+        var nwT1 = cnt + 1, efT1 = effectiveSlot(db, t1, nwT1, rp.hist), progT1 = progressionOf(db, efT1.slot);
+        var st = startState(t1, rp.states[t1.id], efT1, nwT1, progT1), proj;
         if (t1.prog === 'w531') {
           var waveN = ((w - 1) % 4) + 1, pctW = { 1: 0.85, 2: 0.9, 3: 0.95, 4: 0.6 }[waveN];
           var tmW = st.weight + (t1.scheme.step || 0) * Math.max(0, Math.floor((w - 1) / 4) - Math.floor(cnt / 4));
@@ -2279,6 +2299,7 @@
     }
     var overview = db.days.map(function (d) {
       var nw = (rp.counts[d.id] || 0) + 1;
+      var snapW = snapWeightsForDay(db, d, rp.states, nw, rp.hist);
       return { day: d.id, name: d.name, slots: d.slots.map(function (s0) {
         var ef = effectiveSlot(db, s0, nw, rp.hist), s = ef.slot;
         var st = startState(s0, rp.states[s0.id], ef, nw, progressionOf(db, s0)), last = null;
@@ -2293,11 +2314,12 @@
         if (s.prog === 'w531') {
           var wkOv = ((nw - 1) % 4) + 1, pctOv = { 1: 0.85, 2: 0.9, 3: 0.95, 4: 0.6 }[wkOv];
           showW = ceilTo(st.weight * pctOv, (s.scheme && s.scheme.inc) || 2.5);
-        } else if (s.scheme && s.scheme.link && rp.states[s.scheme.link]) {
-          showW = ceilTo(rp.states[s.scheme.link].weight * (s.scheme.pct || 0.5), (s.scheme && s.scheme.inc) || 2.5);
+        } else if (s.scheme && s.scheme.link && snapW[s.scheme.link] != null) {
+          showW = ceilTo(snapW[s.scheme.link] * (s.scheme.pct || 0.5), (s.scheme && s.scheme.inc) || 2.5);
         }
-        return { id: s.id, changed: !!ef.change, tier: s.tier, badge: slotBadge(s), tierColor: TIER_COLORS[s.tier], name: s.name, stage: st.stage, isCardio: s.prog === 'cardio', weight: s.prog === 'cardio' ? st.stage : fmtW(showW),
-          gain: s.prog !== 'cardio' && st.weight - start > 0 ? '+' + fmtW(fix(st.weight - start)) : '', fail: st.fail,
+        var eqOv = equipOf(s.name, s.equip);
+        return { id: s.id, changed: !!ef.change, adjusted: !!st.adjusted, tier: s.tier, badge: slotBadge(s), tierColor: TIER_COLORS[s.tier], name: s.name, stage: st.stage, isCardio: s.prog === 'cardio', isBW: eqOv === '自重', unitText: unitOf(eqOv), weight: s.prog === 'cardio' ? st.stage : fmtW(showW),
+          gain: last && s.prog !== 'cardio' && st.weight - start > 0 ? '+' + fmtW(fix(st.weight - start)) : '', fail: st.fail,
           last: last ? last.judgment : '—', lastColor: last ? JUDGE_COLORS[last.judgment] : '#C7C7CC' };
       }) };
     });
@@ -2335,7 +2357,7 @@
     var isCur = cycle === cur;
     var days = db.days.map(function (d) {
       var items = {};
-      if (isCur) buildTrain(db, { day: d.id }).items.forEach(function (it) { items[it.slotId] = it; });
+      if (isCur) buildTrain(db, { day: d.id, deload: false }).items.forEach(function (it) { items[it.slotId] = it; });
       return { id: d.id, name: d.name, slots: d.slots.map(function (s) {
         var it0 = items[s.id];
         var ef = effectiveSlot(db, s, isGZ ? cycleStartWeek(cycle, P) : 1, rp.hist);
@@ -2351,7 +2373,7 @@
           id: s.id, tier: s.tier, badge: b, name: name, equip: eq, prev: pv, isNew: isNew,
           locked: isGZ ? !rotationOn(P, s) : false, fixed: isGZ && s.tier === 'T1',
           role: role, why: def ? def.why : '', startW: '',
-          cur: it0 ? (it0.canAdjust ? it0.weightText + ' ' + it0.unitText : (s.prog === 'cardio' ? it0.weightText + ' 分钟' : '自重')) + ' · ' + it0.repsText : ''
+          cur: it0 ? ((it0.canAdjust || it0.inputType === 'wave') ? it0.weightText + ' ' + it0.unitText : (s.prog === 'cardio' ? it0.weightText + ' 分钟' : '自重')) + ' · ' + it0.repsText : ''
         };
       }) };
     });
@@ -2762,18 +2784,101 @@
     return { fromWeek: fromWeek };
   }
   /**
+   * 两个槽位是否属于同一计划内「同动作 + 同训练刺激」（同进阶、同层级、同次数区间）。
+   * 只有训练刺激一致的跨日槽位（如 PPL 的 GA/GB 深蹲 3×5+ 或 Push A/B 侧平举 3×15–20）才在调重时联动；
+   * 强度与次数目标不同的槽位（如 T1 5×3+ 与 T2 3×10、PPL 卧推 5×5+ 与 3×8–12）保持独立。
+   */
+  function sameStimulusSlot(db, s1, s2) {
+    if (!s1 || !s2) return false;
+    var eq1 = equipOf(s1.name, s1.equip), eq2 = equipOf(s2.name, s2.equip);
+    if (eq1 === '自重' || eq1 === '有氧' || eq2 === '自重' || eq2 === '有氧') return false;
+    if ((s1.scheme && s1.scheme.link) || (s2.scheme && s2.scheme.link)) return false;
+    var p1 = progressionOf(db, s1).id, p2 = progressionOf(db, s2).id;
+    if (p1 !== p2 || p1 === 'w531' || p1 === 'cardio') return false;
+    if (s1.tier !== s2.tier) return false;
+    var sc1 = s1.scheme || {}, sc2 = s2.scheme || {};
+    if (p1 === 'dual') return sc1.repMin === sc2.repMin && sc1.repMax === sc2.repMax;
+    if (p1 === 'linear') return sc1.reps === sc2.reps;
+    if (p1 === 'fixed') return sc1.sets === sc2.sets && sc1.reps === sc2.reps;
+    return true;
+  }
+  function baseWeightForSlot(db, s, rp, week) {
+    var ef = effectiveSlot(db, s, week, rp.hist);
+    var prog = progressionOf(db, ef.slot);
+    var raw = ef.resetNow ? prog.freshState(ef.slot, ef.change.weight) : rp.states[s.id];
+    return raw && raw.weight != null ? raw.weight : 0;
+  }
+  function applyAdjustEntry(s, fromWeek, w, baseW) {
+    var prev = (s.adjusts || []).filter(function (a) { return a.fromWeek === fromWeek; })[0];
+    s.adjusts = (s.adjusts || []).filter(function (a) { return a.fromWeek !== fromWeek; });
+    if (w === null || Math.abs(w - baseW) < 1e-9) {
+      if (!s.adjusts.length) delete s.adjusts;
+      return { cleared: true, changed: !!prev };
+    }
+    s.adjusts.push({ fromWeek: fromWeek, weight: w });
+    return { cleared: false, changed: !prev || Math.abs(Number(prev.weight) - w) >= 1e-9 };
+  }
+  /**
    * 调整某个位置的当前重量：从这个训练日的下一次训练起生效（本周还没练就是本周）。
    * 只改重量，不重置阶段，也不改动任何历史记录；之后照常按规则加重。
+   * 同一计划内其余训练日若有「同动作 + 同训练刺激」的未完成槽位，一并同步，避免跨日重设。
    */
-  function adjustSlot(db, dayId, slotId, weight) {
+  function adjustSlot(db, dayId, slotId, weight, opts) {
+    opts = opts || {};
     var d = dayById(db, dayId), s = null;
-    d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
+    if (d) d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
     var w = Number(weight);
     if (!s || isNaN(w) || w < 0) return { error: '重量不正确' };
-    var fromWeek = (replay(db).counts[dayId] || 0) + 1;
-    s.adjusts = (s.adjusts || []).filter(function (a) { return a.fromWeek !== fromWeek; });
-    s.adjusts.push({ fromWeek: fromWeek, weight: fix(w) });
-    return { fromWeek: fromWeek };
+    w = fix(w);
+    var rp = replay(db);
+    var fromWeek = (rp.counts[dayId] || 0) + 1;
+    var ef = effectiveSlot(db, s, fromWeek, rp.hist);
+    var baseW = baseWeightForSlot(db, s, rp, fromWeek);
+    var main = applyAdjustEntry(s, fromWeek, w, baseW);
+    var synced = [];
+    if (opts.syncSiblings !== false && !(ef.slot.scheme && ef.slot.scheme.link) && progressionOf(db, ef.slot).id !== 'w531') {
+      (db.days || []).forEach(function (d2) {
+        if (d2.id === dayId) return;
+        var w2 = (rp.counts[d2.id] || 0) + 1;
+        (d2.slots || []).forEach(function (s2) {
+          var ef2 = effectiveSlot(db, s2, w2, rp.hist);
+          if (ef2.slot.name !== ef.slot.name) return;
+          if (!sameStimulusSlot(db, ef.slot, ef2.slot)) return;
+          var base2 = baseWeightForSlot(db, s2, rp, w2);
+          var sub = applyAdjustEntry(s2, w2, w, base2);
+          synced.push({ dayId: d2.id, slotId: s2.id, fromWeek: w2, weight: w, cleared: sub.cleared, changed: sub.changed });
+        });
+      });
+    }
+    return { fromWeek: fromWeek, weight: w, baseWeight: baseW, cleared: main.cleared, changed: main.changed || synced.some(function (x) { return x.changed; }), synced: synced };
+  }
+  /** 恢复某个位置当前周的理论计划重量（清除本次手动调整；同刺激兄弟槽位一并恢复）。 */
+  function clearSlotAdjust(db, dayId, slotId, opts) {
+    opts = opts || {};
+    var d = dayById(db, dayId), s = null;
+    if (d) d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
+    if (!s) return { error: '找不到该槽位' };
+    var rp = replay(db);
+    var fromWeek = (rp.counts[dayId] || 0) + 1;
+    var ef = effectiveSlot(db, s, fromWeek, rp.hist);
+    var baseW = baseWeightForSlot(db, s, rp, fromWeek);
+    var main = applyAdjustEntry(s, fromWeek, null, baseW);
+    var synced = [];
+    if (opts.syncSiblings !== false) {
+      (db.days || []).forEach(function (d2) {
+        if (d2.id === dayId) return;
+        var w2 = (rp.counts[d2.id] || 0) + 1;
+        (d2.slots || []).forEach(function (s2) {
+          var ef2 = effectiveSlot(db, s2, w2, rp.hist);
+          if (ef2.slot.name !== ef.slot.name) return;
+          if (!sameStimulusSlot(db, ef.slot, ef2.slot)) return;
+          var base2 = baseWeightForSlot(db, s2, rp, w2);
+          var sub = applyAdjustEntry(s2, w2, null, base2);
+          if (sub.changed) synced.push({ dayId: d2.id, slotId: s2.id, fromWeek: w2, weight: base2, cleared: true, changed: true });
+        });
+      });
+    }
+    return { fromWeek: fromWeek, weight: baseW, baseWeight: baseW, cleared: main.cleared, changed: main.changed || synced.length > 0, synced: synced };
   }
   /** 锁定 / 解锁某个位置的自动轮换 */
   function setNoRotate(db, dayId, slotId, v) {
@@ -2789,16 +2894,16 @@
     var P = db.params, d = dayById(db, dayId), s = null;
     d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
     if (!s) return null;
-    var vm = buildTrain(db, { day: dayId }), it = vm.items.filter(function (x) { return x.slotId === slotId; })[0];
+    var vm = buildTrain(db, { day: dayId, deload: false }), it = vm.items.filter(function (x) { return x.slotId === slotId; })[0];
     var fromWeek = (rp.counts[dayId] || 0) + 1, roundWeek = roundInfo(db, rp).week;
     var cyc = cycleOf(fromWeek, P).cycle, cat = slotCategory(db, s, it.name);
-    return { dayId: dayId, dayName: d.name, slotId: slotId, tier: s.tier, name: it.name, equip: it.equip, unitText: it.unitText,
-      weight: it.weight, weightText: it.weightText, repsText: it.repsText, stage: it.stage, canAdjust: it.canAdjust, wStep: it.wStep, wStepText: it.wStepText,
+    return { dayId: dayId, dayName: d.name, slotId: slotId, tier: s.tier, badge: it.badge, name: it.name, equip: it.equip, unitText: it.unitText,
+      weight: it.weight, weightText: it.weightText, baseWeight: it.baseWeight, baseText: it.baseText, repsText: it.repsText, stage: it.stage, canAdjust: it.canAdjust, wStep: it.wStep, wStepText: it.wStepText,
       role: cat.label, why: cat.hint, category: cat,
       rotTier: false, autoRotate: false, locked: !!s.noRotate,
       nextCycle: cyc + 1, nextName: '',
       fromWeek: fromWeek, when: fromWeek === roundWeek ? '本周' : '下周', weekText: weekText(fromWeek, P),
-      adjusted: (s.adjusts || []).some(function (a) { return a.fromWeek === fromWeek; }) };
+      adjusted: !!it.planAdjusted };
   }
   /** 这个槽位在当前计划里的分类。动作库本身不再使用 T1/T2/T3。 */
   function slotCategory(db, slot, name) {
@@ -3953,19 +4058,55 @@
       return score(b) - score(a);
     });
   }
-  /** 不开始计划也能看的编排：每天的动作、组次，以及按当前 1RM 估算的起始重量。 */
+  /**
+   * 计划详情预览：
+   * - 如果该模板已有进行中或已暂停的实例，展示这套实例当前真实动作与工作重量（含手动调重与进阶进度）；
+   * - 尚未开始的新模板，合并共享底座参数后按当前 1RM 与个人基线估算起始重量。
+   */
   function templatePreview(db, id) {
-    var cat = templateCatalog().filter(function (x) { return x.id === id; })[0], def = templateDef(db, id);
-    if (!cat || !def) return null;
-    var P = Object.assign(defaultParams(), def.params || {}), byId = {};
+    var cat = templateCatalog().filter(function (x) { return x.id === id; })[0];
+    if (!cat) return null;
+    var key = templateKey(id);
+    var insts = (db && db.programs || []).filter(function (p) { return templateKey(p.template) === key && p.status !== 'ended'; });
+    var inst = insts.filter(function (p) { return p.id === activePid(db); })[0] || insts[0] || null;
+    if (inst) {
+      var view = planView(db, inst.id);
+      if (view) {
+        var rp = replay(view), tplProgLive = progressionOf(view).id;
+        return {
+          id: cat.id, name: cat.name, daysLabel: cat.days, blurb: cat.blurb, progression: tplProgLive,
+          live: true, status: inst.status,
+          days: view.days.map(function (d) {
+            var nw = (rp.counts[d.id] || 0) + 1;
+            var snapW = snapWeightsForDay(view, d, rp.states, nw, rp.hist);
+            return { id: d.id, name: d.name, slots: d.slots.map(function (s0) {
+              var ef = effectiveSlot(view, s0, nw, rp.hist), s = ef.slot;
+              var st = startState(s0, rp.states[s0.id], ef, nw, progressionOf(view, s0));
+              var eq = equipOf(s.name, s.equip), bw = eq === '自重';
+              var w = st.weight;
+              if (s.scheme && s.scheme.link && snapW[s.scheme.link] != null) {
+                w = ceilTo(snapW[s.scheme.link] * (s.scheme.pct || 0.5), (s.scheme && s.scheme.inc) || 2.5);
+              }
+              var unit = eq === '哑铃' ? 'kg 单只' : eq === '负重' ? 'kg 外加' : 'kg';
+              var weight = s.prog === 'cardio' ? st.stage : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
+              return { tier: s.tier, badge: slotBadge(s, tplProgLive), name: s.name, equip: eq, text: schemeText(s), weight: weight, adjusted: !!st.adjusted };
+            }) };
+          })
+        };
+      }
+    }
+    var def = templateDef(db, id);
+    if (!def) return null;
+    var P = Object.assign(defaultParams(), pickKeys(db && db.params, BASE_KEYS), def.params || {}), byId = {};
     def.days.forEach(function (d) { d.slots.forEach(function (s) { byId[s.id] = s; }); });
     var tplProg = def.progression || (id === 'gzclp' ? 'gzclp' : 'dual');
-    return { id: cat.id, name: cat.name, daysLabel: cat.days, blurb: cat.blurb, progression: tplProg, days: def.days.map(function (d) {
+    return { id: cat.id, name: cat.name, daysLabel: cat.days, blurb: cat.blurb, progression: tplProg, live: false, days: def.days.map(function (d) {
       return { id: d.id, name: d.name, slots: d.slots.map(function (s) {
-        var w = initWeight(s, P), bw = equipOf(s.name, s.equip) === '自重';
+        var w = initWeight(s, P), eq = equipOf(s.name, s.equip), bw = eq === '自重';
         if (s.scheme && s.scheme.link && byId[s.scheme.link]) w = ceilTo(initWeight(byId[s.scheme.link], P) * (s.scheme.pct || 0.5), (s.scheme.inc) || 2.5);
-        var weight = s.prog === 'cardio' ? ((s.scheme && s.scheme.minutes || 20) + ' 分钟') : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' kg' : ''));
-        return { tier: s.tier, badge: slotBadge(s, tplProg), name: s.name, equip: equipOf(s.name, s.equip), text: schemeText(s), weight: weight };
+        var unit = eq === '哑铃' ? 'kg 单只' : eq === '负重' ? 'kg 外加' : 'kg';
+        var weight = s.prog === 'cardio' ? ((s.scheme && s.scheme.minutes || 20) + ' 分钟') : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
+        return { tier: s.tier, badge: slotBadge(s, tplProg), name: s.name, equip: eq, text: schemeText(s), weight: weight };
       }) };
     }) };
   }
@@ -4009,7 +4150,7 @@
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
     cycleOf: cycleOf, cycleLen: cycleLen, cycleStartWeek: cycleStartWeek, weekText: weekText,
-    adaptiveUp: adaptiveUp, ADAPT: ADAPT, adjustSlot: adjustSlot, slotInfo: slotInfo, setNoRotate: setNoRotate, startState: startState, planCycles: planCycles, buildRotation: buildRotation, rotationOn: rotationOn, rotationPool: rotationPool, autoStartWeight: autoStartWeight,
+    adaptiveUp: adaptiveUp, ADAPT: ADAPT, adjustSlot: adjustSlot, clearSlotAdjust: clearSlotAdjust, sameStimulusSlot: sameStimulusSlot, slotInfo: slotInfo, setNoRotate: setNoRotate, startState: startState, planCycles: planCycles, buildRotation: buildRotation, rotationOn: rotationOn, rotationPool: rotationPool, autoStartWeight: autoStartWeight,
     ROTATION: ROTATION, ROTATION_PRINCIPLES: ROTATION_PRINCIPLES, modelWeight: modelWeight,
     PROGRESSIONS: PROGRESSIONS, registerProgression: registerProgression, progressionOf: progressionOf, roleOf: roleOf, ROLE_NAME: ROLE_NAME, TIER_LABELS: TIER_LABELS, tierLabel: tierLabel, slotBadge: slotBadge, templateDef: templateDef, templateCatalog: templateCatalog, templatePreview: templatePreview, templateKey: templateKey, recommendTemplates: recommendTemplates, ceilTo: ceilTo, floorTo: floorTo,
     PROGRESSION_RULES: PROGRESSION_RULES, progressionRules: progressionRules, ruleModeNote: ruleModeNote,
