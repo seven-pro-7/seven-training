@@ -45,6 +45,7 @@ function saveOpen(snap) {
 
 const BK = 'training_last_backup';
 const BK_OLD = 'gzclp_last_backup';
+const SHARE_STYLE_KEY = 'training_share_style_v1';
 function lastBackup() {
   try {
     var v = wx.getStorageSync(BK);
@@ -54,4 +55,17 @@ function lastBackup() {
 }
 function markBackup() { wx.setStorageSync(BK, Date.now()); }
 
-module.exports = { load, save, reset, KEY, lastBackup, markBackup, loadOpen, saveOpen, OPEN_KEY };
+function normShareStyle(s) {
+  return (s === 'mosaic' || s === 'score' || s === 'monolith') ? s : 'monolith';
+}
+function loadShareStyle() {
+  try { return normShareStyle(wx.getStorageSync(SHARE_STYLE_KEY)); }
+  catch (e) { return 'monolith'; }
+}
+function saveShareStyle(style) {
+  const clean = normShareStyle(style);
+  try { wx.setStorageSync(SHARE_STYLE_KEY, clean); } catch (e) {}
+  return clean;
+}
+
+module.exports = { load, save, reset, KEY, lastBackup, markBackup, loadOpen, saveOpen, OPEN_KEY, SHARE_STYLE_KEY, loadShareStyle, saveShareStyle };
