@@ -2047,11 +2047,12 @@
     if (!s) return null;
     var rdn = GZ.roundInfo(db);
     var wDone = rdn.week > s.week;
+    var isCont = GZ.progressionOf(db).id === 'gzclp';
     var dCyc = GZ.cycleOf(s.week, db.params).cycle;
     var nCyc = GZ.cycleOf(rdn.week, db.params).cycle;
     var cyc = GZ.cycleOf(s.week, db.params);
-    var model = Home.completionModel(s, { cycleDone: wDone && nCyc > dCyc, weekDone: wDone, cycle: dCyc });
-    model.context = Home.sessionStamp(s.rec.date, cyc.wc, cyc.cycle, s.rec.day);
+    var model = Home.completionModel(s, { cycleDone: !isCont && wDone && nCyc > dCyc, weekDone: wDone, cycle: dCyc });
+    model.context = Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day);
     model.logId = rec.id;
     model.day = s.rec.day;
     return model;
@@ -2394,18 +2395,24 @@
     if (live) {
       h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">下一次训练</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
         '<span class="cap">' + vm.next.weekText + (vm.next.deload ? ' · 减载周' : '') + '</span></div><div class="go-btn" data-act="go" data-day="' + vm.next.day + '">去训练</div></div>' +
-        '<div class="prog"><div class="row between"><span class="cap">本轮进度（' + vm.weeksPerCycle + ' 周 / 轮）</span><span class="cap"><span class="num strong">' + vm.cycleDone + '</span> / ' + vm.cyclePlanned + ' 次 · ' + vm.cycleProgress + '%</span></div>' +
-        '<div class="bar"><div class="bar-in" style="width:' + vm.cycleProgress + '%"></div></div><span class="cap total-cap">累计已完成 ' + vm.done + ' 次训练</span></div></div>';
+        (vm.continuous
+          ? '<div class="prog"><div class="row between"><span class="cap">第 ' + vm.next.week + ' 周进度</span><span class="cap"><span class="num strong">' + vm.weekDone + '</span> / ' + vm.weekPlanned + ' 次 · ' + vm.weekProgress + '%</span></div>' +
+            '<div class="bar"><div class="bar-in" style="width:' + vm.weekProgress + '%"></div></div><span class="cap total-cap">累计已完成 ' + vm.done + ' 次训练</span></div></div>'
+          : '<div class="prog"><div class="row between"><span class="cap">本轮进度（' + vm.weeksPerCycle + ' 周 / 轮）</span><span class="cap"><span class="num strong">' + vm.cycleDone + '</span> / ' + vm.cyclePlanned + ' 次 · ' + vm.cycleProgress + '%</span></div>' +
+            '<div class="bar"><div class="bar-in" style="width:' + vm.cycleProgress + '%"></div></div><span class="cap total-cap">累计已完成 ' + vm.done + ' 次训练</span></div></div>');
     } else {
       h += '<div class="card hold-card"><div class="hold-t">' + (holding ? '已暂停' : '已结束') + '</div><div class="hold-s">' + (holding ? '训练进度停在这里。要继续或结束，请到工具里的计划库打开这套计划。' : '这套计划已结束，下面是当时的记录。') + '</div></div>';
     }
     var wide = vm.days.length > 4;
-    h += '<div class="card"><div class="card-title"><div class="cyc-nav"><span class="cyc-btn ' + (vm.canPrev ? '' : 'off') + '" data-act="cycle" data-d="-1">‹</span>' +
-      '<span class="t cyc-label">' + vm.cycleText + (vm.isFuture ? ' · 预览' : vm.isCurCycle ? ' · 进行中' : '') + '</span>' +
-      '<span class="cyc-btn ' + (vm.canNext ? '' : 'off') + '" data-act="cycle" data-d="1">›</span></div><span class="s">' + (db.params.progression === 'w531' ? '顶组 kg' : (vm.mainLabel || '主项') + ' 重量 kg') + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
+    var matTitle = vm.continuous
+      ? (vm.maxCycle > 1
+        ? '<div class="cyc-nav"><span class="cyc-btn ' + (vm.canPrev ? '' : 'off') + '" data-act="cycle" data-d="-1">‹</span><span class="t cyc-label">' + vm.cycleText + '</span><span class="cyc-btn ' + (vm.canNext ? '' : 'off') + '" data-act="cycle" data-d="1">›</span></div>'
+        : '<span class="t">训练进度 · ' + vm.cycleText + '</span>')
+      : '<div class="cyc-nav"><span class="cyc-btn ' + (vm.canPrev ? '' : 'off') + '" data-act="cycle" data-d="-1">‹</span><span class="t cyc-label">' + vm.cycleText + (vm.isFuture ? ' · 预览' : vm.isCurCycle ? ' · 进行中' : '') + '</span><span class="cyc-btn ' + (vm.canNext ? '' : 'off') + '" data-act="cycle" data-d="1">›</span></div>';
+    h += '<div class="card"><div class="card-title">' + matTitle + '<span class="s">' + (db.params.progression === 'w531' ? '顶组 kg' : (vm.mainLabel || '主项') + ' 重量 kg') + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
       vm.days.map(function (d) { return '<span class="gh num">' + d.id + '</span>'; }).join('') + '</div>';
     vm.rows.forEach(function (row) {
-      h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">W' + row.wc + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
+      h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">W' + (vm.continuous ? row.week : row.wc) + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
         row.cells.map(function (c) {
           return '<div class="gcell ' + c.status + '" data-act="cell" data-day="' + c.day + '" data-status="' + c.status + '" data-id="' + (c.recordId || '') + '"><span class="cw num">' + c.w + '</span>' +
             (c.status === 'done' ? '<div class="cdot" style="background:' + c.color + '"></div>' : '') + '</div>';
@@ -2494,7 +2501,8 @@
   }
   function planStatusCard(cur) {
     if (!cur) return '';
-    return '<div class="card"><div class="row between"><div class="prog-name">' + esc(cur.name) + '</div>' + stPill(cur.status) + '</div></div>';
+    var name = cur.name === 'GZCLP · 8 周' ? 'GZCLP' : cur.name;
+    return '<div class="card"><div class="row between"><div class="prog-name">' + esc(name) + '</div>' + stPill(cur.status) + '</div></div>';
   }
   var FOCUS_LABEL = { strength: '力量', physique: '形体', function: '功能', fat_loss: '减脂' };
   var LEAN_LABEL = { male: '偏推拉', female: '偏臀腿' };
@@ -2599,15 +2607,17 @@
     var prog = (inst && inst.progression) || ((GZ.templateDef(db, tpl) || {}).progression) || 'gzclp';
     var gz = prog === 'gzclp', wave = prog === 'w531', weeks = P.weeksPerCycle || P.totalWeeks || 8;
     var inp = function (k, v, unit) { return '<input class="f-in num" inputmode="numeric" data-act="plannum" data-id="' + tpl + '" data-k="' + k + '" value="' + v + '"><span class="f-u">' + unit + '</span>'; };
+    if (gz) {
+      var hg = '<div class="sec-h">减载设置</div><div class="list">' +
+        '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + tpl + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
+      if (P.deloadEnabled) hg += '<div class="cell"><span class="flex1">每</span>' + inp('every', P.deloadEvery || 6, '周减载') + '</div>';
+      hg += '</div><div class="sec-f">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换。' + (P.deloadEnabled ? '每 ' + (P.deloadEvery || 6) + ' 周减载一次：T1 −50%、T2 −40%、T3 少 1 组（不影响进阶）。' : '这套计划目前不安排减载周。') + '</div>';
+      return hg;
+    }
     var h = '<div class="sec-h">这套计划的周期</div><div class="list"><div class="cell"><span class="flex1">每轮周数</span>' + inp('len', weeks, '周 / 轮') + '</div>';
     if (wave) h += '<div class="cell"><span class="flex1">计划总周数</span>' + inp('span', P.totalWeeks || weeks, '周') + '</div>';
-    if (gz) {
-      h += '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + tpl + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
-      if (P.deloadEnabled) h += '<div class="cell"><span class="flex1">每轮第</span>' + inp('every', P.deloadEvery || 6, '周减载') + '</div>';
-    }
     h += '</div><div class="sec-f">';
-    if (gz) h += '按 GZCLP 原版固定动作持续进阶（不自动轮换 T2/T3），完成一轮（' + weeks + ' 周 × ' + dayCount + ' 日）后进入下一轮。' + (P.deloadEnabled ? '每轮第 ' + (P.deloadEvery || 6) + ' 周减载：T1 −50%、T2 −40%、T3 少 1 组。' : '这套计划目前不安排减载周。');
-    else if (wave) h += '5/3/1 每 ' + weeks + ' 周一个波浪，第 4 周本身就是减载。计划总长度 ' + (P.totalWeeks || weeks) + ' 周。';
+    if (wave) h += '5/3/1 每 ' + weeks + ' 周一个波浪，第 4 周本身就是减载。计划总长度 ' + (P.totalWeeks || weeks) + ' 周。';
     else h += '这套计划每 ' + weeks + ' 周一轮，按自己的进阶加重，不使用 GZCLP 的减载周规则。';
     return h + '</div>';
   }
@@ -2666,7 +2676,7 @@
       if (!n || n < 1 || n > 52) { toast('请填 1 到 52 周'); return true; }
       return writePlanCycle(ds.id || p.tpl, function (params, prog) {
         if (ds.k === 'span') params.totalWeeks = n;
-        else if (ds.k === 'every') params.deloadEvery = Math.min(n, params.weeksPerCycle || params.totalWeeks || n);
+        else if (ds.k === 'every') params.deloadEvery = prog === 'gzclp' ? n : Math.min(n, params.weeksPerCycle || params.totalWeeks || n);
         else { params.weeksPerCycle = n; if (prog !== 'w531') params.totalWeeks = n; }
       });
     }

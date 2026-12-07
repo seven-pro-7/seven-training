@@ -32,7 +32,7 @@ check('空白档案的 A1 来自引擎，不采用示例外观里的重量', fun
   assert.strictEqual(Home.sessionStamp('2026-11-13', vm.weekInCycle, vm.cycle, vm.day), '26.11.13 · 第1周 · A1');
 });
 
-check('日期行用计划周，第二轮不写成日历周', function () {
+check('日期行用计划周：GZCLP 连续计周不拆轮，周期计划第二轮仍标轮次', function () {
   assert.strictEqual(Home.sessionStamp('2026-11-13', 3, 1, 'B2'), '26.11.13 · 第3周 · B2');
   assert.strictEqual(Home.sessionStamp('2026-11-13', 3, 2, 'A1'), '26.11.13 · 第2轮第3周 · A1');
   var db = fresh();
@@ -45,11 +45,29 @@ check('日期行用计划周，第二轮不写成日历周', function () {
     });
   }
   var vm = GZ.buildTrain(db, { day: 'A1' });
-  assert.ok(vm.cycle >= 2, 'cycle ' + vm.cycle);
-  assert.strictEqual(vm.weekInCycle, ((vm.week - 1) % vm.weeksPerCycle) + 1);
+  assert.strictEqual(vm.continuous, true);
+  assert.strictEqual(vm.week, 9);
+  assert.strictEqual(vm.cycle, 1);
+  assert.strictEqual(vm.weekInCycle, 9);
   var stamp = Home.sessionStamp('2026-11-13', vm.weekInCycle, vm.cycle, vm.day);
-  assert.ok(stamp.indexOf('第' + vm.cycle + '轮第' + vm.weekInCycle + '周') >= 0, stamp);
+  assert.strictEqual(stamp, '26.11.13 · 第9周 · A1');
   assert.ok(stamp.indexOf('W') < 0);
+
+  // 周期计划（如 5/3/1，4 周一轮）满 4 周后仍进入第 2 轮第 1 周
+  var db531 = fresh();
+  GZ.startProgram(db531, GZ.templateDef(db531, '531'));
+  for (var w2 = 0; w2 < 4; w2++) {
+    db531.days.forEach(function (d) {
+      var dr = GZ.blankDraft(db531, d.id);
+      Object.keys(dr).forEach(function (k) { dr[k].v = 5; dr[k].done = 3; });
+      GZ.saveRecord(db531, { date: '2026-02-' + String(10 + w2).padStart(2, '0'), day: d.id, entries: dr, createdAt: w2 * 10 });
+    });
+  }
+  var vm531 = GZ.buildTrain(db531, { day: db531.days[0].id });
+  assert.strictEqual(vm531.continuous, false);
+  assert.strictEqual(vm531.cycle, 2);
+  assert.strictEqual(vm531.weekInCycle, 1);
+  assert.strictEqual(Home.sessionStamp('2026-11-13', vm531.weekInCycle, vm531.cycle, vm531.day), '26.11.13 · 第2轮第1周 · ' + vm531.day);
 });
 
 check('当前序号、开始前和训练中的一句话都跟焦点动作走', function () {

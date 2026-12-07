@@ -9,7 +9,12 @@
       </view>
       <view class="go-btn" data-day="{{vm.next.day}}" bindtap="goNext">开始</view>
     </view>
-    <view class="prog">
+    <view class="prog" wx:if="{{vm.continuous}}">
+      <view class="row between"><text class="cap">第 {{vm.next.week}} 周进度</text><text class="cap"><text class="num strong">{{vm.weekDone}}</text> / {{vm.weekPlanned}} 次 · {{vm.weekProgress}}%</text></view>
+      <view class="bar"><view class="bar-in" style="width: {{vm.weekProgress}}%"></view></view>
+      <text class="cap total-cap">累计已完成 {{vm.done}} 次训练</text>
+    </view>
+    <view class="prog" wx:else>
       <view class="row between"><text class="cap">本轮进度（{{vm.weeksPerCycle}} 周 / 轮）</text><text class="cap"><text class="num strong">{{vm.cycleDone}}</text> / {{vm.cyclePlanned}} 次 · {{vm.cycleProgress}}%</text></view>
       <view class="bar"><view class="bar-in" style="width: {{vm.cycleProgress}}%"></view></view>
       <text class="cap total-cap">累计已完成 {{vm.done}} 次训练</text>
@@ -19,7 +24,13 @@
   <!-- 矩阵 -->
   <view class="card">
     <view class="card-title">
-      <view class="cyc-nav">
+      <text class="t" wx:if="{{vm.continuous && vm.maxCycle <= 1}}">训练进度 · {{vm.cycleText}}</text>
+      <view class="cyc-nav" wx:elif="{{vm.continuous}}">
+        <text class="cyc-btn {{vm.canPrev ? '' : 'off'}}" data-d="-1" bindtap="onCycle">‹</text>
+        <text class="t cyc-label">{{vm.cycleText}}</text>
+        <text class="cyc-btn {{vm.canNext ? '' : 'off'}}" data-d="1" bindtap="onCycle">›</text>
+      </view>
+      <view class="cyc-nav" wx:else>
         <text class="cyc-btn {{vm.canPrev ? '' : 'off'}}" data-d="-1" bindtap="onCycle">‹</text>
         <text class="t cyc-label">{{vm.cycleText}}{{vm.isFuture ? ' · 预览' : vm.isCurCycle ? ' · 进行中' : ''}}</text>
         <text class="cyc-btn {{vm.canNext ? '' : 'off'}}" data-d="1" bindtap="onCycle">›</text>
@@ -31,7 +42,7 @@
       <text wx:for="{{vm.days}}" wx:key="id" class="gh num">{{item.id}}</text>
     </view>
     <view wx:for="{{vm.rows}}" wx:key="week" wx:for-item="row" class="grid-row">
-      <view class="gw"><text class="num">W{{row.wc}}</text><text class="dltag" wx:if="{{row.deload}}">减载</text></view>
+      <view class="gw"><text class="num">W{{vm.continuous ? row.week : row.wc}}</text><text class="dltag" wx:if="{{row.deload}}">减载</text></view>
       <view wx:for="{{row.cells}}" wx:key="day" wx:for-item="c" class="gcell {{c.status}}" data-c="{{c}}" bindtap="onCell">
         <text class="cw num">{{c.w}}</text>
         <view class="cdot" wx:if="{{c.status === 'done'}}" style="background: {{c.color}}"></view>

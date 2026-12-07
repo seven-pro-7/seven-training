@@ -214,16 +214,49 @@ check('去除 8 周自动轮换：满 8 周进入第 9 周仍按原版 GZCLP 延
   assert.strictEqual(stLegacy.stage, '3×8');
   assert.strictEqual(stLegacy.weight, w8Weight);
 
-  // 第 9 周（第 2 轮第 1 周）所有训练日的 T1/T2/T3 都保持原动作、无自动轮换标记
+  // 第 9 周（连续计周，无第 1 轮/第 2 轮）所有训练日的 T1/T2/T3 都保持原动作、无自动轮换标记
   ['A1', 'B1', 'A2', 'B2'].forEach(function (dayId) {
     var vm9 = GZ.buildTrain(db, { day: dayId });
     assert.strictEqual(vm9.week, 9);
-    assert.strictEqual(vm9.cycle, 2);
+    assert.strictEqual(vm9.continuous, true);
+    assert.strictEqual(vm9.cycle, 1);
+    assert.strictEqual(vm9.weekInCycle, 9);
+    assert.strictEqual(vm9.weekText, '第 9 周');
     vm9.items.forEach(function (it) {
       assert.strictEqual(it.autoNew, false, it.slotId + ' should not auto-rotate at week 9');
       assert.strictEqual(it.name, slotOf(db, it.slotId).name, it.slotId + ' should keep original exercise at week 9');
     });
   });
+  var plan9 = GZ.buildPlan(db);
+  assert.strictEqual(plan9.continuous, true);
+  assert.strictEqual(plan9.cycleText, '第 9–16 周');
+  assert.strictEqual(plan9.rows[0].week, 9);
+  assert.strictEqual(plan9.canPrev, true);
+  assert.strictEqual(plan9.canNext, false);
+  assert.strictEqual(plan9.next.weekText, '第 9 周');
+  assert.strictEqual(GZ.isDeloadWeek(6, db.params), true);
+  assert.strictEqual(GZ.isDeloadWeek(12, db.params), true);
+  assert.strictEqual(GZ.isDeloadWeek(14, db.params), false);
+
+  // 首周空白 GZCLP 计划页不展示第 1 轮/第 2 轮切换，也不展示未来轮次预览
+  var freshDb = GZ.normalize(GZ.defaults(false));
+  var plan1 = GZ.buildPlan(freshDb);
+  assert.strictEqual(plan1.continuous, true);
+  assert.strictEqual(plan1.cycleText, '第 1–8 周');
+  assert.strictEqual(plan1.maxCycle, 1);
+  assert.strictEqual(plan1.canPrev, false);
+  assert.strictEqual(plan1.canNext, false);
+  assert.strictEqual(plan1.weekDone, 0);
+  assert.strictEqual(plan1.weekPlanned, 4);
+
+  // 非 GZCLP 周期计划（如 5/3/1）仍保留按轮展示与切换
+  var w531Db = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(w531Db, GZ.templateDef(w531Db, '531'));
+  var w531Plan = GZ.buildPlan(w531Db);
+  assert.strictEqual(w531Plan.continuous, false);
+  assert.strictEqual(w531Plan.cycleText, '第 1 轮');
+  assert.strictEqual(w531Plan.canNext, true);
+
   var a2vm9 = GZ.buildTrain(db, { day: 'A2' });
   var a23 = a2vm9.items.filter(function (it) { return it.slotId === 'A2_3'; })[0];
   assert.strictEqual(a23.name, '坐姿划船');
