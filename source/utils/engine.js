@@ -2597,9 +2597,140 @@
     var logs = S.slice().reverse().map(function (s) { return logView(s, P); });
     insights.forEach(function (i) { i.icon = INS_ICON[i.type] || 'i'; });
     var pRules = progressionRules(curProg.id);
+
+    // ---------- 复盘：去重后的分析包装（Web 趋势页「复盘」专用；上方旧字段保持不变供小程序） ----------
+    // 原则：不复读趋势页的累计量与 e1RM 回归，只给节奏结论、近况结构、下步关注与按周明细入口。
+    var WARN_J = ['建议降阶', '降阶', '退阶', '重置', '减轻', '未完成'];
+    var UP_J = ['加重', '纪录', '建议负重'];
+    var isWarnItem = function (j, isDeload) { return WARN_J.indexOf(j) >= 0 || (!isDeload && j === '减载'); };
+    var isUpItem = function (j) { return UP_J.indexOf(j) >= 0; };
+    var recapLogs = logs.map(function (l) {
+      var adds = 0, ups = 0, warns = 0;
+      l.items.forEach(function (it) {
+        if (it.j === '加重') adds++;
+        if (isUpItem(it.j)) ups++;
+        if (isWarnItem(it.j, l.deload)) warns++;
+      });
+      var out = {}; Object.keys(l).forEach(function (key) { out[key] = l[key]; });
+      out.adds = adds; out.ups = ups; out.warns = warns;
+      out.summary = l.deload ? { label: '减载完成', type: 'tip' }
+        : warns ? { label: warns + ' 项预警', type: 'warn' }
+        : adds ? { label: adds + ' 项加重', type: 'up' }
+        : ups ? { label: ups + ' 项突破', type: 'up' }
+        : { label: '稳步完成', type: 'info' };
+      return out;
+    });
+    // 近况：最近 4 次非减载训练里的进阶判定结构（排除固定容量 / 有氧槽位，避免拉低 5/3/1 与有氧计划的推进率）
+    var recentSessions = S.filter(function (s) { return !s.rec.deload; }).slice(-4);
+    var recent = { sessions: recentSessions.length, total: 0, ups: 0, adds: 0, holds: 0, warns: 0 };
+    recentSessions.forEach(function (s) { s.items.forEach(function (it) {
+      if (it.judgment === '跳过' || it.deload || it.sub) return;
+      if (isWarnItem(it.judgment, false)) { recent.total++; recent.warns++; return; }
+      if (it.inputMode === 'cardio' || it.inputMode === 'fixed') return;
+      recent.total++;
+      if (isUpItem(it.judgment)) { recent.ups++; if (it.judgment === '加重') recent.adds++; }
+      else recent.holds++;
+    }); });
+    var upRate = recent.total ? Math.round(recent.ups / recent.total * 100) : null;
+    var hasRecordUp = recent.ups > recent.adds;
+    var lastWeekCard = weekCards.length ? weekCards[weekCards.length - 1] : null;
+    var prevWeekCard = weekCards.length >= 2 ? weekCards[weekCards.length - 2] : null;
+    var fullStreak = 0;
+    for (var fs = weekCards.length - 1; fs >= 0; fs--) { if (weekCards[fs].sessions >= weekCards[fs].total) fullStreak++; else break; }
+    var prevStreak = 0;
+    for (var ps = weekCards.length - 2; ps >= 0; ps--) { if (weekCards[ps].sessions >= weekCards[ps].total) prevStreak++; else break; }
+    var recapStatus;
+    if (!S.length) recapStatus = { key: 'empty', label: '刚开始', tone: 'info', text: '完成第一次训练后，这里会生成节奏判断和下步建议。' };
+    else if (lastWeekCard && lastWeekCard.deload) recapStatus = { key: 'deload', label: '减载蓄力', tone: 'tip', text: '最近一周是减载周，容量回落是计划的一部分。恢复到位，再进下一阶段。' };
+    else if (recent.total && recent.warns >= 2 && recent.warns >= recent.ups) recapStatus = { key: 'recover', label: '留意恢复', tone: 'warn', text: '近期有 ' + recent.warns + ' 项预警，先稳住重量，把睡眠和饮食补上再冲。' };
+    else if (upRate !== null && upRate >= 50) recapStatus = { key: 'hot', label: '势头在线', tone: 'up', text: '近期 ' + upRate + '% 的进阶动作达标推进，节奏很好，继续按计划走。' };
+    else if (upRate !== null && upRate >= 25) recapStatus = { key: 'steady', label: '稳步推进', tone: 'up', text: '近期 ' + upRate + '% 的进阶动作达标推进，其余稳在保持区，扎实积累。' };
+    else if (recent.total) recapStatus = { key: 'hold', label: '稳住节奏', tone: 'info', text: '近期推进不多，先保证完成质量，重量会慢慢跟上来。' };
+    else recapStatus = { key: 'start', label: '刚开始', tone: 'info', text: '先完成几次训练，这里会长出节奏判断。' };
+
+    // 负荷趋势指标：完整周看周容量环比，进行中的新周改看单次均容量对比上周（避免半周容量误报暴跌）
+    var loadVal = '—', loadSub = '首周基准';
+    if (lastWeekCard) {
+      var curAvg = lastWeekCard.sessions ? lastWeekCard.vol / lastWeekCard.sessions : 0;
+      var prevAvg = prevWeekCard && prevWeekCard.sessions ? prevWeekCard.vol / prevWeekCard.sessions : 0;
+      if (lastWeekCard.deload) {
+        loadVal = lastWeekCard.dv || lastWeekCard.volText;
+        loadSub = '第 ' + lastWeekCard.week + ' 周减载恢复';
+      } else if (lastWeekCard.dv) {
+        loadVal = lastWeekCard.dv;
+        loadSub = '第 ' + lastWeekCard.week + ' 周较上周容量';
+      } else if (weekCards.length >= 2 && prevAvg > 0 && curAvg > 0) {
+        var avgDv = Math.round((curAvg - prevAvg) / prevAvg * 100);
+        loadVal = (avgDv >= 0 ? '+' : '') + avgDv + '%';
+        loadSub = '均次对比上周';
+      } else if (curAvg > 0) {
+        loadVal = curAvg >= 1000 ? (curAvg / 1000).toFixed(2) + ' t' : Math.round(curAvg) + ' kg';
+        loadSub = weekCards.length <= 1 ? '单次均量 · 首周基准' : '第 ' + lastWeekCard.week + ' 周单次均量';
+      }
+    }
+    var avgPerWeek = weekCards.length ? Math.round((S.length / weekCards.length) * 10) / 10 : 0;
+    var recapMetrics = !S.length ? [] : [
+      { label: hasRecordUp ? '近期推进' : '近期加重', value: upRate === null ? '—' : upRate + '%', sub: '近 ' + recent.sessions + ' 次 · ' + (hasRecordUp ? '推进 ' + recent.ups : '加重 ' + recent.adds) + ' · 保持 ' + recent.holds + (recent.warns ? ' · 预警 ' + recent.warns : '') },
+      { label: '训练节奏', value: lastWeekCard ? lastWeekCard.sessions + '/' + lastWeekCard.total : '—', sub: lastWeekCard && lastWeekCard.deload ? '第 ' + lastWeekCard.week + ' 周减载' : (fullStreak > 0 ? '连续完整 ' + fullStreak + ' 周' : '第 ' + lastWeekCard.week + ' 周进行中' + (prevStreak ? ' · 前连续 ' + prevStreak + ' 周' : ' · 周均 ' + avgPerWeek + ' 次')) },
+      { label: '负荷趋势', value: loadVal, sub: loadSub }
+    ];
+
+    // 下步关注：剔除趋势页已有的累计总量、e1RM 回归与周容量复读，补充非 GZCLP 预警，按 预警 > 提醒 > 亮点 排序
+    var actPri = { warn: 0, tip: 1, up: 2, info: 3 };
+    var rawActions = insights.filter(function (i) {
+      if (i.type === 'trend') return false;
+      if (/^已完成 \d+\//.test(i.text)) return false;
+      if (/周容量 .*环比/.test(i.text)) return false;
+      return true;
+    }).map(function (i) { return { type: i.type, text: i.text }; });
+    if (S.length && !isGZ) {
+      var lastNonGz = {};
+      S.forEach(function (s) { s.items.forEach(function (it) { if (it.judgment !== '跳过' && !it.deload && !it.sub) lastNonGz[it.slotId] = { day: s.rec.day, it: it }; }); });
+      Object.keys(lastNonGz).forEach(function (id) {
+        var row = lastNonGz[id], it = row.it, dn = row.day + ' ';
+        if (it.judgment === '减轻') rawActions.push({ type: 'warn', text: dn + it.name + ' 次数偏低，下次已减轻至 ' + fmtW(it.nextWeight) + 'kg，先稳动作质量。' });
+        else if (it.judgment === '减载') rawActions.push({ type: 'warn', text: dn + it.name + ' 连续未达标，下次已自动回撤至 ' + fmtW(it.nextWeight) + 'kg 重建势头。' });
+        else if (it.judgment === '未完成' && it.inputMode !== 'cardio') rawActions.push({ type: 'warn', text: dn + it.name + ' 本次未达标，下次专注把目标组次吃满。' });
+      });
+    }
+    var seenAct = {};
+    var recapActions = rawActions.filter(function (i) {
+      if (seenAct[i.text]) return false;
+      seenAct[i.text] = 1;
+      return true;
+    }).map(function (i, idx) { return { type: i.type, text: i.text, _idx: idx }; })
+      .sort(function (a, b) { return (actPri[a.type] - actPri[b.type]) || (a._idx - b._idx); })
+      .slice(0, 4).map(function (i) { return { type: i.type, text: i.text }; });
+    if (S.length && !recapActions.length) recapActions.push({ type: 'tip', text: '近期没有预警，按计划完成下一次训练即可。' });
+    if (!S.length) recapActions = [];
+
+    var recapLifts = liftTable.filter(function (x) { return x.n > 0; }).map(function (x) {
+      return { key: x.key, name: x.name, day: x.day, stage: x.stage, start: x.start, next: x.next, gain: x.gain, up: x.up, fail: x.fail, n: x.n };
+    });
+    var mdText = function (d) { return d ? (+d.slice(5, 7)) + '月' + (+d.slice(8, 10)) + '日' : ''; };
+    var wcByWeek = {}; weekCards.forEach(function (w) { wcByWeek[w.week] = w; });
+    var logsByWeek = {}; recapLogs.forEach(function (l) { (logsByWeek[l.week] = logsByWeek[l.week] || []).push(l); });
+    var weekGroups = Object.keys(logsByWeek).map(function (w) { return +w; }).sort(function (a, b) { return b - a; }).map(function (w) {
+      var wc = wcByWeek[w] || {}, list = logsByWeek[w];
+      var wAdds = list.reduce(function (a, l) { return a + l.adds; }, 0);
+      var wUps = list.reduce(function (a, l) { return a + l.ups; }, 0);
+      var wWarns = list.reduce(function (a, l) { return a + l.warns; }, 0);
+      var dates = list.map(function (l) { return l.date; }).filter(Boolean).sort();
+      var range = dates.length ? (dates[0] === dates[dates.length - 1] ? mdText(dates[0]) : mdText(dates[0]) + ' – ' + mdText(dates[dates.length - 1])) : '';
+      var focus, focusTone;
+      if (wc.deload) { focus = '减载恢复'; focusTone = 'tip'; }
+      else if (wWarns > 0) { focus = wWarns + ' 项预警 · 先稳住'; focusTone = 'warn'; }
+      else if (wc.sessions < wc.total) { focus = '进行中 · ' + wc.sessions + '/' + wc.total + ' 次'; focusTone = 'info'; }
+      else if (wUps >= 5) { focus = (wAdds ? wAdds + ' 项加重' : wUps + ' 项突破') + ' · 势头在线'; focusTone = 'up'; }
+      else { focus = wAdds ? wAdds + ' 项加重 · 全勤' : wUps ? wUps + ' 项突破 · 全勤' : '全勤完成'; focusTone = 'up'; }
+      return { week: w, sessions: wc.sessions || list.length, total: wc.total || db.days.length, volText: wc.volText || '', vol: wc.vol || 0,
+        dv: wc.dv || '', dvUp: !!wc.dvUp, adds: wAdds, ups: wUps, warns: wWarns, deload: !!wc.deload, days: wc.days || [], range: range, focus: focus, focusTone: focusTone, logs: list };
+    });
+    var recap = { status: recapStatus, metrics: recapMetrics, actions: recapActions, lifts: recapLifts, weekGroups: weekGroups,
+      hasWarn: weekGroups.some(function (g) { return g.warns > 0; }), mainLabel: tierLabel(curProg.id, 'T1') };
     return {
       progression: curProg.id, rules: pRules.rules, generalRules: pRules.general, ruleTitle: pRules.name, ruleSummary: pRules.summary,
-      insights: insights, liftTable: liftTable, weeks: weekCards.reverse(), logs: logs, kpi: k
+      insights: insights, liftTable: liftTable, weeks: weekCards.reverse(), logs: logs, kpi: k, recap: recap
     };
   }
 
