@@ -571,13 +571,14 @@ Page({
     if (wx.vibrateShort) wx.vibrateShort({ type: 'medium' });
     const s = GZ.sessionResult(db, rec.id), rd = GZ.roundInfo(db);
     const weekDone = s && rd.week > s.week;
+    const isCont = GZ.progressionOf(db).id === 'gzclp';
     const doneCyc = s ? GZ.cycleOf(s.week, db.params).cycle : 1;
     const nextCyc = GZ.cycleOf(rd.week, db.params).cycle;
-    const cycleDone = weekDone && nextCyc > doneCyc;
+    const cycleDone = !isCont && weekDone && nextCyc > doneCyc;
     const cyc = s ? GZ.cycleOf(s.week, db.params) : { wc: 1, cycle: 1 };
     const model = s ? Home.completionModel(s, { cycleDone: cycleDone, weekDone: weekDone, cycle: doneCyc }) : null;
     const result = model ? Object.assign(model, {
-      context: Home.sessionStamp(s.rec.date, cyc.wc, cyc.cycle, s.rec.day),
+      context: Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day),
       logId: rec.id,
       volumeText: String(model.volume).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
       rows: model.rows.map((row) => Object.assign({}, row, {

@@ -1338,7 +1338,7 @@
   }
   function normalizePrograms(db) {
     if (!Array.isArray(db.programs) || !db.programs.length) {
-      db.programs = [{ id: LEGACY_PID, template: 'gzclp-8w', name: 'GZCLP · 8 周', progression: 'gzclp', status: 'active', startedAt: '', endedAt: '', snap: null }];
+      db.programs = [{ id: LEGACY_PID, template: 'gzclp-8w', name: 'GZCLP', progression: 'gzclp', status: 'active', startedAt: '', endedAt: '', snap: null }];
       db.activeProgramId = LEGACY_PID;
     }
     if (!db.programs.some(function (p) { return p.id === db.activeProgramId; })) db.activeProgramId = db.programs[0].id;
@@ -1449,7 +1449,8 @@
     (db.records || []).forEach(function (r) { var k = recPid(r); cnt[k] = (cnt[k] || 0) + 1; if (!last[k] || r.date > last[k]) last[k] = r.date; });
     return (db.programs || []).map(function (p) {
       var prog = PROGRESSIONS[p.progression] || PROGRESSIONS.gzclp;
-      return { id: p.id, name: p.name, template: p.template, progression: p.progression, progressionName: prog ? prog.name : p.progression,
+      var pname = p.name === 'GZCLP · 8 周' ? 'GZCLP' : p.name;
+      return { id: p.id, name: pname, template: p.template, progression: p.progression, progressionName: prog ? prog.name : p.progression,
         status: p.status, statusText: PROGRAM_STATUS[p.status] || p.status, active: p.id === activePid(db),
         startedAt: p.startedAt, endedAt: p.endedAt || '', pausedAt: p.pausedAt || '', sessions: cnt[p.id] || 0, lastDate: last[p.id] || '' };
     }).sort(function (a, b) { return (b.active - a.active) || ((b.lastDate || b.startedAt) > (a.lastDate || a.startedAt) ? 1 : -1); });
@@ -1769,8 +1770,8 @@
    */
   var ROTATION = {
     A1_2: { role: '髋铰链变式', why: '深蹲日交错配髋铰链变式，避免同日下肢局部力竭，保证后链每周 2 次频率', pool: ['罗马尼亚硬拉', '赤字硬拉', '杠铃早安式', '臀推', '山羊挺身'] },
-    A1_3: { role: '垂直拉', why: '高位下拉是复合动作，三轮依次换握法，不进孤立组', pool: ['高位下拉', '对握高位下拉', '反握高位下拉'] },
-    A1_4: { role: '股四头', why: '单关节伸膝。第一轮双侧，第二轮单侧，之后交替', pool: ['坐姿腿屈伸', '单腿腿屈伸'] },
+    A1_3: { role: '垂直拉', why: '高位下拉是复合动作，补足垂直拉训练量，不进孤立组', pool: ['高位下拉', '对握高位下拉', '反握高位下拉'] },
+    A1_4: { role: '股四头', why: '单关节伸膝，补足股四头肌孤立刺激', pool: ['坐姿腿屈伸', '单腿腿屈伸'] },
     A1_5: { role: '三角肌中束', why: '放腿日不占上肢体力；哑铃与绳索交替，绳索在底部仍保持张力', pool: ['哑铃侧平举', '绳索侧平举'] },
     B1_2: { role: '水平推变式', why: '实力推日交错配卧推变式，保证胸部每周 2 次频率，重点补强上胸与活动范围', pool: ['上斜哑铃卧推', '哑铃卧推', '上斜卧推', '窄距卧推', '暂停卧推', '负重双杠臂屈伸'] },
     B1_3: { role: '垂直拉', why: '引体向上是复合动作，作为垂直拉的变式放在 T2', pool: ['引体向上', '反握引体向上', '负重引体向上'] },
@@ -1783,7 +1784,7 @@
     B2_2: { role: '深蹲变式', why: '硬拉日交错配深蹲变式，错开下背疲劳，保证股四头每周 2 次频率', pool: ['前蹲', '腿举', '哈克深蹲', '箱式深蹲', '泽奇深蹲', '保加利亚分腿蹲'] },
     B2_3: { role: '水平拉', why: '硬拉后用单侧支撑划船减轻下背压力，兼顾背部厚度与核心抗旋转', pool: ['单臂哑铃划船', '潘德雷划船', '俯身划船', 'T杠划船'] },
     B2_4: { role: '腘绳肌', why: '屈膝孤立；坐姿（拉长位）增肌更优（Maeo 2021）', pool: ['坐姿腿弯举', '俯卧腿弯举'] },
-    B2_5: { role: '肱二头', why: '与 A2 的二头动作错开，每轮两种不同刺激', pool: ['哑铃弯举', '上斜哑铃弯举', '锤式弯举', 'EZ杆弯举'] }
+    B2_5: { role: '肱二头', why: '与 A2 的二头动作错开，提供不同角度的肘屈刺激', pool: ['哑铃弯举', '上斜哑铃弯举', '锤式弯举', 'EZ杆弯举'] }
   };
   var ROTATION_PRINCIPLES = [
     { t: 'T1、T2、T3 分层', d: 'T1 只放深蹲、卧推、硬拉、实力推。T2 放这些动作的变式，以及引体、下拉、划船这类复合动作。T3 只放单关节孤立，例如弯举、侧平举、面拉、腿弯举。' },
@@ -1950,7 +1951,8 @@
     res.changed = !!ef.change;
     return { res: res, st: st, eff: ef, prog: prog };
   }
-  // ---------- 多轮循环（每 N 周为一轮，完成一轮后进入下一轮） ----------
+  // ---------- 周期与周序（GZCLP 按原版连续计周，其他周期计划按每轮 N 周计轮） ----------
+  function isContinuousPlan(P) { return !P || !P.progression || P.progression === 'gzclp'; }
   function cycleLen(P) { return Math.max(1, P.weeksPerCycle || P.totalWeeks || 8); }
   function cycleOf(week, P) {
     var N = cycleLen(P);
@@ -1959,12 +1961,14 @@
   // 绝对周 → 该轮的第 1 个绝对周
   function cycleStartWeek(cycle, P) { return (cycle - 1) * cycleLen(P) + 1; }
   function weekText(week, P) {
+    if (isContinuousPlan(P)) return '第 ' + week + ' 周';
     var c = cycleOf(week, P);
     return c.cycle > 1 ? '第 ' + c.cycle + ' 轮 · 第 ' + c.wc + ' 周' : '第 ' + c.wc + ' 周';
   }
-  // 减载按「每轮内的周序」判断：如每轮第 6 周减载（默认 deloadEvery=6）
+  // 减载：GZCLP 按连续绝对周判断（默认每 6 周：W6/W12/W18）；周期计划按轮内周序判断
   function isDeloadWeek(week, P) {
     if (!P.deloadEnabled || !(P.deloadEvery > 0)) return false;
+    if (isContinuousPlan(P)) return week % P.deloadEvery === 0;
     var wc = cycleOf(week, P).wc;
     return wc % P.deloadEvery === 0;
   }
@@ -2207,6 +2211,7 @@
     });
     var cyc = cycleOf(week, P);
     var curProg = progressionOf(db);
+    var continuous = curProg.id === 'gzclp';
     var deloadTip = '';
     if (deload) {
       if (curProg.id === 'gzclp') deloadTip = 'T1 −50% · T2 −40% · T3 少 1 组';
@@ -2214,9 +2219,9 @@
       else deloadTip = '减载周 · 降低工作负荷，促进身体恢复';
     }
     return {
-      progression: curProg.id, progressionName: curProg.name,
+      progression: curProg.id, progressionName: curProg.name, continuous: continuous,
       day: dayId, dayName: day.name, week: week, totalWeeks: P.totalWeeks, recommended: rec.day,
-      cycle: cyc.cycle, weekInCycle: cyc.wc, weeksPerCycle: cyc.N, weekText: weekText(week, P),
+      cycle: continuous ? 1 : cyc.cycle, weekInCycle: continuous ? week : cyc.wc, weeksPerCycle: cyc.N, weekText: weekText(week, P),
       deload: deload, deloadSuggest: deloadSuggest, deloadTip: deloadTip, items: items, filled: filled, total: total,
       days: round.days.map(function (d) { return { id: d.id, name: d.name, done: d.done, rec: !d.done && d.id === rec.day }; }),
       round: { week: round.week, done: round.done, total: round.total, leftText: round.leftText, left: round.left.length, nextWeek: round.week + 1, nextWeekText: weekText(round.week + 1, P), pct: Math.round(round.done / round.total * 100) },
@@ -2225,19 +2230,21 @@
     };
   }
 
-  // ---------- 视图模型：计划页（按轮显示，每轮 N 周 × 4 日） ----------
+  // ---------- 视图模型：计划页（GZCLP 按连续周窗口展示；其他周期计划按轮展示） ----------
   function buildPlan(db, opts) {
     opts = opts || {};
-    var P = db.params, rp = replay(db), rec = recommend(db, rp), N = cycleLen(P);
+    var P = db.params, rp = replay(db), rec = recommend(db, rp);
+    var curProg = progressionOf(db), isGZ = curProg.id === 'gzclp';
+    var N = isGZ ? 8 : cycleLen(P);
     var byDayWeek = {};
     rp.sessions.forEach(function (s) { byDayWeek[s.rec.day + '_' + s.week] = s; });
-    // 已产生数据的最大绝对周 & 当前进行到的轮
+    // 已产生数据的最大绝对周 & 当前页/轮
     var maxDoneWeek = Math.max.apply(null, [0].concat(db.days.map(function (d) { return rp.counts[d.id] || 0; })));
-    var curCycle = cycleOf(rec.week, P).cycle;
-    var dataCycle = cycleOf(Math.max(maxDoneWeek, 1), P).cycle;
-    var maxCycle = Math.max(curCycle, dataCycle) + 2; // 向后可看第二轮、第三轮
+    var curCycle = isGZ ? (Math.floor((rec.week - 1) / N) + 1) : cycleOf(rec.week, P).cycle;
+    var dataCycle = isGZ ? (Math.floor((Math.max(maxDoneWeek, 1) - 1) / N) + 1) : cycleOf(Math.max(maxDoneWeek, 1), P).cycle;
+    var maxCycle = isGZ ? Math.max(curCycle, dataCycle) : (Math.max(curCycle, dataCycle) + 2);
     var cycle = Math.min(Math.max(opts.cycle || curCycle, 1), maxCycle);
-    var base = cycleStartWeek(cycle, P);
+    var base = isGZ ? ((cycle - 1) * N + 1) : cycleStartWeek(cycle, P);
     var rows = [];
     for (var i = 0; i < N; i++) {
       var w = base + i;
@@ -2295,21 +2302,23 @@
       }) };
     });
     var done = rp.sessions.length, nd = db.days.length;
-    // 本轮进度：始终统计「当前进行中那一轮」的训练次数（不随浏览的轮次变化）
-    var curBase = cycleStartWeek(curCycle, P);
+    // 本轮进度（周期计划）与本周进度（GZCLP 连续模式）
+    var curBase = isGZ ? ((curCycle - 1) * N + 1) : cycleStartWeek(curCycle, P);
     var cycDone = rp.sessions.filter(function (s) { return s.week >= curBase && s.week < curBase + N; }).length;
     var cycPlanned = N * nd;
+    var weekDone = rp.sessions.filter(function (s) { return s.week === rec.week; }).length;
+    var weekProgress = Math.min(100, Math.round(weekDone / Math.max(1, nd) * 100));
     var recCyc = cycleOf(rec.week, P);
-    var curProg = progressionOf(db);
     var rot = buildRotation(db, cycle, rp);
-    return { progression: curProg.id, progressionName: curProg.name, mainLabel: tierLabel(curProg.id, 'T1'), assistLabel: tierLabel(curProg.id, 'T2'), rotation: rot, rows: rows, overview: overview, days: db.days.map(function (d) { return { id: d.id, name: d.name }; }),
+    return { progression: curProg.id, progressionName: curProg.name, continuous: isGZ, mainLabel: tierLabel(curProg.id, 'T1'), assistLabel: tierLabel(curProg.id, 'T2'), rotation: rot, rows: rows, overview: overview, days: db.days.map(function (d) { return { id: d.id, name: d.name }; }),
       done: done, planned: P.totalWeeks * nd, progress: Math.min(100, Math.round(done / (P.totalWeeks * nd) * 100)),
       cycle: cycle, curCycle: curCycle, maxCycle: maxCycle, weeksPerCycle: N,
-      cycleText: '第 ' + cycle + ' 轮', isCurCycle: cycle === curCycle, isFuture: cycle > curCycle,
+      cycleText: isGZ ? ('第 ' + base + '–' + (base + N - 1) + ' 周') : ('第 ' + cycle + ' 轮'), isCurCycle: cycle === curCycle, isFuture: !isGZ && cycle > curCycle,
       canPrev: cycle > 1, canNext: cycle < maxCycle,
+      weekDone: weekDone, weekPlanned: nd, weekProgress: weekProgress,
       cycleDone: cycDone, cyclePlanned: cycPlanned, cycleProgress: Math.min(100, Math.round(cycDone / cycPlanned * 100)),
       next: { day: rec.day, week: rec.week, name: dayById(db, rec.day).name, deload: isDeloadWeek(rec.week, P),
-        cycle: recCyc.cycle, weekInCycle: recCyc.wc, weekText: weekText(rec.week, P) } };
+        cycle: isGZ ? 1 : recCyc.cycle, weekInCycle: isGZ ? rec.week : recCyc.wc, weekText: weekText(rec.week, P) } };
   }
 
   // ---------- 视图模型：某一轮的动作编排（计划页展示 / 结算提示 / 设置页预览共用） ----------
