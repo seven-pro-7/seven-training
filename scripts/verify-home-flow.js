@@ -134,12 +134,9 @@ var PAGE = `(async function () {
   report.afterRow = { records: records().length };
   note('reach', report.afterRow);
 
-  click('[data-act=adjust]');
-  await wait(80);
-  if (!document.querySelector('.session-sheet')) throw new Error('调整今天没有打开');
-  click('[data-act=menuclose]');
-  await wait(80);
-  if (records().length !== beforeRec) throw new Error('调整今天写入了训练记录');
+  if (document.querySelector('[data-act=adjust]') || document.querySelector('.session-sheet') || document.body.innerText.indexOf('调整今天') >= 0) {
+    throw new Error('今天页不应再保留调整今天入口');
+  }
 
   var squatItem = itemOf('杠铃深蹲');
   if (!squatItem) throw new Error('没有深蹲：' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 220));
@@ -445,14 +442,6 @@ var PAGE = `(async function () {
 
   click('[data-act=closeResult]');
   await wait(100);
-  if (text('.lk-t').indexOf('已完成') < 0) {
-    click('[data-act=adjust]');
-    await wait(80);
-    click('[data-act=day][data-day="A1"]');
-    await wait(100);
-    if (document.querySelector('.session-sheet')) click('[data-act=menuclose]');
-    await wait(80);
-  }
   if (text('.lk-t').indexOf('已完成') < 0) throw new Error('回到 A1 没有完成卡：' + text('.lk-t'));
   click('[data-act=editLocked]');
   await wait(100);
@@ -499,14 +488,6 @@ var PAGE = `(async function () {
   note('correct', { v: report.correctedV });
 
   await wait(80);
-  if (text('.lk-t').indexOf('已完成') < 0) {
-    click('[data-act=adjust]');
-    await wait(60);
-    click('[data-act=day][data-day="A1"]');
-    await wait(80);
-    if (document.querySelector('.session-sheet')) click('[data-act=menuclose]');
-    await wait(60);
-  }
   click('[data-act=editLocked]');
   await wait(80);
   click('[data-act=cancelEdit]');

@@ -1,7 +1,8 @@
 /**
- * 验证 6 个已转成全屏页面的二级页面（Web）和 3 个双端全屏页面（小程序页面栈）：
- * 1. 调整今天  2. 更换动作  3. 计划日详情  4. 计划槽位面板  5. 动作趋势细项  6. 里程碑徽章墙
+ * 验证 5 个已转成全屏页面的二级页面（Web）和 2 个双端全屏页面（小程序页面栈）：
+ * 1. 更换动作  2. 计划日详情  3. 计划槽位面板  4. 动作趋势细项  5. 里程碑徽章墙
  * 同时验证：
+ * - 「调整今天」入口与独立页面在 Web 和小程序均已移除
  * - 页面顶部返回按钮、边缘右滑返回、系统 history.back()（popstate）返回
  * - 保留的弹层仍为轻弹层（战报分享、更多操作、未完成轻层、新增自定义动作）
  * - 进行中草稿 training_open_v1 不被误清，空白草稿不覆盖已有草稿，AMRAP 末组不自动写入
@@ -119,29 +120,24 @@ function verifyMiniprogram() {
   require(path.join(ROOT, 'source/app.js'));
   var GZ = require(path.join(ROOT, 'source/utils/engine.js'));
 
-  // 1) train -> session-adjust -> edit bw/note -> navigateBack preserves expand/focus & open draft
+  // 1) verify 「调整今天」 / session-adjust is removed from miniprogram
+  var appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'source/app.json'), 'utf8'));
+  assert.strictEqual(appJson.pages.indexOf('pages/session-adjust/session-adjust'), -1, 'app.json 不应再注册 session-adjust');
+  assert.strictEqual(fs.existsSync(path.join(ROOT, 'source/pages/session-adjust')), false, 'session-adjust 目录应已移除');
+  var trainWxml = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
+  assert.strictEqual(trainWxml.indexOf('调整今天'), -1, '小程序 train.wxml 不应再包含「调整今天」');
+  assert.strictEqual(trainWxml.indexOf('onAdjust'), -1, '小程序 train.wxml 不应再绑定 onAdjust');
+  assert.strictEqual(trainWxml.indexOf('onMenu'), -1, '小程序 train.wxml 不应再绑定 onMenu');
+
   var train = mountPage('pages/train/train', {});
+  assert.strictEqual(typeof train.onAdjust, 'undefined', 'train.js 不应再保留 onAdjust');
+  assert.strictEqual(typeof train.openAdjustPage, 'undefined', 'train.js 不应再保留 openAdjustPage');
   train.expanded = true;
   var origFocus = train.focus;
-  train.onAdjust();
-  assert.strictEqual(stack.length, 2, '调整今天应 push 为独立页面');
-  assert.strictEqual(stack[1].route, 'pages/session-adjust/session-adjust');
-  var adj = stack[1];
-  adj.onBw({ detail: { value: '73.5' } });
-  adj.onNote({ detail: { value: '小程序全页备注' } });
-  wx.navigateBack();
-  assert.strictEqual(stack.length, 1, '返回后回到训练页');
-  assert.strictEqual(train.expanded, true, '调整今天返回后保持展开状态');
-  assert.strictEqual(train.focus, origFocus, '调整今天返回后保持焦点动作');
-  assert.strictEqual(train.bw, '73.5', '体重写入同步回训练页');
-  assert.strictEqual(train.note, '小程序全页备注', '备注写入同步回训练页');
-  var openAfterAdj = storage.training_open_v1;
-  assert(openAfterAdj && openAfterAdj.bw === '73.5' && openAfterAdj.note === '小程序全页备注', '调整今天返回后 training_open_v1 保留');
 
   // 2) train set-screen -> exercise-swap -> navigateBack returns to exact same set-screen slot/screen
-  train.logOn = true;
-  train.logSlot = origFocus;
-  train.logScreen = 'work';
+  train.openLog(origFocus);
+  train.onLogReps({ detail: { value: '8' } });
   train.openSwap({ currentTarget: { dataset: { slot: origFocus } } });
   assert.strictEqual(stack.length, 2, '更换动作应 push 为独立页面');
   assert.strictEqual(stack[1].route, 'pages/exercise-swap/exercise-swap');
@@ -153,7 +149,7 @@ function verifyMiniprogram() {
   assert.strictEqual(train.logOn, true, '更换动作返回后仍在记组页');
   assert.strictEqual(train.logSlot, origFocus, '更换动作返回后仍在同一个槽位');
   assert.strictEqual(train.logScreen, 'work', '更换动作返回后仍在同一个子屏');
-  assert(storage.training_open_v1 && storage.training_open_v1.note === '小程序全页备注', '更换动作返回后不清空 training_open_v1');
+  assert(storage.training_open_v1 && storage.training_open_v1.drafts && storage.training_open_v1.drafts[train.day][origFocus].pending.reps === '8', '更换动作返回后不清空 training_open_v1');
 
   // 2.5) 小程序单动作页改重 / 列表改重 / 更正重量双向同步与重进持久化
   var slotId = train.logSlot;
@@ -214,7 +210,7 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[0].route, 'pages/train/train');
   assert.strictEqual(stack[0].recordId, recId, '训练页进入对应记录编辑模式');
 
-  console.log('ok  小程序页面栈：调整今天 / 更换动作 / 计划日详情全页推入、返回、分享与编辑均通过');
+  console.log('ok  小程序页面栈：调整今天已移除，更换动作 / 计划日详情全页推入、返回、分享与编辑均通过');
 }
 
 // ==================== Part B: Web 无头浏览器验证 ====================
@@ -269,7 +265,7 @@ var WEB_SCRIPT = `(async function () {
   }
   function assertNoMask(label) {
     if (q('.mask')) throw new Error(label + ' 仍然存在 .mask 弹层');
-    if (q('.sheet:not(.session-sheet):not(.slot-sheet)')) throw new Error(label + ' 仍然使用了 .sheet');
+    if (q('.sheet:not(.slot-sheet)')) throw new Error(label + ' 仍然使用了 .sheet');
     if (!q('.subpage')) throw new Error(label + ' 缺少 .subpage 全屏容器');
     var tb = q('.tabbar');
     if (tb && getComputedStyle(tb).display !== 'none') throw new Error(label + ' 未隐藏底栏');
@@ -313,52 +309,27 @@ var WEB_SCRIPT = `(async function () {
   for (var i = 0; i < 30 && !q('.qm-item'); i++) await wait(120);
   if (!q('.qm-item')) throw new Error('首页未渲染');
 
-  // === 检查空白草稿不被打开/关闭二级页误写 ===
+  // === 1. 检查「调整今天」已从今天页移除，且空白草稿不被误写 ===
   localStorage.removeItem('training_open_v1');
-  click('[data-act=adjust]');
-  await wait(80);
-  assertNoMask('调整今天');
-  assertMintCta('.subpage .btn-primary', '调整今天');
-  // 返回按钮退出
-  click('[data-act=menuclose]');
-  await wait(80);
-  if (q('.subpage')) throw new Error('调整今天点返回未关闭');
-  if (localStorage.getItem('training_open_v1')) throw new Error('未填写时打开/关闭调整今天不应写入 training_open_v1');
-
-  // === 1. 调整今天：保留展开/焦点、保存草稿、边缘右滑返回、history.back() 返回 ===
+  if (q('[data-act=adjust]') || q('[data-act=menu]') || q('.session-sheet')) {
+    throw new Error('今天页不应再保留「调整今天」入口或页面');
+  }
+  if ((document.body.innerText || '').indexOf('调整今天') >= 0) {
+    throw new Error('今天页文案中不应再出现「调整今天」');
+  }
   var firstRow = q('.qm-item .qm-row');
   firstRow.click();
   await wait(80);
   if (!q('.qm-item.is-open')) throw new Error('未能展开首项');
-  var openSlot = q('.qm-item.is-open').getAttribute('data-slot');
-  // 点开调整今天 -> 输入体重备注 -> history.back() 返回
-  click('[data-act=adjust]');
-  await wait(80);
-  assertNoMask('调整今天(含草稿)');
-  typeIn('[data-act=bw]', '71.2');
-  typeIn('[data-act=note]', '全屏页面备注');
-  await wait(40);
-  window.history.back();
-  await wait(120);
-  if (q('.subpage')) throw new Error('调整今天 history.back() 未返回');
-  if (!q('.qm-item.is-open') || q('.qm-item.is-open').getAttribute('data-slot') !== openSlot) {
-    throw new Error('调整今天返回后未保持列表展开与焦点');
-  }
-  var snap1 = JSON.parse(localStorage.getItem('training_open_v1') || 'null');
-  if (!snap1 || snap1.bw !== '71.2' || snap1.note !== '全屏页面备注') {
-    throw new Error('调整今天 history.back() 后草稿丢失：' + JSON.stringify(snap1));
-  }
-  // 再进一次用左滑返回
-  click('[data-act=adjust]');
-  await wait(80);
-  await swipeBack();
-  if (q('.subpage')) throw new Error('调整今天边缘右滑未返回');
+  if (localStorage.getItem('training_open_v1')) throw new Error('仅展开列表项不应写入 training_open_v1');
 
   // === 2. 更换动作（从 set-screen 进入 -> 保留 moreSheet 为轻弹层 -> 更换动作全屏 -> 返回同一槽位记组页）===
   q('.qm-item.is-open [data-act=qmopen]').click();
   await wait(100);
   if (!q('.set-screen')) throw new Error('未能进入记组页');
   var beforeName = q('.set-name').textContent.trim();
+  typeIn('[data-act=logreps]', '9');
+  await wait(40);
   // AMRAP 末组不预填测试：确认 moreSheet 仍是轻弹层
   click('[data-act=logmore]');
   await wait(80);
@@ -401,7 +372,8 @@ var WEB_SCRIPT = `(async function () {
   if (!q('.set-screen')) throw new Error('更换动作右滑返回后未回到记组页');
   // 验证 training_open_v1 未被清空
   var snap2 = JSON.parse(localStorage.getItem('training_open_v1') || 'null');
-  if (!snap2 || snap2.note !== '全屏页面备注') throw new Error('进出更换动作清空了 training_open_v1');
+  var savedReps = snap2 && snap2.drafts && snap2.drafts.A1 && snap2.drafts.A1.A1_1 && snap2.drafts.A1.A1_1.pending && snap2.drafts.A1.A1_1.pending.reps;
+  if (String(savedReps) !== '9') throw new Error('进出更换动作清空了 training_open_v1');
   // 从 set-screen 用 history.back() 返回今天
   window.history.back();
   await wait(120);
@@ -599,7 +571,7 @@ async function verifyWeb() {
         throw new Error(w + 'x' + h + ' 失败: ' + ((ex.exception && ex.exception.description) || ex.text));
       }
       var res = JSON.parse(msg.result.result.value);
-      console.log('ok  Web 6 个全屏页 + 返回/右滑/popstate + 保留弹层 + 视口校验通过:', res.vw + 'x' + res.vh);
+      console.log('ok  Web 5 个全屏页 + 返回/右滑/popstate + 保留弹层 + 视口校验通过:', res.vw + 'x' + res.vh);
       await browser.send('Target.closeTarget', { targetId: t.result.targetId });
     }
     browser.close();

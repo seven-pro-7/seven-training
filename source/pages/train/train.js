@@ -35,7 +35,6 @@ Page({
       day: this.day, draft: this.draft, drafts: this.drafts, deloads: this.deloads,
       focus: this.focus || null,
       open: !!this.expanded,
-      menu: !!this.menuOpen,
       date: this.date || this.data.date,
       bw: this.bw != null ? this.bw : (this.data.bw || ''),
       note: this.note != null ? this.note : (this.data.note || ''),
@@ -65,7 +64,6 @@ Page({
       this.recordId = null; this.editCreatedAt = null;
     } else this.editCreatedAt = this.createdAt;
     this.expanded = !!this.open;
-    this.menuOpen = !!this.menu;
     const log = this.log;
     if (log && log.slot) {
       this.logOn = true;
@@ -85,7 +83,7 @@ Page({
       this.restSlot = this.rest.slot || '';
     }
     this.setDate(this.date || GZ.today());
-    this.setData({ bw: this.bw || '', note: this.note || '', menuOpen: !!this.menuOpen });
+    this.setData({ bw: this.bw || '', note: this.note || '' });
     this._restored = true;
   },
   rehydrateSwap() {
@@ -147,7 +145,7 @@ Page({
     let mode = 'log';
     if (this.saveFail && !vm.editing) mode = 'retry';
     else if (vm.editing && ready) mode = 'edit';
-    else if (ready) mode = 'adjust';
+    else if (ready) mode = 'ready';
     items.forEach((it, i) => {
       it.schemeText = Home.schemeLine(it);
       it.ord = (i < 9 ? '0' : '') + (i + 1);
@@ -184,8 +182,7 @@ Page({
       profileName: (sp.name || '').trim() || 'Seven',
       profileAvatar: sp.avatar || '',
       expanded: !!this.expanded,
-      moreOpen: !!this.moreOpen,
-      menuOpen: !!this.menuOpen
+      moreOpen: !!this.moreOpen
     });
     this.persistOpen();
     this.rehydrateSwap();
@@ -196,9 +193,6 @@ Page({
         if (this.swapState && this.swapState.show) {
           app.globalData.trainHost = this;
           wx.navigateTo({ url: '/pages/exercise-swap/exercise-swap' });
-        } else if (this.menuOpen) {
-          app.globalData.trainHost = this;
-          wx.navigateTo({ url: '/pages/session-adjust/session-adjust' });
         }
       }
     }
@@ -242,7 +236,7 @@ Page({
     this.bw = ''; this.note = '';
     this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false;
     this.swapState = null;
-    this.menuOpen = false; this.expanded = false;
+    this.expanded = false;
     this.setDate(GZ.today()); this.setData({ bw: '', note: '' });
     this.refresh();
   },
@@ -257,20 +251,6 @@ Page({
   onStart() {
     if (this.data.home && this.data.home.slot) this.openLog(this.data.home.slot);
   },
-  openAdjustPage() {
-    if (this._navLock) return;
-    this._navLock = true;
-    this.moreOpen = false;
-    this.menuOpen = true;
-    this.setData({ moreOpen: false });
-    this.persistOpen();
-    app.globalData.trainHost = this;
-    wx.navigateTo({
-      url: '/pages/session-adjust/session-adjust',
-      complete: () => { this._navLock = false; }
-    });
-  },
-  onAdjust() { this.openAdjustPage(); },
   onFocus(e) {
     const slot = e.currentTarget.dataset.slot;
     if (!slot || slot === this.focus) return;
@@ -279,13 +259,9 @@ Page({
   onExpand() { this.expanded = !this.expanded; this.moreOpen = false; this.refresh(); },
   onExpandOpen() { if (!this.expanded) { this.expanded = true; this.moreOpen = false; this.refresh(); } },
   onMore() { this.moreOpen = !this.moreOpen; this.setData({ moreOpen: this.moreOpen }); },
-  onMenu() { this.openAdjustPage(); },
-  onMenuClose() { this.menuOpen = false; this.persistOpen(); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
-  goMe() { this.menuOpen = false; this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
+  goMe() { this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
   onEditLocked(e) { this.startEdit(e.currentTarget.dataset.id); },
-  onDate(e) { this.setDate(e.detail.value); this.persistOpen(); },
-  onDeload(e) { this.deload = e.detail.value; this.refresh(); },
   entry(slot) { return this.draft[slot] || (this.draft[slot] = { v: null, done: 0 }); },
 
   onStep(e) {
@@ -321,7 +297,6 @@ Page({
   openSwap(e) {
     if (this._navLock) return;
     this.moreOpen = false;
-    this.menuOpen = false;
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.logSlot;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it) return;
@@ -526,8 +501,6 @@ Page({
     this.refresh();
     this.finishIfReady();
   },
-  onBw(e) { this.bw = e.detail.value; this.setData({ bw: e.detail.value }); this.persistOpen(); },
-  onNote(e) { this.note = e.detail.value; this.setData({ note: e.detail.value }); this.persistOpen(); },
 
   onDot(e) {
     const { slot, i, rest, name } = e.currentTarget.dataset, en = this.entry(slot);
