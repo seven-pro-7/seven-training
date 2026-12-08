@@ -2579,15 +2579,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   padding: calc(env(safe-area-inset-top) + 52px) 24px calc(var(--tabh) + var(--tabbottom) + 32px);
 }
 .app.on-train .qm-stage {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .app.on-train .qm-pad { width: 100%; pointer-events: none; }
-.app.on-train .qm-pad-top { flex: 1 1 0; min-height: 0; }
-.app.on-train .qm-pad-bottom { flex: 1 1 0; min-height: 32px; }
+.app.on-train .qm-pad-top { flex: 0 0 auto; height: clamp(8px, 3vh, 28px); min-height: 0; }
+.app.on-train .qm-pad-bottom { flex: 0 0 auto; height: clamp(32px, 4.5vh, 44px); min-height: 32px; }
 .app.on-train .session-guide { width: 100%; flex: 0 0 auto; }
 .app.on-train .guide-title { white-space: normal; overflow: visible; text-overflow: clip; }
 .app.on-train .training-block { margin-top: 0; flex: 0 0 auto; }
@@ -2632,7 +2632,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app.on-train .qm-row {
   width: 100%;
-  min-height: 56px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2641,6 +2641,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   background: transparent;
   text-align: left;
   cursor: pointer;
+  box-sizing: border-box;
 }
 .app.on-train .qm-gutter,
 .app.on-train .qm-fold { width: 44px; flex: 0 0 44px; }
@@ -2662,7 +2663,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app.on-train .qm-ord { background: #F8F8F8; }
 .app.on-train .qm-row-content,
-.app.on-train .qm-head-content { min-width: 0; flex: 1; }
+.app.on-train .qm-head-content {
+  min-width: 0;
+  flex: 1;
+  min-height: 60px;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+}
 .app.on-train .qm-ident { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; width: 100%; }
 .app.on-train .qm-name {
   font-size: 16px;
@@ -2689,7 +2699,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-train .qm-mini { display: flex; gap: 4px; align-items: center; }
 .app.on-train .qm-mini i { width: 5px; height: 5px; border: 1px solid #B9C0BE; border-radius: 50%; background: transparent; }
 .app.on-train .qm-mini i.on { background: #141414; border-color: #141414; }
-.app.on-train .qm-head { display: flex; align-items: center; gap: 8px; padding: 0 18px 0 10px; }
+.app.on-train .qm-head { min-height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 10px; box-sizing: border-box; }
 .app.on-train .qm-fold {
   height: 44px;
   min-height: 44px;
@@ -2706,17 +2716,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app.on-train .qm-fold .qm-num { color: #E06A3C; background: transparent; }
 .app.on-train .qm-head-content {
-  min-height: 68px;
-  padding: 10px 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   border: 0;
   background: transparent;
   text-align: left;
   cursor: pointer;
 }
-.app.on-train .qm-go { display: inline-block; margin-left: 4px; font-size: 15px; font-weight: 400; color: #959C9D; }
+.app.on-train .qm-go { display: inline-block; margin-left: 4px; font-size: 15px; font-weight: 400; color: #959C9D; transition: opacity var(--duration-fast) var(--ease-out); }
+.app.on-train .qm-row .qm-go { opacity: 0; }
 .app.on-train .qm-train { display: flex; flex-direction: column; gap: 2px; padding: 8px 18px 4px 54px; overflow: visible; }
 .app.on-train .qm-stage-label { margin: 0; font-size: 12px; line-height: 1.4; font-weight: 400; color: #6B7280; }
 .app.on-train .qm-instrument { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -3059,8 +3065,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
   --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --duration-pop: 300ms;
-  --duration-progress: 380ms;
-  --duration-chart: 420ms;
+  --duration-progress: 520ms;
+  --duration-chart: 950ms;
 }
 .app.on-train .qm-body { display: grid; grid-template-rows: 0fr; }
 .app.on-train .qm-body-inner { overflow: hidden; min-height: 0; }
@@ -3076,33 +3082,31 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-train .qm-item.is-open.is-from .qm-body { grid-template-rows: 0fr; transition: none; }
 .app.on-train .qm-reveal { opacity: 1; transform: none; }
 .app.on-train .qm-item.is-open .qm-reveal {
-  transition: opacity var(--duration-default) var(--ease-out) 40ms, transform var(--duration-default) var(--ease-out) 40ms;
+  transition: opacity var(--duration-default) var(--ease-out) 30ms;
 }
 .app.on-train .qm-item.is-open.is-from .qm-reveal {
   opacity: 0;
-  transform: translateY(var(--motion-distance-md));
+  transform: none;
   transition: none;
 }
 .app.on-train .qm-item.is-collapsing {
   overflow: hidden;
   background: #fff;
   box-shadow: 0 1px 2px rgba(20, 20, 20, 0.04), 0 8px 22px rgba(20, 20, 20, 0.05);
-  transition: height 200ms var(--ease-out), background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+  transition: background-color var(--duration-layout) var(--ease-out), box-shadow var(--duration-layout) var(--ease-out);
 }
 .app.on-train .qm-item.is-collapsing.is-collapse-go { background: transparent; box-shadow: none; }
 .app.on-train .qm-item.is-collapsing .qm-body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
   grid-template-rows: 1fr;
   pointer-events: none;
+  transition: grid-template-rows var(--duration-layout) var(--ease-out);
 }
+.app.on-train .qm-item.is-collapsing.is-collapse-go .qm-body { grid-template-rows: 0fr; }
 .app.on-train .qm-item.is-collapsing .qm-reveal { opacity: 1; transform: none; }
 .app.on-train .qm-item.is-collapsing.is-collapse-go .qm-reveal {
   opacity: 0;
-  transform: translateY(var(--motion-distance-sm));
-  transition: opacity 150ms var(--ease-in), transform 150ms var(--ease-in);
+  transform: none;
+  transition: opacity 150ms var(--ease-in);
 }
 .app.on-train .qm-actual-slot { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms var(--ease-out); }
 .app.on-train .qm-actual-slot.is-on { grid-template-rows: 1fr; }
@@ -4317,10 +4321,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   animation-delay: var(--lit-delay, 0ms);
 }
 .app.on-train .qm-set.current .qm-node { animation: motion-current-pulse 1.9s ease-in-out infinite; }
+.app.on-train .qm-set.is-just-unlit .qm-node { animation: motion-unlit-pop 220ms var(--ease-out) both; }
 .app.on-train .qm-mini i.on.is-just-lit { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
 .app.on-train .qm-item.is-just-done .ex-done,
 .app.on-train .qm-item.is-just-done .qm-ord { animation: motion-pop-in 320ms var(--ease-spring) both; }
-.app.on-train .qm-item.is-just-done { animation: motion-reveal-in 260ms var(--ease-out) both; }
+@keyframes motion-unlit-pop {
+  0% { transform: scale(1.06); }
+  50% { transform: scale(0.88); }
+  100% { transform: scale(1); }
+}
 .app.on-train .qm-list::after {
   content: "";
   position: absolute;
@@ -4342,6 +4351,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 /* Set lighting: detail set path */
 .app.on-log .set-path { position: relative; }
 .app.on-log .set-path .sp.done.is-just-lit .dot { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
+.app.on-log .set-path .sp.is-just-unlit .dot { animation: motion-unlit-pop 220ms var(--ease-out) both; }
 .app.on-log .set-path .sp.now .dot { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-log .rest-fill { transition: width 260ms linear; }
 .app .rest-float { animation: motion-rest-in 280ms var(--ease-spring) both; }
@@ -4381,6 +4391,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app .kin,
 .app .wall-bar > span {
   transition: width var(--duration-progress) var(--ease-emphasized);
+}
+.app .scroll-wait {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.app .scroll-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 420ms var(--ease-emphasized), transform 460ms var(--ease-emphasized);
 }
 .app .pg-plan .gcell.next { animation: motion-next-pulse 2.2s ease-in-out infinite; }
 
@@ -4465,6 +4484,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   .app.on-train .qm-confirm.is-ready:not(:disabled),
   .app .qm-miss-save.is-ready { animation: none !important; }
   .app.on-finish .celebrate-particles { display: none; }
+  .app .scroll-wait { opacity: 1 !important; transform: none !important; }
   .qm-subpage-ghost { animation: qm-fade-out 150ms linear forwards !important; }
 }
 
@@ -8787,7 +8807,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     axes(ctx, W, H, pad, r, o.labels, xAt);
     for (var k = 0; k < n; k++) {
       var y = H - pad.b, top = -1;
-      var pk = progress >= 1 ? 1 : Math.max(0, Math.min(1, progress * 1.18 - k * 0.035));
+      var stagger = n > 1 ? Math.min(0.4, (n - 1) * 0.04) : 0;
+      var start = n > 1 ? stagger * (k / (n - 1)) : 0;
+      var span = Math.max(0.2, 1 - stagger);
+      var rawP = progress >= 1 ? 1 : Math.max(0, Math.min(1, (progress - start) / span));
+      var pk = rawP >= 1 ? 1 : 1 - Math.pow(1 - rawP, 2);
       o.stacks.forEach(function (s, si) { if ((s.data[k] || 0) > 0) top = si; });
       o.stacks.forEach(function (s, si) {
         var h = hAt(s.data[k] || 0) * pk; if (h <= 0) return;
@@ -8795,7 +8819,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (si === top) topRound(ctx, xAt(k) - bw / 2, y - h, bw, h, 4); else ctx.fillRect(xAt(k) - bw / 2, y - h, bw, h);
         y -= h;
       });
-      if (sums[k] > 0 && o.showTotal !== false && pk > 0.92) {
+      if (sums[k] > 0 && o.showTotal !== false && pk > 0.94) {
         ctx.fillStyle = THEME.text; ctx.font = '500 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         ctx.fillText(fmt(sums[k]), xAt(k), y - 3);
       }
@@ -8846,28 +8870,40 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: '#34C759', data: bw.map(function (b) { return b.v; }), width: 2, fill: 'rgba(52,199,89,0.18)' }] }); }
   };
 
-  var _chartRaf = 0, _chartToken = 0;
+  var _chartAnims = {}, _chartSeq = 0;
+  function cancelKey(key) {
+    var rec = _chartAnims[key];
+    if (!rec) return;
+    if (rec.raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(rec.raf);
+    delete _chartAnims[key];
+  }
+  function cancelAll() {
+    Object.keys(_chartAnims).forEach(cancelKey);
+  }
   function animate(draw, opts) {
     opts = opts || {};
-    var duration = opts.duration || 420;
+    var duration = opts.duration || 950;
+    var key = opts.key || '__default__';
     if (typeof requestAnimationFrame === 'undefined' || typeof cancelAnimationFrame === 'undefined') { draw(1); return function () {}; }
-    var token = ++_chartToken;
-    if (_chartRaf) cancelAnimationFrame(_chartRaf);
+    cancelKey(key);
+    var token = ++_chartSeq;
+    var rec = { token: token, raf: 0 };
+    _chartAnims[key] = rec;
     var started = null;
     var frame = function (ts) {
-      if (token !== _chartToken) return;
+      if (!_chartAnims[key] || _chartAnims[key].token !== token) return;
       if (!started) started = ts;
       var p = Math.min(1, (ts - started) / duration);
       var eased = 1 - Math.pow(1 - p, 3);
       draw(eased);
-      if (p < 1) _chartRaf = requestAnimationFrame(frame);
-      else _chartRaf = 0;
+      if (p < 1) rec.raf = requestAnimationFrame(frame);
+      else delete _chartAnims[key];
     };
-    _chartRaf = requestAnimationFrame(frame);
-    return function () { if (token === _chartToken) { _chartToken++; if (_chartRaf) cancelAnimationFrame(_chartRaf); _chartRaf = 0; } };
+    rec.raf = requestAnimationFrame(frame);
+    return function () { if (_chartAnims[key] && _chartAnims[key].token === token) cancelKey(key); };
   }
 
-  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, animate: animate };
+  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, animate: animate, cancelAll: cancelAll };
 });
 </script>
 <script>/* 里程碑徽章：纯计算，不读写存储、不联网。
@@ -12889,7 +12925,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     for (var i = 0; i < it.sets; i++) {
       var cls = i < done ? 'done' : (i === current ? 'current' : '');
       var amrap = SL.isAmrapIndex(it, i);
-      var word = i < done ? '已记下' : (i === done || i === gate ? '待记' : '未记');
+      var word = i < done ? '已记下，再点取消' : (i === done || i === gate ? '待记' : '未记');
       h += '<button type="button" class="qm-set ' + cls + '" data-act="qmset" data-slot="' + it.slotId + '" data-i="' + i + '" aria-label="第 ' + (i + 1) + ' 组，' + word + (amrap ? '，末组' : '') + '"><span class="qm-node">' + (i + 1) + (amrap ? '+' : '') + '</span></button>';
     }
     return h + '</div>';
@@ -12947,18 +12983,19 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function collapsedRow(it, i) {
     return '<button type="button" class="qm-row" data-act="qmexpand" data-slot="' + it.slotId + '" aria-expanded="false" aria-label="' + esc(it.name) + '，展开快速菜单' + (it.skip ? '，已跳过' : '') + '">' +
       '<span class="qm-gutter"><span class="qm-ord">' + ordinalText(i) + '</span></span>' +
-      '<span class="qm-row-content"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '</span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
+      '<span class="qm-row-content"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
       '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.schemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
   }
-  function expandedRow(it, i) {
+  function expandedHead(it, i) {
     var region = 'qm-panel-' + it.slotId;
     return '<div class="qm-head"><button type="button" class="qm-fold" data-act="qmcollapse" data-slot="' + it.slotId + '" aria-expanded="true" aria-controls="' + region + '" aria-label="收起' + esc(it.name) + '快速菜单"><span class="qm-num">' + ordinalText(i) + '</span>' + FOLD + '</button>' +
       '<button type="button" class="qm-head-content" data-act="qmopen" data-slot="' + it.slotId + '" aria-label="进入' + esc(it.name) + '完整记录"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
-      '<span class="qm-meta"><span>' + esc(headScheme(it)) + '</span></span>' + flagHtml(it) + '</button></div>' +
-      '<div class="qm-panel" id="' + region + '">' + (it.skip ? '' : instrumentBlock(it) + resultRow(it) + retryBanner(it)) + '</div>';
+      '<span class="qm-meta"><span>' + esc(headScheme(it)) + '</span></span>' + flagHtml(it) + '</button></div>';
   }
-  function menuBody(it, i, inert) {
-    return '<div class="qm-body"' + (inert ? ' inert aria-hidden="true"' : '') + '><div class="qm-body-inner"><div class="qm-reveal">' + expandedRow(it, i) + '</div></div></div>';
+  function menuBody(it, inert) {
+    var region = 'qm-panel-' + it.slotId;
+    var panel = '<div class="qm-panel" id="' + region + '">' + (it.skip ? '' : instrumentBlock(it) + resultRow(it) + retryBanner(it)) + '</div>';
+    return '<div class="qm-body"' + (inert ? ' inert aria-hidden="true"' : '') + '><div class="qm-body-inner"><div class="qm-reveal">' + panel + '</div></div></div>';
   }
   /** 原列表顺序。同一时间只展开一行；点收起行只展开，不打开详情。 */
   function exerciseStack(vm) {
@@ -12970,10 +13007,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var collapsing = !open && collapseSlot === it.slotId;
       var from = open && t._expandSlot === it.slotId;
       h += '<section class="qm-item' + (open ? ' is-open' : '') + (from ? ' is-from' : '') + (collapsing ? ' is-collapsing' : '') + (it.skip ? ' is-skip' : '') + '" data-slot="' + it.slotId + '"' + (collapsing ? ' data-from="' + collapseFrom + '"' : '') + '>';
-      if (open) h += menuBody(it, i, false);
+      if (open) h += expandedHead(it, i) + menuBody(it, false);
       else {
         h += collapsedRow(it, i);
-        if (collapsing) h += menuBody(it, i, true);
+        if (collapsing) h += menuBody(it, true);
       }
       h += '</section>';
     });
@@ -13246,7 +13283,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var now = !done && i === current;
       var amrap = SL.isAmrapIndex(it, i) && !done;
       var label = (i + 1) + (amrap ? '+' : '');
-      var state = done ? '已记下' : (now ? '当前' : '未记');
+      var state = done ? '已记下，再点取消' : (now ? '当前' : '未记');
       h += '<button type="button" class="sp ' + (done ? 'done' : (now ? 'now' : '')) + '" data-act="logdot" data-i="' + i + '" aria-label="第 ' + (i + 1) + ' 组，' + state + (amrap ? '，末组' : '') + '">';
       h += '<span class="dot" aria-hidden="true"></span><span class="lab">' + label + '</span></button>';
     }
@@ -13437,7 +13474,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       stepperDirty: choice.dirty,
       closesSession: SL.iconWouldClose(trainVM().items, it, en, index)
     });
-    if (plan.kind === 'select' || plan.kind === 'noop') return false;
+    if (plan.kind === 'noop') return false;
+    if (plan.kind === 'select') return unlightTo(it, index, { surface: 'detail' });
     if (plan.kind === 'gate') {
       t.log.hold = plan.index;
       var seeded = t.gates && String(t.gates[it.slotId] || '').trim() !== '' ? String(t.gates[it.slotId]) : '';
@@ -13599,6 +13637,46 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     t._announce = '已记下';
     return true;
   }
+  function unlightTo(it, index, opts) {
+    var t = S.train;
+    opts = opts || {};
+    if (!it || t._writing || t._saving) return false;
+    var en = entry(it.slotId);
+    SL.migrate(en, it);
+    var cur = (en.groups || []).length;
+    if (index < 0 || index >= cur) return false;
+    var prev = JSON.parse(JSON.stringify(en));
+    var working = en, removed = null;
+    for (var k = cur; k > index; k--) {
+      var u = SL.undoLast(working, it);
+      if (!u) break;
+      working = u.entry;
+      removed = u.removed;
+    }
+    if (opts.surface !== 'detail' || cur - index > 1 || SL.isAmrapIndex(it, index)) {
+      working.pending = null;
+    }
+    t._writing = true;
+    var ok = applyWrite(it, working, prev);
+    t._writing = false;
+    if (!ok) { toast('这一组还没从本机撤下'); return false; }
+    if (removed && removed.weight != null) {
+      syncWeightToPlan(trainVM(), it, working, removed.weight);
+    }
+    if (t.gate && t.gate.slot === it.slotId) { t._gateClose = it.slotId; t.gate = null; }
+    if (opts.surface === 'detail' && t.log) {
+      t.log.hold = null;
+      t.log.holdReps = '';
+      t.log.iconHint = false;
+      t.log.correct = null;
+      t.log.screen = 'work';
+      t.log.more = false;
+    }
+    clearRestSlot(it.slotId);
+    t._unlit = { slot: it.slotId, from: index, to: cur - 1 };
+    t._announce = '已取消第 ' + (index + 1) + ' 组';
+    return true;
+  }
   function onQuickSet(slot, index) {
     var it = itemBySlot(trainVM(), slot);
     if (!it || it.skip || S.train._writing || S.train._saving) return false;
@@ -13609,7 +13687,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       stepperDirty: false,
       closesSession: SL.iconWouldClose(trainVM().items, it, en, index)
     });
-    if (plan.kind === 'select' || plan.kind === 'noop') return false;
+    if (plan.kind === 'noop') return false;
+    if (plan.kind === 'select') return unlightTo(it, index, { surface: 'list' });
     if (plan.kind === 'gate') {
       S.train.gate = { slot: slot, index: plan.index };
       S.train.focus = slot;
@@ -14979,27 +15058,159 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return { ctx: ctx, w: r.width, h: r.height };
   }
-  function drawStats(progress) {
+  var _chartObserver = null, _chartScrollEl = null, _chartScrollFn = null;
+  var _chartViewKey = '', _chartDone = {}, _cardRevealed = {};
+  function cleanupChartReveal(resetView) {
+    if (_chartObserver) { try { _chartObserver.disconnect(); } catch (e) {} _chartObserver = null; }
+    if (_chartScrollEl && _chartScrollFn) { _chartScrollEl.removeEventListener('scroll', _chartScrollFn); _chartScrollEl = null; _chartScrollFn = null; }
+    if (Chart.cancelAll) Chart.cancelAll();
+    if (resetView) { _chartViewKey = ''; _chartDone = {}; _cardRevealed = {}; }
+  }
+  function drawSingleChart(id, progress) {
     var prog = progress == null ? 1 : progress;
-    if (S.tab === 'stats' && S.data.seg !== 0 && !S.stats.ex) return;
-    var s = S._stats, st = S.stats, P = Chart.presets, c;
-    if (!s && !st.ex) return;
-    if (s) {
-      if ((c = ctxOf('c_e1')) && s.e1rm[st.lift]) P.e1rm(c.ctx, c.w, c.h, s.e1rm[st.lift], s.totalWeeks, prog);
-      if ((c = ctxOf('c_w'))) P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks, prog);
-      if ((c = ctxOf('c_v'))) P.volume(c.ctx, c.w, c.h, s.volume, prog);
-      if ((c = ctxOf('c_p'))) P.pie(c.ctx, c.w, c.h, s, prog);
-      if ((c = ctxOf('c_bw'))) P.bw(c.ctx, c.w, c.h, s.bw, prog);
+    var c = ctxOf(id);
+    if (!c) return;
+    if (id.indexOf('c_ex_') === 0) {
+      if (!S.stats || !S.stats.ex) return;
+      var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex); if (!d) return;
+      var se = d.series, multi = d.tiers.length > 1, col = function (t) { return TIER_HEX[t] || '#FF6B1A'; };
+      if (id === 'c_ex_w') {
+        var sw = multi ? d.tiers.map(function (t) { return { color: col(t), data: tierData(se, t, 'perf'), width: 2.2, connect: true }; })
+          : [{ color: '#FF6B1A', data: se.perf || [], width: 2.5, fill: 'rgba(255,107,26,0.22)', connect: true }];
+        Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: sw, emptyText: '暂无数据', progress: prog });
+      } else if (id === 'c_ex_e') {
+        var ser = [];
+        if (d.ref && d.primary === 'T1') ser.push({ color: '#C7C7CC', data: (se.labels || []).map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
+        if (se.reg) ser.push({ color: '#0A84FF', data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
+        if (multi) d.tiers.forEach(function (t) { if (t !== d.primary) ser.push({ color: col(t), data: tierData(se, t, 'e1rm'), width: 1.4, connect: true }); });
+        ser.push({ color: multi ? col(d.primary) : '#FF6B1A', data: multi ? tierData(se, d.primary, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : 'rgba(255,107,26,0.22)', connect: true });
+        Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: ser, emptyText: '还没有可估算的记录', progress: prog });
+      } else if (id === 'c_ex_v') {
+        Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: (d.tiers || []).map(function (t) { return { name: t, color: col(t), data: tierData(se, t, 'volume') }; }), emptyText: '暂无容量数据', progress: prog });
+      }
+      return;
     }
-    if (st.ex) drawExercise(prog);
+    if (S.tab === 'stats' && S.data.seg !== 0 && !S.stats.ex) return;
+    var s = S._stats, st = S.stats, P = Chart.presets;
+    if (!s) return;
+    if (id === 'c_e1' && s.e1rm[st.lift]) P.e1rm(c.ctx, c.w, c.h, s.e1rm[st.lift], s.totalWeeks, prog);
+    else if (id === 'c_w') P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks, prog);
+    else if (id === 'c_v') P.volume(c.ctx, c.w, c.h, s.volume, prog);
+    else if (id === 'c_p') P.pie(c.ctx, c.w, c.h, s, prog);
+    else if (id === 'c_bw') P.bw(c.ctx, c.w, c.h, s.bw, prog);
+  }
+  function drawStats(progress) {
+    if (S.tab === 'stats' && S.data.seg !== 0 && !S.stats.ex) return;
+    ['c_e1', 'c_w', 'c_v', 'c_p', 'c_bw'].forEach(function (id) {
+      var p = progress != null ? progress : (_chartDone[id] ? 1 : 0);
+      drawSingleChart(id, p);
+    });
+    if (S.stats && S.stats.ex) drawExercise(progress);
+  }
+  function drawExercise(progress) {
+    ['c_ex_w', 'c_ex_e', 'c_ex_v'].forEach(function (id) {
+      var p = progress != null ? progress : (_chartDone[id] ? 1 : 0);
+      drawSingleChart(id, p);
+    });
   }
   function startChartMotion() {
-    var draw = function (p) {
-      if (S.stats && S.stats.ex) drawExercise(p);
-      else drawStats(p);
+    cleanupChartReveal(false);
+    var isEx = !!(S.stats && S.stats.ex);
+    var isStats = !isEx && S.tab === 'stats' && S.data.seg === 0 && !S.review.wall;
+    if (!isEx && !isStats) return;
+    var viewKey = isEx ? ('ex:' + S.stats.ex + ':' + (S.view.pid || 'cur')) : ('stats:' + (S.view.pid || 'cur'));
+    if (viewKey !== _chartViewKey) {
+      _chartViewKey = viewKey;
+      _chartDone = {};
+      _cardRevealed = {};
+    }
+    var ids = isEx ? ['c_ex_w', 'c_ex_e', 'c_ex_v'] : ['c_e1', 'c_w', 'c_v', 'c_p', 'c_bw'];
+    var canvases = ids.map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (motionReduce() || !Chart.animate || document.hidden) {
+      canvases.forEach(function (el) { _chartDone[el.id] = true; drawSingleChart(el.id, 1); });
+      return;
+    }
+    var body = document.getElementById('body');
+    if (!body) {
+      canvases.forEach(function (el) { _chartDone[el.id] = true; drawSingleChart(el.id, 1); });
+      return;
+    }
+    var inView = function (el) {
+      if (!el || !el.isConnected) return false;
+      var br = body.getBoundingClientRect(), r = el.getBoundingClientRect();
+      return r.height > 0 && r.top < br.bottom - 18;
     };
-    if (motionReduce() || !Chart.animate || document.hidden) { draw(1); return; }
-    Chart.animate(draw, { duration: 420 });
+    var playCanvas = function (el) {
+      var id = el.id;
+      if (_chartDone[id]) { drawSingleChart(id, 1); return; }
+      _chartDone[id] = true;
+      Chart.animate(function (p) { if (document.getElementById(id)) drawSingleChart(id, p); }, { key: id, duration: 950 });
+    };
+    var revealCard = function (el, k) {
+      if (_cardRevealed[k]) return;
+      _cardRevealed[k] = true;
+      el.classList.remove('scroll-wait');
+      el.classList.add('scroll-in');
+    };
+    var pending = [];
+    var blocks = body.querySelectorAll(isEx ? '.ex-page .ss-sec' : '.pg-stats .card, .pg-stats .list');
+    blocks.forEach(function (el, idx) {
+      var k = 'blk:' + idx;
+      if (_cardRevealed[k]) return;
+      if (inView(el)) {
+        _cardRevealed[k] = true;
+      } else {
+        el.classList.add('scroll-wait');
+        el.dataset.scrollKey = k;
+        pending.push({ kind: 'card', el: el, key: k });
+      }
+    });
+    canvases.forEach(function (el) {
+      if (_chartDone[el.id]) {
+        drawSingleChart(el.id, 1);
+      } else if (inView(el)) {
+        playCanvas(el);
+      } else {
+        drawSingleChart(el.id, 0);
+        pending.push({ kind: 'chart', el: el, key: el.id });
+      }
+    });
+    if (!pending.length) return;
+    var checkPending = function () {
+      var left = [];
+      for (var i = 0; i < pending.length; i++) {
+        var item = pending[i];
+        if (!item.el.isConnected) continue;
+        if (inView(item.el)) {
+          if (item.kind === 'card') revealCard(item.el, item.key);
+          else playCanvas(item.el);
+          if (_chartObserver) try { _chartObserver.unobserve(item.el); } catch (e) {}
+        } else {
+          left.push(item);
+        }
+      }
+      pending = left;
+      if (!pending.length) {
+        if (_chartObserver) { try { _chartObserver.disconnect(); } catch (e) {} _chartObserver = null; }
+        if (_chartScrollEl && _chartScrollFn) { _chartScrollEl.removeEventListener('scroll', _chartScrollFn); _chartScrollEl = null; _chartScrollFn = null; }
+      }
+    };
+    if (typeof IntersectionObserver !== 'undefined') {
+      _chartObserver = new IntersectionObserver(function (entries) {
+        var hit = false;
+        entries.forEach(function (entry) { if (entry.isIntersecting) hit = true; });
+        if (hit) checkPending();
+      }, { root: body, rootMargin: '0px 0px -16px 0px', threshold: 0.08 });
+      pending.forEach(function (item) { _chartObserver.observe(item.el); });
+    }
+    var rafPending = false;
+    _chartScrollEl = body;
+    _chartScrollFn = function () {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(function () { rafPending = false; checkPending(); });
+    };
+    body.addEventListener('scroll', _chartScrollFn, { passive: true });
   }
   var TIER_HEX = { T1: '#FF6B1A', T2: '#0A84FF', T3: '#8E8E93' };
   /** 数据页可切到其他计划的只读快照；计划总览始终看当前计划，和当前状态同一份数据。 */
@@ -15010,25 +15221,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function tierData(se, t, key) {
     var b = se.byTier && se.byTier[t];
     return (b && b[key]) || [];
-  }
-  function drawExercise(progress) {
-    var prog = progress == null ? 1 : progress;
-    var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex), c; if (!d) return;
-    var se = d.series, multi = d.tiers.length > 1, col = function (t) { return TIER_HEX[t] || '#FF6B1A'; };
-    if ((c = ctxOf('c_ex_w'))) {
-      var sw = multi ? d.tiers.map(function (t) { return { color: col(t), data: tierData(se, t, 'perf'), width: 2.2, connect: true }; })
-        : [{ color: '#FF6B1A', data: se.perf || [], width: 2.5, fill: 'rgba(255,107,26,0.22)', connect: true }];
-      Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: sw, emptyText: '暂无数据', progress: prog });
-    }
-    if ((c = ctxOf('c_ex_e'))) {
-      var ser = [];
-      if (d.ref && d.primary === 'T1') ser.push({ color: '#C7C7CC', data: (se.labels || []).map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
-      if (se.reg) ser.push({ color: '#0A84FF', data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
-      if (multi) d.tiers.forEach(function (t) { if (t !== d.primary) ser.push({ color: col(t), data: tierData(se, t, 'e1rm'), width: 1.4, connect: true }); });
-      ser.push({ color: multi ? col(d.primary) : '#FF6B1A', data: multi ? tierData(se, d.primary, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : 'rgba(255,107,26,0.22)', connect: true });
-      Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: ser, emptyText: '还没有可估算的记录', progress: prog });
-    }
-    if ((c = ctxOf('c_ex_v'))) Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: (d.tiers || []).map(function (t) { return { name: t, color: col(t), data: tierData(se, t, 'volume') }; }), emptyText: '暂无容量数据', progress: prog });
   }
   function fmtKg(v) { return GZ.fmtW(Math.round(v * 10) / 10); }
   function renderExerciseSheet(backLabel) {
@@ -15088,8 +15280,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function statsAct(act, ds, el) {
     var va = viewAct(act, el); if (va !== null) return va;
-    if (act === 'lift') { S.stats.lift = Number(ds.i); return true; }
-    if (act === 'wday') { S.stats.day = Number(ds.i); return true; }
+    if (act === 'lift') { S.stats.lift = Number(ds.i); delete _chartDone['c_e1']; return true; }
+    if (act === 'wday') { S.stats.day = Number(ds.i); delete _chartDone['c_w']; return true; }
     if (act === 'exopen') { closeSheets(); S.stats.ex = ds.name; S.stats._subIn = true; return true; }
     if (act === 'exclose') { S.stats.ex = null; return true; }
   }
@@ -15902,6 +16094,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!S.train) return;
     if (!S.train._litPrev) S.train._litPrev = {};
     var prevMap = S.train._litPrev, reduce = motionReduce();
+    var unlit = S.train._unlit;
+    S.train._unlit = null;
     document.querySelectorAll('.qm-item').forEach(function (item) {
       var slot = item.getAttribute('data-slot') || '';
       if (!slot) return;
@@ -15920,18 +16114,27 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         nodes.forEach(function (node, i) {
           if (i >= prevMap[slot] && i < done) { node.classList.add('is-just-lit'); node.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
         });
+      } else if (!reduce && unlit && unlit.slot === slot) {
+        nodes.forEach(function (node, i) {
+          if (i >= unlit.from && i <= unlit.to) node.classList.add('is-just-unlit');
+        });
       }
       if (total && done >= total && prevMap[slot] != null && prevMap[slot] < total && !reduce) item.classList.add('is-just-done');
       if (total) prevMap[slot] = done;
     });
     var path = document.querySelector('.set-path');
     if (path) {
-      var key = 'detail:' + ((S.train.log && S.train.log.slot) || '');
+      var slotKey = (S.train.log && S.train.log.slot) || '';
+      var key = 'detail:' + slotKey;
       var dots = path.querySelectorAll('.sp');
       var dDone = path.querySelectorAll('.sp.done').length;
       if (!reduce && prevMap[key] != null && dDone > prevMap[key]) {
         dots.forEach(function (sp, i) {
           if (i >= prevMap[key] && i < dDone) { sp.classList.add('is-just-lit'); sp.style.setProperty('--lit-delay', ((i - prevMap[key]) * 45) + 'ms'); }
+        });
+      } else if (!reduce && unlit && unlit.slot === slotKey) {
+        dots.forEach(function (sp, i) {
+          if (i >= unlit.from && i <= unlit.to) sp.classList.add('is-just-unlit');
         });
       }
       prevMap[key] = dDone;
@@ -16091,32 +16294,22 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var token = kickMotion._n;
     var collapsing = document.querySelector('.qm-item.is-collapsing');
     if (collapsing) {
-      var from = Number(collapsing.getAttribute('data-from')) || 0;
-      var row = collapsing.querySelector('.qm-row');
       var body = collapsing.querySelector('.qm-body');
-      if (reduce || from < 8) {
+      if (reduce) {
         if (body) body.remove();
         collapsing.classList.remove('is-collapsing');
-        collapsing.style.height = '';
-        collapsing.style.overflow = '';
       } else {
-        collapsing.style.height = from + 'px';
-        collapsing.style.overflow = 'hidden';
         void collapsing.offsetHeight;
-        var target = row ? row.offsetHeight : 56;
         requestAnimationFrame(function () {
           if (!collapsing.isConnected) return;
           collapsing.classList.add('is-collapse-go');
-          collapsing.style.height = target + 'px';
         });
         setTimeout(function () {
           if (token !== kickMotion._n || !collapsing.isConnected) return;
           if (body && body.parentNode) body.remove();
-          collapsing.style.height = '';
-          collapsing.style.overflow = '';
           collapsing.classList.remove('is-collapsing');
           collapsing.classList.remove('is-collapse-go');
-        }, 230);
+        }, 260);
       }
     }
     var restRow = document.querySelector('.qm-result.qm-rest-arm');
@@ -16288,7 +16481,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       el.setAttribute('aria-current', on ? 'page' : 'false');
     });
     if (S.stats.ex) requestAnimationFrame(startChartMotion);
-    else if (S.tab === 'stats' && !S.review.wall) requestAnimationFrame(startChartMotion);
+    else if (S.tab === 'stats' && S.data.seg === 0 && !S.review.wall) requestAnimationFrame(startChartMotion);
+    else cleanupChartReveal(true);
     if (S.review.share) paintSharePreview();
     if (S.tab === 'train' && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
@@ -16311,7 +16505,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (closeBtn && closeBtn.focus) closeBtn.focus();
     } else if (S.train && S.train._focusSel) {
       var focusEl = document.querySelector(S.train._focusSel);
-      if (focusEl && focusEl.focus) focusEl.focus();
+      if (focusEl && focusEl.focus) {
+        try { focusEl.focus({ preventScroll: true }); } catch (e) { focusEl.focus(); }
+      }
       S.train._focusSel = '';
     }
     if (S.train && S.train._scrollLog) {
@@ -16358,7 +16554,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var actName = el.dataset.act;
     var res = (!gateOnboard() && SHARE_ACT[actName]) ? reviewAct(actName, el.dataset, el) : (gateOnboard() ? onboardAct(actName, el.dataset, el) : ACT[S.tab](actName, el.dataset, el));
     if (!gateOnboard() && S.tab === 'train') persistOpen();
-    if (res && type === 'click' && { qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, logsave: 1, misssave: 1, dot: 1, done: 1, cardiodone: 1 }[actName]) haptic(10);
+    if (res && type === 'click' && { qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, logsave: 1, misssave: 1, dot: 1, logdot: 1, done: 1, cardiodone: 1 }[actName]) haptic(10);
     if (res && type === 'click' && actName === 'submit') haptic([12, 40, 12]);
     if (res) render(prevTab === S.tab && !gateOnboard());
   }

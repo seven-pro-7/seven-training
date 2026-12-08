@@ -1024,10 +1024,15 @@
   animation-delay: var(--lit-delay, 0ms);
 }
 .app.on-train .qm-set.current .qm-node { animation: motion-current-pulse 1.9s ease-in-out infinite; }
+.app.on-train .qm-set.is-just-unlit .qm-node { animation: motion-unlit-pop 220ms var(--ease-out) both; }
 .app.on-train .qm-mini i.on.is-just-lit { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
 .app.on-train .qm-item.is-just-done .ex-done,
 .app.on-train .qm-item.is-just-done .qm-ord { animation: motion-pop-in 320ms var(--ease-spring) both; }
-.app.on-train .qm-item.is-just-done { animation: motion-reveal-in 260ms var(--ease-out) both; }
+@keyframes motion-unlit-pop {
+  0% { transform: scale(1.06); }
+  50% { transform: scale(0.88); }
+  100% { transform: scale(1); }
+}
 .app.on-train .qm-list::after {
   content: "";
   position: absolute;
@@ -1049,6 +1054,7 @@
 /* Set lighting: detail set path */
 .app.on-log .set-path { position: relative; }
 .app.on-log .set-path .sp.done.is-just-lit .dot { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
+.app.on-log .set-path .sp.is-just-unlit .dot { animation: motion-unlit-pop 220ms var(--ease-out) both; }
 .app.on-log .set-path .sp.now .dot { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-log .rest-fill { transition: width 260ms linear; }
 .app .rest-float { animation: motion-rest-in 280ms var(--ease-spring) both; }
@@ -1088,6 +1094,15 @@
 .app .kin,
 .app .wall-bar > span {
   transition: width var(--duration-progress) var(--ease-emphasized);
+}
+.app .scroll-wait {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.app .scroll-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 420ms var(--ease-emphasized), transform 460ms var(--ease-emphasized);
 }
 .app .pg-plan .gcell.next { animation: motion-next-pulse 2.2s ease-in-out infinite; }
 
@@ -1172,6 +1187,7 @@
   .app.on-train .qm-confirm.is-ready:not(:disabled),
   .app .qm-miss-save.is-ready { animation: none !important; }
   .app.on-finish .celebrate-particles { display: none; }
+  .app .scroll-wait { opacity: 1 !important; transform: none !important; }
   .qm-subpage-ghost { animation: qm-fade-out 150ms linear forwards !important; }
 }
 

@@ -129,7 +129,11 @@
     axes(ctx, W, H, pad, r, o.labels, xAt);
     for (var k = 0; k < n; k++) {
       var y = H - pad.b, top = -1;
-      var pk = progress >= 1 ? 1 : Math.max(0, Math.min(1, progress * 1.18 - k * 0.035));
+      var stagger = n > 1 ? Math.min(0.4, (n - 1) * 0.04) : 0;
+      var start = n > 1 ? stagger * (k / (n - 1)) : 0;
+      var span = Math.max(0.2, 1 - stagger);
+      var rawP = progress >= 1 ? 1 : Math.max(0, Math.min(1, (progress - start) / span));
+      var pk = rawP >= 1 ? 1 : 1 - Math.pow(1 - rawP, 2);
       o.stacks.forEach(function (s, si) { if ((s.data[k] || 0) > 0) top = si; });
       o.stacks.forEach(function (s, si) {
         var h = hAt(s.data[k] || 0) * pk; if (h <= 0) return;
@@ -137,7 +141,7 @@
         if (si === top) topRound(ctx, xAt(k) - bw / 2, y - h, bw, h, 4); else ctx.fillRect(xAt(k) - bw / 2, y - h, bw, h);
         y -= h;
       });
-      if (sums[k] > 0 && o.showTotal !== false && pk > 0.92) {
+      if (sums[k] > 0 && o.showTotal !== false && pk > 0.94) {
         ctx.fillStyle = THEME.text; ctx.font = '500 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         ctx.fillText(fmt(sums[k]), xAt(k), y - 3);
       }
@@ -188,26 +192,38 @@
     bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: '#34C759', data: bw.map(function (b) { return b.v; }), width: 2, fill: 'rgba(52,199,89,0.18)' }] }); }
   };
 
-  var _chartRaf = 0, _chartToken = 0;
+  var _chartAnims = {}, _chartSeq = 0;
+  function cancelKey(key) {
+    var rec = _chartAnims[key];
+    if (!rec) return;
+    if (rec.raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(rec.raf);
+    delete _chartAnims[key];
+  }
+  function cancelAll() {
+    Object.keys(_chartAnims).forEach(cancelKey);
+  }
   function animate(draw, opts) {
     opts = opts || {};
-    var duration = opts.duration || 420;
+    var duration = opts.duration || 950;
+    var key = opts.key || '__default__';
     if (typeof requestAnimationFrame === 'undefined' || typeof cancelAnimationFrame === 'undefined') { draw(1); return function () {}; }
-    var token = ++_chartToken;
-    if (_chartRaf) cancelAnimationFrame(_chartRaf);
+    cancelKey(key);
+    var token = ++_chartSeq;
+    var rec = { token: token, raf: 0 };
+    _chartAnims[key] = rec;
     var started = null;
     var frame = function (ts) {
-      if (token !== _chartToken) return;
+      if (!_chartAnims[key] || _chartAnims[key].token !== token) return;
       if (!started) started = ts;
       var p = Math.min(1, (ts - started) / duration);
       var eased = 1 - Math.pow(1 - p, 3);
       draw(eased);
-      if (p < 1) _chartRaf = requestAnimationFrame(frame);
-      else _chartRaf = 0;
+      if (p < 1) rec.raf = requestAnimationFrame(frame);
+      else delete _chartAnims[key];
     };
-    _chartRaf = requestAnimationFrame(frame);
-    return function () { if (token === _chartToken) { _chartToken++; if (_chartRaf) cancelAnimationFrame(_chartRaf); _chartRaf = 0; } };
+    rec.raf = requestAnimationFrame(frame);
+    return function () { if (_chartAnims[key] && _chartAnims[key].token === token) cancelKey(key); };
   }
 
-  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, animate: animate };
+  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, animate: animate, cancelAll: cancelAll };
 });
