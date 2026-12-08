@@ -36,7 +36,7 @@
     if (!rows.length) return '<div class="sec-h">我的基线</div><div class="sec-f">练过的动作会自动出现在这里。</div>';
     return '<div class="sec-h">我的基线</div><div class="list">' + rows.map(function (b) {
       return '<div class="cell"><span class="tier t-' + b.lastTier + '">' + esc(b.lastTier) + '</span><span class="flex1">' + esc(b.name) + '<span class="val"> · ' + esc(b.lastDate) + '</span></span>' +
-        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '"><span class="f-u">kg</span></div>';
+        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '" placeholder=" "><span class="f-u">kg</span></div>';
     }).join('') + '</div>';
   }
   function baselineCountText(db) {
@@ -702,8 +702,8 @@
     var h = '';
     if (it.editW) {
       h += '<div class="wedit"><div class="stepper"><div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="-1">−</div>' +
-        '<input class="st-val wide num" inputmode="decimal" data-act="winput" data-slot="' + it.slotId + '" value="' + it.weightText + '">' +
-        '<div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="1">+</div></div><span class="we-step">每次 ' + it.wStepText + ' kg</span>' +
+        '<input class="st-val wide num" inputmode="decimal" data-act="winput" data-slot="' + it.slotId + '" value="' + it.weightText + '" placeholder=" ">' +
+        '<div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="1">+</div></div><span class="f-u">' + esc(it.unitText || 'kg') + '</span><span class="we-step">每次 ' + it.wStepText + ' kg</span>' +
         (it.manual ? '<span class="link we-reset" data-act="wreset" data-slot="' + it.slotId + '">恢复 ' + (it.baseText || it.autoText) + '</span>' : '') + '</div>';
     }
     if (!it.skip) {
@@ -718,10 +718,10 @@
       else if (it.inputType === 'cardio') h += cardioBlock(it);
       else if (it.inputType === 'amrap') {
         h += '<div class="inrow"><div class="flex1"><div class="in-label">末组次数</div><div class="in-hint">' + esc(it.amrapHint) + '</div></div><div class="stepper">' +
-          '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="' + (it.amrapTarget || '') + '">' +
+          '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="填写次数">' +
           '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="1">+</div></div></div>';
       }
-      if (it.need5RM) h += '<div class="inrow"><div class="flex1"><div class="in-label">新 5RM</div><div class="in-hint">未达标时按新 5RM 的 85% 重置</div></div><input class="mini-in num" inputmode="decimal" data-act="5rm" data-slot="' + it.slotId + '" value="' + esc(it.new5RM) + '" placeholder="kg"></div>';
+      if (it.need5RM) h += '<div class="inrow"><div class="flex1"><div class="in-label">新 5RM</div><div class="in-hint">未达标时按新 5RM 的 85% 重置</div></div><div class="mini-wrap"><input class="mini-in num" inputmode="decimal" data-act="5rm" data-slot="' + it.slotId + '" value="' + esc(it.new5RM) + '" placeholder=" " aria-label="新 5RM"><span class="f-u">kg</span></div></div>';
       if (it.inputType === 'done') {
         h += '<div class="inrow col"><div class="seg seg-done"><div class="seg-i ' + (it.value === '完成' ? 'on ok' : '') + '" data-act="done" data-slot="' + it.slotId + '" data-v="完成">全部完成</div>' +
           '<div class="seg-i ' + (it.value === '未完成' ? 'on bad' : '') + '" data-act="done" data-slot="' + it.slotId + '" data-v="未完成">未完成</div></div>';
@@ -808,8 +808,9 @@
     var buf = (S.train.gates && S.train.gates[it.slotId]) || '';
     var empty = String(buf).trim() === '';
     var dis = empty ? ' disabled' : '';
+    var ph = it.isCardio ? '填写分钟' : '填写次数';
     var slotCls = 'qm-actual-slot' + (mode === 'arm' ? ' qm-arm' : ' is-on') + (mode === 'closing' ? ' is-closing' : '');
-    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><input id="qm-actual" inputmode="numeric" autocomplete="off" data-act="qreps" data-slot="' + it.slotId + '" value="' + esc(buf) + '" placeholder="—" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div>' +
+    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><input id="qm-actual" class="num" inputmode="numeric" autocomplete="off" data-act="qreps" data-slot="' + it.slotId + '" value="' + esc(buf) + '" placeholder="' + ph + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div>' +
       '<button type="button" class="qm-confirm' + (empty ? '' : ' is-ready') + '" data-act="qmconfirm" data-slot="' + it.slotId + '"' + dis + '>记下末组</button></div></div></div></div>';
   }
   function resultRow(it) {
@@ -935,8 +936,9 @@
     var values = (S.train.miss && S.train.miss.slot === it.slotId && S.train.miss.values) || missValues(it);
     var ready = values.every(function (v) { return String(v).trim() !== ''; });
     var rows = '';
+    var missPh = it.isCardio ? '分钟' : '次数';
     for (var i = 0; i < it.sets; i++) {
-      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><input inputmode="numeric" autocomplete="off" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + esc(values[i]) + '" placeholder="—" aria-label="第 ' + (i + 1) + ' 组实际次数"><small>' + unitWord(it) + '</small></div>';
+      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><input class="num" inputmode="numeric" autocomplete="off" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + esc(values[i]) + '" placeholder="' + missPh + '" aria-label="第 ' + (i + 1) + ' 组实际次数"><small>' + unitWord(it) + '</small></div>';
     }
     var missArm = !!S.train._missIn;
     S.train._missIn = false;
@@ -1067,12 +1069,13 @@
       h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">更正第 ' + (ci + 1) + ' 组</h2>';
       h += '<p class="set-scheme">' + esc(it.name) + ' · ' + esc(Home.schemeLine(it)) + '</p>';
+      var corOk = shownReps != null && String(shownReps).trim() !== '';
       h += '<div class="origin-card"><span>原记录</span><b>' + esc(g.weight) + ' kg × ' + esc(g.correctedFrom != null ? g.correctedFrom : g.reps) + ' 次</b></div>';
-      h += '<p class="block-label">更正次数</p>' + stepperHtml('correps', shownReps, '次');
-      h += '<p class="block-label">重量</p>' + stepperHtml('corw', shownW, 'kg');
+      h += '<div class="correct-panel"><p class="block-label">更正次数</p>' + stepperHtml('correps', shownReps, it.isCardio ? '分钟' : '次') + '</div>';
+      h += '<div class="correct-panel"><p class="block-label">重量</p>' + stepperHtml('corw', shownW, it.unitText || 'kg') + '</div>';
       h += '<p class="hint">保存后会标明已更正。后面的组还在。中间组次数不改写进阶。</p>';
       h += '</div><div class="log-bottom">';
-      h += '<button type="button" class="home-cta" data-act="logcorrectsave">保存更正</button>';
+      h += '<button type="button" class="home-cta" data-act="logcorrectsave"' + (corOk ? '' : ' disabled') + '>保存更正</button>';
       h += '<div class="home-links">';
       if (ci === (en.groups || []).length - 1) h += '<button type="button" data-act="logundo">撤销这一组</button><i></i>';
       h += '<button type="button" data-act="logwork">返回</button></div></div>';
@@ -1093,7 +1096,7 @@
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += '<p class="block-label">第 ' + (gateIdx + 1) + ' 组目标 ' + esc(goalLabel(it, gateIdx)) + ' ' + unitWord(it) + '</p>';
-      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><input id="gate-actual" inputmode="numeric" autocomplete="off" data-act="gatereps" data-slot="' + it.slotId + '" value="' + esc(rawGate) + '" placeholder="—" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div></div>';
+      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><input id="gate-actual" class="num" inputmode="numeric" autocomplete="off" data-act="gatereps" data-slot="' + it.slotId + '" value="' + esc(rawGate) + '" placeholder="' + (it.isCardio ? '填写分钟' : '填写次数') + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div></div>';
       h += '<p class="hint">未记的组按目标补齐。末组按你填的实际记下，不会预填目标。</p>';
       h += '</div><div class="log-bottom">';
       h += '<button type="button" class="home-cta" data-act="gateconfirm" data-slot="' + it.slotId + '"' + (gateOk ? '' : ' disabled') + '>记下末组</button>';
@@ -1110,7 +1113,7 @@
         h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
         if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
         h += '</div>';
-        if (it.canAdjust && t.log.wedit) h += stepperHtml('logw', pending.weight, it.unitText || 'kg');
+        if (it.canAdjust && t.log.wedit) h += '<div class="w-adjust-panel"><p class="block-label">调整重量</p>' + stepperHtml('logw', pending.weight, it.unitText || 'kg') + '</div>';
       }
       h += logDots(it, en, cur);
       h += '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p>';
@@ -1729,9 +1732,12 @@
   }
   function stepperHtml(act, value, unit) {
     var empty = value == null || String(value).trim() === '';
-    var mode = act === 'logw' || act === 'corw' ? 'decimal' : 'numeric';
+    var isWeight = act === 'logw' || act === 'corw';
+    var mode = isWeight ? 'decimal' : 'numeric';
+    var cls = isWeight ? 'st-val wide num' : 'st-val num';
+    var ph = isWeight ? ' ' : (unit === '分钟' ? '填写分钟' : '填写次数');
     return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
-      '<input class="st-val" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '"' + (empty ? ' placeholder="—"' : '') + ' aria-label="' + esc(unit) + '">' +
+      '<input class="' + cls + '" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '" placeholder="' + ph + '" aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
   }
   function renderTrainHold(cur) {
@@ -1793,7 +1799,7 @@
       var v = arr[i];
       h += '<div class="inrow"><div class="flex1"><div class="in-label">第 ' + (i + 1) + ' 组</div><div class="in-hint">' + (sc.repMin || '') + '–' + (sc.repMax || '') + ' 次</div></div><div class="stepper">' +
         '<div class="st-btn" data-act="setrep" data-slot="' + it.slotId + '" data-i="' + i + '" data-d="-1">−</div>' +
-        '<input class="st-val num" inputmode="numeric" data-act="setin" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + (v === null || v === undefined ? '' : v) + '" placeholder="' + (sc.repMin || '') + '">' +
+        '<input class="st-val num" inputmode="numeric" data-act="setin" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + (v === null || v === undefined ? '' : v) + '" placeholder="次数">' +
         '<div class="st-btn" data-act="setrep" data-slot="' + it.slotId + '" data-i="' + i + '" data-d="1">+</div></div></div>';
     }
     h += '<div class="rest-btn" data-act="rest" data-rest="' + it.rest + '" data-name="' + esc(it.name) + '">休息 ' + it.restText + '</div>';
@@ -1808,7 +1814,7 @@
       }).join('') + '</div>';
     }
     h += '<div class="inrow"><div class="flex1"><div class="in-label">' + (it.inputType === 'wave' ? '最后一组次数' : '末组次数') + '</div><div class="in-hint">' + esc(it.amrapHint) + '</div></div><div class="stepper">' +
-      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="' + (it.reps || '') + '">' +
+      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="填写次数">' +
       '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="1">+</div></div></div>';
     h += '<div class="inrow"><div class="flex1"><div class="in-label">前面的规定组没完成</div></div><label class="ios-sw"><input type="checkbox" data-act="miss" data-slot="' + it.slotId + '" ' + (it.miss ? 'checked' : '') + '><i></i></label></div>';
     return h;
@@ -1817,7 +1823,7 @@
     var hit = it.value !== null && it.value !== undefined && it.value !== '' && Number(it.value) >= Number(it.amrapTarget || 0);
     return '<div class="inrow col"><div class="seg seg-done"><div class="seg-i ' + (hit ? 'on ok' : '') + '" data-act="cardiodone" data-slot="' + it.slotId + '">完成</div></div></div>' +
       '<div class="inrow"><div class="flex1"><div class="in-label">实际分钟</div><div class="in-hint">' + esc(it.amrapHint) + '</div></div><div class="stepper">' +
-      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="' + (it.amrapTarget || '') + '">' +
+      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="填写分钟">' +
       '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="1">+</div></div></div>';
   }
   function fixedBlock(it) {
@@ -2013,7 +2019,11 @@
         if (saveBtn) saveBtn.disabled = String(el.value).trim() === '';
         return false;
       case 'logw': return logField('weight', el.value);
-      case 'correps': return logCorrectField('reps', el.value);
+      case 'correps':
+        logCorrectField('reps', el.value);
+        var corSaveBtn = document.querySelector('[data-act=logcorrectsave]');
+        if (corSaveBtn) corSaveBtn.disabled = String(el.value).trim() === '';
+        return false;
       case 'corw': return logCorrectField('weight', el.value);
       case 'logdot': return onLogDot(Number(ds.i));
       case 'closeconfirmyes': return acceptCloseConfirm();
@@ -2306,7 +2316,7 @@
       h += '<div class="sub-foot swap-dock">';
       if (!sw.editing) h += seg([{ html: '仅本次', on: sw.scope === 'once', data: ' data-s="once"' }, { html: '以后都用', on: sw.scope === 'perm', data: ' data-s="perm"' }], -1, 'swapscope', 'swap-scope');
       h += '<div class="swap-rec">' + equipTag(sw.selEquip) + '<div><div class="swap-rec-v">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div><div class="swap-rec-n">' + esc(sw.recSourceLabel || '') + (sw.recSourceLabel && sw.recNote ? ' · ' : '') + esc(sw.recNote) + '</div></div></div>';
-      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '"><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
+      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
         ? '本次用推荐重量练「' + esc(sw.sel) + '」，记录容量，不改变「' + esc(sw.planName) + '」的阶段和重量。'
         : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。') + '</div>' +
@@ -2576,8 +2586,8 @@
     if (info.canAdjust) {
       var stepNow = GZ.weightStepView(info.name, info.equip, Number(sl.w) || 0, info.wStep);
       h += '<div class="list"><div class="cell slot-adj"><span class="flex1">调整重量</span><div class="stepper">' +
-        '<div class="st-btn" data-act="swstep" data-d="-1">−</div><input class="st-val num" inputmode="decimal" data-act="swin" value="' + esc(sl.w) + '">' +
-        '<div class="st-btn" data-act="swstep" data-d="1">+</div></div></div></div>' +
+        '<div class="st-btn" data-act="swstep" data-d="-1">−</div><input class="st-val num" inputmode="decimal" data-act="swin" value="' + esc(sl.w) + '" placeholder=" ">' +
+        '<div class="st-btn" data-act="swstep" data-d="1">+</div></div><span class="f-u">' + esc(info.unitText || 'kg') + '</span></div></div>' +
         '<div class="sec-f">只改重量，阶段和失败次数都不变，也不会改动已有记录，之后照常按规则加重。' + (info.equip === '哑铃' ? ('每次 ' + esc(stepNow.text) + ' kg。') : '') + '</div>';
     }
     if (info.category && !info.category.locked) {
@@ -2709,7 +2719,7 @@
     var P = cycleSource(db, tpl), inst = openInstance(db, tpl);
     var prog = (inst && inst.progression) || ((GZ.templateDef(db, tpl) || {}).progression) || 'gzclp';
     var gz = prog === 'gzclp', wave = prog === 'w531', weeks = P.weeksPerCycle || P.totalWeeks || 8;
-    var inp = function (k, v, unit) { return '<input class="f-in num" inputmode="numeric" data-act="plannum" data-id="' + tpl + '" data-k="' + k + '" value="' + v + '"><span class="f-u">' + unit + '</span>'; };
+    var inp = function (k, v, unit) { return '<input class="f-in num" inputmode="numeric" data-act="plannum" data-id="' + tpl + '" data-k="' + k + '" value="' + v + '" placeholder=" "><span class="f-u">' + unit + '</span>'; };
     if (gz) {
       var hg = '<div class="sec-h">减载设置</div><div class="list">' +
         '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + tpl + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
@@ -3533,7 +3543,7 @@
       '<div class="cell"><label for="obName" class="flex1">昵称</label><input id="obName" class="profile-in" data-act="obname" maxlength="18" value="' + esc(pp.name) + '" placeholder="怎么称呼你"></div>' +
       '<div class="cell col"><span class="flex1" style="margin-bottom:8px">性别</span>' +
       seg(GZ.ONBOARD_GENDER.map(function (g) { return { html: g.label, on: pp.gender === g.id, data: ' data-v="' + g.id + '"' }; }), -1, 'obgender', 'mode-seg') + '</div>' +
-      '<div class="cell"><label for="obBw" class="flex1">体重 <span class="ob-opt">选填</span></label><input id="obBw" class="profile-in num" inputmode="decimal" data-act="obbw" value="' + (bw ? esc(bw) : '') + '" placeholder="kg"><span class="f-u">kg</span></div></div>' +
+      '<div class="cell"><label for="obBw" class="flex1">体重 <span class="ob-opt">选填</span></label><input id="obBw" class="cell-in num" inputmode="decimal" data-act="obbw" value="' + (bw ? esc(bw) : '') + '" placeholder="可选"><span class="f-u">kg</span></div></div>' +
       '<div class="ob-foot"><button type="button" class="btn-primary" data-act="obnext"' + (ready ? '' : ' disabled') + '>下一步</button></div>';
   }
   function renderOnboardDirection(db) {
@@ -3647,7 +3657,7 @@
   function renderSettings() {
     if (S.settings.view === 'lib') return renderLibrary();
     var db = load(), P = db.params, st = S.settings, h = '', tmPct = Math.round(P.tmRatio * 100), rp = GZ.replay(db), names = libNames(db);
-    var inp = function (k, v, unit, extra) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '"><span class="f-u">' + unit + '</span>'; };
+    var inp = function (k, v, unit, extra, ph) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '" placeholder="' + (ph || ' ') + '"><span class="f-u">' + unit + '</span>'; };
     h += '<div class="lib-back" data-act="meback">‹ 训练</div><div class="pg-title">我的</div>';
     h += '\u0000base\u0000';
     var cp = window.CompanionView ? CompanionView.pref() : { motion: true, comfort: true };
@@ -3669,7 +3679,7 @@
     h += '<div class="sec-h">基础 1RM</div><div class="list">' +
       GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + '</span><span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
       '<div class="cell"><span class="flex1">TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' +
-      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg') + '</div></div>' +
+      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div></div>' +
       '<div class="sec-f">' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '以四大项 1RM 推算；哑铃按单只、负重按外加重量、自重只记次数。训练时填写体重会自动同步这里。1RM 是四大项锚点，每个动作的起步重量在「我的基线」。</div>' +
       '<div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
     h += '\u0000adv\u0000';

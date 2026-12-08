@@ -1368,9 +1368,7 @@
 .app.on-train .qm-result button:focus-visible,
 .app.on-train .qm-confirm:focus-visible,
 .app.on-train .more-btn:focus-visible,
-.app.on-train .sh-row:focus-visible,
-.app.on-train .qm-entry input:focus-visible,
-.app.on-train .qm-miss-row input:focus-visible {
+.app.on-train .sh-row:focus-visible {
   outline: 2px solid #141414;
   outline-offset: 2px;
 }

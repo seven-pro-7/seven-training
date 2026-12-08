@@ -22,17 +22,17 @@
     <view class="cell" wx:for="{{lifts}}" wx:key="key">
       <text class="flex1">{{item.name}}</text>
       <text class="tm">TM {{item.tm}}</text>
-      <input class="f-in num" type="digit" value="{{item.oneRM}}" data-k="oneRM.{{item.key}}" bindblur="onParam" />
+      <input class="f-in num" type="digit" value="{{item.oneRM}}" data-k="oneRM.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
     </view>
     <view class="cell">
       <text class="flex1">TM 比例</text>
-      <input class="f-in num" type="digit" value="{{tmPct}}" data-k="tmRatio" data-pct="1" bindblur="onParam" />
+      <input class="f-in num" type="digit" value="{{tmPct}}" data-k="tmRatio" data-pct="1" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">%</text>
     </view>
     <view class="cell">
       <text class="flex1">当前体重</text>
-      <input class="f-in num" type="digit" value="{{p.bodyWeight}}" data-k="bodyWeight" bindblur="onParam" />
+      <input class="f-in num" type="digit" value="{{p.bodyWeight}}" data-k="bodyWeight" placeholder="可选" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
     </view>
   </view>
@@ -45,12 +45,12 @@
   <view class="list">
     <view class="cell" wx:for="{{steps}}" wx:key="key">
       <text class="flex1">{{item.label}}</text>
-      <input class="f-in num" type="digit" value="{{item.v}}" data-k="steps.{{item.key}}" bindblur="onParam" />
+      <input class="f-in num" type="digit" value="{{item.v}}" data-k="steps.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
     </view>
-    <view class="cell" wx:if="{{isGz}}"><text class="flex1">T3 加重阈值</text><input class="f-in num" type="number" value="{{p.t3Threshold}}" data-k="t3Threshold" bindblur="onParam" /><text class="f-u">次</text></view>
-    <view class="cell"><text class="flex1">取整档位</text><input class="f-in num" type="digit" value="{{p.rounding}}" data-k="rounding" bindblur="onParam" /><text class="f-u">kg</text></view>
-    <view class="cell"><text class="flex1">杠铃杆重</text><input class="f-in num" type="digit" value="{{p.barWeight}}" data-k="barWeight" bindblur="onParam" /><text class="f-u">kg</text></view>
+    <view class="cell" wx:if="{{isGz}}"><text class="flex1">T3 加重阈值</text><input class="f-in num" type="number" value="{{p.t3Threshold}}" data-k="t3Threshold" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">次</text></view>
+    <view class="cell"><text class="flex1">取整档位</text><input class="f-in num" type="digit" value="{{p.rounding}}" data-k="rounding" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
+    <view class="cell"><text class="flex1">杠铃杆重</text><input class="f-in num" type="digit" value="{{p.barWeight}}" data-k="barWeight" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
   </view>
 
   <block wx:if="{{isGz}}">
@@ -74,9 +74,9 @@
 
   <view class="sec-h">{{isGz ? '减载设置' : '周期'}}</view>
   <view class="list">
-    <view class="cell" wx:if="{{!isGz}}"><text class="flex1">每轮周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" bindblur="onParam" /><text class="f-u">周 / 轮</text></view>
+    <view class="cell" wx:if="{{!isGz}}"><text class="flex1">每轮周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周 / 轮</text></view>
     <view class="cell" wx:if="{{isGz}}"><text class="flex1">减载周</text><switch checked="{{p.deloadEnabled}}" color="#34C759" bindchange="onDeload" /></view>
-    <view class="cell" wx:if="{{isGz && p.deloadEnabled}}"><text class="flex1">每</text><input class="f-in num" type="number" value="{{p.deloadEvery}}" data-k="deloadEvery" bindblur="onParam" /><text class="f-u">周减载</text></view>
+    <view class="cell" wx:if="{{isGz && p.deloadEnabled}}"><text class="flex1">每</text><input class="f-in num" type="number" value="{{p.deloadEvery}}" data-k="deloadEvery" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周减载</text></view>
   </view>
   <view class="sec-f" wx:if="{{isGz}}">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换{{p.deloadEnabled ? '；每 ' + p.deloadEvery + ' 周减载一次（T1 −50%、T2 −40%、T3 少 1 组，不影响进阶）' : '；当前不安排减载周'}}。</view>
   <view class="sec-f" wx:else>这套计划每 {{p.totalWeeks}} 周一轮，按自己的进阶加重，独立运作，不使用 GZCLP 的减载规则。</view>
@@ -111,10 +111,10 @@
         <block wx:if="{{s.init.type === 'pct'}}">
           <picker range="{{liftNames}}" value="{{s.baseIdx}}" data-si="{{si}}" bindchange="onBase"><view class="base-pick">{{s.baseName}}<text class="chev">⌄</text></view></picker>
           <text class="cap">×</text>
-          <input class="f-in sm num" type="digit" value="{{s.pctText}}" data-si="{{si}}" bindblur="onPct" /><text class="cap">%</text>
+          <input class="f-in sm num" type="digit" value="{{s.pctText}}" data-si="{{si}}" placeholder-class="num-ph" bindblur="onPct" /><text class="cap">%</text>
         </block>
         <block wx:else>
-          <input class="f-in sm num" type="digit" value="{{s.init.value}}" data-si="{{si}}" bindblur="onFixed" /><text class="cap">kg</text>
+          <input class="f-in sm num" type="digit" value="{{s.init.value}}" data-si="{{si}}" placeholder-class="num-ph" bindblur="onFixed" /><text class="cap">kg</text>
         </block>
       </view>
     </view>

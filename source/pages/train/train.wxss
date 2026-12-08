@@ -306,9 +306,23 @@
 .set-log { background: #fff; border-radius: 20px; padding: 6px 16px; margin: 8px 0 12px; }
 .set-log-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 13px; color: #6B7280; }
 .set-log-row .b, .origin-card .b { font-weight: 700; color: #141414; }
-.rep-step { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 8px 0; }
+.rep-step { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0; }
 .set-screen .st-btn, .rest-skip, .text-link { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
-.set-screen .st-val { width: 96px; text-align: center; font-size: 48px; font-weight: 700; }
+.set-screen .st-btn { width: 44px; height: 44px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E8E8EE; box-shadow: 0 1px 2px rgba(20,20,20,0.04); color: #141414; font-size: 22px; font-weight: 500; box-sizing: border-box; flex-shrink: 0; }
+.set-screen .st-val { width: 176px; max-width: calc(100% - 116px); height: 72px; padding: 0 14px; border: 0; border-radius: 20px; background: #F3F3F4; text-align: center; font-size: 40px; font-weight: 700; color: #141414; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.set-screen .st-val.wide { width: 204px; font-size: 36px; }
+.set-screen .st-val.is-empty { font-size: 15px; font-weight: 400; }
+.set-screen .st-unit { display: block; margin-top: 8px; text-align: center; font-size: 14px; color: #6B7280; }
+.correct-panel { margin-top: 12px; padding: 14px 14px 12px; background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 20px; box-sizing: border-box; }
+.correct-panel .block-label { margin-bottom: 10px; text-align: left; font-size: 13px; font-weight: 500; color: #6B7280; }
+.ex-log .stepper { display: inline-flex; align-items: center; gap: 8px; background: transparent; border-radius: 0; }
+.ex-log .stepper .st-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E8E8EE; box-shadow: 0 1px 2px rgba(20,20,20,0.04); color: #141414; font-size: 20px; font-weight: 500; box-sizing: border-box; flex-shrink: 0; }
+.ex-log .stepper .st-val { width: 96px; height: 44px; padding: 0 10px; border: 0; border-radius: 14px; background: #F3F3F4; text-align: center; font-size: 22px; font-weight: 700; color: #141414; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ex-log .stepper .st-val.wide { width: 96px; font-size: 20px; }
+.ex-log .stepper .st-val.is-empty { font-size: 15px; font-weight: 400; }
+.ex-log .mini-in { width: 78px; height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: #F3F3F4; text-align: center; font-size: 17px; font-weight: 600; color: #141414; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ex-log .mini-in.is-empty { font-size: 15px; font-weight: 400; }
+.ex-log .wedit { background: transparent; padding: 8px 0; border-radius: 0; gap: 8px; flex-wrap: wrap; }
 .rest-kicker, .done-kicker { display: block; text-align: center; margin-top: 24px; }
 .rest-clock { display: block; text-align: center; font-size: 64px; font-weight: 700; margin: 12px 0; }
 .rest-track { height: 4px; background: #E8E8EE; border-radius: 2px; margin: 0 24px 16px; }
