@@ -196,6 +196,11 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[1].route, 'pages/session-detail/session-detail');
   var det = stack[1];
   assert(det.data.detail && det.data.detail.id === recId, '计划日详情加载对应记录');
+  var planWxml = fs.readFileSync(path.join(ROOT, 'source/pages/plan/plan.wxml'), 'utf8');
+  assert(planWxml.indexOf('c.dateShort') >= 0 && planWxml.indexOf("c.status === 'done' && c.dateShort") >= 0, '小程序 plan.wxml 仅在完成格渲染短月日');
+  var detWxml = fs.readFileSync(path.join(ROOT, 'source/pages/session-detail/session-detail.wxml'), 'utf8');
+  assert(detWxml.indexOf('<view class="sub-title">{{detail.dateText}}</view>') >= 0, '小程序 session-detail.wxml 主标题应为 dateText');
+  assert(detWxml.indexOf('<text class="sub-meta">{{detail.day}} {{detail.dayName}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>') >= 0, '小程序 session-detail.wxml 副行应为日代号+日名+周次+容量');
   det.openShare();
   assert.strictEqual(stack.length, 1, '点击分享这次先返回计划页，避免页+弹层叠放');
   assert.strictEqual(plan.data.share.show, true, '分享卡片保持底栏弹层');
@@ -393,10 +398,33 @@ var WEB_SCRIPT = `(async function () {
   await wait(120);
   var doneCell = q('.gcell.done');
   if (!doneCell) throw new Error('计划矩阵缺少已完成日格');
+  var cdEl = doneCell.querySelector('.cd');
+  if (!cdEl) throw new Error('计划已完成日格缺少短月日 .cd');
+  if (!/^\\d{1,2}\\/\\d{1,2}$/.test(cdEl.textContent.trim())) throw new Error('完成格短月日格式应为 M/D，实际：' + cdEl.textContent);
+  var cdStyle = getComputedStyle(cdEl);
+  if (cdStyle.fontSize !== '10px') throw new Error('完成格短月日字号应为 10px，实际：' + cdStyle.fontSize);
+  if (cdStyle.color !== 'rgb(107, 114, 128)') throw new Error('完成格短月日颜色应为 #6B7280，实际：' + cdStyle.color);
+  if (Math.round(doneCell.getBoundingClientRect().height) !== 42) throw new Error('完成格高度不应改变，应为 42px，实际：' + doneCell.getBoundingClientRect().height);
+  if (q('.gcell:not(.done) .cd')) throw new Error('下一次或推演格不应显示日期');
   doneCell.click();
   await wait(100);
   assertNoMask('计划日详情');
   assertMintCta('.plan-detail-page .btn-primary', '计划日详情');
+  var detTitle = q('.plan-detail-page .sub-title');
+  var detMeta = q('.plan-detail-page .sub-meta');
+  if (!detTitle || detTitle.textContent.indexOf('月') < 0 || detTitle.textContent.indexOf('日') < 0) {
+    throw new Error('计划日详情主标题应为日期 dateText，实际：' + (detTitle && detTitle.textContent));
+  }
+  var detTitleCs = getComputedStyle(detTitle);
+  if (detTitleCs.fontSize !== '26px' || detTitleCs.color !== 'rgb(20, 20, 20)') {
+    throw new Error('计划日详情主标题样式异常：' + detTitleCs.fontSize + ' / ' + detTitleCs.color);
+  }
+  if (!detMeta || detMeta.textContent.indexOf('容量') < 0 || detMeta.textContent.indexOf('第 ') < 0) {
+    throw new Error('计划日详情副行应含日代号/日名/周次/容量，实际：' + (detMeta && detMeta.textContent));
+  }
+  if (getComputedStyle(detMeta).color !== 'rgb(107, 114, 128)') {
+    throw new Error('计划日详情副行颜色应为 #6B7280，实际：' + getComputedStyle(detMeta).color);
+  }
   // 点击“分享这次”应关闭详情全页并打开保留的底部战报分享弹层（不叠放）
   click('[data-act=shareopen]');
   await wait(120);

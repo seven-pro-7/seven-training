@@ -1325,6 +1325,41 @@ check('重量全盘同步：计划矩阵、总览、详情预览、同计划同�
   assert.strictEqual(wDb.exerciseBaselines['平板卧推'].weight, w3Base, '5/3/1 第4周 60% 减载不得覆盖卧推基线');
 });
 
+check('计划页完成格短月日 M/D：去前导零，仅已完成格展示，下一次与推演格不带日期', function () {
+  assert.strictEqual(GZ.shortMonthDay('2026-11-09'), '11/9');
+  assert.strictEqual(GZ.shortMonthDay('2026-10-13'), '10/13');
+  assert.strictEqual(GZ.shortMonthDay('2026-01-05'), '1/5');
+  assert.strictEqual(GZ.shortMonthDay('2026-12-01'), '12/1');
+  assert.strictEqual(GZ.shortMonthDay('11-09'), '11/9');
+  assert.strictEqual(GZ.shortMonthDay(''), '');
+
+  var db = GZ.normalize(GZ.defaults(false));
+  db.records = [];
+  GZ.saveRecord(db, { id: 'md_1', date: '2026-11-09', day: 'A1', entries: { A1_1: { v: 7, w: 82.5 } } });
+  GZ.saveRecord(db, { id: 'md_2', date: '2026-10-13', day: 'B1', entries: { B1_1: { v: 5, w: 22.5 } } });
+  var plan = GZ.buildPlan(db);
+  var w1 = plan.rows[0].cells;
+  var a1 = w1.filter(function (c) { return c.day === 'A1'; })[0];
+  var b1 = w1.filter(function (c) { return c.day === 'B1'; })[0];
+  var a2 = w1.filter(function (c) { return c.day === 'A2'; })[0];
+  assert.strictEqual(a1.status, 'done');
+  assert.strictEqual(a1.date, '11-09');
+  assert.strictEqual(a1.dateShort, '11/9');
+  assert.strictEqual(b1.status, 'done');
+  assert.strictEqual(b1.dateShort, '10/13');
+  assert.strictEqual(a2.status, 'next');
+  assert.strictEqual(a2.dateShort, undefined);
+  assert.strictEqual(a2.date, undefined);
+  plan.rows.forEach(function (row) {
+    row.cells.forEach(function (c) {
+      if (c.status !== 'done') {
+        assert.strictEqual(c.dateShort, undefined);
+        assert.strictEqual(c.date, undefined);
+      }
+    });
+  });
+});
+
 if (failed) {
   console.error('\n' + failed + ' failed');
   process.exit(1);

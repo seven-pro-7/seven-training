@@ -2478,8 +2478,8 @@
     return '<div class="subpage plan-detail-page' + enter + '">' +
       subpageTop('closeDetail', '计划', '返回计划总览') +
       '<div class="sub-scroll has-foot">' +
-      '<p class="sub-kicker">' + esc(d.dateText) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
-      '<h1 class="sub-title">' + esc(d.day) + ' ' + esc(d.dayName) + '</h1>' +
+      '<h1 class="sub-title">' + esc(d.dateText) + '</h1>' +
+      '<p class="sub-meta">' + esc(d.day) + ' ' + esc(d.dayName) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
       '<div class="sess-card">' + sessionRows(d.items) + '</div>' +
       (d.note ? '<div class="note-box">' + esc(d.note) + '</div>' : '') +
       '</div><div class="sub-foot"><div class="sub-actions">' +
@@ -2522,6 +2522,7 @@
       h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">W' + (vm.continuous ? row.week : row.wc) + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
         row.cells.map(function (c) {
           return '<div class="gcell ' + c.status + '" data-act="cell" data-day="' + c.day + '" data-status="' + c.status + '" data-id="' + (c.recordId || '') + '"><span class="cw num">' + c.w + '</span>' +
+            (c.status === 'done' && c.dateShort ? '<span class="cd num">' + esc(c.dateShort) + '</span>' : '') +
             (c.status === 'done' ? '<div class="cdot" style="background:' + c.color + '"></div>' : '') + '</div>';
         }).join('') + '</div>';
     });
