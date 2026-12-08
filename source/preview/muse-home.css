@@ -1078,15 +1078,15 @@
   padding: calc(env(safe-area-inset-top) + 52px) 24px calc(var(--tabh) + var(--tabbottom) + 32px);
 }
 .app.on-train .qm-stage {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .app.on-train .qm-pad { width: 100%; pointer-events: none; }
-.app.on-train .qm-pad-top { flex: 1 1 0; min-height: 0; }
-.app.on-train .qm-pad-bottom { flex: 1 1 0; min-height: 32px; }
+.app.on-train .qm-pad-top { flex: 0 0 auto; height: clamp(8px, 3vh, 28px); min-height: 0; }
+.app.on-train .qm-pad-bottom { flex: 0 0 auto; height: clamp(32px, 4.5vh, 44px); min-height: 32px; }
 .app.on-train .session-guide { width: 100%; flex: 0 0 auto; }
 .app.on-train .guide-title { white-space: normal; overflow: visible; text-overflow: clip; }
 .app.on-train .training-block { margin-top: 0; flex: 0 0 auto; }
@@ -1132,7 +1132,7 @@
 }
 .app.on-train .qm-row {
   width: 100%;
-  min-height: 56px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1141,6 +1141,7 @@
   background: transparent;
   text-align: left;
   cursor: pointer;
+  box-sizing: border-box;
 }
 .app.on-train .qm-gutter,
 .app.on-train .qm-fold { width: 44px; flex: 0 0 44px; }
@@ -1162,7 +1163,16 @@
 }
 .app.on-train .qm-ord { background: #F8F8F8; }
 .app.on-train .qm-row-content,
-.app.on-train .qm-head-content { min-width: 0; flex: 1; }
+.app.on-train .qm-head-content {
+  min-width: 0;
+  flex: 1;
+  min-height: 60px;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+}
 .app.on-train .qm-ident { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; width: 100%; }
 .app.on-train .qm-name {
   font-size: 16px;
@@ -1189,7 +1199,7 @@
 .app.on-train .qm-mini { display: flex; gap: 4px; align-items: center; }
 .app.on-train .qm-mini i { width: 5px; height: 5px; border: 1px solid #B9C0BE; border-radius: 50%; background: transparent; }
 .app.on-train .qm-mini i.on { background: #141414; border-color: #141414; }
-.app.on-train .qm-head { display: flex; align-items: center; gap: 8px; padding: 0 18px 0 10px; }
+.app.on-train .qm-head { min-height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 10px; box-sizing: border-box; }
 .app.on-train .qm-fold {
   height: 44px;
   min-height: 44px;
@@ -1206,17 +1216,13 @@
 }
 .app.on-train .qm-fold .qm-num { color: #E06A3C; background: transparent; }
 .app.on-train .qm-head-content {
-  min-height: 68px;
-  padding: 10px 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   border: 0;
   background: transparent;
   text-align: left;
   cursor: pointer;
 }
-.app.on-train .qm-go { display: inline-block; margin-left: 4px; font-size: 15px; font-weight: 400; color: #959C9D; }
+.app.on-train .qm-go { display: inline-block; margin-left: 4px; font-size: 15px; font-weight: 400; color: #959C9D; transition: opacity var(--duration-fast) var(--ease-out); }
+.app.on-train .qm-row .qm-go { opacity: 0; }
 .app.on-train .qm-train { display: flex; flex-direction: column; gap: 2px; padding: 8px 18px 4px 54px; overflow: visible; }
 .app.on-train .qm-stage-label { margin: 0; font-size: 12px; line-height: 1.4; font-weight: 400; color: #6B7280; }
 .app.on-train .qm-instrument { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -1573,8 +1579,8 @@
   --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
   --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --duration-pop: 300ms;
-  --duration-progress: 380ms;
-  --duration-chart: 420ms;
+  --duration-progress: 520ms;
+  --duration-chart: 950ms;
 }
 .app.on-train .qm-body { display: grid; grid-template-rows: 0fr; }
 .app.on-train .qm-body-inner { overflow: hidden; min-height: 0; }
@@ -1590,33 +1596,31 @@
 .app.on-train .qm-item.is-open.is-from .qm-body { grid-template-rows: 0fr; transition: none; }
 .app.on-train .qm-reveal { opacity: 1; transform: none; }
 .app.on-train .qm-item.is-open .qm-reveal {
-  transition: opacity var(--duration-default) var(--ease-out) 40ms, transform var(--duration-default) var(--ease-out) 40ms;
+  transition: opacity var(--duration-default) var(--ease-out) 30ms;
 }
 .app.on-train .qm-item.is-open.is-from .qm-reveal {
   opacity: 0;
-  transform: translateY(var(--motion-distance-md));
+  transform: none;
   transition: none;
 }
 .app.on-train .qm-item.is-collapsing {
   overflow: hidden;
   background: #fff;
   box-shadow: 0 1px 2px rgba(20, 20, 20, 0.04), 0 8px 22px rgba(20, 20, 20, 0.05);
-  transition: height 200ms var(--ease-out), background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+  transition: background-color var(--duration-layout) var(--ease-out), box-shadow var(--duration-layout) var(--ease-out);
 }
 .app.on-train .qm-item.is-collapsing.is-collapse-go { background: transparent; box-shadow: none; }
 .app.on-train .qm-item.is-collapsing .qm-body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
   grid-template-rows: 1fr;
   pointer-events: none;
+  transition: grid-template-rows var(--duration-layout) var(--ease-out);
 }
+.app.on-train .qm-item.is-collapsing.is-collapse-go .qm-body { grid-template-rows: 0fr; }
 .app.on-train .qm-item.is-collapsing .qm-reveal { opacity: 1; transform: none; }
 .app.on-train .qm-item.is-collapsing.is-collapse-go .qm-reveal {
   opacity: 0;
-  transform: translateY(var(--motion-distance-sm));
-  transition: opacity 150ms var(--ease-in), transform 150ms var(--ease-in);
+  transform: none;
+  transition: opacity 150ms var(--ease-in);
 }
 .app.on-train .qm-actual-slot { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms var(--ease-out); }
 .app.on-train .qm-actual-slot.is-on { grid-template-rows: 1fr; }
