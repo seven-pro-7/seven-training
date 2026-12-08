@@ -62,6 +62,7 @@
 
   function line(ctx, W, H, o) {
     clear(ctx, W, H);
+    var progress = o.progress == null ? 1 : Math.max(0, Math.min(1, o.progress));
     var vals = [];
     o.series.forEach(function (s) { s.data.forEach(function (v) { if (v !== null && v !== undefined && !isNaN(v)) vals.push(v); }); });
     if (!vals.length) return empty(ctx, W, H, o.emptyText);
@@ -71,6 +72,7 @@
     var xAt = function (i) { return pad.l + 6 + (n <= 1 ? cw / 2 : cw * i / (n - 1)); };
     var yAt = function (v) { return pad.t + (H - pad.t - pad.b) * (1 - (v - r.lo) / (r.hi - r.lo)); };
     axes(ctx, W, H, pad, r, o.labels, xAt);
+    if (progress < 1 && ctx.save) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, Math.max(0, (pad.l + 8) + (W - pad.l) * progress), H); if (ctx.clip) ctx.clip(); }
     o.series.forEach(function (s) {
       var pts = [];
       s.data.forEach(function (v, i) { if (v !== null && v !== undefined && !isNaN(v)) pts.push([xAt(i), yAt(v), i]); });
@@ -97,12 +99,13 @@
           ctx.strokeStyle = hollow ? s.color : THEME.hole; ctx.lineWidth = hollow ? 1.6 : 1.4; ctx.stroke();
         });
       }
-      if (s.labelLast && pts.length) {
+      if (s.labelLast && pts.length && progress >= 1) {
         var lp = pts[pts.length - 1];
         ctx.fillStyle = s.color; ctx.font = '600 10px ' + FONT; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
         ctx.fillText(s.labelLast, lp[0], lp[1] - 6);
       }
     });
+    if (progress < 1 && ctx.restore) ctx.restore();
   }
 
   function topRound(ctx, x, y, w, h, r) {
@@ -113,6 +116,7 @@
   }
   function bars(ctx, W, H, o) {
     clear(ctx, W, H);
+    var progress = o.progress == null ? 1 : Math.max(0, Math.min(1, o.progress));
     var n = o.labels.length, sums = [];
     for (var i = 0; i < n; i++) sums.push(o.stacks.reduce(function (a, s) { return a + (s.data[i] || 0); }, 0));
     var mx = Math.max.apply(null, sums.concat([0]));
@@ -125,14 +129,15 @@
     axes(ctx, W, H, pad, r, o.labels, xAt);
     for (var k = 0; k < n; k++) {
       var y = H - pad.b, top = -1;
+      var pk = progress >= 1 ? 1 : Math.max(0, Math.min(1, progress * 1.18 - k * 0.035));
       o.stacks.forEach(function (s, si) { if ((s.data[k] || 0) > 0) top = si; });
       o.stacks.forEach(function (s, si) {
-        var h = hAt(s.data[k] || 0); if (h <= 0) return;
+        var h = hAt(s.data[k] || 0) * pk; if (h <= 0) return;
         ctx.fillStyle = s.color;
         if (si === top) topRound(ctx, xAt(k) - bw / 2, y - h, bw, h, 4); else ctx.fillRect(xAt(k) - bw / 2, y - h, bw, h);
         y -= h;
       });
-      if (sums[k] > 0 && o.showTotal !== false) {
+      if (sums[k] > 0 && o.showTotal !== false && pk > 0.92) {
         ctx.fillStyle = THEME.text; ctx.font = '500 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         ctx.fillText(fmt(sums[k]), xAt(k), y - 3);
       }
@@ -141,42 +146,68 @@
 
   function donut(ctx, W, H, o) {
     clear(ctx, W, H);
+    var progress = o.progress == null ? 1 : Math.max(0, Math.min(1, o.progress));
     var total = o.items.reduce(function (a, b) { return a + b.value; }, 0);
     var cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 4, lw = R * 0.26, rr = R - lw / 2;
     ctx.lineWidth = lw; ctx.lineCap = 'butt';
     ctx.strokeStyle = THEME.track; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
     if (total) {
       var a = -Math.PI / 2, gap = o.items.length > 1 ? 0.04 : 0;
+      var budget = Math.PI * 2 * progress;
       o.items.forEach(function (it) {
         var sweep = Math.PI * 2 * it.value / total;
-        ctx.strokeStyle = it.color; ctx.beginPath(); ctx.arc(cx, cy, rr, a + gap / 2, a + sweep - gap / 2); ctx.stroke(); a += sweep;
+        var drawSweep = Math.max(0, Math.min(sweep, budget));
+        if (drawSweep > gap) { ctx.strokeStyle = it.color; ctx.beginPath(); ctx.arc(cx, cy, rr, a + gap / 2, a + drawSweep - gap / 2); ctx.stroke(); }
+        a += sweep;
+        budget -= sweep;
       });
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = THEME.label; ctx.font = '700 24px ' + FONT;
-    ctx.fillText(total ? (o.center || String(total)) : '0', cx, cy - 6);
+    ctx.fillText(total ? (progress < 1 ? String(Math.round(total * progress)) : (o.center || String(total))) : '0', cx, cy - 6);
     ctx.fillStyle = THEME.axis; ctx.font = '11px ' + FONT; ctx.fillText(o.sub || '', cx, cy + 15);
   }
 
   // ---------- 预设 ----------
   function weekLabels(n) { var a = []; for (var i = 1; i <= n; i++) a.push('W' + i); return a; }
   var presets = {
-    e1rm: function (ctx, W, H, e, weeks) {
+    e1rm: function (ctx, W, H, e, weeks, progress) {
       var series = [];
       if (e.oneRM) series.push({ color: '#C7C7CC', data: e.series.map(function () { return e.oneRM; }), dashed: true, width: 1, dots: false });
       if (e.n >= 2) series.push({ color: BLUE, data: e.regLine, dashed: true, width: 1.5, dots: false, labelLast: e.predict });
       series.push({ color: ACCENT, data: e.series, width: 2.5, fill: 'rgba(255,107,26,0.22)' });
-      line(ctx, W, H, { labels: weekLabels(weeks), series: series, emptyText: '完成 T1 AMRAP 后生成' });
+      line(ctx, W, H, { labels: weekLabels(weeks), series: series, emptyText: '完成 T1 AMRAP 后生成', progress: progress });
     },
-    weight: function (ctx, W, H, d, weeks) {
-      line(ctx, W, H, { labels: weekLabels(weeks), series: d.cols.map(function (col, i) {
+    weight: function (ctx, W, H, d, weeks, progress) {
+      line(ctx, W, H, { labels: weekLabels(weeks), progress: progress, series: d.cols.map(function (col, i) {
         return { color: PALETTE[i], data: col.data, width: i === 0 ? 2.5 : 1.6, hollowFrom: d.nextIdx, connect: true };
       }) });
     },
-    volume: function (ctx, W, H, v) { bars(ctx, W, H, { labels: v.labels, stacks: v.stacks, emptyText: '还没有容量数据' }); },
-    pie: function (ctx, W, H, s) { donut(ctx, W, H, { items: s.pie, center: String(s.pieTotal), sub: '次判定' }); },
-    bw: function (ctx, W, H, bw) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), series: [{ color: '#34C759', data: bw.map(function (b) { return b.v; }), width: 2, fill: 'rgba(52,199,89,0.18)' }] }); }
+    volume: function (ctx, W, H, v, progress) { bars(ctx, W, H, { labels: v.labels, stacks: v.stacks, emptyText: '还没有容量数据', progress: progress }); },
+    pie: function (ctx, W, H, s, progress) { donut(ctx, W, H, { items: s.pie, center: String(s.pieTotal), sub: '次判定', progress: progress }); },
+    bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: '#34C759', data: bw.map(function (b) { return b.v; }), width: 2, fill: 'rgba(52,199,89,0.18)' }] }); }
   };
 
-  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE };
+  var _chartRaf = 0, _chartToken = 0;
+  function animate(draw, opts) {
+    opts = opts || {};
+    var duration = opts.duration || 420;
+    if (typeof requestAnimationFrame === 'undefined' || typeof cancelAnimationFrame === 'undefined') { draw(1); return function () {}; }
+    var token = ++_chartToken;
+    if (_chartRaf) cancelAnimationFrame(_chartRaf);
+    var started = null;
+    var frame = function (ts) {
+      if (token !== _chartToken) return;
+      if (!started) started = ts;
+      var p = Math.min(1, (ts - started) / duration);
+      var eased = 1 - Math.pow(1 - p, 3);
+      draw(eased);
+      if (p < 1) _chartRaf = requestAnimationFrame(frame);
+      else _chartRaf = 0;
+    };
+    _chartRaf = requestAnimationFrame(frame);
+    return function () { if (token === _chartToken) { _chartToken++; if (_chartRaf) cancelAnimationFrame(_chartRaf); _chartRaf = 0; } };
+  }
+
+  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, animate: animate };
 });

@@ -865,3 +865,313 @@
   flex-shrink: 0;
 }
 
+/* ===== 全站动态交互反馈（Web） ===== */
+.app {
+  --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --duration-pop: 300ms;
+  --duration-progress: 380ms;
+  --duration-chart: 420ms;
+}
+@keyframes motion-lit-pop {
+  0% { transform: scale(0.76); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes motion-lit-ripple {
+  0% { opacity: 0.55; transform: scale(0.72); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+@keyframes motion-current-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 106, 60, 0.28); }
+  50% { box-shadow: 0 0 0 6px rgba(224, 106, 60, 0); }
+}
+@keyframes motion-bump {
+  0% { transform: translateY(3px) scale(0.96); opacity: 0.55; }
+  60% { transform: translateY(-1px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes motion-pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes motion-reveal-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes motion-screen-in {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes motion-finish-row {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes motion-ready-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(91, 184, 135, 0.34); }
+  50% { box-shadow: 0 0 0 7px rgba(91, 184, 135, 0); }
+}
+@keyframes motion-next-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 1.5px #5BB887; }
+  50% { box-shadow: inset 0 0 0 2.5px #5BB887, 0 0 0 3px rgba(91, 184, 135, 0.14); }
+}
+@keyframes motion-celebrate {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.6); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx, 0), var(--dy, -72px), 0) scale(1); }
+}
+@keyframes motion-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes motion-sheet-in {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes motion-share-in {
+  from { opacity: 0; transform: scale(0.975) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes motion-rest-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Press feedback across the site: explicit properties only. */
+.app button,
+.app .cell.tap,
+.app .gcell,
+.app .chip,
+.app .st-btn,
+.app .seg-i,
+.app .tabs .tab,
+.app .tb-item,
+.app .ov-row.tap,
+.app .recap-lift,
+.app .bento-card,
+.app .share-style-btn,
+.app .share-kind-btn {
+  transition-property: transform, opacity, background-color, border-color, box-shadow, color;
+  transition-duration: var(--duration-fast, 120ms);
+  transition-timing-function: var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
+}
+.app button:active,
+.app .cell.tap:active,
+.app .gcell:active,
+.app .chip:active,
+.app .st-btn:active,
+.app .seg-i:active,
+.app .tabs .tab:active,
+.app .recap-lift:active,
+.app .bento-card:active,
+.app .share-style-btn:active,
+.app .share-kind-btn:active {
+  transform: scale(0.97);
+}
+.app .chip.on { animation: motion-pop-in 220ms var(--ease-spring) both; }
+
+/* iOS switch: transform-based knob with a gentle overshoot. */
+.app .ios-sw i { transition: background-color 200ms var(--ease-out); }
+.app .ios-sw i::after {
+  left: 2px;
+  transform: translateX(0) scale(1);
+  transition: transform 280ms var(--ease-spring), background-color 200ms var(--ease-out);
+}
+.app .ios-sw input:checked + i::after { transform: translateX(20px) scale(1); }
+.app .ios-sw:active i::after { transform: translateX(0) scale(1.12, 0.92); }
+.app .ios-sw input:checked + i:active::after,
+.app .ios-sw:active input:checked + i::after { transform: translateX(20px) scale(1.12, 0.92); }
+
+/* Tab bar sliding pill */
+.app .tabbar { isolation: isolate; }
+.app .tab-pill {
+  position: absolute;
+  z-index: 0;
+  border-radius: 22px;
+  background: #F3F3F4;
+  pointer-events: none;
+  transition: left 300ms var(--ease-spring), width 300ms var(--ease-spring), top 200ms var(--ease-out), height 200ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+.app .tabbar .tb-item { position: relative; z-index: 1; }
+.app .tabbar.has-pill .tb-item.on { background: transparent; }
+
+/* Segmented controls sliding pill */
+.app .seg, .app .tabs { position: relative; isolation: isolate; }
+.app .seg-pill {
+  position: absolute;
+  z-index: 0;
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 3px 8px rgba(20, 20, 20, 0.10), 0 0 0 0.5px rgba(20, 20, 20, 0.04), inset 0 1px 0 #fff;
+  pointer-events: none;
+  transition: left 280ms var(--ease-spring), width 280ms var(--ease-spring), opacity 150ms var(--ease-out);
+}
+.app .seg .seg-i, .app .tabs .tab { position: relative; z-index: 1; }
+.app .seg.has-pill .seg-i.on, .app .tabs.has-pill .tab.on { background: transparent; box-shadow: none; }
+
+/* Set lighting: list quick menu */
+.app.on-train .qm-node { position: relative; }
+.app.on-train .qm-set.is-just-lit .qm-node { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
+.app.on-train .qm-set.is-just-lit .qm-node::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 2px solid rgba(91, 184, 135, 0.65);
+  pointer-events: none;
+  animation: motion-lit-ripple 380ms var(--ease-out) both;
+  animation-delay: var(--lit-delay, 0ms);
+}
+.app.on-train .qm-set.current .qm-node { animation: motion-current-pulse 1.9s ease-in-out infinite; }
+.app.on-train .qm-mini i.on.is-just-lit { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
+.app.on-train .qm-item.is-just-done .ex-done,
+.app.on-train .qm-item.is-just-done .qm-ord { animation: motion-pop-in 320ms var(--ease-spring) both; }
+.app.on-train .qm-item.is-just-done { animation: motion-reveal-in 260ms var(--ease-out) both; }
+.app.on-train .qm-list::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: 32px;
+  width: 2px;
+  height: var(--list-progress, 0px);
+  background: #5BB887;
+  border-radius: 2px;
+  z-index: 0;
+  pointer-events: none;
+  transition: height var(--duration-progress) var(--ease-emphasized);
+}
+.app.on-train .qm-fold svg { transition: transform 220ms var(--ease-spring); }
+.app.on-train .qm-confirm.is-ready:not(:disabled) { animation: motion-ready-pulse 1.7s ease-in-out 2; }
+.app .qm-miss-save.is-ready { animation: motion-ready-pulse 1.7s ease-in-out 2; }
+.app .is-bump { display: inline-block; animation: motion-bump 260ms var(--ease-spring) both; }
+
+/* Set lighting: detail set path */
+.app.on-log .set-path { position: relative; }
+.app.on-log .set-path .sp.done.is-just-lit .dot { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
+.app.on-log .set-path .sp.now .dot { animation: motion-current-pulse 1.9s ease-in-out infinite; }
+.app.on-log .rest-fill { transition: width 260ms linear; }
+.app .rest-float { animation: motion-rest-in 280ms var(--ease-spring) both; }
+.app .rest-pop { animation: motion-rest-in 260ms var(--ease-spring) both; transform-origin: bottom right; }
+.set-screen.is-screen-in .set-scroll { animation: motion-screen-in 240ms var(--ease-emphasized) both; }
+
+/* Finish and celebrate */
+.app.on-finish .finish-celebrate { position: relative; overflow: hidden; }
+.app.on-finish .celebrate-particles { position: absolute; left: 50%; top: 38%; width: 0; height: 0; pointer-events: none; }
+.app.on-finish .celebrate-particles i {
+  position: absolute;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #5BB887;
+  opacity: 0;
+  animation: motion-celebrate 950ms var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+.app.on-finish .celebrate-particles i:nth-child(3n) { background: #E06A3C; border-radius: 2px; }
+.app.on-finish .celebrate-particles i:nth-child(4n) { background: #141414; }
+.app.on-finish .finish-row { animation: motion-finish-row 340ms var(--ease-emphasized) both; animation-delay: var(--row-delay, 0ms); }
+.app.on-finish .finish-add { display: inline-block; animation: motion-pop-in 320ms var(--ease-spring) both; animation-delay: 220ms; }
+
+/* Collapsible regions and drawers */
+.app .pg-review .recap-logs,
+.app .pg-review .log-body,
+.app .adv-body,
+.app .pg-review .rg,
+.app .pg-review .gen {
+  animation: motion-reveal-in 260ms var(--ease-emphasized) both;
+}
+.app .pg-review .log .chev,
+.app .pg-review .rules-h .link,
+.app .adv-head .chev { transition: transform 220ms var(--ease-spring), color 160ms var(--ease-out); display: inline-block; }
+
+/* Progress bars animate to their inline target width. */
+.app .bar-in,
+.app .kin,
+.app .wall-bar > span {
+  transition: width var(--duration-progress) var(--ease-emphasized);
+}
+.app .pg-plan .gcell.next { animation: motion-next-pulse 2.2s ease-in-out infinite; }
+
+/* Generic sheets, share panel and toast (train qm-layer sheets keep their own choreography) */
+.app .mask:not(.qm-layer) { animation: motion-mask-in 200ms var(--ease-out) both; }
+.app .mask:not(.qm-layer) .sheet:not(.share-sheet) { animation: motion-sheet-in 280ms var(--ease-emphasized) both; }
+.app .sheet.share-sheet { animation: motion-sheet-in 300ms var(--ease-emphasized) both; }
+.app .share-art img { animation: motion-share-in 320ms var(--ease-emphasized) both; }
+.app .share-loading { animation: motion-reveal-in 240ms var(--ease-out) both; }
+.app #toast {
+  transition: opacity 220ms var(--ease-out), transform 300ms var(--ease-spring);
+}
+.app #toast.show { transform: translate(-50%, -50%) scale(1); }
+
+/* Exit ghosts for full-page secondary screens */
+.qm-subpage-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: #F8F8F8;
+  color: #141414;
+  pointer-events: none;
+  overflow: hidden;
+  animation: qm-detail-out var(--duration-sheet-out, 200ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)) forwards;
+}
+.qm-subpage-ghost .subpage { width: 100%; }
+.qm-subpage-ghost .btn-primary,
+.qm-subpage-ghost .btn-ghost.solid {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 24px;
+  background: #5BB887;
+  color: #141414;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.qm-subpage-ghost .btn-ghost {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 24px;
+  background: #FFFFFF;
+  color: #141414;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px #E8E8EE;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.qm-subpage-ghost .ss-sec,
+.qm-subpage-ghost .ex-k { background: #FFFFFF; border: 1px solid #E8E8EE; }
+.qm-subpage-ghost .sess-card { background: #FFFFFF; border-radius: 16px; padding: 6px 16px; border: 1px solid #E8E8EE; }
+.qm-subpage-ghost .note-box { background: #FFFFFF; border: 1px solid #E8E8EE; margin-top: 12px; }
+.qm-subpage-ghost .slot-now { background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+.qm-subpage-ghost .wall-near { background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 16px; overflow: hidden; }
+.qm-subpage-ghost .wall-b { background: #FFFFFF; border: 1px solid #E8E8EE; }
+.qm-subpage-ghost .wall-b.on { border-color: #5BB887; }
+.qm-subpage-ghost .lib-list { max-height: none; overflow: visible; margin: 10px 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after,
+  .qm-subpage-ghost {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    transition-property: opacity, background-color, border-color, color !important;
+  }
+  .app.on-train .qm-set.current .qm-node,
+  .app.on-log .set-path .sp.now .dot,
+  .app .pg-plan .gcell.next,
+  .app.on-train .qm-confirm.is-ready:not(:disabled),
+  .app .qm-miss-save.is-ready { animation: none !important; }
+  .app.on-finish .celebrate-particles { display: none; }
+  .qm-subpage-ghost { animation: qm-fade-out 150ms linear forwards !important; }
+}
+
