@@ -777,13 +777,6 @@
     for (var i = n; i < (it && it.sets || 0); i++) if (SL.isAmrapIndex(it, i)) return i;
     return -1;
   }
-  function miniPips(it) {
-    var done = it.done || 0, n = it.sets || 0;
-    if (!n || done <= 0) return '';
-    var h = '<span class="qm-mini" aria-hidden="true">';
-    for (var i = 0; i < n; i++) h += '<i class="' + (i < done ? 'on' : '') + '"></i>';
-    return h + '</span>';
-  }
   function gateIndex(it) {
     var g = S.train.gate;
     return g && g.slot === it.slotId ? g.index : -1;
@@ -855,7 +848,7 @@
     return '<button type="button" class="qm-row" data-act="qmexpand" data-slot="' + it.slotId + '" aria-expanded="false" aria-label="' + esc(it.name) + '，展开快速菜单' + (it.skip ? '，已跳过' : '') + '">' +
       '<span class="qm-gutter"><span class="qm-ord">' + ordinalText(i) + '</span></span>' +
       '<span class="qm-row-content"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
-      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.listSchemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
+      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.listSchemeLine(it)) + '</span></span>' + flagHtml(it) + '</span></button>';
   }
   function expandedHead(it, i) {
     var region = 'qm-panel-' + it.slotId;
@@ -877,7 +870,7 @@
       var open = !!(t.open && it.slotId === t.focus);
       var collapsing = !open && collapseSlot === it.slotId;
       var from = open && t._expandSlot === it.slotId;
-      h += '<section class="qm-item' + (open ? ' is-open' : '') + (from ? ' is-from' : '') + (collapsing ? ' is-collapsing' : '') + (it.skip ? ' is-skip' : '') + '" data-slot="' + it.slotId + '"' + (collapsing ? ' data-from="' + collapseFrom + '"' : '') + '>';
+      h += '<section class="qm-item' + (open ? ' is-open' : '') + (from ? ' is-from' : '') + (collapsing ? ' is-collapsing' : '') + (it.skip ? ' is-skip' : '') + '" data-slot="' + it.slotId + '" data-done="' + (it.done || 0) + '" data-sets="' + (it.sets || 0) + '"' + (collapsing ? ' data-from="' + collapseFrom + '"' : '') + '>';
       if (open) h += expandedHead(it, i) + menuBody(it, false);
       else {
         h += collapsedRow(it, i);
@@ -3984,14 +3977,8 @@
       var nodes = item.querySelectorAll('.qm-set');
       var total = nodes.length, done = item.querySelectorAll('.qm-set.done').length;
       if (!total) {
-        var pips = item.querySelectorAll('.qm-mini i');
-        total = pips.length;
-        done = item.querySelectorAll('.qm-mini i.on').length;
-        if (total && !reduce && prevMap[slot] != null && done > prevMap[slot]) {
-          item.querySelectorAll('.qm-mini i.on').forEach(function (pip, i) {
-            if (i >= prevMap[slot]) { pip.classList.add('is-just-lit'); pip.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
-          });
-        }
+        total = Number(item.getAttribute('data-sets')) || 0;
+        done = Number(item.getAttribute('data-done')) || 0;
       } else if (!reduce && prevMap[slot] != null && done > prevMap[slot]) {
         nodes.forEach(function (node, i) {
           if (i >= prevMap[slot] && i < done) { node.classList.add('is-just-lit'); node.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }

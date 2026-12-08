@@ -152,7 +152,6 @@ Page({
       it.ord = (i < 9 ? '0' : '') + (i + 1);
       it.current = it.slotId === focus;
       it.doneLogged = !!(it.logged && it.value !== '未完成');
-      it.pips = (it.dots || []).map((d) => ({ i: d.i, cls: d.on ? 'done' : (d.i === (it.done || 0) ? 'next' : 'todo') }));
     });
     const exBlocks = items.map((it) => ({ key: it.slotId, item: it }));
     const loggedCur = !!(curItem && curItem.doneLogged);
