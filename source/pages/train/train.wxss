@@ -246,11 +246,12 @@
 .ex-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 16px; font-weight: 700; color: #2A2A2A; }
 .ex.current .name { color: #141414; }
-.wt { display: flex; align-items: baseline; gap: 3px; flex-shrink: 0; }
-.kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: #141414; }
-.kg.bw { font-size: 16px; }
+.wt { display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; flex-shrink: 0; }
+.kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; color: #141414; white-space: nowrap; }
+.kg.bw { font-size: 20px; letter-spacing: -0.02em; }
 .kg.manual { color: #E06A3C; }
 .unit { font-size: 12px; font-weight: 500; color: #6B7280; }
+.wt .unit { width: 18px; flex: 0 0 18px; margin-left: 0; text-align: left; font-weight: 400; line-height: 1; white-space: nowrap; }
 .ex-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 13px; color: #6B7280; }
 .sets { display: flex; align-items: center; gap: 6px; }
 .sets-count { font-size: 12px; font-weight: 600; color: #141414; }

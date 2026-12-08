@@ -147,7 +147,8 @@ Page({
     else if (vm.editing && ready) mode = 'edit';
     else if (ready) mode = 'ready';
     items.forEach((it, i) => {
-      it.schemeText = Home.schemeLine(it);
+      it.schemeText = Home.listSchemeLine(it);
+      it.weightUnit = Home.weightUnit(it);
       it.ord = (i < 9 ? '0' : '') + (i + 1);
       it.current = it.slotId === focus;
       it.doneLogged = !!(it.logged && it.value !== '未完成');

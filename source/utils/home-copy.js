@@ -49,6 +49,29 @@
     return badge ? (badge + ' · ' + body) : body;
   }
 
+  function weightQualifier(it) {
+    if (!it || it.isBW || it.isCardio) return '';
+    if (it.equip === '哑铃') return '单只';
+    if (it.equip === '负重') return '外加';
+    var u = String(it.unitText || '').trim();
+    if (u.indexOf('单只') >= 0) return '单只';
+    if (u.indexOf('外加') >= 0) return '外加';
+    return '';
+  }
+
+  function weightUnit(it) {
+    if (!it || it.isBW) return '';
+    if (it.isCardio) return '分钟';
+    return 'kg';
+  }
+
+  function listSchemeLine(it) {
+    var base = schemeLine(it);
+    var q = weightQualifier(it);
+    if (!q) return base;
+    return base ? (base + ' · ' + q) : q;
+  }
+
   function sessionStarted(vm) {
     if (!vm || !vm.items) return false;
     if (vm.editing) return true;
@@ -163,6 +186,9 @@
     dayFocus: dayFocus,
     sessionStamp: sessionStamp,
     schemeLine: schemeLine,
+    weightQualifier: weightQualifier,
+    weightUnit: weightUnit,
+    listSchemeLine: listSchemeLine,
     sessionStarted: sessionStarted,
     focusItem: focusItem,
     positionOf: positionOf,

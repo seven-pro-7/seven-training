@@ -26,9 +26,27 @@ Component({
     artH: 320,
     ready: false
   },
+  lifetimes: {
+    detached() {
+      if (this._tabBarHidden && typeof wx !== 'undefined' && wx.showTabBar) {
+        this._tabBarHidden = false;
+        wx.showTabBar({ animation: false, fail() {} });
+      }
+    }
+  },
   observers: {
     'show, kind, recordId, week, ym': function (show) {
-      if (!show) return;
+      if (!show) {
+        if (this._tabBarHidden && typeof wx !== 'undefined' && wx.showTabBar) {
+          this._tabBarHidden = false;
+          wx.showTabBar({ animation: false, fail() {} });
+        }
+        return;
+      }
+      if (!this._tabBarHidden && typeof wx !== 'undefined' && wx.hideTabBar) {
+        this._tabBarHidden = true;
+        wx.hideTabBar({ animation: false, fail() {} });
+      }
       this._kind = this.properties.kind || 'day';
       this._recordId = this.properties.recordId || '';
       this._week = this.properties.week || null;
@@ -41,6 +59,10 @@ Component({
     noop() {},
     onClose() { this.triggerEvent('close'); },
     onProfile() {
+      if (this._tabBarHidden && typeof wx !== 'undefined' && wx.showTabBar) {
+        this._tabBarHidden = false;
+        wx.showTabBar({ animation: false, fail() {} });
+      }
       this.triggerEvent('close');
       wx.switchTab({ url: '/pages/settings/settings' });
     },

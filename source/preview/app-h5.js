@@ -746,9 +746,10 @@
   }
   function ordinalText(i) { return (i < 9 ? '0' : '') + (i + 1); }
   function weightBlock(it) {
-    if (it.isCardio) return '<span class="kg">' + esc(it.weightText) + '</span><span class="unit">分钟</span>';
-    if (it.isBW) return '<span class="kg bw">自重</span>';
-    return '<span class="kg' + (it.manual ? ' manual' : '') + '">' + esc(it.weightText) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
+    var u = Home.weightUnit(it);
+    if (it.isCardio) return '<span class="kg num">' + esc(it.weightText) + '</span><span class="unit">' + esc(u) + '</span>';
+    if (it.isBW) return '<span class="kg bw">自重</span><span class="unit is-empty" aria-hidden="true"></span>';
+    return '<span class="kg num' + (it.manual ? ' manual' : '') + '">' + esc(it.weightText) + '</span><span class="unit">' + esc(u) + '</span>';
   }
   function itemBySlot(vm, slot) {
     var hit = null;
@@ -767,7 +768,9 @@
     if (!it || it.skip) return '已跳过';
     if (it.isCardio) return Home.schemeLine(it);
     var body = (it.sets != null ? it.sets : '') + ' 组';
-    return it.badge ? (it.badge + ' · ' + body) : body;
+    var base = it.badge ? (it.badge + ' · ' + body) : body;
+    var q = Home.weightQualifier(it);
+    return q ? (base + ' · ' + q) : base;
   }
   function amrapPendingIndex(it) {
     var n = it && it.done || 0;
@@ -852,7 +855,7 @@
     return '<button type="button" class="qm-row" data-act="qmexpand" data-slot="' + it.slotId + '" aria-expanded="false" aria-label="' + esc(it.name) + '，展开快速菜单' + (it.skip ? '，已跳过' : '') + '">' +
       '<span class="qm-gutter"><span class="qm-ord">' + ordinalText(i) + '</span></span>' +
       '<span class="qm-row-content"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
-      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.schemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
+      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.listSchemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
   }
   function expandedHead(it, i) {
     var region = 'qm-panel-' + it.slotId;
@@ -3430,7 +3433,7 @@
         '<div class="share-foot-grabber" aria-hidden="true"></div>' +
         '<div class="share-actions">' +
           '<button type="button" class="share-save" data-act="shareexport" disabled>保存图片</button>' +
-          '<button type="button" class="share-main" data-act="sharesystem" disabled>系统分享</button>' +
+          '<button type="button" class="share-main" data-act="sharesystem" disabled>分享</button>' +
         '</div>' +
       '</div>' +
     '</div></div>';
@@ -4050,7 +4053,7 @@
     if (tb) {
       var on = tb.querySelector('.tb-item.on');
       var pill = tb.querySelector('.tab-pill');
-      if (on) {
+      if (on && on.offsetWidth > 0) {
         if (!pill) { pill = document.createElement('span'); pill.className = 'tab-pill'; pill.setAttribute('aria-hidden', 'true'); tb.insertBefore(pill, tb.firstChild); }
         tb.classList.add('has-pill');
         pill.style.left = on.offsetLeft + 'px';
@@ -4058,7 +4061,7 @@
         pill.style.width = on.offsetWidth + 'px';
         pill.style.height = on.offsetHeight + 'px';
         pill.style.opacity = '1';
-      } else if (pill) pill.style.opacity = '0';
+      } else if (!on && pill) pill.style.opacity = '0';
     }
     document.querySelectorAll('.seg, .tabs').forEach(function (seg, segIdx) {
       var onEl = seg.querySelector('.seg-i.on, .tab.on');
@@ -4311,6 +4314,7 @@
       appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log) && !finishing && !subpage);
       appEl.classList.toggle('on-finish', trainHome && finishing);
       appEl.classList.toggle('on-subpage', subpage);
+      appEl.classList.toggle('on-share', !!(S.review && S.review.share));
     }
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');
