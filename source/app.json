@@ -6,7 +6,6 @@
     "pages/review/review",
     "pages/settings/settings",
     "pages/library/library",
-    "pages/session-adjust/session-adjust",
     "pages/exercise-swap/exercise-swap",
     "pages/session-detail/session-detail"
   ],

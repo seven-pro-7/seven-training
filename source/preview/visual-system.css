@@ -452,17 +452,6 @@
   background: #5BB887;
 }
 
-.app .session-page .day-seg {
-  height: auto;
-  margin-bottom: 14px;
-}
-
-.app .session-page .deload-slim {
-  background: #FFFFFF;
-  border: 1px solid #E8E8EE;
-  margin-bottom: 12px;
-}
-
 .app .swap-page .lib-list,
 .app .slot-page .lib-list {
   max-height: none;

@@ -433,7 +433,6 @@ css.append(r"""
 .app .pg-plan .grid-head.wide, .app .pg-plan .grid-row.wide { gap: 4px; }
 .app .pg-plan .wide .gcell { height: 36px; }
 .app .pg-plan .wide .cw, .app .pg-plan .wide .gh { font-size: 11px; }
-.app .pg-train .day-seg.wide .seg-i { font-size: 12px; padding: 6px 0; }
 .app .st-pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 8px; flex-shrink: 0; }
 .app .st-active { color: #141414; background: #F3F3F4; }
 .app .st-paused { color: #C77700; background: rgba(255,159,10,.16); }

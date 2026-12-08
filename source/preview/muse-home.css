@@ -248,55 +248,6 @@
 }
 .app .submit-bar button.sb-btn:focus { outline: none; }
 .app .submit-bar button.sb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.app .pg-train .day-seg {
-  height: 34px;
-  margin: 0;
-  padding: 3px;
-  gap: 2px;
-  background: var(--surface-2);
-  border-radius: 999px;
-}
-.app .pg-train .day-seg .seg-i {
-  min-width: 0;
-  height: 28px;
-  padding: 0 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--label);
-  box-shadow: none;
-}
-.app .pg-train .day-seg .seg-i.on {
-  background: var(--surface);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
-}
-.app .pg-train .day-seg .seg-i.is-done:not(.on) { color: var(--green); }
-.app .pg-train .day-seg .ds-ck { display: inline-flex; color: var(--green); margin: 0; }
-.app .pg-train .day-seg .seg-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.app .pg-train .day-seg.wide .seg-i { font-size: 12px; padding: 0 2px; }
-
-.app .deload-slim {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: var(--surface-2);
-}
-.app .deload-slim .dl-t { font-size: 14px; font-weight: 600; color: var(--label); }
-.app .deload-slim .dl-s { flex: 1; min-width: 0; font-size: 12px; color: var(--label2); }
 .app .edit-cancel {
   align-self: flex-start;
   min-height: 36px;
@@ -527,10 +478,6 @@
   letter-spacing: -0.08px;
 }
 .app .follow-meta b { color: var(--label); font-weight: 600; }
-
-.app .session-sheet .note-cell { align-items: stretch; }
-.app .session-sheet textarea.note { width: 100%; min-height: 64px; }
-.app .session-date { color: var(--label); font-weight: 600; }
 
 .app .tabbar {
   height: 64px;
@@ -1120,7 +1067,6 @@
 .app.on-train .qm-set,
 .app.on-train .qm-result button,
 .app.on-train .qm-confirm,
-.app.on-train .qm-text,
 .app.on-train .more-btn,
 .app.on-train .qm-x,
 .app.on-train .sh-row,
@@ -1405,18 +1351,6 @@
   font-weight: 700;
 }
 .app.on-train .qm-foot { margin-top: 8px; }
-.app.on-train .qm-text {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  margin-top: 4px;
-  border: 0;
-  background: transparent;
-  color: #6B7280;
-  font-size: 15px;
-  font-weight: 400;
-  cursor: pointer;
-}
 .app.on-train .qm-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .app .qm-x:focus,
 .app.on-train .qm-row:focus,
@@ -1425,8 +1359,7 @@
 .app.on-train .qm-set:focus,
 .app.on-train .qm-confirm:focus,
 .app.on-train .more-btn:focus,
-.app.on-train .sh-row:focus,
-.app.on-train .qm-text:focus { outline: none; }
+.app.on-train .sh-row:focus { outline: none; }
 .app .qm-x:focus-visible,
 .app.on-train .qm-row:focus-visible,
 .app.on-train .qm-fold:focus-visible,
@@ -1436,7 +1369,6 @@
 .app.on-train .qm-confirm:focus-visible,
 .app.on-train .more-btn:focus-visible,
 .app.on-train .sh-row:focus-visible,
-.app.on-train .qm-text:focus-visible,
 .app.on-train .qm-entry input:focus-visible,
 .app.on-train .qm-miss-row input:focus-visible {
   outline: 2px solid #141414;
@@ -1738,7 +1670,6 @@
 .app.on-train .qm-set:active,
 .app.on-train .qm-result button:active,
 .app.on-train .qm-confirm:not(:disabled):active,
-.app.on-train .qm-text:active,
 .app.on-log .more-btn:active,
 .app.on-log .back-btn:active,
 .app.on-log .home-cta:active,
@@ -1802,7 +1733,6 @@
   .app.on-train .qm-set:active,
   .app.on-train .qm-result button:active,
   .app.on-train .qm-confirm:active,
-  .app.on-train .qm-text:active,
   .app.on-log .more-btn:active,
   .app.on-log .back-btn:active,
   .app.on-log .home-cta:active,

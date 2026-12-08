@@ -408,12 +408,6 @@
 .app .ss-hint { margin: 10px 2px 0; font-size: 13px; line-height: 1.5; color: var(--label2); }
 .app .ss-empty { margin: 0; font-size: 15px; line-height: 1.55; color: var(--label2); }
 
-/* ===== 手表记录开关行 ===== */
-.app .ss-watch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(60,60,67,0.10); }
-.app .ss-watch-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.app .ss-watch-t b { font-size: 15px; font-weight: 600; }
-.app .ss-watch-t span { font-size: 13px; color: var(--label2); line-height: 1.45; }
-
 /* ===== 徽章墙 ===== */
 .app .wall-entry { margin: 12px 0; }
 .app .wall-sum { margin: 0 0 10px; font-size: 13px; color: var(--label2); }

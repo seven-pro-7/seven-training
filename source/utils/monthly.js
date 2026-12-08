@@ -103,24 +103,6 @@
     ms2.forEach(function (m) { if (m.m && (!topOf[m.m] || m.tier > topOf[m.m].tier)) topOf[m.m] = m; });
     var msShow = ms2.filter(function (m) { return !m.m || topOf[m.m] === m; });
 
-    // 手表（只取时长、组数、心率、千卡；睡眠不进入月报）
-    var wd = db.params && db.params.watch, first = all.length ? all[0].date : '', watch = null;
-    if (wd && wd.workouts) {
-      var ws = wd.workouts.filter(function (w) { return ymOf(w.date) === ym && w.date >= first; });
-      if (ws.length) {
-        var mins = 0, sets = 0, kcal = 0, hrSum = 0, hrMin = 0;
-        ws.forEach(function (w) { mins += w.min; sets += w.sets; kcal += w.kcal || 0; if (w.avgHr > 0) { hrSum += w.avgHr * w.min; hrMin += w.min; } });
-        watch = { n: ws.length, min: mins, hours: r1(mins / 60), sets: sets, kcal: kcal, avgHr: hrMin ? Math.round(hrSum / hrMin) : 0 };
-      }
-    }
-    var watchNote = '';
-    if (!watch && wd && (wd.workouts || []).length) {
-      var edge = Badges.watchLatest ? Badges.watchLatest(wd) : null;
-      var latest = edge && edge.date && edge.date.length >= 10 ? (+edge.date.slice(5, 7)) + '月' + (+edge.date.slice(8, 10)) + '日' : '';
-      watchNote = latest ? '这个月在手表快照里没有对得上的力量训练，最近一次是 ' + latest + '。' : '这个月在手表里没有力量训练记录';
-    }
-    var bodyLine = opts.body === true && watch ? '手表记录 · 力量训练 ' + watch.hours + ' 小时 · ' + watch.sets + ' 组' + (watch.kcal ? ' · ' + H.num(watch.kcal, 0) + ' 千卡' : '') : '';
-
     // 趣味换算：本月容量对照 + 月度数据彩蛋，每条一个 emoji
     var pool = Share.THINGS.map(function (th) { return H.compare(t.volume * 1, th, '本月累计 ' + H.num(t.volume / 1000, 2) + ' t，'); }).filter(Boolean);
     var eggs = [];
@@ -133,10 +115,6 @@
       : { e: '🌿', tag: '和上月比', text: '比 ' + monText(pm) + '少了 ' + H.num(pt.volume - t.volume) + ' kg，恢复也是训练', basis: H.num(pt.volume) + ' → ' + H.num(t.volume) + ' kg（' + volDelta + '%）' });
     if (t.adds > 0) eggs.push({ e: '🔥', tag: '数据彩蛋', text: '本月 ' + t.adds + ' 个动作达到加重条件', basis: '按计划规则判定' });
     if (milestoneCount) eggs.push({ e: '🏅', tag: '数据彩蛋', text: '本月解锁了 ' + milestoneCount + ' 枚里程碑', basis: '以首次达成的日期为准' });
-    if (opts.body === true && watch && watch.kcal > 0) H.FOODS.forEach(function (f) {
-      var q = watch.kcal / f[2]; if (q < 0.8 || q > 400) return; var n = Math.max(1, Math.round(q));
-      eggs.push({ e: f[0], tag: '能量对照', text: '手表估算本月消耗 ' + H.num(watch.kcal, 0) + ' 千卡，约等于 ' + H.num(n, 0) + ' ' + f[3] + f[1], basis: H.num(watch.kcal, 0) + ' kcal ÷ ' + f[2] + ' kcal（' + f[1] + '，' + f[4] + '）≈ ' + H.num(n, 0) + '；热量为手表估算，仅作趣味参考' });
-    });
     var items = H.shuffled(pool.concat(eggs), H.hashSeed('month|' + ym)), nFun = items.length;
     var fv = Number(opts.funVariant) || 0, fi = nFun ? ((Math.trunc(fv) % nFun) + nFun) % nFun : 0, fp = items[fi] || { e: '💪', tag: '数据彩蛋', text: '认真练习的一个月', basis: '' };
 
@@ -148,7 +126,7 @@
     var caption = (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + title + '月报\n' +
       t.n + ' 次训练 / ' + t.days + ' 天 / 累计容量 ' + Math.round(t.volume) + ' kg' + (volDelta === null ? '' : '（较上月 ' + (volDelta >= 0 ? '+' : '') + volDelta + '%）') + '\n' +
       (milestoneCount ? '里程碑：' + msShow.slice(0, 3).map(function (m) { return m.title; }).join('、') + (milestoneCount > Math.min(3, msShow.length) ? ' 等 ' + milestoneCount + ' 枚' : '') + '\n' : '') +
-      (bodyLine ? bodyLine + '\n' : '') + fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 #月度回顾';
+      fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 #月度回顾';
 
     // 按周汇总（仅基于本月已有记录，用于 3:4 分享卡三样式）
     var weekOrder = [], weekMap = {};
@@ -185,7 +163,7 @@
     return { ym: ym, title: title, mon: monText(ym), ongoing: ongoing, profile: p, name: p.name || '训练者', hasName: !!p.name,
       n: t.n, days: t.days, daysInMonth: dim, activeWeeks: activeWeeks, volume: t.volume, volumeText: (t.volume / 1000).toFixed(2), reps: t.reps, sets: t.sets, adds: t.adds,
       prev: pt, prevMon: monText(pm), volDelta: volDelta, calendar: calendar, best: best ? { date: best.date, day: best.day, volume: Math.round(best.volume) } : null,
-      topEx: topEx.slice(0, 3), prog: progRows, milestones: msShow, milestoneCount: milestoneCount, watch: watch, watchNote: watchNote, bodyLine: bodyLine,
+      topEx: topEx.slice(0, 3), prog: progRows, milestones: msShow, milestoneCount: milestoneCount,
       weekBuckets: weekBuckets, sessionRows: cur, honestFun: Share.honestVolumeFun(t.volume),
       fun: fp.text, funEmoji: fp.e, funTag: fp.tag, funBasis: fp.basis, funIndex: fi, funTotal: nFun, copy: summary, caption: caption, months: ms };
   }

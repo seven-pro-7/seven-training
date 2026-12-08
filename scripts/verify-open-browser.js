@@ -1,5 +1,5 @@
 /**
- * 无头浏览器：末组实际次数、列表门禁、调整今天、切到设置，刷新后都还在。
+ * 无头浏览器：末组实际次数、列表门禁、切到设置、重量双向同步，刷新后都还在。
  * 不把未提交的次数写成训练记录。
  * 运行：node scripts/verify-open-browser.js
  */
@@ -62,8 +62,8 @@ var HELPERS = `
     return (db.records || []).length;
   }
   async function boot() {
-    for (var i = 0; i < 30 && !document.querySelector('.qm-name') && !document.querySelector('.set-screen') && !document.querySelector('.session-sheet'); i++) await wait(200);
-    if (!document.querySelector('.qm-name') && !document.querySelector('.set-screen') && !document.querySelector('.session-sheet')) {
+    for (var i = 0; i < 30 && !document.querySelector('.qm-name') && !document.querySelector('.set-screen'); i++) await wait(200);
+    if (!document.querySelector('.qm-name') && !document.querySelector('.set-screen')) {
       throw new Error('页面没出来 ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 180));
     }
   }
@@ -148,29 +148,17 @@ var CHECK_DETAIL_RELOAD = `(async function () {
   var snap = openSnap();
   pending = snap && snap.drafts && snap.drafts.A1 && snap.drafts.A1.A1_1 && snap.drafts.A1.A1_1.pending;
   if (!pending || String(pending.reps) !== '11') throw new Error('返回列表后末组次数丢了 ' + JSON.stringify(pending || (snap && snap.log)));
-  click('[data-act=adjust]');
-  await wait(80);
-  typeInto('[data-act=bw]', '72.4');
-  typeInto('[data-act=note]', '肩有点紧');
-  await wait(40);
-  snap = openSnap();
-  if (!snap || snap.bw !== '72.4' || snap.note !== '肩有点紧') throw new Error('调整今天没写入 ' + JSON.stringify({ bw: snap && snap.bw, note: snap && snap.note }));
-  return JSON.stringify({ reps: reps.value, bw: snap.bw, note: snap.note, records: records() });
+  if (document.querySelector('[data-act=adjust]') || document.querySelector('.session-sheet')) throw new Error('今天页不应再出现调整今天');
+  return JSON.stringify({ reps: reps.value, pendingReps: pending.reps, records: records() });
 })()`;
 
-var CHECK_ADJUST = `(async function () {
+var CHECK_WEIGHT_EDIT = `(async function () {
   ${HELPERS}
   await boot();
-  var bw = document.querySelector('[data-act=bw]');
-  var note = document.querySelector('[data-act=note]');
-  if (!bw || bw.value !== '72.4') throw new Error('刷新后体重丢了 ' + (bw && bw.value));
-  if (!note || note.value.indexOf('肩有点紧') < 0) throw new Error('刷新后备注丢了 ' + (note && note.value));
   var snap = openSnap();
   var pending = snap && snap.drafts && snap.drafts.A1 && snap.drafts.A1.A1_1 && snap.drafts.A1.A1_1.pending;
   if (!pending || String(pending.reps) !== '11') throw new Error('刷新后已折进草稿的末组次数丢了 ' + JSON.stringify(pending));
   if (document.body.innerText.indexOf('训练完成') >= 0) throw new Error('未提交却进入了训练完成');
-  click('[data-act=menuclose]');
-  await wait(80);
   // 1) 单动作页通过步进器改重 -> 返回列表立即同步
   await expandSquat();
   var beforeText = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
@@ -201,7 +189,7 @@ var CHECK_ADJUST = `(async function () {
   await wait(120);
   var listAfterType = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
   if (listAfterType.indexOf(String(typedW)) < 0) throw new Error('直接输入重量返回列表未同步：期望含 ' + typedW + '，实际 ' + listAfterType);
-  return JSON.stringify({ bw: bw.value, note: note.value, reps: pending.reps, wBefore: wBefore, wStepped: wStepped, typedW: typedW, listAfterType: listAfterType, records: records(), ok: true });
+  return JSON.stringify({ reps: pending.reps, wBefore: wBefore, wStepped: wStepped, typedW: typedW, listAfterType: listAfterType, records: records(), ok: true });
 })()`;
 
 var CHECK_WEIGHT_RELOAD_AND_CORRECT = `(async function () {
@@ -427,7 +415,7 @@ async function main() {
     for (var n = 0; n < 40; n++) {
       await sleep(200);
       var probe = await browser.send('Runtime.evaluate', {
-        expression: 'window.__sevenNav ? "old" : (document.querySelector(".qm-name,.set-screen,.session-sheet") ? "ready" : "loading")',
+        expression: 'window.__sevenNav ? "old" : (document.querySelector(".qm-name,.set-screen") ? "ready" : "loading")',
         returnByValue: true
       }, s);
       var value = probe.result && probe.result.result && probe.result.result.value;
@@ -442,16 +430,16 @@ async function main() {
   if (detail.afterSettings !== '11') throw new Error('settings');
   await reload();
   var back = await run(CHECK_DETAIL_RELOAD);
-  if (back.bw !== '72.4') throw new Error('bw');
+  if (String(back.pendingReps) !== '11') throw new Error('pendingReps');
   await reload();
-  var adjust = await run(CHECK_ADJUST);
+  var weightEdit = await run(CHECK_WEIGHT_EDIT);
   await reload();
   var weightSync = await run(CHECK_WEIGHT_RELOAD_AND_CORRECT);
   var planSync = await run(CHECK_PLAN_BIDIRECTIONAL_SYNC);
   browser.close();
   chrome.kill();
   server.close();
-  if (!adjust.ok || adjust.records !== 0 || !weightSync.ok || weightSync.records !== 0 || !planSync.ok) throw new Error('草稿或计划同步校验失败 ' + JSON.stringify({ adjust: adjust, weightSync: weightSync, planSync: planSync }));
+  if (!weightEdit.ok || weightEdit.records !== 0 || !weightSync.ok || weightSync.records !== 0 || !planSync.ok) throw new Error('草稿或计划同步校验失败 ' + JSON.stringify({ weightEdit: weightEdit, weightSync: weightSync, planSync: planSync }));
   console.log('open browser ok');
 }
 
