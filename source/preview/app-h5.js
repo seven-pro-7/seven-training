@@ -2290,7 +2290,12 @@
   }
   function renderCelebrate() {
     var line = (S.train.celebrate && S.train.celebrate.line) || '已记在本机';
-    return '<div class="finish-celebrate"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴"></button></div><span class="ground-shadow" aria-hidden="true"></span></div><p class="celebrate-line">' + esc(line) + '</p></div>';
+    var particles = '';
+    if (!motionReduce()) {
+      var pts = [[-72, -88, 0], [-42, -118, 60], [-12, -96, 110], [22, -124, 40], [58, -92, 90], [84, -62, 130], [-88, -44, 80], [38, -70, 150], [-58, -66, 170], [8, -140, 120]];
+      particles = '<span class="celebrate-particles" aria-hidden="true">' + pts.map(function (p) { return '<i style="--dx:' + p[0] + 'px;--dy:' + p[1] + 'px;--d:' + p[2] + 'ms"></i>'; }).join('') + '</span>';
+    }
+    return '<div class="finish-celebrate">' + particles + '<div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴"></button></div><span class="ground-shadow" aria-hidden="true"></span></div><p class="celebrate-line">' + esc(line) + '</p></div>';
   }
   function renderFinish() {
     var r = S.train.result;
@@ -2982,18 +2987,27 @@
     var ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return { ctx: ctx, w: r.width, h: r.height };
   }
-  function drawStats() {
+  function drawStats(progress) {
+    var prog = progress == null ? 1 : progress;
     if (S.tab === 'stats' && S.data.seg !== 0 && !S.stats.ex) return;
     var s = S._stats, st = S.stats, P = Chart.presets, c;
     if (!s && !st.ex) return;
     if (s) {
-      if ((c = ctxOf('c_e1')) && s.e1rm[st.lift]) P.e1rm(c.ctx, c.w, c.h, s.e1rm[st.lift], s.totalWeeks);
-      if ((c = ctxOf('c_w'))) P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks);
-      if ((c = ctxOf('c_v'))) P.volume(c.ctx, c.w, c.h, s.volume);
-      if ((c = ctxOf('c_p'))) P.pie(c.ctx, c.w, c.h, s);
-      if ((c = ctxOf('c_bw'))) P.bw(c.ctx, c.w, c.h, s.bw);
+      if ((c = ctxOf('c_e1')) && s.e1rm[st.lift]) P.e1rm(c.ctx, c.w, c.h, s.e1rm[st.lift], s.totalWeeks, prog);
+      if ((c = ctxOf('c_w'))) P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks, prog);
+      if ((c = ctxOf('c_v'))) P.volume(c.ctx, c.w, c.h, s.volume, prog);
+      if ((c = ctxOf('c_p'))) P.pie(c.ctx, c.w, c.h, s, prog);
+      if ((c = ctxOf('c_bw'))) P.bw(c.ctx, c.w, c.h, s.bw, prog);
     }
-    if (st.ex) drawExercise();
+    if (st.ex) drawExercise(prog);
+  }
+  function startChartMotion() {
+    var draw = function (p) {
+      if (S.stats && S.stats.ex) drawExercise(p);
+      else drawStats(p);
+    };
+    if (motionReduce() || !Chart.animate || document.hidden) { draw(1); return; }
+    Chart.animate(draw, { duration: 420 });
   }
   var TIER_HEX = { T1: '#FF6B1A', T2: '#0A84FF', T3: '#8E8E93' };
   /** 数据页可切到其他计划的只读快照；计划总览始终看当前计划，和当前状态同一份数据。 */
@@ -3005,13 +3019,14 @@
     var b = se.byTier && se.byTier[t];
     return (b && b[key]) || [];
   }
-  function drawExercise() {
+  function drawExercise(progress) {
+    var prog = progress == null ? 1 : progress;
     var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex), c; if (!d) return;
     var se = d.series, multi = d.tiers.length > 1, col = function (t) { return TIER_HEX[t] || '#FF6B1A'; };
     if ((c = ctxOf('c_ex_w'))) {
       var sw = multi ? d.tiers.map(function (t) { return { color: col(t), data: tierData(se, t, 'perf'), width: 2.2, connect: true }; })
         : [{ color: '#FF6B1A', data: se.perf || [], width: 2.5, fill: 'rgba(255,107,26,0.22)', connect: true }];
-      Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: sw, emptyText: '暂无数据' });
+      Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: sw, emptyText: '暂无数据', progress: prog });
     }
     if ((c = ctxOf('c_ex_e'))) {
       var ser = [];
@@ -3019,9 +3034,9 @@
       if (se.reg) ser.push({ color: '#0A84FF', data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
       if (multi) d.tiers.forEach(function (t) { if (t !== d.primary) ser.push({ color: col(t), data: tierData(se, t, 'e1rm'), width: 1.4, connect: true }); });
       ser.push({ color: multi ? col(d.primary) : '#FF6B1A', data: multi ? tierData(se, d.primary, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : 'rgba(255,107,26,0.22)', connect: true });
-      Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: ser, emptyText: '还没有可估算的记录' });
+      Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: ser, emptyText: '还没有可估算的记录', progress: prog });
     }
-    if ((c = ctxOf('c_ex_v'))) Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: (d.tiers || []).map(function (t) { return { name: t, color: col(t), data: tierData(se, t, 'volume') }; }), emptyText: '暂无容量数据' });
+    if ((c = ctxOf('c_ex_v'))) Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: (d.tiers || []).map(function (t) { return { name: t, color: col(t), data: tierData(se, t, 'volume') }; }), emptyText: '暂无容量数据', progress: prog });
   }
   function fmtKg(v) { return GZ.fmtW(Math.round(v * 10) / 10); }
   function renderExerciseSheet(backLabel) {
@@ -3819,6 +3834,20 @@
   function motionReduce() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
+  function haptic(pattern) {
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+  }
+  var _segPillCache = {}, _progressCache = {}, _collapseSeen = {}, _lastLogScreen = '', _finishCountedFor = '', _numCache = {}, _listProgressPrev = 0;
+  function motionKey(el, salt) {
+    var path = [], node = el;
+    while (node && node !== document.body && path.length < 5) {
+      var idx = 0, sib = node;
+      while ((sib = sib.previousElementSibling)) idx++;
+      path.unshift(node.tagName + ':' + (node.className && typeof node.className === 'string' ? node.className.split(' ')[0] : '') + ':' + idx);
+      node = node.parentElement;
+    }
+    return (salt || '') + '|' + path.join('>');
+  }
   function stripMotionActs(root) {
     root.querySelectorAll('[data-act]').forEach(function (el) { el.removeAttribute('data-act'); });
     root.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
@@ -3867,6 +3896,207 @@
       if (mask.parentNode) mask.remove();
       if (g && g.parentNode) g.remove();
     }, reduce ? 180 : 280);
+  }
+  function spawnSubpageGhost(nextHtml) {
+    var old = document.querySelector('#body .subpage, #body .set-screen');
+    if (!old) return false;
+    if (nextHtml && nextHtml.indexOf('subpage') >= 0 && nextHtml.indexOf(old.className.split(' ')[0]) >= 0) return false;
+    if (nextHtml && old.classList.contains('set-screen') && nextHtml.indexOf('set-screen') >= 0) return false;
+    var g = old.cloneNode(true);
+    g.className = 'qm-subpage-ghost' + (motionReduce() ? ' is-reduce' : '');
+    stripMotionActs(g);
+    g.setAttribute('aria-hidden', 'true');
+    var app = document.querySelector('.app');
+    if (!app) return false;
+    app.appendChild(g);
+    setTimeout(function () { if (g.parentNode) g.remove(); }, motionReduce() ? 180 : 260);
+    return true;
+  }
+  function spawnSheetGhost(nextHtml) {
+    var oldSheet = document.querySelector('#body .sheet.share-sheet, #body .mask > .sheet');
+    if (!oldSheet) return false;
+    if (nextHtml && nextHtml.indexOf('share-sheet') >= 0 && oldSheet.classList.contains('share-sheet')) return false;
+    if (nextHtml && nextHtml.indexOf('class="sheet"') >= 0 && !oldSheet.classList.contains('share-sheet')) return false;
+    var layer = oldSheet.closest('.mask') || oldSheet.parentElement;
+    var app = document.querySelector('.app');
+    if (!app || !layer) return false;
+    var reduce = motionReduce();
+    var mask = document.createElement('div');
+    mask.className = 'qm-mask-ghost';
+    app.appendChild(mask);
+    var g = oldSheet.cloneNode(true);
+    g.className = 'qm-sheet-ghost';
+    g.style.animation = 'none';
+    stripMotionActs(g);
+    g.setAttribute('aria-hidden', 'true');
+    app.appendChild(g);
+    requestAnimationFrame(function () {
+      mask.classList.add('is-leaving');
+      g.classList.add('is-leaving');
+    });
+    setTimeout(function () {
+      if (mask.parentNode) mask.remove();
+      if (g.parentNode) g.remove();
+    }, reduce ? 180 : 280);
+    return true;
+  }
+  function paintLitFeedback() {
+    if (!S.train) return;
+    if (!S.train._litPrev) S.train._litPrev = {};
+    var prevMap = S.train._litPrev, reduce = motionReduce();
+    document.querySelectorAll('.qm-item').forEach(function (item) {
+      var slot = item.getAttribute('data-slot') || '';
+      if (!slot) return;
+      var nodes = item.querySelectorAll('.qm-set');
+      var total = nodes.length, done = item.querySelectorAll('.qm-set.done').length;
+      if (!total) {
+        var pips = item.querySelectorAll('.qm-mini i');
+        total = pips.length;
+        done = item.querySelectorAll('.qm-mini i.on').length;
+        if (total && !reduce && prevMap[slot] != null && done > prevMap[slot]) {
+          item.querySelectorAll('.qm-mini i.on').forEach(function (pip, i) {
+            if (i >= prevMap[slot]) { pip.classList.add('is-just-lit'); pip.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
+          });
+        }
+      } else if (!reduce && prevMap[slot] != null && done > prevMap[slot]) {
+        nodes.forEach(function (node, i) {
+          if (i >= prevMap[slot] && i < done) { node.classList.add('is-just-lit'); node.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
+        });
+      }
+      if (total && done >= total && prevMap[slot] != null && prevMap[slot] < total && !reduce) item.classList.add('is-just-done');
+      if (total) prevMap[slot] = done;
+    });
+    var path = document.querySelector('.set-path');
+    if (path) {
+      var key = 'detail:' + ((S.train.log && S.train.log.slot) || '');
+      var dots = path.querySelectorAll('.sp');
+      var dDone = path.querySelectorAll('.sp.done').length;
+      if (!reduce && prevMap[key] != null && dDone > prevMap[key]) {
+        dots.forEach(function (sp, i) {
+          if (i >= prevMap[key] && i < dDone) { sp.classList.add('is-just-lit'); sp.style.setProperty('--lit-delay', ((i - prevMap[key]) * 45) + 'ms'); }
+        });
+      }
+      prevMap[key] = dDone;
+    }
+    var list = document.querySelector('.qm-list');
+    if (list) {
+      var items = list.querySelectorAll('.qm-item');
+      var doneItems = 0;
+      items.forEach(function (item) {
+        var sets = item.querySelectorAll('.qm-set');
+        if (sets.length && item.querySelectorAll('.qm-set.done').length >= sets.length) doneItems++;
+        else if (item.querySelector('.ex-done')) doneItems++;
+      });
+      var h = items.length > 1 ? Math.max(0, (list.clientHeight - 52) * (doneItems / items.length)) : 0;
+      if (reduce) {
+        list.style.setProperty('--list-progress', h + 'px');
+      } else {
+        list.style.setProperty('--list-progress', Math.min(_listProgressPrev, Math.max(h, 0)) + 'px');
+        void list.offsetHeight;
+        requestAnimationFrame(function () { if (list.isConnected) list.style.setProperty('--list-progress', h + 'px'); });
+      }
+      _listProgressPrev = h;
+    }
+    var screenEl = document.querySelector('.set-screen');
+    if (screenEl && S.train.log) {
+      var sig = (S.train.log.slot || '') + ':' + (S.train.log.screen || 'work');
+      if (_lastLogScreen && _lastLogScreen !== sig && !reduce) screenEl.classList.add('is-screen-in');
+      _lastLogScreen = sig;
+    }
+  }
+  function kickGlobalMotion() {
+    var reduce = motionReduce();
+    var tb = document.getElementById('tabbar');
+    if (tb) {
+      var on = tb.querySelector('.tb-item.on');
+      var pill = tb.querySelector('.tab-pill');
+      if (on) {
+        if (!pill) { pill = document.createElement('span'); pill.className = 'tab-pill'; pill.setAttribute('aria-hidden', 'true'); tb.insertBefore(pill, tb.firstChild); }
+        tb.classList.add('has-pill');
+        pill.style.left = on.offsetLeft + 'px';
+        pill.style.top = on.offsetTop + 'px';
+        pill.style.width = on.offsetWidth + 'px';
+        pill.style.height = on.offsetHeight + 'px';
+        pill.style.opacity = '1';
+      } else if (pill) pill.style.opacity = '0';
+    }
+    document.querySelectorAll('.seg, .tabs').forEach(function (seg, segIdx) {
+      var onEl = seg.querySelector('.seg-i.on, .tab.on');
+      if (!onEl) return;
+      var pill2 = seg.querySelector('.seg-pill');
+      if (!pill2) { pill2 = document.createElement('span'); pill2.className = 'seg-pill'; pill2.setAttribute('aria-hidden', 'true'); seg.insertBefore(pill2, seg.firstChild); }
+      seg.classList.add('has-pill');
+      var sr = seg.getBoundingClientRect(), or_ = onEl.getBoundingClientRect();
+      if (!sr.width) return;
+      var key = motionKey(seg, 'seg' + segIdx);
+      var prev = _segPillCache[key];
+      var left = or_.left - sr.left, top = or_.top - sr.top;
+      pill2.style.top = top + 'px';
+      pill2.style.height = or_.height + 'px';
+      if (prev && !reduce && (prev.left !== left || prev.width !== or_.width)) {
+        pill2.style.left = prev.left + 'px';
+        pill2.style.width = prev.width + 'px';
+        void pill2.offsetWidth;
+      }
+      pill2.style.left = left + 'px';
+      pill2.style.width = or_.width + 'px';
+      _segPillCache[key] = { left: left, width: or_.width };
+    });
+    document.querySelectorAll('.bar-in, .kin, .wall-bar > span').forEach(function (bar, i) {
+      var target = bar.style.width || '';
+      if (!target || target.indexOf('%') < 0) return;
+      var key = motionKey(bar, 'bar' + i);
+      var prevW = _progressCache[key];
+      _progressCache[key] = target;
+      if (reduce || prevW === target) return;
+      bar.style.width = prevW || '0%';
+      void bar.offsetWidth;
+      requestAnimationFrame(function () { if (bar.isConnected) bar.style.width = target; });
+    });
+    var seen = {};
+    document.querySelectorAll('.recap-logs, .log-body, .adv-body').forEach(function (el) {
+      var key = motionKey(el, 'collapse');
+      seen[key] = 1;
+      if (_collapseSeen[key] || reduce) return;
+      var h0 = el.scrollHeight;
+      if (h0 < 8) return;
+      el.style.height = '0px';
+      el.style.overflow = 'hidden';
+      void el.offsetHeight;
+      el.style.transition = 'height 260ms cubic-bezier(0.2, 0, 0, 1)';
+      el.style.height = h0 + 'px';
+      setTimeout(function () { if (el.isConnected) { el.style.height = ''; el.style.overflow = ''; el.style.transition = ''; } }, 280);
+    });
+    _collapseSeen = seen;
+    document.querySelectorAll('.finish-row').forEach(function (row, i) {
+      row.style.setProperty('--row-delay', Math.min(i * 35, 180) + 'ms');
+    });
+    var volEl = document.querySelector('.finish-vol .num');
+    if (volEl) {
+      var raw = String(volEl.textContent || '').replace(/[^0-9]/g, '');
+      var targetN = Number(raw);
+      if (targetN > 0 && _finishCountedFor !== raw) {
+        _finishCountedFor = raw;
+        if (!reduce && typeof requestAnimationFrame !== 'undefined') {
+          var startedAt = null;
+          var stepFn = function (ts) {
+            if (!volEl.isConnected) return;
+            if (!startedAt) startedAt = ts;
+            var p = Math.min(1, (ts - startedAt) / 480);
+            var eased = 1 - Math.pow(1 - p, 3);
+            volEl.textContent = kgComma(Math.round(targetN * eased));
+            if (p < 1) requestAnimationFrame(stepFn);
+          };
+          requestAnimationFrame(stepFn);
+        }
+      }
+    }
+    document.querySelectorAll('.qm-goal strong, .set-screen .big-kg').forEach(function (el) {
+      var key = motionKey(el, 'num');
+      var val = String(el.textContent || '').trim();
+      if (_numCache[key] != null && _numCache[key] !== val && !reduce) el.classList.add('is-bump');
+      _numCache[key] = val;
+    });
   }
   function paintLoggedLine() {
     if (!S.train) return;
@@ -3951,6 +4181,7 @@
       else requestAnimationFrame(go);
     });
     paintLoggedLine();
+    paintLitFeedback();
   }
   kickMotion._n = 0;
   var SHARE_ACT = { shareopen: 1, shareclose: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, bodytoggle: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, watchgo: 1 };
@@ -4024,12 +4255,15 @@
     return false;
   }
   function render(keepScroll) {
+    var _ghostDone = false;
     if (S.train && S.train._detailLeave) {
       spawnDetailGhost();
+      _ghostDone = true;
       S.train._detailLeave = false;
     }
     if (S.train && (S.train._sheetLeave || S.train._missLeave)) {
       spawnLayerGhost();
+      _ghostDone = true;
       S.train._sheetLeave = false;
       S.train._missLeave = false;
     }
@@ -4069,7 +4303,11 @@
     var bigTitle = S.tab === 'train' || S.tab === 'plan' || S.tab === 'settings' || isLib || toolsBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
     var shareHtml = S.review.share ? renderShareModal() : '';
     var shellCls = (PGCLS[S.tab] || ('pg-' + S.tab)) + (trainHome ? ' muse' : '');
-    body.innerHTML = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + RENDER[S.tab]() + '</div>' + shareHtml + '</div>';
+    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + RENDER[S.tab]() + '</div>' + shareHtml + '</div>';
+    if (!_ghostDone) {
+      if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
+    }
+    body.innerHTML = pageHtml;
     var nextStack = routeStack(), nextRoute = nextStack.join('|'), nextDepth = nextStack.length;
     if (nextRoute !== _lastRoute) {
       if (nextDepth > _lastDepth) {
@@ -4092,8 +4330,8 @@
       el.classList.toggle('on', on);
       el.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    if (S.stats.ex) requestAnimationFrame(drawExercise);
-    else if (S.tab === 'stats' && !S.review.wall) requestAnimationFrame(drawStats);
+    if (S.stats.ex) requestAnimationFrame(startChartMotion);
+    else if (S.tab === 'stats' && !S.review.wall) requestAnimationFrame(startChartMotion);
     if (S.review.share) paintSharePreview();
     if (S.tab === 'train' && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
@@ -4125,6 +4363,7 @@
       if (logEl && logEl.scrollIntoView) logEl.scrollIntoView({ block: 'nearest' });
     }
     kickMotion();
+    kickGlobalMotion();
     syncHistory();
   }
   /** 导航栏：一滚动就出现滚动边缘效果；滚过大标题后才显示小标题（iOS 大标题导航的行为） */
@@ -4162,6 +4401,8 @@
     var actName = el.dataset.act;
     var res = (!gateOnboard() && SHARE_ACT[actName]) ? reviewAct(actName, el.dataset, el) : (gateOnboard() ? onboardAct(actName, el.dataset, el) : ACT[S.tab](actName, el.dataset, el));
     if (!gateOnboard() && S.tab === 'train') persistOpen();
+    if (res && type === 'click' && { qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, logsave: 1, misssave: 1, dot: 1, done: 1, cardiodone: 1 }[actName]) haptic(10);
+    if (res && type === 'click' && actName === 'submit') haptic([12, 40, 12]);
     if (res) render(prevTab === S.tab && !gateOnboard());
   }
   /** 当前如果在二级页面里，返回上一级要触发的动作；根页面和轻弹层里不响应 */

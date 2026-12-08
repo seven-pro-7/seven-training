@@ -1570,6 +1570,11 @@
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --motion-distance-sm: 6px;
   --motion-distance-md: 8px;
+  --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --duration-pop: 300ms;
+  --duration-progress: 380ms;
+  --duration-chart: 420ms;
 }
 .app.on-train .qm-body { display: grid; grid-template-rows: 0fr; }
 .app.on-train .qm-body-inner { overflow: hidden; min-height: 0; }
