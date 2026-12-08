@@ -2,10 +2,11 @@
 (function () {
   'use strict';
   var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Home = window.HomeCopy, SL = window.SetLog;
-  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', WATCH_KEY = 'training_watch_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1';
-  [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_watch_v1', 'gzclp_watch_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
+  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1';
+  [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
     try { if (localStorage.getItem(pair[0]) == null && localStorage.getItem(pair[1]) != null) localStorage.setItem(pair[0], localStorage.getItem(pair[1])); } catch (e) {}
   });
+  ['training_watch_v1', 'gzclp_watch_v1'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
   var TABS = [
     { id: 'train', title: '今天' }, { id: 'stats', title: '数据' }, { id: 'tools', title: '计划库' },
     { id: 'plan', title: '计划' }, { id: 'settings', title: '设置' }
@@ -134,9 +135,6 @@
       if (text != null) localStorage.setItem(KEY + '_corrupt', text);
     } catch (e) {}
   }
-  /** 手表数据单独存放（不进训练数据文件，避免每次拉取都触发配置冲突与重复推送） */
-  function watchLoad() { var r = readJson(WATCH_KEY); return r.status === 'ok' ? (r.value || null) : null; }
-  function watchSave(w) { if (w) writeJson(WATCH_KEY, w); else removeJson(WATCH_KEY); }
   function load() {
     var read = readJson(KEY);
     var raw = read.status === 'ok' ? read.value : null;
@@ -145,20 +143,9 @@
     // 没有可读档案时只在内存里用空默认值。不要在这里 save：读失败或 JSON 损坏会被当成新用户，把原键盖掉。
     var db = had ? raw : GZ.defaults(false);
     db = GZ.normalize(db);
-    var w = watchLoad();
-    // 旧版把手表数据放在 params.watch：并入独立存储后从主数据里拿掉
-    if (had && db.params.watch) {
-      w = Badges.mergeWatch(w, { source: db.params.watch.source, workouts: db.params.watch.workouts || [], sleep: db.params.watch.sleep || {} });
-      watchSave(w); delete db.params.watch;
-      // 主数据里的旧副本必须落盘去掉，否则会被反复合并、甚至用旧值覆盖刚拉取的
-      var stored = rawLoad(); if (stored && stored.params) { delete stored.params.watch; writeJson(KEY, stored); }
-    }
     if (had && prevDays !== db.daysVersion) {
-      var snap = JSON.parse(JSON.stringify(db));
-      if (snap.params && snap.params.watch) delete snap.params.watch;
-      writeJson(KEY, snap);
+      writeJson(KEY, JSON.parse(JSON.stringify(db)));
     }
-    if (w) db.params.watch = w;
     return db;
   }
   /** 保存到本机；用户操作产生的保存会记下配置修改时间，并在 2 秒后自动同步到云端 */
@@ -167,18 +154,19 @@
     // 本机键读不出来时不写。一次失败的读取配上一份内存空档案，会把计划、1RM 和训练记录一起清掉。
     if (read.status === 'error') return false;
     if (read.status === 'corrupt') quarantineCorrupt();
-    var fromSync = opt && opt.fromSync, hasW = Object.prototype.hasOwnProperty.call(db.params || {}, 'watch'), w = hasW ? db.params.watch : undefined;
-    if (hasW) { delete db.params.watch; watchSave(w || null); }  // 手表数据走独立键；主数据里不留
-    if (!fromSync) { var prev = rawLoad(); if (prev && prev.params && prev.days) { prev = GZ.normalize(prev); delete prev.params.watch; GZ.stampConfig(prev, db); } }
+    var fromSync = opt && opt.fromSync;
+    if (db && db.params && Object.prototype.hasOwnProperty.call(db.params, 'watch')) delete db.params.watch;
+    if (!fromSync) { var prev = rawLoad(); if (prev && prev.params && prev.days) { prev = GZ.normalize(prev); GZ.stampConfig(prev, db); } }
     if (window.__SEVEN_FAIL_DB) return false;
     var wrote = writeJson(KEY, db);
-    if (hasW && w) db.params.watch = w;  // 调用方继续拿到完整对象
     if (!fromSync) Sync.schedule();
     return wrote !== false;
   }
   var bootReady = false, restoredOpen = null, openBootUncertain = false;
   /** 启动：localStorage 与 IndexedDB 里留更新的那份。只有两边都没有档案时才写入空的初始档案 */
   function boot() {
+    idbPut('training_watch_v1', null);
+    idbPut('gzclp_watch_v1', null);
     var read = readJson(KEY);
     var local = read.status === 'ok' ? read.value : null;
     return idbGetOrNull(KEY).then(function (got) {
@@ -367,6 +355,10 @@
       try {
         var c = JSON.parse(localStorage.getItem(SYNC_KEY)) || null;
         if (c && (!c.path || c.path === 'gzclp-data.json')) c.path = 'training-data.json';
+        if (c && ('watchErr' in c || 'watchGen' in c || 'watchAt' in c)) {
+          delete c.watchErr; delete c.watchGen; delete c.watchAt;
+          setCfg(c);
+        }
         return c;
       } catch (e) { return null; }
     }
@@ -421,7 +413,6 @@
             try { rawRemoteObj = JSON.parse(b64dec(g.json.content)); } catch (e) { throw 'bad'; }
             remoteVer = rawRemoteObj.daysVersion;
             remote = GZ.normalize(rawRemoteObj);
-            if (remote.params.watch) { var ow = remote.params.watch; delete remote.params.watch; try { watchSave(Badges.mergeWatch(watchLoad(), { source: ow.source, workouts: ow.workouts || [], sleep: ow.sleep || {} })); } catch (e) {} }
           }
           var rawRead = readJson(KEY);
           if (rawRead.status === 'error' || rawRead.status === 'corrupt') throw 'keep-local';
@@ -454,7 +445,6 @@
         c.state = 'ok'; c.lastAt = Date.now(); c.lastErr = ''; c.count = res.n; setCfg(c); busy = false;
         if (manual) toast(res.pulled ? '已同步，合并了其他设备的更新' : '已同步');
         refresh(res.pulled);
-        pullWatch(manual);
         if (again) { again = false; run(); }
         return true;
       }, function (st) {
@@ -468,30 +458,6 @@
         if (manual) toast(c.lastErr);
         refresh(false);
         return false;
-      });
-    }
-    /** 自动拉取手表数据：云端 training-watch.json 由定时任务写入，这里只读、合并到本机，从不写回 */
-    function pullWatch(manual) {
-      var c = cfg(); if (!c || !on()) return Promise.resolve(false);
-      function grab(path) { return req(c, 'GET', filePath(Object.assign({}, c, { path: path }))); }
-      return grab('training-watch.json').then(function (g) {
-        if (g.status === 404) return grab('gzclp-watch.json');
-        return g;
-      }).then(function (g) {
-        c = cfg(); if (!c) return false;
-        if (g.status === 404) { c.watchErr = ''; c.watchGen = ''; c.watchAt = Date.now(); setCfg(c); if (manual) toast('云端还没有手表文件'); if (S.tab === 'settings') render(true); return false; }  // 还没有自动同步过：保持手动导入可用
-        var fail = function (m) { c.watchErr = m; setCfg(c); if (manual) toast(m); if (S.tab === 'settings') render(true); return false; };
-        if (g.status !== 200) return fail(errMsg(g.status));
-        var incoming; try { incoming = Badges.sanitizeWatch(b64dec(g.json.content)); } catch (e) { return fail('云端手表文件格式不对，已忽略'); }
-        var old = watchLoad(), before = JSON.stringify([old && old.workouts, old && old.sleep]), merged = Badges.mergeWatch(old, incoming);
-        var changed = JSON.stringify([merged.workouts, merged.sleep]) !== before;
-        if (changed) { watchSave(merged); } else if (old && old.importedAt) { merged.importedAt = old.importedAt; }  // 没变就不刷新「本机最近写入」
-        var meta = null; try { meta = JSON.parse(b64dec(g.json.content)).generatedAt; } catch (e) {}
-        c.watchErr = ''; c.watchAt = Date.now(); c.watchGen = meta || c.watchGen || ''; setCfg(c);
-        var a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
-        if (manual) toast((changed ? '已拉取手表数据' : '云端快照没有新内容') + watchLatestText(merged) + watchSnapText(meta));
-        if (!typing && (changed || S.tab === 'settings')) render(true);
-        return changed;
       });
     }
     function schedule() { if (!on()) return; clearTimeout(timer); timer = setTimeout(function () { run(); }, 2000); }
@@ -518,19 +484,8 @@
       });
     }
     function disconnect() { clearTimeout(timer); setCfg(null); }
-    return { cfg: cfg, on: on, run: run, schedule: schedule, connect: connect, disconnect: disconnect, pullWatch: pullWatch };
+    return { cfg: cfg, on: on, run: run, schedule: schedule, connect: connect, disconnect: disconnect };
   })();
-  function mdDate(d) { return d && String(d).length >= 10 ? (+String(d).slice(5, 7)) + '月' + (+String(d).slice(8, 10)) + '日' : ''; }
-  function watchLatestText(w) {
-    var edge = Badges.watchLatest ? Badges.watchLatest(w) : null;
-    return edge ? '，最近一次力量训练是 ' + mdDate(edge.date) : '';
-  }
-  function watchSnapText(generatedAt) {
-    var day = generatedAt && String(generatedAt).slice(0, 10);
-    var hm = generatedAt && String(generatedAt).slice(11, 16);
-    if (!day || day.length < 10) return '';
-    return '。这份快照更新于 ' + mdDate(day) + (hm && hm.indexOf(':') > 0 ? ' ' + hm : '') + '，立即拉取不会直接连接手表';
-  }
   function ago(ts) {
     if (!ts) return '从未';
     var s = Math.floor((Date.now() - ts) / 1000);
@@ -3173,13 +3128,13 @@
     if (viewingOther() && (act === 'del' || act === 'edit')) { toast('这是其他计划的记录，只读'); return false; }
     if (act === 'shareopen') {
       closeSheets();
-      r.share = { kind: 'day', id: ds.id, week: null, ym: null, style: loadShareStyle(), funVariant: 0, body: false, badgePick: null, badgeVariant: 0, image: null, blob: null };
+      r.share = { kind: 'day', id: ds.id, week: null, ym: null, style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
       return true;
     }
     if (act === 'shareclose') { r.share = null; r.returnTo = null; return true; }
-    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, style: loadShareStyle(), funVariant: 0, body: false, image: null, blob: null }; return true; }
+    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
     if (act === 'weekpick') { if (r.share) { r.share.week = Number(el.value); r.share.funVariant = 0; } return true; }
-    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, style: loadShareStyle(), funVariant: 0, body: false, image: null, blob: null }; return true; }
+    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
     if (act === 'monthpick') { if (r.share) { r.share.ym = el.value; r.share.funVariant = 0; } return true; }
     if (act === 'sharekind') {
       if (r.share && (ds.kind === 'day' || ds.kind === 'week' || ds.kind === 'month')) { r.share.kind = ds.kind; }
@@ -3191,7 +3146,6 @@
     }
     if (act === 'wallopen') { closeSheets(); r.wall = true; r._subIn = true; return true; }
     if (act === 'wallclose') { r.wall = false; return true; }
-    if (act === 'bodytoggle') { if (r.share) r.share.body = !!el.checked; return true; }
     if (act === 'badgeswap' || act === 'badgeagain') {
       if (!r.share || r.share.kind === 'week' || r.share.kind === 'month') return false;
       var curB = Share.build(viewDb(), r.share.id, r.share);
@@ -3200,7 +3154,6 @@
       else { r.share.badgePick = null; r.share.badgeVariant = (r.share.badgeVariant || 0) + 1; }
       return true;
     }
-    if (act === 'watchgo') { r.returnTo = shareKeep(r.share); r.share = null; r.wall = false; S.stats.ex = null; S.tab = 'settings'; render(); setTimeout(function () { var x = document.getElementById('watchSec'); if (x) x.scrollIntoView({ block: 'start' }); }, 30); return false; }
     if (act === 'sharetheme') { if (r.share) r.share.theme = ds.theme; return true; }
     if (act === 'funswap' || act === 'funagain') { if (r.share) r.share.funVariant = (r.share.funVariant || 0) + 1; return true; }
     if (act === 'sharecopy') { var cd = sharePayload(r.share); if (cd) copyText(cd.caption, '配文已复制'); return false; }
@@ -3248,10 +3201,10 @@
   }
   /** 跳去设置页（改名片）前记住当前分享面板，回来自动恢复；日 / 周 / 月共用 */
   function shareKeep(sh) {
-    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, style: Share.normStyle(sh.style), funVariant: sh.funVariant, body: sh.body, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
+    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, style: Share.normStyle(sh.style), funVariant: sh.funVariant, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
   }
   function shareRestore(b) {
-    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, body: !!b.body, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
+    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
   }
   function sharePayload(sh) {
     if (!sh) return null;
@@ -3325,7 +3278,7 @@
     var st = Share.badgeState(load());
     var enter = S.review._subIn ? ' qm-enter' : '';
     S.review._subIn = false;
-    var WALL_ORDER = ['count', 'progress', 'strength', 'volume', 'session', 'streak', 'watch'];
+    var WALL_ORDER = ['count', 'progress', 'strength', 'volume', 'session', 'streak'];
     var near = st.nextGoals.slice(0, 3).map(function (g) {
       var d = st.byId[g.id], p = st.prog[g.id];
       return '<div class="wall-n"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><div class="wall-nt"><b>' + esc(d.title) + '</b><i>' + esc(fmtProg(p)) + '</i><span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span></div><span class="wall-pct num">' + Math.round(p.pct * 100) + '%</span></div>';
@@ -3342,15 +3295,13 @@
         return '<div class="wall-b' + (on ? ' on' : '') + '"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><b>' + esc(d.title) + '</b><i>' + esc(sub) + '</i>' + bar + '<span class="wall-d">' + esc(d.desc) + '</span></div>';
       }).join('') + '</div></div>';
     }).join('');
-    var hasW = !!(load().params.watch && (load().params.watch.workouts || []).length);
     return '<div class="subpage wall-page' + enter + '">' +
       subpageTop('wallclose', '趋势', '返回趋势') +
       '<div class="sub-scroll">' +
       '<p class="sub-kicker">已获得 <b class="num">' + st.earnedCount + '</b> / ' + st.total + ' 枚 · 彩色是已获得，灰色带进度条</p>' +
       '<h1 class="sub-title">里程碑</h1>' +
       nearBlock + body +
-      (hasW ? '' : '<p class="ss-hint">手表系列需要先在「我的 → 手表数据」导入快照。</p>') +
-      '<p class="ss-hint">手表系列只统计 ' + esc(st.watchFrom ? st.watchFrom.replace(/-/g, '.') : '训练手记第一条记录') + ' 之后的数据。' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '重量按工作重量统计，需完成目标（加重或保持）才算。</p>' +
+      '<p class="ss-hint">' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '重量按工作重量统计，需完成目标（加重或保持）才算。</p>' +
       '</div></div>';
   }
   async function paintSharePreview() {
@@ -3547,22 +3498,6 @@
       '<div class="cell"><label for="profileSignature" class="flex1">个性签名</label><input id="profileSignature" class="profile-in" data-act="profiletext" data-k="signature" maxlength="48" value="' + esc(pp.signature) + '" placeholder="可选，写给坚持训练的自己"></div>' +
       '<div class="cell"><span class="flex1">卡片公开当天体重</span><label class="ios-sw green"><input type="checkbox" data-act="profileweight" ' + (pp.showWeight ? 'checked' : '') + '><i></i></label></div></div>' +
       '<div class="sec-f">昵称、性别、ID、头像、签名会出现在名片相关能力里。体重默认隐藏；不显示训练备注、云仓库或令牌。名片随私人云同步保存。输入后离开字段自动保存。</div>';
-    var wd = P.watch, wn = wd && wd.workouts ? wd.workouts.length : 0, wsn = wd && wd.sleep ? Object.keys(wd.sleep).length : 0;
-    var wEdge = Badges.watchLatest ? Badges.watchLatest(wd) : null;
-    h += '<div class="sec-h" id="watchSec">手表数据</div><div class="list">' +
-      '<div class="cell"><span class="flex1">' + esc((wd && wd.source) || 'COROS') + '</span><span class="val">' + (wn || wsn ? esc((wEdge ? mdDate(wEdge.date) + ' · ' : '') + wn + ' 次训练 · ' + wsn + ' 晚睡眠') : '未导入') + '</span></div>' +
-      (Sync.on() ? (function () {
-        var wc = Sync.cfg(), gen = wc.watchGen ? Date.parse(wc.watchGen) : 0;
-        var val = wc.watchErr ? '<span class="red">' + esc(wc.watchErr) + '</span>' : gen ? '<span class="green">✓ 云端更新于 ' + ago(gen) + '</span>' : wc.watchAt ? '云端暂无手表文件' : '等待首次拉取';
-        return '<div class="cell"><span class="flex1">自动同步</span><span class="val">' + val + '</span></div>' +
-          '<div class="cell tap" data-act="watchpull"><span class="flex1 accent">立即拉取</span><span class="chev">›</span></div>';
-      })() : '<div class="cell"><span class="flex1">自动同步</span><span class="val">需先开启云同步</span></div>') +
-      (wd && wd.importedAt ? '<div class="cell"><span class="flex1">本机最近写入</span><span class="val">' + ago(wd.importedAt) + '</span></div>' : '') +
-      '<label class="cell tap"><span class="flex1 accent">手动导入快照文件（备用）</span><span class="chev">›</span><input type="file" accept=".json,application/json" data-act="watchfile" style="display:none"></label>' +
-      '<div class="cell tap" data-act="watchpaste"><span class="flex1 accent">粘贴快照文本</span><span class="chev">' + (st.wpaste ? '⌃' : '›') + '</span></div>' +
-      (st.wpaste ? '<div class="cell"><div class="flex1"><textarea class="imp" id="watchText" placeholder="粘贴手表快照 JSON"></textarea><span class="btn-small rust" style="margin-top:8px" data-act="watchdo">导入</span></div></div>' : '') +
-      (wn || wsn ? '<div class="cell tap" data-act="watchclear"><span class="flex1 red">清除手表数据</span></div>' : '') + '</div>' +
-      '<div class="sec-f">手表数据只在本机和你自己的私有云仓库里，用于里程碑和分享卡片；睡眠、心率默认不会出现在图片上。开启云同步后，COROS 的力量训练和睡眠会在北京时间 7:30、13:30、19:30、22:30 写入私有仓库的 training-watch.json。立即拉取只读取这份快照，不会直接连接手表；刚练完的那次要等下一次写入之后才能拉到。分享卡片按训练日期对上快照里的力量训练。手动导入只在自动同步不可用时备用，重复导入不会重复计数。</div>';
     var isCurGz = (P.progression || 'gzclp') === 'gzclp';
     h += '<div class="sec-h">基础 1RM</div><div class="list">' +
       GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + '</span><span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
@@ -3647,13 +3582,6 @@
   function importText(txt) {
     try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
     catch (e) { toast('文件内容不正确'); }
-  }
-  function importWatch(txt) {
-    try {
-      var clean = Badges.sanitizeWatch(txt), db = load();
-      db.params.watch = Badges.mergeWatch(db.params.watch, clean); save(db);
-      S.settings.wpaste = false; toast('已导入 ' + clean.workouts.length + ' 次训练、' + Object.keys(clean.sleep).length + ' 晚睡眠'); render(true);
-    } catch (e) { toast(e && e.message ? e.message : '快照内容不正确'); }
   }
   function syncAddInputs() {
     var a = S.settings.add; if (!a) return;
@@ -3743,13 +3671,6 @@
       case 'impfile':
         var f = el.files && el.files[0]; if (!f) return false;
         var rd = new FileReader(); rd.onload = function () { confirmBox('从文件恢复？', '当前设备上的数据会被备份文件覆盖。', function () { importText(rd.result); }); }; rd.readAsText(f); el.value = ''; return false;
-      case 'watchfile':
-        var wf = el.files && el.files[0]; if (!wf) return false;
-        var wr = new FileReader(); wr.onload = function () { importWatch(wr.result); }; wr.readAsText(wf); el.value = ''; return false;
-      case 'watchpull': Sync.pullWatch(true); return false;
-      case 'watchpaste': st.wpaste = !st.wpaste; return true;
-      case 'watchdo': importWatch(document.getElementById('watchText').value); return false;
-      case 'watchclear': confirmBox('清除手表数据？', '只清除导入的手表快照；训练记录不受影响。手表系列的里程碑会重新变为未获得。', function () { mutate(function (db) { db.params.watch = null; var c = Sync.cfg(); if (c) { c.watchAt = 0; c.watchErr = ''; localStorage.setItem(SYNC_KEY, JSON.stringify(c)); } }, '已清除手表数据'); st.wpaste = false; render(true); }); return false;
       case 'imp': st.imp = !st.imp; return true;
       case 'doImp': importText(document.getElementById('impText').value); return false;
       case 'clear': confirmBox('清空全部训练记录？', '参数与动作配置保留，记录无法恢复。', function () { mutate(function (db) { GZ.clearRecords(db); }, '已清空'); S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); render(true); }); return false;
@@ -4125,7 +4046,7 @@
     paintLitFeedback();
   }
   kickMotion._n = 0;
-  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, bodytoggle: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, watchgo: 1 };
+  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1 };
   function isSubpage() {
     if (gateOnboard()) return false;
     if (S.tab === 'train') {

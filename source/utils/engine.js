@@ -619,6 +619,7 @@
     if (!db || !db.params || !db.days) return defaults(false);
     var p = defaultParams();
     db.params = Object.assign(p, db.params);
+    if (db.params.watch !== undefined) delete db.params.watch;
     db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
     db.params.steps = Object.assign(defaultParams().steps, db.params.steps);
     db.records = db.records || [];
@@ -1390,7 +1391,6 @@
     v.params = Object.assign({}, pickKeys(db.params, BASE_KEYS), clone(p.snap.params));
     v.params.oneRM = Object.assign(defaultParams().oneRM, v.params.oneRM);
     v.params.steps = Object.assign(defaultParams().steps, v.params.steps);
-    v.params.watch = db.params.watch;
     v.days = clone(p.snap.days); v.daysVersion = p.snap.daysVersion; v.activeProgramId = pid;
     return v;
   }
@@ -1404,8 +1404,7 @@
     var keep = pickKeys(db.params, BASE_KEYS);
     PLAN_KEYS.forEach(function (k) { delete db.params[k]; });
     var dp = defaultParams();
-    db.params = Object.assign(dp, keep, clone(p.snap.params), { watch: db.params.watch });
-    if (db.params.watch === undefined) delete db.params.watch;
+    db.params = Object.assign(dp, keep, clone(p.snap.params));
     db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
     db.params.steps = Object.assign(defaultParams().steps, db.params.steps);
     db.days = clone(p.snap.days); db.daysVersion = p.snap.daysVersion;

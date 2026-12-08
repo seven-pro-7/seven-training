@@ -24,5 +24,4 @@
 - `index.html` / `icon-*.png` / `manifest.webmanifest`：网页版（单文件自包含）
 - `training-web/`：同一份网页的发布目录
 - `source/`：原生微信小程序工程 + 网页版打包脚本（`source/preview/build.py`）
-- `scripts/sync_watch.py`：定时把 COROS 力量训练和睡眠写入私有仓库的 `training-watch.json`
 - 计算规则引擎：`source/utils/engine.js`（小程序与网页版共用）

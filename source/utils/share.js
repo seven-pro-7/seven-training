@@ -63,31 +63,6 @@
     }
     return null;
   }
-  // 能量对照：[emoji, 名称, 单份千卡, 量词, 份量说明]。千卡是手表估算，文案里会写明
-  var FOODS = [
-    ['🥚', '水煮蛋', 75, '个', '1 个约 50 g'],
-    ['🍌', '香蕉', 90, '根', '中等大小一根'],
-    ['🍎', '苹果', 95, '个', '中等大小一个'],
-    ['🥤', '可乐', 140, '罐', '330 ml 一罐'],
-    ['🍚', '白米饭', 230, '碗', '熟米饭约 200 g 一碗'],
-    ['🍔', '汉堡', 250, '个', '普通汉堡一个'],
-    ['🍕', '披萨', 285, '片', '一片约 100 g'],
-    ['🧋', '奶茶', 300, '杯', '中杯约 500 ml']
-  ];
-  /** 手表数据派生的说法：只有这次训练对上了手表记录才会出现 */
-  function watchEggs(d) {
-    var w = d.watch, out = [];
-    if (!w) return out;
-    if (w.kcal > 0) FOODS.forEach(function (f) {
-      var r = w.kcal / f[2];
-      if (r < 0.8 || r > 40) return;
-      var n = Math.max(1, Math.round(r));
-      out.push({ e: f[0], tag: '能量对照', text: '手表估算消耗 ' + num(w.kcal, 0) + ' 千卡，约等于 ' + n + ' ' + f[3] + f[1],
-        basis: num(w.kcal, 0) + ' kcal ÷ ' + f[2] + ' kcal（' + f[1] + '，' + f[4] + '）≈ ' + n + '；热量为手表估算，仅作趣味参考' });
-    });
-    if (w.min > 0 && d.volume > 0) out.push({ e: '⚡', tag: '训练密度', text: '平均每分钟搬运 ' + num(d.volume / w.min) + ' kg', basis: num(d.volume) + ' kg ÷ ' + w.min + ' 分钟（手表计时）' });
-    return out;
-  }
   /** 数据彩蛋：只用本次或历史记录里的真实数字，不编造 */
   function eggs(d) {
     var out = [], v = d.volume;
@@ -119,7 +94,7 @@
   }
   /** 全部可用说法（洗牌后的稳定顺序）。每换一次就翻到下一条，一轮内不重复 */
   function funPool(seedKey, d) {
-    var items = THINGS.map(function (t) { return compare(d.volume, t); }).filter(Boolean).concat(eggs(d)).concat(watchEggs(d));
+    var items = THINGS.map(function (t) { return compare(d.volume, t); }).filter(Boolean).concat(eggs(d));
     return shuffled(items, hashSeed(seedKey));
   }
   function chooseFun(seedKey, opts, d) {
@@ -293,17 +268,6 @@
     if (kg >= 1000) return { v: (kg / 1000).toFixed(2), u: 't' };
     return { v: trimNum(Math.round(kg)), u: 'kg' };
   }
-  /** 对不上时说明原因：同一天已被另一次训练占用，或快照里根本没有这一天 */
-  function watchGap(watch, date, matched) {
-    if (matched || !watch || !(watch.workouts || []).length) return '';
-    var same = (watch.workouts || []).some(function (w) { return w.date === date; });
-    if (same) return '这次训练在手表里没有对应的力量训练记录。这一天的手表记录已经对应到另一次训练。';
-    var edge = Badges.watchLatest(watch);
-    var latest = edge ? cnDate(edge.date) : '';
-    var mine = cnDate(date);
-    if (latest && mine && latest !== mine) return '这次训练在手表里没有对应的力量训练记录。这次是 ' + mine + '，快照里最近一次是 ' + latest + '。';
-    return '这次训练在手表里没有对应的力量训练记录';
-  }
   function dates(db) {
     var set = {};
     (db.records || []).forEach(function (r) {
@@ -345,11 +309,11 @@
     return out;
   }
   function badgeStateFrom(db, facts) {
-    return Badges.compute(facts.map(function (f) { return Object.assign({}, f); }), { params: db.params, today: GZ.today(), watch: db.params && db.params.watch });
+    return Badges.compute(facts.map(function (f) { return Object.assign({}, f); }), { params: db.params, today: GZ.today() });
   }
   /**
    * 终身口径的有效训练：所有计划（进行中、暂停、已结束）各自回放后合并，按日期先后重新编号。
-   * 里程碑、手表对应都用它；「本计划累计 / 上次同训练日」仍只看当前计划。
+   * 里程碑用它；「本计划累计 / 上次同训练日」仍只看当前计划。
    */
   function allFacts(db) {
     var out = [];
@@ -428,25 +392,14 @@
       if (f.order <= me.order) totalVolume += f.volume;
       if (f.order < me.order && f.day === pick.day && f.volume > 0) prevVolume = f.volume;
     });
-    // 手表：同一天按先后与训练记录一一对应；没对上就不显示任何身体数据
-    var life = allFacts(db), meLife = life.filter(function (f) { return f.id === pick.id; })[0] || me;
-    var watch = db.params && db.params.watch;
-    var wk = Badges.watchFor(watch, life, meLife);
-    var watchNote = watchGap(watch, selected, !!wk);
+    var life = allFacts(db);
     var state = badgeStateFrom(db, life), cands = state.bySession[pick.id] || [];
     // 卡片只展示一枚：用户手选优先（可取消为 0 枚）；否则按「训练 id + 换一个次数」稳定随机
     var chosen = [];
     if (Array.isArray(opts.badgePick)) chosen = opts.badgePick.filter(function (id) { return cands.indexOf(id) >= 0; }).slice(0, 1);
     else if (cands.length) chosen = [Badges.pickOne(cands, pick.id, opts.badgeVariant)];
-    var bodyParts = [];
-    if (wk) {
-      bodyParts.push('用时 ' + wk.min + ' 分');
-      if (wk.avgHr > 0) bodyParts.push('平均心率 ' + wk.avgHr);
-      if (wk.kcal > 0) bodyParts.push('消耗 ' + wk.kcal + ' 千卡');
-    }
-    var bodyLine = opts.body === true && bodyParts.length ? '手表记录 · ' + bodyParts.join(' · ') : '';
     var fn = chooseFun(selected + pick.id, opts, { volume: volume, reps: reps, sets: sets, rows: rows, adds: adds,
-      day: pick.day, seq: pick.seq, totalVolume: totalVolume, prevVolume: prevVolume, watch: wk });
+      day: pick.day, seq: pick.seq, totalVolume: totalVolume, prevVolume: prevVolume });
     var fun = fn.text;
     var weekText = GZ.weekText(pick.week, db.params);
     return { recordId: pick.id, day: pick.day, dayName: pick.dayName, week: pick.week, weekText: weekText, seq: pick.seq, label: pick.label,
@@ -456,10 +409,10 @@
       sessions: 1, days: pick.day + ' ' + pick.dayName, trainingDays: pick.seq, weight: p.showWeight && bw !== null ? bw : null,
       fun: fun, honestFun: honestVolumeFun(volume), funEmoji: fn.e, funTag: fn.tag, funBasis: fn.basis, funIndex: fn.index, funTotal: fn.total,
       badges: chosen.map(function (id) { return badgeBrief(state, id); }), badgeCands: cands.map(function (id) { return badgeBrief(state, id); }),
-      badgeEarned: state.earnedCount, badgeAll: state.total, watchBody: wk ? { min: wk.min, sets: wk.sets, avgHr: wk.avgHr, kcal: wk.kcal } : null, watchNote: watchNote, bodyLine: bodyLine,
+      badgeEarned: state.earnedCount, badgeAll: state.total,
       caption: (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + selected + ' · ' + pick.day + ' ' + pick.dayName + ' · 第 ' + pick.seq + ' 次训练\n' +
         rows.length + ' 项动作 / ' + (estimated ? '估算 ' : '') + Math.round(reps) + ' 次 / ' + (estimated ? '估算' : '累计') + '容量 ' + Math.round(volume) + ' kg\n' +
-        (chosen.length ? '里程碑：' + chosen.map(function (id) { return state.byId[id].title; }).join('、') + '\n' : '') + (bodyLine ? bodyLine + '\n' : '') +
+        (chosen.length ? '里程碑：' + chosen.map(function (id) { return state.byId[id].title; }).join('、') + '\n' : '') +
         fn.e + ' ' + fun + '\n' + '训练小结：' + summary + '\n#训练打卡 #认真练习' };
   }
   /** 一次训练的计入容量（自重不计 kg，与卡片口径一致） */
@@ -1206,7 +1159,7 @@
     };
     return drawCardV2(canvas, spec, style);
   }
-  return { PROFILE: PROFILE, profile: profile, dates: dates, sessionList: sessionList, build: build, draw: draw, chooseFun: chooseFun, funPool: funPool, THINGS: THINGS, FOODS: FOODS, badgeState: badgeState, validSessions: validSessions, allFacts: allFacts, sessionVolume: sessionVolume, progMark: progMark, volHero: volHero,
+  return { PROFILE: PROFILE, profile: profile, dates: dates, sessionList: sessionList, build: build, draw: draw, chooseFun: chooseFun, funPool: funPool, THINGS: THINGS, badgeState: badgeState, validSessions: validSessions, allFacts: allFacts, sessionVolume: sessionVolume, progMark: progMark, volHero: volHero,
     STYLES: STYLES, DEFAULT_STYLE: DEFAULT_STYLE, normStyle: normStyle, shortDate: shortDate, honestVolumeFun: honestVolumeFun, V2: V2,
-    H: { font: font, rounded: rounded, text: text, fit: fit, wrap: wrap, loadImage: loadImage, secLabel: secLabel, compare: compare, num: num, hashSeed: hashSeed, shuffled: shuffled, hasEntry: hasEntry, FOODS: FOODS, Poster: Poster, volHero: volHero, progMark: progMark, cnDate: cnDate, trimNum: trimNum } };
+    H: { font: font, rounded: rounded, text: text, fit: fit, wrap: wrap, loadImage: loadImage, secLabel: secLabel, compare: compare, num: num, hashSeed: hashSeed, shuffled: shuffled, hasEntry: hasEntry, Poster: Poster, volHero: volHero, progMark: progMark, cnDate: cnDate, trimNum: trimNum } };
 });

@@ -1,8 +1,8 @@
 /* 周报：按计划周汇总训练，并绘制可分享的周度战报。只读已有记录。 */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine'), require('./share'), require('./badges'));
-  else root.GZWeekly = factory(root.GZ, root.GZShare, root.GZBadges);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (GZ, Share, Badges) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine'), require('./share'));
+  else root.GZWeekly = factory(root.GZ, root.GZShare);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (GZ, Share) {
   'use strict';
   var H = Share.H;
 
@@ -80,23 +80,6 @@
     var days = (db.days || []).map(function (d) {
       return { id: d.id, on: cur.some(function (s) { return s.rec.day === d.id; }) };
     });
-    var life = Share.allFacts(db);
-    var watchSrc = db.params && db.params.watch;
-    var watch = null;
-    if (watchSrc) {
-      var min = 0, kcal = 0, wsets = 0, n = 0, hrSum = 0, hrMin = 0;
-      cur.forEach(function (s) {
-        var fact = life.filter(function (f) { return f.id === s.rec.id; })[0];
-        var wk = Badges.watchFor(watchSrc, life, fact || { id: s.rec.id, date: s.rec.date, order: 0 });
-        if (!wk) return;
-        n++; min += wk.min || 0; kcal += wk.kcal || 0; wsets += wk.sets || 0;
-        if (wk.avgHr > 0 && wk.min) { hrSum += wk.avgHr * wk.min; hrMin += wk.min; }
-      });
-      if (n) watch = { n: n, min: min, kcal: kcal, sets: wsets, avgHr: hrMin ? Math.round(hrSum / hrMin) : 0 };
-    }
-    var bodyLine = opts.body === true && watch
-      ? '手表记录 · ' + watch.min + ' 分钟' + (watch.kcal ? ' · ' + H.num(watch.kcal, 0) + ' 千卡' : '') + (watch.avgHr ? ' · 平均心率 ' + watch.avgHr : '')
-      : '';
     var prog = GZ.progressionOf(db).id;
     var mainLabel = GZ.tierLabel(prog, 'T1');
     var weekText = GZ.weekText(week, db.params);
@@ -110,11 +93,6 @@
       ? { e: '📈', tag: '和上周比', text: '比上周多举了 ' + H.num(volume - prevVol) + ' kg', basis: H.num(prevVol) + ' → ' + H.num(volume) + ' kg（+' + volDelta + '%）' }
       : { e: '🌿', tag: '和上周比', text: '比上周少了 ' + H.num(prevVol - volume) + ' kg，恢复也是训练', basis: H.num(prevVol) + ' → ' + H.num(volume) + ' kg（' + volDelta + '%）' });
     if (adds) eggs.push({ e: '🔥', tag: '数据彩蛋', text: '本周 ' + adds + ' 个动作达到加重条件', basis: '按计划规则判定' });
-    if (opts.body === true && watch && watch.kcal > 0) H.FOODS.forEach(function (f) {
-      var q = watch.kcal / f[2]; if (q < 0.8 || q > 80) return;
-      var n = Math.max(1, Math.round(q));
-      eggs.push({ e: f[0], tag: '能量对照', text: '手表估算本周消耗 ' + H.num(watch.kcal, 0) + ' 千卡，约等于 ' + n + ' ' + f[3] + f[1], basis: H.num(watch.kcal, 0) + ' kcal ÷ ' + f[2] + ' kcal（' + f[1] + '）' });
-    });
     var items = H.shuffled(pool.concat(eggs), H.hashSeed('week|' + week));
     var nFun = items.length, fv = Number(opts.funVariant) || 0;
     var fi = nFun ? ((Math.trunc(fv) % nFun) + nFun) % nFun : 0;
@@ -125,13 +103,13 @@
     var caption = (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + weekText + '训练周报\n' +
       cur.length + ' / ' + (db.days || []).length + ' 次 / 累计容量 ' + Math.round(volume) + ' kg' +
       (volDelta === null ? '' : '（较上周 ' + (volDelta >= 0 ? '+' : '') + volDelta + '%）') + '\n' +
-      (bodyLine ? bodyLine + '\n' : '') + fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 #周度回顾';
+      fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 #周度回顾';
     return {
       week: week, weeks: weeks, weekText: weekText, title: weekText + '训练周报', range: rangeText(cur),
       profile: p, name: p.name || '训练者', hasName: !!p.name,
       sessions: cur.length, total: (db.days || []).length, days: days, deload: GZ.isDeloadWeek(week, db.params),
       volume: volume, volumeText: volT, volDelta: volDelta, adds: adds, reps: reps, sets: sets,
-      mains: mainRows, mainLabel: mainLabel, watch: watch, bodyLine: bodyLine,
+      mains: mainRows, mainLabel: mainLabel,
       sessionRows: sessionRows, honestFun: Share.honestVolumeFun(volume),
       fun: fp.text, funEmoji: fp.e, funTag: fp.tag, funBasis: fp.basis, funIndex: fi, funTotal: nFun,
       copy: summary, caption: caption
