@@ -157,9 +157,9 @@
               <view class="ex-top">
                 <view class="name">{{block.item.name}}<view wx:if="{{block.item.doneLogged}}" class="ex-done" aria-label="已完成"></view></view>
                 <view class="wt">
-                  <block wx:if="{{block.item.isCardio}}"><text class="kg">{{block.item.weightText}}</text><text class="unit">分钟</text></block>
-                  <block wx:elif="{{block.item.isBW}}"><text class="kg bw">自重</text></block>
-                  <block wx:else><text class="kg {{block.item.manual ? 'manual' : ''}}">{{block.item.weightText}}</text><text class="unit">{{block.item.unitText}}</text></block>
+                  <block wx:if="{{block.item.isCardio}}"><text class="kg num">{{block.item.weightText}}</text><text class="unit">{{block.item.weightUnit}}</text></block>
+                  <block wx:elif="{{block.item.isBW}}"><text class="kg bw">自重</text><text class="unit is-empty"></text></block>
+                  <block wx:else><text class="kg num {{block.item.manual ? 'manual' : ''}}">{{block.item.weightText}}</text><text class="unit">{{block.item.weightUnit}}</text></block>
                 </view>
               </view>
               <view class="ex-meta">

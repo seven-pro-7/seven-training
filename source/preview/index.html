@@ -590,11 +590,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .ex-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .pg-train .name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 17px; font-weight: 700; color: #2A2A2A; }
 .pg-train .ex.current .name { color: #141414; }
-.pg-train .wt { display: flex; align-items: baseline; gap: 3px; flex-shrink: 0; }
-.pg-train .kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: #141414; }
-.pg-train .kg.bw { font-size: 17px; }
+.pg-train .wt { display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; flex-shrink: 0; }
+.pg-train .kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; color: #141414; white-space: nowrap; }
+.pg-train .kg.bw { font-size: 22px; letter-spacing: -0.02em; }
 .pg-train .kg.manual { color: #E06A3C; }
 .pg-train .unit { font-size: 13px; font-weight: 500; color: #6B7280; }
+.pg-train .wt .unit { width: 18px; flex: 0 0 18px; margin-left: 0; text-align: left; font-weight: 400; line-height: 1; white-space: nowrap; }
 .pg-train .ex-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 13px; color: #6B7280; }
 .pg-train .sets { display: flex; align-items: center; gap: 6px; }
 .pg-train .sets-count { font-size: 13px; font-weight: 600; color: #141414; }
@@ -1215,7 +1216,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   padding: 20px;
 }
 
-/* 底栏贴底：保存图片（次）+ 系统分享（主，薄荷 #5BB887 + 墨字 #141414） */
+/* 分享导出预览态：隐藏主导航胶囊，避免与底栏操作重叠 */
+.app.on-share .tabbar {
+  display: none;
+}
+
+/* 底栏贴底：保存图片（次）+ 分享（主，薄荷 #5BB887 + 墨字 #141414） */
 .app .share-foot {
   flex: 0 0 auto;
   padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
@@ -1964,7 +1970,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app .more-pop button:hover,
 .app .more-pop button:focus-visible { background: var(--accent-soft); }
-.app.on-train .sheet {
+.app.on-train .sheet:not(.share-sheet) {
   margin-bottom: calc(var(--tabh) + var(--tabbottom));
   max-height: calc(100% - var(--tabh) - var(--tabbottom) - 28px);
 }
@@ -2298,18 +2304,22 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   border-right: 1.6px solid #141414;
   border-bottom: 1.6px solid #141414;
 }
-.app.on-train .wt { display: flex; align-items: baseline; gap: 3px; flex: 0 0 auto; }
+.app.on-train .wt { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 4px; flex: 0 0 auto; }
 .app.on-train .kg {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1;
+  text-align: right;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
   color: #141414;
+  white-space: nowrap;
 }
-.app.on-train .kg.bw { font-size: 16px; letter-spacing: -0.02em; }
+.app.on-train .kg.bw { font-size: 20px; letter-spacing: -0.02em; }
 .app.on-train .kg.manual { color: #E06A3C; }
 .app.on-train .unit { font-size: 12px; font-weight: 500; color: #6B7280; }
+.app.on-train .wt .unit { width: 18px; flex: 0 0 18px; margin-left: 0; text-align: left; font-weight: 400; line-height: 1; white-space: nowrap; }
 .app.on-train .ex-meta {
   display: flex;
   align-items: center;
@@ -2681,9 +2691,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   letter-spacing: -0.02em;
   color: #141414;
 }
-.app.on-train .qm-wt { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; flex: 0 0 auto; }
-.app.on-train .qm-wt .kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
-.app.on-train .qm-wt .unit { font-size: 12px; font-weight: 400; color: #6B7280; }
+.app.on-train .qm-wt { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 4px; flex: 0 0 auto; }
+.app.on-train .qm-wt .kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; white-space: nowrap; }
+.app.on-train .qm-wt .kg.bw { font-size: 20px; letter-spacing: -0.02em; }
+.app.on-train .qm-wt .unit { width: 18px; flex: 0 0 18px; margin-left: 0; text-align: left; font-size: 12px; font-weight: 400; line-height: 1; color: #6B7280; white-space: nowrap; }
 .app.on-train .qm-meta {
   display: flex;
   align-items: center;
@@ -11412,6 +11423,29 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return badge ? (badge + ' · ' + body) : body;
   }
 
+  function weightQualifier(it) {
+    if (!it || it.isBW || it.isCardio) return '';
+    if (it.equip === '哑铃') return '单只';
+    if (it.equip === '负重') return '外加';
+    var u = String(it.unitText || '').trim();
+    if (u.indexOf('单只') >= 0) return '单只';
+    if (u.indexOf('外加') >= 0) return '外加';
+    return '';
+  }
+
+  function weightUnit(it) {
+    if (!it || it.isBW) return '';
+    if (it.isCardio) return '分钟';
+    return 'kg';
+  }
+
+  function listSchemeLine(it) {
+    var base = schemeLine(it);
+    var q = weightQualifier(it);
+    if (!q) return base;
+    return base ? (base + ' · ' + q) : q;
+  }
+
   function sessionStarted(vm) {
     if (!vm || !vm.items) return false;
     if (vm.editing) return true;
@@ -11526,6 +11560,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     dayFocus: dayFocus,
     sessionStamp: sessionStamp,
     schemeLine: schemeLine,
+    weightQualifier: weightQualifier,
+    weightUnit: weightUnit,
+    listSchemeLine: listSchemeLine,
     sessionStarted: sessionStarted,
     focusItem: focusItem,
     positionOf: positionOf,
@@ -12878,9 +12915,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function ordinalText(i) { return (i < 9 ? '0' : '') + (i + 1); }
   function weightBlock(it) {
-    if (it.isCardio) return '<span class="kg">' + esc(it.weightText) + '</span><span class="unit">分钟</span>';
-    if (it.isBW) return '<span class="kg bw">自重</span>';
-    return '<span class="kg' + (it.manual ? ' manual' : '') + '">' + esc(it.weightText) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
+    var u = Home.weightUnit(it);
+    if (it.isCardio) return '<span class="kg num">' + esc(it.weightText) + '</span><span class="unit">' + esc(u) + '</span>';
+    if (it.isBW) return '<span class="kg bw">自重</span><span class="unit is-empty" aria-hidden="true"></span>';
+    return '<span class="kg num' + (it.manual ? ' manual' : '') + '">' + esc(it.weightText) + '</span><span class="unit">' + esc(u) + '</span>';
   }
   function itemBySlot(vm, slot) {
     var hit = null;
@@ -12899,7 +12937,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!it || it.skip) return '已跳过';
     if (it.isCardio) return Home.schemeLine(it);
     var body = (it.sets != null ? it.sets : '') + ' 组';
-    return it.badge ? (it.badge + ' · ' + body) : body;
+    var base = it.badge ? (it.badge + ' · ' + body) : body;
+    var q = Home.weightQualifier(it);
+    return q ? (base + ' · ' + q) : base;
   }
   function amrapPendingIndex(it) {
     var n = it && it.done || 0;
@@ -12984,7 +13024,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return '<button type="button" class="qm-row" data-act="qmexpand" data-slot="' + it.slotId + '" aria-expanded="false" aria-label="' + esc(it.name) + '，展开快速菜单' + (it.skip ? '，已跳过' : '') + '">' +
       '<span class="qm-gutter"><span class="qm-ord">' + ordinalText(i) + '</span></span>' +
       '<span class="qm-row-content"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
-      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.schemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
+      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.listSchemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
   }
   function expandedHead(it, i) {
     var region = 'qm-panel-' + it.slotId;
@@ -15562,7 +15602,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         '<div class="share-foot-grabber" aria-hidden="true"></div>' +
         '<div class="share-actions">' +
           '<button type="button" class="share-save" data-act="shareexport" disabled>保存图片</button>' +
-          '<button type="button" class="share-main" data-act="sharesystem" disabled>系统分享</button>' +
+          '<button type="button" class="share-main" data-act="sharesystem" disabled>分享</button>' +
         '</div>' +
       '</div>' +
     '</div></div>';
@@ -16182,7 +16222,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (tb) {
       var on = tb.querySelector('.tb-item.on');
       var pill = tb.querySelector('.tab-pill');
-      if (on) {
+      if (on && on.offsetWidth > 0) {
         if (!pill) { pill = document.createElement('span'); pill.className = 'tab-pill'; pill.setAttribute('aria-hidden', 'true'); tb.insertBefore(pill, tb.firstChild); }
         tb.classList.add('has-pill');
         pill.style.left = on.offsetLeft + 'px';
@@ -16190,7 +16230,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         pill.style.width = on.offsetWidth + 'px';
         pill.style.height = on.offsetHeight + 'px';
         pill.style.opacity = '1';
-      } else if (pill) pill.style.opacity = '0';
+      } else if (!on && pill) pill.style.opacity = '0';
     }
     document.querySelectorAll('.seg, .tabs').forEach(function (seg, segIdx) {
       var onEl = seg.querySelector('.seg-i.on, .tab.on');
@@ -16443,6 +16483,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log) && !finishing && !subpage);
       appEl.classList.toggle('on-finish', trainHome && finishing);
       appEl.classList.toggle('on-subpage', subpage);
+      appEl.classList.toggle('on-share', !!(S.review && S.review.share));
     }
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');

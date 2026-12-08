@@ -108,6 +108,8 @@ async function verifyNodeAndMiniProgram() {
   // 小程序 share-sheet 组件仿真
   var storage = {};
   var compDef = null;
+  var tabBarHidden = false;
+  var hideCalls = 0, showCalls = 0;
   global.Component = function (cfg) { compDef = cfg; };
   global.wx = {
     getStorageSync: function (k) { return storage[k]; },
@@ -115,6 +117,8 @@ async function verifyNodeAndMiniProgram() {
     removeStorageSync: function (k) { delete storage[k]; },
     showToast: function () {},
     switchTab: function () {},
+    hideTabBar: function () { tabBarHidden = true; hideCalls++; },
+    showTabBar: function () { tabBarHidden = false; showCalls++; },
     canvasToTempFilePath: function (opts) { if (opts.success) opts.success({ tempFilePath: '/tmp/mock.png' }); }
   };
   delete require.cache[require.resolve(path.join(ROOT, 'source/utils/store.js'))];
@@ -142,9 +146,10 @@ async function verifyNodeAndMiniProgram() {
     }
   }, compDef.methods);
 
-  // 打开 -> 默认题眼巨数
+  // 打开 -> 默认题眼巨数，且隐藏主导航
   compDef.observers['show, kind, recordId, week, ym'].call(inst, true);
   await sleep(30);
+  assert.strictEqual(tabBarHidden, true, '小程序打开分享预览应隐藏 tabBar');
   assert.strictEqual(inst.data.style, 'monolith', '小程序默认样式应为题眼巨数');
   assert.strictEqual(mockNode.width, 1080);
   assert.strictEqual(mockNode.height, 1440);
@@ -166,12 +171,22 @@ async function verifyNodeAndMiniProgram() {
   assert.strictEqual(inst.data.activeKind, 'month');
   assert.strictEqual(inst.data.style, 'mosaic');
 
+  // 关闭 -> 恢复主导航
+  compDef.observers['show, kind, recordId, week, ym'].call(inst, false);
+  assert.strictEqual(tabBarHidden, false, '小程序关闭分享预览应恢复 tabBar');
+  assert.ok(hideCalls >= 1 && showCalls >= 1, '小程序 tabBar 隐藏与恢复计数异常');
+
   // 重新打开 -> 记住上次选择
   compDef.observers['show, kind, recordId, week, ym'].call(inst, true);
   await sleep(30);
+  assert.strictEqual(tabBarHidden, true, '小程序重开分享预览应再次隐藏 tabBar');
   assert.strictEqual(inst.data.style, 'mosaic', '小程序重开应记住上次选择的样式');
 
-  console.log('ok  Node 导出校验 + 小程序 share-sheet 三样式/3:4/本机持久化/周月报共用全部通过');
+  var wxml = fs.readFileSync(path.join(ROOT, 'source/components/share-sheet/share-sheet.wxml'), 'utf8');
+  assert.ok(wxml.indexOf('>保存图片<') >= 0, '小程序分享底栏左侧应为「保存图片」');
+  assert.ok(wxml.indexOf('>分享<') >= 0 && wxml.indexOf('系统分享') < 0, '小程序分享底栏右侧应为「分享」');
+
+  console.log('ok  Node 导出校验 + 小程序 share-sheet 三样式/3:4/本机持久化/周月报共用/底栏避让全部通过');
 }
 
 // ==================== Part B: Web 无头浏览器验证 + 截图 ====================
@@ -222,7 +237,10 @@ function makeWebCheckScript(wantExports) {
     async function waitForImg() {
       for (var i = 0; i < 40; i++) {
         var img = q('#shareArtwork img');
-        if (img && img.complete && img.naturalWidth > 0) return img;
+        if (img && img.complete && img.naturalWidth > 0) {
+          await wait(360);
+          return img;
+        }
         await wait(60);
       }
       throw new Error('等待预览图生成超时');
@@ -259,11 +277,27 @@ function makeWebCheckScript(wantExports) {
       if (csImg.objectFit !== 'contain') throw new Error(label + ': object-fit 必须为 contain，实际为 ' + csImg.objectFit);
       var mainBtn = q('[data-act=sharesystem]');
       var saveBtn = q('[data-act=shareexport]');
-      if (!mainBtn || !saveBtn) throw new Error(label + ': 底栏缺少保存图片或系统分享按钮');
+      if (!mainBtn || !saveBtn) throw new Error(label + ': 底栏缺少保存图片或分享按钮');
       if (mainBtn.disabled || saveBtn.disabled) throw new Error(label + ': 图生成后底栏按钮未启用');
+      if (saveBtn.textContent.trim() !== '保存图片') throw new Error(label + ': 左按钮文案应为保存图片，实际 ' + saveBtn.textContent);
+      if (mainBtn.textContent.trim() !== '分享') throw new Error(label + ': 右按钮文案应为分享，实际 ' + mainBtn.textContent);
+      var tb = q('#tabbar');
+      if (tb && getComputedStyle(tb).display !== 'none') {
+        throw new Error(label + ': 分享预览态必须隐藏主导航胶囊 (.tabbar)');
+      }
+      var csSave = getComputedStyle(saveBtn);
+      if (csSave.backgroundColor !== 'rgb(243, 243, 244)') throw new Error(label + ': 保存图片底色不是 #F3F3F4: ' + csSave.backgroundColor);
+      if (csSave.color !== 'rgb(20, 20, 20)') throw new Error(label + ': 保存图片字色不是 #141414: ' + csSave.color);
       var csMain = getComputedStyle(mainBtn);
-      if (csMain.backgroundColor !== 'rgb(91, 184, 135)') throw new Error(label + ': 系统分享底色不是 #5BB887: ' + csMain.backgroundColor);
-      if (csMain.color !== 'rgb(20, 20, 20)') throw new Error(label + ': 系统分享字色不是 #141414: ' + csMain.color);
+      if (csMain.backgroundColor !== 'rgb(91, 184, 135)') throw new Error(label + ': 分享底色不是 #5BB887: ' + csMain.backgroundColor);
+      if (csMain.color !== 'rgb(20, 20, 20)') throw new Error(label + ': 分享字色不是 #141414: ' + csMain.color);
+      [saveBtn, mainBtn].forEach(function (btn) {
+        var br = btn.getBoundingClientRect();
+        var hit = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
+        if (!hit || !btn.contains(hit)) {
+          throw new Error(label + ': 底栏按钮被遮挡: ' + btn.textContent.trim() + ' -> ' + (hit && (hit.className || hit.tagName)));
+        }
+      });
       var checks = [q('.share-back'), q('.share-profile'), saveBtn, mainBtn].concat(qa('.share-kind-btn'), qa('.share-style-btn'));
       checks.forEach(function (el) {
         var r = el.getBoundingClientRect();
@@ -283,15 +317,16 @@ function makeWebCheckScript(wantExports) {
     }
 
     for (var i = 0; i < 30 && !q('.qm-item'); i++) await wait(100);
-    // 跳到趋势页 -> 切到「记录」段 -> 展开首条记录 -> 打开分享这次
+    // 跳到趋势页 -> 切到「复盘」段 -> 展开首条记录 -> 打开分享这次
     click('[data-tab=stats]');
     await wait(120);
-    var logSeg = q('[data-act=dseg][data-i="0"]');
-    if (logSeg) { logSeg.click(); await wait(100); }
+    var logSeg = q('[data-act=dseg][data-i="1"]');
+    if (logSeg) { logSeg.click(); await wait(120); }
+    var wkTog = q('[data-act=weekopen]');
     var tog = q('[data-act=toggle]');
     if (tog) { tog.click(); await wait(100); }
-    var shareBtn = q('[data-act=shareopen]');
-    if (!shareBtn) throw new Error('记录列表缺少分享这次入口');
+    var shareBtn = q('[data-act=shareopen]') || q('[data-act=monthopen]') || wkTog;
+    if (!shareBtn) throw new Error('复盘页缺少分享入口');
     shareBtn.click();
     var imgA = await waitForImg();
 
@@ -337,11 +372,16 @@ function makeWebCheckScript(wantExports) {
     if (q('.share-style-btn.on').dataset.style !== 'score') throw new Error('切到月报后样式选择丢失');
     assertStageLayout('月报-组次谱面');
 
-    // 关闭并重开 -> 记住上次选择「组次谱面」
+    // 关闭并重开 -> 恢复主导航且记住上次选择「组次谱面」
     click('[data-act=shareclose]');
     await wait(80);
     if (q('.share-sheet')) throw new Error('关闭按钮未关闭分享弹层');
-    q('[data-act=shareopen]').click();
+    var tbAfter = q('#tabbar');
+    if (!tbAfter || getComputedStyle(tbAfter).display === 'none') {
+      throw new Error('关闭分享预览后未恢复主导航胶囊');
+    }
+    var reopenBtn = q('[data-act=shareopen]') || q('[data-act=monthopen]') || q('[data-act=weekopen]');
+    reopenBtn.click();
     await waitForImg();
     if (q('.share-style-btn.on').dataset.style !== 'score') {
       throw new Error('重开分享页未记住上次样式 score');

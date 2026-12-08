@@ -47,7 +47,7 @@
       <view class="share-foot-grabber"></view>
       <view class="share-actions">
         <view class="share-btn share-save {{!ready ? 'off' : ''}}" bindtap="onSave">保存图片</view>
-        <view class="share-btn share-main {{!ready ? 'off' : ''}}" bindtap="onShare">系统分享</view>
+        <view class="share-btn share-main {{!ready ? 'off' : ''}}" bindtap="onShare">分享</view>
       </view>
     </view>
   </view>
