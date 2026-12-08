@@ -1057,8 +1057,17 @@
 .app.on-log .set-path .sp.is-just-unlit .dot { animation: motion-unlit-pop 220ms var(--ease-out) both; }
 .app.on-log .set-path .sp.now .dot { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-log .rest-fill { transition: width 260ms linear; }
-.app .rest-float { animation: motion-rest-in 280ms var(--ease-spring) both; }
+.app .rest-float.rest-enter { animation: motion-rest-in 280ms var(--ease-spring) both; }
 .app .rest-pop { animation: motion-rest-in 260ms var(--ease-spring) both; transform-origin: bottom right; }
+.app .rest-cap.is-urgent { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), 0 0 0 1.5px rgba(255, 159, 67, 0.55); }
+.app .rest-cap.is-urgent .rc-t { color: #FFB36B; }
+.app .rest-cap.is-nudge { animation: motion-rest-nudge 260ms var(--ease-out); }
+@keyframes motion-rest-nudge {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-1.5px, 0, 0); }
+  55% { transform: translate3d(1.5px, 0, 0); }
+  80% { transform: translate3d(-0.75px, 0, 0); }
+}
 .set-screen.is-screen-in .set-scroll { animation: motion-screen-in 240ms var(--ease-emphasized) both; }
 
 /* Finish and celebrate */
@@ -1185,7 +1194,8 @@
   .app.on-log .set-path .sp.now .dot,
   .app .pg-plan .gcell.next,
   .app.on-train .qm-confirm.is-ready:not(:disabled),
-  .app .qm-miss-save.is-ready { animation: none !important; }
+  .app .qm-miss-save.is-ready,
+  .app .rest-cap.is-nudge { animation: none !important; }
   .app.on-finish .celebrate-particles { display: none; }
   .app .scroll-wait { opacity: 1 !important; transform: none !important; }
   .qm-subpage-ghost { animation: qm-fade-out 150ms linear forwards !important; }

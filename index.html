@@ -4354,8 +4354,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-log .set-path .sp.is-just-unlit .dot { animation: motion-unlit-pop 220ms var(--ease-out) both; }
 .app.on-log .set-path .sp.now .dot { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-log .rest-fill { transition: width 260ms linear; }
-.app .rest-float { animation: motion-rest-in 280ms var(--ease-spring) both; }
+.app .rest-float.rest-enter { animation: motion-rest-in 280ms var(--ease-spring) both; }
 .app .rest-pop { animation: motion-rest-in 260ms var(--ease-spring) both; transform-origin: bottom right; }
+.app .rest-cap.is-urgent { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), 0 0 0 1.5px rgba(255, 159, 67, 0.55); }
+.app .rest-cap.is-urgent .rc-t { color: #FFB36B; }
+.app .rest-cap.is-nudge { animation: motion-rest-nudge 260ms var(--ease-out); }
+@keyframes motion-rest-nudge {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-1.5px, 0, 0); }
+  55% { transform: translate3d(1.5px, 0, 0); }
+  80% { transform: translate3d(-0.75px, 0, 0); }
+}
 .set-screen.is-screen-in .set-scroll { animation: motion-screen-in 240ms var(--ease-emphasized) both; }
 
 /* Finish and celebrate */
@@ -4482,7 +4491,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   .app.on-log .set-path .sp.now .dot,
   .app .pg-plan .gcell.next,
   .app.on-train .qm-confirm.is-ready:not(:disabled),
-  .app .qm-miss-save.is-ready { animation: none !important; }
+  .app .qm-miss-save.is-ready,
+  .app .rest-cap.is-nudge { animation: none !important; }
   .app.on-finish .celebrate-particles { display: none; }
   .app .scroll-wait { opacity: 1 !important; transform: none !important; }
   .qm-subpage-ghost { animation: qm-fade-out 150ms linear forwards !important; }
@@ -14589,12 +14599,60 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function renderRest() {
     var el = document.getElementById('rest');
-    if (!rest.show || (S.train.log && S.train.log.screen === 'rest')) { if (el) el.innerHTML = ''; return; }
-    var pct = Math.max(0, Math.min(100, rest.left / rest.total * 100)), app = document.querySelector('.app'), tb = document.getElementById('tabbar');
+    if (!el) return;
+    if (!rest.show || (S.train.log && S.train.log.screen === 'rest') || (S.tab === 'train' && !S.train.log)) {
+      if (el.innerHTML) el.innerHTML = '';
+      return;
+    }
+    var pct = Math.max(0, Math.min(100, rest.left / (rest.total || 1) * 100));
+    var app = document.querySelector('.app'), tb = document.getElementById('tabbar');
     var bottom = 12 + (app && tb ? app.getBoundingClientRect().bottom - tb.getBoundingClientRect().top : 60) + (S.tab === 'train' && !S.train.result ? 72 : 0);
-    el.innerHTML = '<div class="rest-float" style="bottom:' + Math.round(bottom) + 'px">' +
-      (rest.open ? '<div class="rest-pop"><div class="rp-n">' + esc(rest.name) + ' · 组间休息</div><div class="rp-btns"><div class="rp-b" data-rest-adj="-30">−30 秒</div><div class="rp-b main" data-rest-stop="1">结束休息</div><div class="rp-b" data-rest-adj="30">+30 秒</div></div></div>' : '') +
-      '<div class="rest-cap" data-rest-toggle="1"><span class="rc-ring" style="background:conic-gradient(#fff ' + pct + '%, rgba(255,255,255,0.25) 0)"><i></i></span><span class="rc-t num">' + fmtSec(rest.left) + '</span><span class="rc-l">休息</span></div></div>';
+    var urgent = rest.left > 0 && rest.left <= 10;
+    var ringColor = urgent ? '#FF9F43' : '#fff';
+    var box = el.querySelector('.rest-float');
+    if (!box) {
+      el.innerHTML = '<div class="rest-float rest-enter" style="bottom:' + Math.round(bottom) + 'px">' +
+        '<div class="rest-cap" data-rest-toggle="1"><span class="rc-ring"><i></i></span><span class="rc-t num"></span><span class="rc-l">休息</span></div></div>';
+      box = el.querySelector('.rest-float');
+      box.addEventListener('animationend', function (ev) {
+        if (ev.target === box) box.classList.remove('rest-enter');
+      });
+    } else {
+      var nextBottom = Math.round(bottom) + 'px';
+      if (box.style.bottom !== nextBottom) box.style.bottom = nextBottom;
+    }
+    var pop = box.querySelector('.rest-pop');
+    if (rest.open) {
+      var popTitle = rest.name + ' · 组间休息';
+      if (!pop) {
+        var wrap = document.createElement('div');
+        wrap.innerHTML = '<div class="rest-pop"><div class="rp-n">' + esc(popTitle) + '</div><div class="rp-btns"><div class="rp-b" data-rest-adj="-30">−30 秒</div><div class="rp-b main" data-rest-stop="1">结束休息</div><div class="rp-b" data-rest-adj="30">+30 秒</div></div></div>';
+        box.insertBefore(wrap.firstChild, box.firstChild);
+      } else {
+        var pn = pop.querySelector('.rp-n');
+        if (pn && pn.textContent !== popTitle) pn.textContent = popTitle;
+      }
+    } else if (pop) {
+      pop.remove();
+    }
+    var cap = box.querySelector('.rest-cap');
+    if (cap) {
+      var ring = cap.querySelector('.rc-ring');
+      if (ring) ring.style.background = 'conic-gradient(' + ringColor + ' ' + pct + '%, rgba(255,255,255,0.25) 0)';
+      var timeEl = cap.querySelector('.rc-t');
+      var secText = fmtSec(rest.left);
+      var secChanged = cap.dataset.sec !== String(rest.left);
+      if (timeEl && timeEl.textContent !== secText) timeEl.textContent = secText;
+      cap.classList.toggle('is-urgent', urgent);
+      if (urgent && secChanged && cap.dataset.sec != null) {
+        cap.classList.remove('is-nudge');
+        void cap.offsetWidth;
+        cap.classList.add('is-nudge');
+      } else if (!urgent) {
+        cap.classList.remove('is-nudge');
+      }
+      cap.dataset.sec = String(rest.left);
+    }
   }
 
   // ================= 计划 =================
