@@ -177,7 +177,6 @@
             <view wx:if="{{block.item.canAdjust}}" data-slot="{{block.item.slotId}}" bindtap="onEditW">{{block.item.editW ? '完成调整' : '调整重量'}}</view>
             <view data-slot="{{block.item.slotId}}" bindtap="openSwap">更换</view>
             <view data-slot="{{block.item.slotId}}" bindtap="onSkip">{{block.item.skip ? '恢复' : '跳过'}}</view>
-            <view bindtap="onMenu">日期与备注</view>
           </view>
           <view class="t1-open ex-log" wx:if="{{expanded && block.item.current}}">
             <view class="log-tool" wx:if="{{block.item.canAdjust}}" data-slot="{{block.item.slotId}}" catchtap="onEditW">{{block.item.editW ? '完成调整' : '调整重量'}}</view>
@@ -260,9 +259,7 @@
           <button wx:if="{{home.mode === 'retry'}}" class="home-cta" bindtap="onSubmit">完成训练</button>
           <button wx:elif="{{home.mode === 'edit'}}" class="home-cta" bindtap="onSubmit">保存修改</button>
           <button wx:elif="{{home.mode === 'log'}}" class="home-cta" bindtap="onStart">{{home.cta}}</button>
-          <view class="home-links" wx:if="{{home.mode === 'edit' || home.mode === 'adjust'}}"><text bindtap="onAdjust">日期与备注</text></view>
-          <view class="home-links" wx:elif="{{!home.started}}"><text bindtap="onAdjust">调整今天</text></view>
-          <view class="home-links" wx:else><text data-slot="{{home.slot}}" bindtap="openSwap">换动作</text><text class="sep">·</text><text data-slot="{{home.slot}}" bindtap="onSkip">{{home.skipLabel}}</text></view>
+          <view class="home-links" wx:if="{{home.started && home.mode !== 'edit' && home.mode !== 'ready'}}"><text data-slot="{{home.slot}}" bindtap="openSwap">换动作</text><text class="sep">·</text><text data-slot="{{home.slot}}" bindtap="onSkip">{{home.skipLabel}}</text></view>
         </view>
       </block>
       </view>

@@ -2,10 +2,6 @@
 .head-sub { font-size: 26rpx; color: var(--label2); font-weight: 500; }
 .large-title .num { color: var(--accent); }
 
-.day-seg { margin-bottom: 16rpx; }
-.day-seg .seg-i { display: flex; align-items: center; justify-content: center; }
-.day-seg .seg-i.is-done { color: var(--label2); }
-.day-seg .seg-i.is-done.on { color: var(--label); }
 .ds-ck { color: var(--green); font-size: 22rpx; font-weight: 800; margin-right: 6rpx; }
 .wk-prog { display: flex; align-items: center; gap: 16rpx; margin: 0 4rpx 24rpx; }
 .wk-bar { width: 120rpx; height: 8rpx; border-radius: 8rpx; background: var(--fill); overflow: hidden; flex-shrink: 0; }
@@ -179,13 +175,7 @@
 .expand-btn.open .chev-d { transform: rotate(-135deg); margin-top: 3px; }
 .train-band { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; margin-top: -1px; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); background: #fff; border-radius: 0; position: relative; z-index: 2; }
 .train-band > .card { margin: 0; }
-.day-seg { margin: 0; height: 34px; padding: 3px; background: #F2F2F4; border-radius: 999px; }
-.day-seg .seg-i { height: 28px; border-radius: 999px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 4px; }
-.day-seg .seg-i.on { color: #0064D4; }
 .seg-dot { width: 6px; height: 6px; border-radius: 50%; background: #0064D4; }
-.deload-slim { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 16px; background: #F2F2F4; }
-.deload-slim .dl-t { font-size: 14px; font-weight: 600; }
-.deload-slim .dl-s { flex: 1; font-size: 12px; color: #6B6B71; }
 .edit-cancel { color: #0064D4; font-size: 14px; font-weight: 600; padding: 4px 0; }
 .t1-mid { display: flex; flex-direction: column; gap: 4px; padding: 16px 16px 16px 18px; border-radius: 24px; background: #F7F7F8; box-shadow: inset 0 0 0 0.5px #E7E7EA; }
 .t1-mid.skipped { opacity: 0.55; }
@@ -227,7 +217,6 @@
 .ex-done::after { content: ""; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px; border-right: 1.6px solid #2F9E5F; border-bottom: 1.6px solid #2F9E5F; transform: rotate(40deg); }
 .sb-btn { flex: 1; margin: 0; height: 40px; line-height: 40px; padding: 0 14px; border-radius: 999px; background: #0064D4; color: #fff; font-size: 14px; font-weight: 600; }
 .sb-btn::after { border: none; }
-.session-sheet .note { width: 100%; }
 
 /* 首页锁定稿。小程序没有网页那条浮动三栏，底栏仍是系统 tabBar。 */
 .page { background: #F8F8F8; }

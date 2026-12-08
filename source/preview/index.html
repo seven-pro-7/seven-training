@@ -369,10 +369,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .head { padding: 4px 0 12px; }
 .pg-train .head-sub { font-size: 13px; color: var(--label2); font-weight: 500; }
 .pg-train .large-title .num { color: var(--accent); }
-.pg-train .day-seg { margin-bottom: 8px; }
-.pg-train .day-seg .seg-i { display: flex; align-items: center; justify-content: center; }
-.pg-train .day-seg .seg-i.is-done { color: var(--label2); }
-.pg-train .day-seg .seg-i.is-done.on { color: var(--label); }
 .pg-train .ds-ck { color: var(--green); font-size: 11px; font-weight: 800; margin-right: 3px; }
 .pg-train .wk-prog { display: flex; align-items: center; gap: 8px; margin: 0 2px 12px; }
 .pg-train .wk-bar { width: 60px; height: 4px; border-radius: 4px; background: var(--fill); overflow: hidden; flex-shrink: 0; }
@@ -525,13 +521,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .expand-btn.open .chev-d { transform: rotate(-135deg); margin-top: 3px; }
 .pg-train .train-band { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; margin-top: -1px; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); background: #fff; border-radius: 0; position: relative; z-index: 2; }
 .pg-train .train-band > .card { margin: 0; }
-.pg-train .day-seg { margin: 0; height: 34px; padding: 3px; background: #F2F2F4; border-radius: 999px; }
-.pg-train .day-seg .seg-i { height: 28px; border-radius: 999px; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 4px; }
-.pg-train .day-seg .seg-i.on { color: #0064D4; }
 .pg-train .seg-dot { width: 6px; height: 6px; border-radius: 50%; background: #0064D4; }
-.pg-train .deload-slim { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 16px; background: #F2F2F4; }
-.pg-train .deload-slim .dl-t { font-size: 15px; font-weight: 600; }
-.pg-train .deload-slim .dl-s { flex: 1; font-size: 13px; color: #6B6B71; }
 .pg-train .edit-cancel { color: #0064D4; font-size: 15px; font-weight: 600; padding: 4px 0; }
 .pg-train .t1-mid { display: flex; flex-direction: column; gap: 4px; padding: 16px 16px 16px 18px; border-radius: 24px; background: #F7F7F8; box-shadow: inset 0 0 0 0.5px #E7E7EA; }
 .pg-train .t1-mid.skipped { opacity: 0.55; }
@@ -573,7 +563,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .ex-done::after { content: ""; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px; border-right: 1.6px solid #2F9E5F; border-bottom: 1.6px solid #2F9E5F; transform: rotate(40deg); }
 .pg-train .sb-btn { flex: 1; margin: 0; height: 40px; line-height: 40px; padding: 0 14px; border-radius: 999px; background: #0064D4; color: #fff; font-size: 15px; font-weight: 600; }
 .pg-train .sb-btn::after { border: none; }
-.pg-train .session-sheet .note { width: 100%; }
 .pg-train .page { background: #F8F8F8; }
 .pg-train .muse-home { position: relative; background: #F8F8F8; min-height: 100vh; }
 .pg-train .home-wash { position: absolute; left: 0; right: 0; top: 0; height: 420px; pointer-events: none; }
@@ -1548,7 +1537,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app .pg-plan .grid-head.wide, .app .pg-plan .grid-row.wide { gap: 4px; }
 .app .pg-plan .wide .gcell { height: 36px; }
 .app .pg-plan .wide .cw, .app .pg-plan .wide .gh { font-size: 11px; }
-.app .pg-train .day-seg.wide .seg-i { font-size: 12px; padding: 6px 0; }
 .app .st-pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 8px; flex-shrink: 0; }
 .app .st-active { color: #141414; background: #F3F3F4; }
 .app .st-paused { color: #C77700; background: rgba(255,159,10,.16); }
@@ -1820,55 +1808,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app .submit-bar button.sb-btn:focus { outline: none; }
 .app .submit-bar button.sb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.app .pg-train .day-seg {
-  height: 34px;
-  margin: 0;
-  padding: 3px;
-  gap: 2px;
-  background: var(--surface-2);
-  border-radius: 999px;
-}
-.app .pg-train .day-seg .seg-i {
-  min-width: 0;
-  height: 28px;
-  padding: 0 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--label);
-  box-shadow: none;
-}
-.app .pg-train .day-seg .seg-i.on {
-  background: var(--surface);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
-}
-.app .pg-train .day-seg .seg-i.is-done:not(.on) { color: var(--green); }
-.app .pg-train .day-seg .ds-ck { display: inline-flex; color: var(--green); margin: 0; }
-.app .pg-train .day-seg .seg-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.app .pg-train .day-seg.wide .seg-i { font-size: 12px; padding: 0 2px; }
-
-.app .deload-slim {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: var(--surface-2);
-}
-.app .deload-slim .dl-t { font-size: 14px; font-weight: 600; color: var(--label); }
-.app .deload-slim .dl-s { flex: 1; min-width: 0; font-size: 12px; color: var(--label2); }
 .app .edit-cancel {
   align-self: flex-start;
   min-height: 36px;
@@ -2099,10 +2038,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   letter-spacing: -0.08px;
 }
 .app .follow-meta b { color: var(--label); font-weight: 600; }
-
-.app .session-sheet .note-cell { align-items: stretch; }
-.app .session-sheet textarea.note { width: 100%; min-height: 64px; }
-.app .session-date { color: var(--label); font-weight: 600; }
 
 .app .tabbar {
   height: 64px;
@@ -2692,7 +2627,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-train .qm-set,
 .app.on-train .qm-result button,
 .app.on-train .qm-confirm,
-.app.on-train .qm-text,
 .app.on-train .more-btn,
 .app.on-train .qm-x,
 .app.on-train .sh-row,
@@ -2971,18 +2905,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   font-weight: 700;
 }
 .app.on-train .qm-foot { margin-top: 8px; }
-.app.on-train .qm-text {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  margin-top: 4px;
-  border: 0;
-  background: transparent;
-  color: #6B7280;
-  font-size: 15px;
-  font-weight: 400;
-  cursor: pointer;
-}
 .app.on-train .qm-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .app .qm-x:focus,
 .app.on-train .qm-row:focus,
@@ -2991,8 +2913,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-train .qm-set:focus,
 .app.on-train .qm-confirm:focus,
 .app.on-train .more-btn:focus,
-.app.on-train .sh-row:focus,
-.app.on-train .qm-text:focus { outline: none; }
+.app.on-train .sh-row:focus { outline: none; }
 .app .qm-x:focus-visible,
 .app.on-train .qm-row:focus-visible,
 .app.on-train .qm-fold:focus-visible,
@@ -3002,7 +2923,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-train .qm-confirm:focus-visible,
 .app.on-train .more-btn:focus-visible,
 .app.on-train .sh-row:focus-visible,
-.app.on-train .qm-text:focus-visible,
 .app.on-train .qm-entry input:focus-visible,
 .app.on-train .qm-miss-row input:focus-visible {
   outline: 2px solid #141414;
@@ -3301,7 +3221,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-train .qm-set:active,
 .app.on-train .qm-result button:active,
 .app.on-train .qm-confirm:not(:disabled):active,
-.app.on-train .qm-text:active,
 .app.on-log .more-btn:active,
 .app.on-log .back-btn:active,
 .app.on-log .home-cta:active,
@@ -3365,7 +3284,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   .app.on-train .qm-set:active,
   .app.on-train .qm-result button:active,
   .app.on-train .qm-confirm:active,
-  .app.on-train .qm-text:active,
   .app.on-log .more-btn:active,
   .app.on-log .back-btn:active,
   .app.on-log .home-cta:active,
@@ -3826,17 +3744,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
 .app .subpage .wall-bar span {
   background: #5BB887;
-}
-
-.app .session-page .day-seg {
-  height: auto;
-  margin-bottom: 14px;
-}
-
-.app .session-page .deload-slim {
-  background: #FFFFFF;
-  border: 1px solid #E8E8EE;
-  margin-bottom: 12px;
 }
 
 .app .swap-page .lib-list,
@@ -12351,7 +12258,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     openBootUncertain = false;
     return writeJson(OPEN_KEY, snap) !== false;
   }
-  var LIVE_INPUT = { amrap: 1, setin: 1, '5rm': 1, reps: 1, winput: 1, note: 1, bw: 1, date: 1, logreps: 1, logw: 1, correps: 1, corw: 1, qreps: 1, qmiss: 1, gatereps: 1, swapw: 1, swapq: 1 };
+  var LIVE_INPUT = { amrap: 1, setin: 1, '5rm': 1, reps: 1, winput: 1, logreps: 1, logw: 1, correps: 1, corw: 1, qreps: 1, qmiss: 1, gatereps: 1, swapw: 1, swapq: 1 };
   /** 切到后台、刷新或离开训练页前，把还没触发 change 的输入框收进草稿 */
   function captureOpenInputs() {
     var root = document.getElementById('body');
@@ -12368,11 +12275,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     captureOpenInputs();
     persistOpen();
   }
-  /** 离开训练页时先收下输入。调整今天的弹层会收起，详情、末组次数和换动作选择留在草稿里。 */
+  /** 离开训练页时先收下输入。详情、末组次数和换动作选择留在草稿里。 */
   function leaveTrainTab() {
     if (!bootReady || S.tab !== 'train') return;
     captureOpenInputs();
-    if (S.train) { S.train.menu = false; S.train.more = ''; }
+    if (S.train) S.train.more = '';
     persistOpen();
   }
   function dismissSwap() {
@@ -12394,7 +12301,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     t.missBuffer = null;
     t.quickRetry = null;
     t.closeConfirm = null;
-    t.menu = false;
     t.more = '';
     t.open = false;
     t.rest = null;
@@ -12719,7 +12625,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var IC_NOTE = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3.5 5.2h11M3.5 9h7M3.5 12.8h5" stroke="#141414" stroke-width="1.5" stroke-linecap="round"/><path d="m11.5 12.8 3-3 1.4 1.4-3 3-1.8.4.4-1.8Z" stroke="#141414" stroke-width="1.35" stroke-linejoin="round"/></svg>';
   var IC_SWAP = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3.5 6.2h10.5l-2.4-2.4M14.5 11.8H4l2.4 2.4" stroke="#141414" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var IC_SKIP = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4.2 5.2 9.4 9 4.2 12.8V5.2ZM10.4 5.2 15.2 9l-4.8 3.8V5.2Z" stroke="#141414" stroke-width="1.45" stroke-linejoin="round"/></svg>';
-  var CHECK = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.2 6.2l2.4 2.4L9.8 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   function homeIdentity() {
     var pp = Share.profile(load().params.shareProfile);
@@ -12756,14 +12661,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button>' +
       '<div class="home-scroll">' + inner + '</div></div>' + (extra || '');
   }
-  function daySeg(vm) {
-    return '<div class="seg day-seg' + (vm.days.length > 4 ? ' wide' : '') + '" role="tablist" aria-label="本周训练日">' + vm.days.map(function (d) {
-      var on = d.id === vm.day;
-      return '<div class="seg-i' + (on ? ' on' : '') + (d.done ? ' is-done' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-act="day" data-day="' + d.id + '">' +
-        (d.done ? '<span class="ds-ck">' + CHECK + '</span>' : (on ? '<span class="seg-dot"></span>' : '')) +
-        '<span class="num">' + esc(d.id) + '</span></div>';
-    }).join('') + '</div>';
-  }
   function flagHtml(it) {
     if (it.sub) return '<div class="ex-flags"><span class="ex-tag sub">替换 ' + esc(it.planName) + '</span></div>';
     if (it.changeNew) return '<div class="ex-flags"><span class="ex-tag new">新动作</span></div>';
@@ -12798,14 +12695,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (it.preview) return '<span class="follow-meta"><b style="color:' + it.preview.color + '">' + esc(it.preview.judgment) + '</b></span>';
     var w = (it.isBW || it.isCardio) ? esc(it.weightText) : '<b>' + esc(it.weightText) + '</b> ' + esc(it.unitText);
     return '<span class="follow-meta">' + w + ' · ' + esc(it.repsText) + '</span>';
-  }
-  function morePop(it) {
-    if (S.train.more !== it.slotId) return '';
-    return '<div class="more-pop">' +
-      (it.canAdjust ? '<button type="button" data-act="editW" data-slot="' + it.slotId + '">' + (it.editW ? '完成调整' : '调整重量') + '</button>' : '') +
-      '<button type="button" data-act="openswap" data-slot="' + it.slotId + '">更换</button>' +
-      '<button type="button" data-act="skip" data-slot="' + it.slotId + '">' + (it.skip ? '恢复' : '跳过') + '</button>' +
-      '<button type="button" data-act="menu">日期与备注</button></div>';
   }
   function museLog(it) {
     var h = '';
@@ -13001,15 +12890,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var t = S.train;
     var editing = !!vm.editing;
     var ready = vm.total > 0 && vm.filled === vm.total;
-    var h = '<div class="qm-foot' + (t.saveFail && !editing ? ' is-retry' : '') + '">';
     if (t.saveFail && !editing) {
-      h += '<p class="save-fail-note">这次训练还没记到本机。可以再试一次。</p>';
-      h += '<button type="button" class="home-cta" data-act="submit">完成训练</button>';
-    } else if (editing && ready) {
-      h += '<button type="button" class="home-cta" data-act="submit">保存修改</button>';
-      h += '<button type="button" class="qm-text" data-act="adjust">日期与备注</button>';
-    } else h += '<button type="button" class="qm-text" data-act="adjust">调整今天</button>';
-    return h + '</div>';
+      return '<div class="qm-foot is-retry"><p class="save-fail-note">这次训练还没记到本机。可以再试一次。</p>' +
+        '<button type="button" class="home-cta" data-act="submit">完成训练</button></div>';
+    }
+    if (editing && ready) {
+      return '<div class="qm-foot"><button type="button" class="home-cta" data-act="submit">保存修改</button></div>';
+    }
+    return '';
   }
   function missValues(it) {
     var t = S.train, slot = it.slotId;
@@ -13080,30 +12968,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var BACK = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.2 4.2L6.4 10l5.8 5.8" stroke="#141414" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function subpageTop(backAct, backLabel, ariaLabel, rightHtml) {
     return '<div class="sub-top"><button type="button" class="sub-back lib-back" data-act="' + backAct + '" aria-label="' + esc(ariaLabel || ('返回' + backLabel)) + '">' + BACK + '<span>' + esc(backLabel) + '</span></button>' + (rightHtml || '') + '</div>';
-  }
-  function sessionMenu(vm, t) {
-    if (!t.menu) return '';
-    var enter = t._subIn ? ' qm-enter' : '';
-    t._subIn = false;
-    var deload = '';
-    if (!vm.locked && (vm.deloadSuggest || vm.deload)) {
-      deload = '<div class="deload-slim"><span class="dl-t">减载周</span><span class="dl-s">' + esc(vm.deloadTip || '降低负荷恢复') + '</span>' +
-        '<label class="ios-sw"><input type="checkbox" data-act="deload" ' + (vm.deload ? 'checked' : '') + '><i></i></label></div>';
-    }
-    var foot = vm.editing
-      ? '<div class="sub-foot"><button type="button" class="btn-ghost" data-act="cancelEdit">取消编辑</button></div>'
-      : '<div class="sub-foot"><button type="button" class="btn-primary" data-act="menuclose">完成</button></div>';
-    return '<div class="subpage session-page session-sheet' + enter + '">' +
-      subpageTop('menuclose', '今天', '返回今日列表') +
-      '<div class="sub-scroll has-foot">' +
-      '<p class="sub-kicker">' + esc(vm.weekText) + (vm.editing ? ' · 编辑记录' : '') + '</p>' +
-      '<h1 class="sub-title">调整今天</h1>' +
-      (vm.editing ? '' : daySeg(vm)) + deload +
-      '<div class="list"><div class="cell"><span class="flex1">日期</span><label class="date-pick session-date"><span class="num">' + esc(GZ.dateLabel(t.date)) + '</span>' +
-      (vm.locked ? '' : '<input type="date" data-act="date" value="' + t.date + '">') + '</label></div>' +
-      '<div class="cell"><span class="flex1">体重</span><input class="cell-in num" inputmode="decimal" data-act="bw" value="' + esc(t.bw) + '" placeholder="可选"><span class="unit">kg</span></div>' +
-      '<div class="cell note-cell"><textarea class="note" data-act="note" rows="3" placeholder="备注：状态、睡眠、技术要点">' + esc(t.note) + '</textarea></div></div>' +
-      '</div>' + foot + '</div>';
   }
   function submitBar(vm) {
     if (!(vm.total > 0 && vm.filled === vm.total)) return '';
@@ -13834,7 +13698,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var vm = trainVM(), h = '';
     ensureFocus(vm);
     if (t.swap && t.swap.show) return renderSwap();
-    if (t.menu) return sessionMenu(vm, t);
     if (t.log && !vm.locked) return renderSetLog(vm);
     var it = Home.focusItem(vm, t.focus);
     var started = Home.sessionStarted(vm);
@@ -13908,14 +13771,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function trainAct(act, ds, el) {
     var t = S.train, en, vm;
     switch (act) {
-      case 'date': if (el.value) t.date = el.value; return true;
       case 'bkexport': exportFile(); return false;
       case 'bkdismiss': localStorage.setItem(BK_DISMISS, GZ.today()); return true;
       case 'bkset': leaveTrainTab(); S.tab = 'settings'; S.settings.view = ''; render(); setTimeout(function () { var x = document.getElementById('syncSec'); if (x) x.scrollIntoView({ block: 'start' }); }, 30); return false;
       case 'editLocked': startEdit(ds.id); return true;
       case 'openswap':
         closeSheets();
-        t.more = ''; t.menu = false; t.miss = null; t.closeConfirm = null;
+        t.more = ''; t.miss = null; t.closeConfirm = null;
         if (t.log) t.log.more = false;
         openSwap(ds.slot || (t.log && t.log.slot));
         t._subIn = true;
@@ -13938,7 +13800,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (t.recordId || !ds.day || ds.day === t.day) return;
         if (unsentQuick() && !window.confirm('还有没提交的次数。离开后不会记入这次训练。')) return false;
         rememberTrain(); takeTrainDay(ds.day); return true;
-      case 'deload': t.deload = el.checked; return true;
       case 'focus':
       case 'row':
       case 'startlog':
@@ -14112,18 +13973,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         t.open = ds.keep === '1' ? true : !t.open;
         t.more = '';
         return true;
-      case 'adjust':
-      case 'menu':
-        if (t.menu) { captureOpenInputs(); t.menu = false; return true; }
-        closeSheets();
-        dismissSwap();
-        t.miss = null; t.closeConfirm = null; t.more = '';
-        if (t.log) t.log.more = false;
-        t.menu = true;
-        t._subIn = true;
-        return true;
       case 'me': leaveTrainTab(); S.tab = 'settings'; if (S.settings) S.settings.view = ''; render(); return false;
-      case 'menuclose': captureOpenInputs(); t.menu = false; return true;
       case 'more': t.more = t.more === ds.slot ? '' : ds.slot; return true;
       case 'step':
         en = entry(ds.slot); vm = trainVM();
@@ -14198,8 +14048,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           en.pending.weightTouched = false;
         }
         return true;
-      case 'bw': t.bw = el.value; return false;
-      case 'note': t.note = el.value; return false;
       case 'dot':
         en = entry(ds.slot); vm = trainVM();
         var it2 = vm.items.filter(function (x) { return x.slotId === ds.slot; })[0], i = Number(ds.i);
@@ -16005,7 +15853,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (S.tab === 'train') {
       var t = S.train;
       if (t.celebrate || t.result) return false;
-      return !!(t.menu || (t.swap && t.swap.show));
+      return !!(t.swap && t.swap.show);
     }
     if (S.tab === 'plan') return !!(S.plan.detail || S.plan.slot || S.stats.ex);
     if (S.tab === 'stats') return !!(S.stats.ex || S.review.wall);
@@ -16019,7 +15867,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var st = [];
       if (t.log) st.push('train/log:' + t.log.slot);
       if (t.swap && t.swap.show) st.push('train/swap:' + t.swap.slotId);
-      else if (t.menu) st.push('train/adjust');
       return st;
     }
     if (S.tab === 'plan') {
@@ -16188,7 +16035,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     // 次数、重量、体重、备注在输入过程中就落盘，不等失焦。失焦前切到后台时，这些值也还在。
     if (!gateOnboard() && S.tab === 'train' && window.CompanionView) {
       var ca = el.dataset.act;
-      if (type === 'input' && { note: 1, amrap: 1, winput: 1, bw: 1, '5rm': 1, reps: 1, setin: 1 }[ca]) {
+      if (type === 'input' && { amrap: 1, winput: 1, '5rm': 1, reps: 1, setin: 1 }[ca]) {
         CompanionView.machine.dispatch('input');
         clearTimeout(companionBus._t);
         companionBus._t = setTimeout(function () { companionBus('inputEnd'); }, 800);
@@ -16201,7 +16048,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       persistOpen();
       return;
     }
-    if (type === 'input' && ['note', 'bw', 'swapq', 'libq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
+    if (type === 'input' && ['swapq', 'libq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
     if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'slotq')) return;
     if (el.classList.contains('mask') && e.target.closest('[data-stop]')) return;
     var prevTab = S.tab;
@@ -16296,7 +16143,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (S.tab === dest && !(dest === 'plan' && S.plan.view)) {
         if (document.querySelector('#body .mask')) {
           dismissSwap();
-          if (S.train) S.train.menu = false;
           closeSheets();
           if (S.tab === 'train') persistOpen();
           render();
@@ -16309,7 +16155,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var restore = back && prevTab === 'settings' && dest === back.from ? back : null;
       if (prevTab === 'train' && dest !== 'train') leaveTrainTab();
       closeSheets();
-      S.train.menu = false; S.train.more = '';
+      S.train.more = '';
       if (dest === 'plan') { S.plan.view = ''; S.plan.slot = null; S.plan.detail = null; }
       S.tab = dest;
       if (restore) {
