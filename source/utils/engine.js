@@ -61,6 +61,13 @@
     var p = d.split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]);
     return (+p[1]) + '月' + (+p[2]) + '日 周' + '日一二三四五六'.charAt(dt.getDay());
   }
+  function shortMonthDay(d) {
+    if (!d) return '';
+    var s = String(d).trim();
+    var m = s.match(/(?:^\d{4}-)?0?(\d{1,2})[-/]0?(\d{1,2})$/);
+    if (m) return Number(m[1]) + '/' + Number(m[2]);
+    return s.replace(/^0/, '').replace(/-0?/g, '/');
+  }
   function backupLabel(ts) {
     if (!ts) return '从未备份';
     var d = Math.floor((Date.now() - ts) / 86400000);
@@ -2270,7 +2277,7 @@
         var key = d.id + '_' + w, s = byDayWeek[key], t1 = d.slots[0];
         if (s) {
           var it = s.items[0];
-          return { day: d.id, week: w, status: 'done', date: s.rec.date.slice(5), recordId: s.rec.id,
+          return { day: d.id, week: w, status: 'done', date: s.rec.date ? s.rec.date.slice(5) : '', dateShort: shortMonthDay(s.rec.date), recordId: s.rec.id,
             w: fmtW(it.deload ? it.dWeight : it.weight), j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload };
         }
         var cnt = rp.counts[d.id] || 0, ahead = w - cnt - 1; // 0 = 下一次
@@ -4137,7 +4144,7 @@
 
   return {
     VERSION: VERSION, LIFTS: LIFTS, LIFT_ORDER: LIFT_ORDER, STEP_KEYS: STEP_KEYS, STAGES: STAGES, FIRST_STAGE: FIRST_STAGE,
-    REST: REST, LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, backupLabel: backupLabel, TIER_COLORS: TIER_COLORS, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
+    REST: REST, LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, shortMonthDay: shortMonthDay, backupLabel: backupLabel, TIER_COLORS: TIER_COLORS, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
     defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,

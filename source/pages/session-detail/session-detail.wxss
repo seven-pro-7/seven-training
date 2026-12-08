@@ -16,19 +16,20 @@ page {
   padding: 20rpx 36rpx 200rpx;
 }
 
-.sub-kicker {
-  display: block;
-  margin: 0 8rpx 8rpx;
-  font-size: 24rpx;
-  color: #6B7280;
-}
-
 .sub-title {
-  margin: 0 8rpx 32rpx;
+  margin: 0 8rpx 12rpx;
   font-size: 52rpx;
   font-weight: 700;
   color: #141414;
   line-height: 1.2;
+}
+
+.sub-meta {
+  display: block;
+  margin: 0 8rpx 32rpx;
+  font-size: 26rpx;
+  line-height: 1.4;
+  color: #6B7280;
 }
 
 .sess-card {

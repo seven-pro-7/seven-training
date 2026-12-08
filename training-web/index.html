@@ -700,8 +700,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-plan .grid-row { margin-bottom: 6px; }
 .pg-plan .gcell { position: relative; flex: 1; height: 42px; border-radius: 9px; background: var(--fill2); display: flex; align-items: center; justify-content: center; }
 .pg-plan .gcell .cw { font-size: 15px; font-weight: 500; color: var(--label2); }
-.pg-plan .gcell.done { background: var(--accent-soft); }
-.pg-plan .gcell.done .cw { color: var(--label); font-weight: 600; }
+.pg-plan .gcell.done { background: var(--accent-soft); flex-direction: column; gap: 1px; }
+.pg-plan .gcell.done .cw { color: var(--label); font-weight: 600; line-height: 1.15; }
+.pg-plan .gcell.done .cd { font-size: 11px; font-weight: 400; line-height: 1.1; letter-spacing: 0; color: var(--label2); }
 .pg-plan .gcell.ready .cw { color: var(--label); }
 .pg-plan .gcell.next { background: var(--card); box-shadow: inset 0 0 0 1.5px #5BB887; }
 .pg-plan .gcell.next .cw { color: #141414; font-weight: 700; }
@@ -3361,6 +3362,27 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   color: #141414;
 }
 
+.app .pg-plan .gcell.done {
+  flex-direction: column;
+  gap: 1px;
+}
+.app .pg-plan .gcell.done .cw {
+  line-height: 1.15;
+}
+.app .pg-plan .gcell.done .cd {
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: #6B7280;
+}
+.app .pg-plan .wide .gcell.done .cdot {
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+}
+
 .app .pg-plan .gcell.next {
   background: #FFFFFF;
   box-shadow: inset 0 0 0 1.5px #5BB887;
@@ -3791,6 +3813,18 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
 .app .swap-page .swap-dock .swap-ok {
   margin-top: 10px;
+}
+
+.app .plan-detail-page .sub-title {
+  margin: 0 4px 6px;
+}
+
+.app .plan-detail-page .sub-meta {
+  margin: 0 4px 16px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #6B7280;
 }
 
 .app .plan-detail-page .sess-card {
@@ -5000,6 +5034,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 
 @media (max-width: 350px) {
+  .app .pg-plan .gcell.done .cw {
+    font-size: 13px;
+  }
+  .app .pg-plan .gcell.done .cdot {
+    top: 3px;
+    right: 3px;
+    width: 5px;
+    height: 5px;
+  }
   .app .ex-log .stepper,
   .app .ex-log .wedit {
     gap: 6px;
@@ -5127,6 +5170,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!d) return '';
     var p = d.split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]);
     return (+p[1]) + '月' + (+p[2]) + '日 周' + '日一二三四五六'.charAt(dt.getDay());
+  }
+  function shortMonthDay(d) {
+    if (!d) return '';
+    var s = String(d).trim();
+    var m = s.match(/(?:^\d{4}-)?0?(\d{1,2})[-/]0?(\d{1,2})$/);
+    if (m) return Number(m[1]) + '/' + Number(m[2]);
+    return s.replace(/^0/, '').replace(/-0?/g, '/');
   }
   function backupLabel(ts) {
     if (!ts) return '从未备份';
@@ -7337,7 +7387,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         var key = d.id + '_' + w, s = byDayWeek[key], t1 = d.slots[0];
         if (s) {
           var it = s.items[0];
-          return { day: d.id, week: w, status: 'done', date: s.rec.date.slice(5), recordId: s.rec.id,
+          return { day: d.id, week: w, status: 'done', date: s.rec.date ? s.rec.date.slice(5) : '', dateShort: shortMonthDay(s.rec.date), recordId: s.rec.id,
             w: fmtW(it.deload ? it.dWeight : it.weight), j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload };
         }
         var cnt = rp.counts[d.id] || 0, ahead = w - cnt - 1; // 0 = 下一次
@@ -9204,7 +9254,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   return {
     VERSION: VERSION, LIFTS: LIFTS, LIFT_ORDER: LIFT_ORDER, STEP_KEYS: STEP_KEYS, STAGES: STAGES, FIRST_STAGE: FIRST_STAGE,
-    REST: REST, LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, backupLabel: backupLabel, TIER_COLORS: TIER_COLORS, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
+    REST: REST, LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, shortMonthDay: shortMonthDay, backupLabel: backupLabel, TIER_COLORS: TIER_COLORS, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
     defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
@@ -15187,8 +15237,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return '<div class="subpage plan-detail-page' + enter + '">' +
       subpageTop('closeDetail', '计划', '返回计划总览') +
       '<div class="sub-scroll has-foot">' +
-      '<p class="sub-kicker">' + esc(d.dateText) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
-      '<h1 class="sub-title">' + esc(d.day) + ' ' + esc(d.dayName) + '</h1>' +
+      '<h1 class="sub-title">' + esc(d.dateText) + '</h1>' +
+      '<p class="sub-meta">' + esc(d.day) + ' ' + esc(d.dayName) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
       '<div class="sess-card">' + sessionRows(d.items) + '</div>' +
       (d.note ? '<div class="note-box">' + esc(d.note) + '</div>' : '') +
       '</div><div class="sub-foot"><div class="sub-actions">' +
@@ -15231,6 +15281,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">W' + (vm.continuous ? row.week : row.wc) + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
         row.cells.map(function (c) {
           return '<div class="gcell ' + c.status + '" data-act="cell" data-day="' + c.day + '" data-status="' + c.status + '" data-id="' + (c.recordId || '') + '"><span class="cw num">' + c.w + '</span>' +
+            (c.status === 'done' && c.dateShort ? '<span class="cd num">' + esc(c.dateShort) + '</span>' : '') +
             (c.status === 'done' ? '<div class="cdot" style="background:' + c.color + '"></div>' : '') + '</div>';
         }).join('') + '</div>';
     });

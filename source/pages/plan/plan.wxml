@@ -45,6 +45,7 @@
       <view class="gw"><text class="num">W{{vm.continuous ? row.week : row.wc}}</text><text class="dltag" wx:if="{{row.deload}}">减载</text></view>
       <view wx:for="{{row.cells}}" wx:key="day" wx:for-item="c" class="gcell {{c.status}}" data-c="{{c}}" bindtap="onCell">
         <text class="cw num">{{c.w}}</text>
+        <text class="cd num" wx:if="{{c.status === 'done' && c.dateShort}}">{{c.dateShort}}</text>
         <view class="cdot" wx:if="{{c.status === 'done'}}" style="background: {{c.color}}"></view>
       </view>
     </view>
