@@ -1345,6 +1345,12 @@
     if (plan.kind === 'noop') return false;
     if (plan.kind === 'select') return unlightTo(it, index, { surface: 'detail' });
     if (plan.kind === 'gate') {
+      if (t.log.hold === plan.index) {
+        t.log.hold = null;
+        t.log.holdReps = '';
+        t.log.iconHint = false;
+        return true;
+      }
       t.log.hold = plan.index;
       var seeded = t.gates && String(t.gates[it.slotId] || '').trim() !== '' ? String(t.gates[it.slotId]) : '';
       t.log.holdReps = seeded;
@@ -1558,6 +1564,11 @@
     if (plan.kind === 'noop') return false;
     if (plan.kind === 'select') return unlightTo(it, index, { surface: 'list' });
     if (plan.kind === 'gate') {
+      if (S.train.gate && S.train.gate.slot === slot && S.train.gate.index === plan.index) {
+        S.train._gateClose = slot;
+        S.train.gate = null;
+        return true;
+      }
       S.train.gate = { slot: slot, index: plan.index };
       S.train.focus = slot;
       S.train.open = true;
