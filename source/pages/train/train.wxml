@@ -32,17 +32,23 @@
       <text class="set-name">{{log.corTitle}}</text>
       <text class="set-scheme">{{log.name}} · {{log.scheme}}</text>
       <view class="origin-card"><text>原记录</text><text class="b">{{log.origin}}</text></view>
-      <text class="block-label">更正次数</text>
-      <view class="rep-step">
-        <view class="st-btn" data-k="r" data-d="-1" bindtap="corStep">−</view>
-        <text class="st-val">{{log.corReps}}</text>
-        <view class="st-btn" data-k="r" data-d="1" bindtap="corStep">+</view>
+      <view class="correct-panel">
+        <text class="block-label">更正次数</text>
+        <view class="rep-step">
+          <view class="st-btn" data-k="r" data-d="-1" bindtap="corStep">−</view>
+          <input class="st-val num {{log.corReps === '' ? 'is-empty' : ''}}" type="number" value="{{log.corReps}}" placeholder="{{log.repsPh}}" placeholder-class="num-ph" bindinput="onCorReps" />
+          <view class="st-btn" data-k="r" data-d="1" bindtap="corStep">+</view>
+        </view>
+        <text class="st-unit">{{log.repsUnit}}</text>
       </view>
-      <text class="block-label">重量</text>
-      <view class="rep-step">
-        <view class="st-btn" data-k="w" data-d="-1" bindtap="corStep">−</view>
-        <text class="st-val">{{log.corW}}</text>
-        <view class="st-btn" data-k="w" data-d="1" bindtap="corStep">+</view>
+      <view class="correct-panel">
+        <text class="block-label">重量</text>
+        <view class="rep-step">
+          <view class="st-btn" data-k="w" data-d="-1" bindtap="corStep">−</view>
+          <input class="st-val wide num {{log.corW === '' ? 'is-empty' : ''}}" type="digit" value="{{log.corW}}" placeholder-class="num-ph" bindinput="onCorW" />
+          <view class="st-btn" data-k="w" data-d="1" bindtap="corStep">+</view>
+        </view>
+        <text class="st-unit">{{log.unit}}</text>
       </view>
       <text class="hint">保存后会标明已更正。后面的组还在。中间组次数不改写进阶。</text>
     </view>
@@ -67,9 +73,10 @@
       <text class="target">{{log.target}}</text>
       <view class="rep-step">
         <view class="st-btn" data-k="r" data-d="-1" bindtap="logStep">−</view>
-        <input class="st-val" type="number" value="{{log.reps}}" bindinput="onLogReps" />
+        <input class="st-val num {{log.reps === '' ? 'is-empty' : ''}}" type="number" value="{{log.reps}}" placeholder="{{log.repsPh}}" placeholder-class="num-ph" bindinput="onLogReps" />
         <view class="st-btn" data-k="r" data-d="1" bindtap="logStep">+</view>
       </view>
+      <text class="st-unit">{{log.repsUnit}}</text>
       <text class="hint" wx:if="{{log.hint}}">{{log.hint}}</text>
     </view>
     <view class="log-bottom" wx:if="{{log.screen === 'rest'}}">
@@ -87,7 +94,7 @@
       <view class="text-link" wx:if="{{log.nextSlot}}" bindtap="logBack">返回今日列表</view>
     </view>
     <view class="log-bottom" wx:elif="{{log.screen === 'correct'}}">
-      <button class="home-cta" bindtap="logCorrectSave">保存更正</button>
+      <button class="home-cta" bindtap="logCorrectSave" disabled="{{!log.corCanSave}}">保存更正</button>
       <view class="home-links"><text wx:if="{{log.showUndo}}" bindtap="logUndo">撤销这一组</text><text bindtap="logWork">返回</text></view>
     </view>
     <view class="log-bottom" wx:elif="{{log.screen === 'fail'}}">
@@ -182,9 +189,10 @@
             <view class="wedit" wx:if="{{block.item.editW}}">
               <view class="stepper">
                 <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="-1" bindtap="onWStep">−</view>
-                <input class="st-val wide num" type="digit" value="{{block.item.weightText}}" data-slot="{{block.item.slotId}}" bindinput="onWTyping" bindblur="onWInput" bindconfirm="onWInput" />
+                <input class="st-val wide num {{block.item.weightText === '' ? 'is-empty' : ''}}" type="digit" value="{{block.item.weightText}}" placeholder-class="num-ph" data-slot="{{block.item.slotId}}" bindinput="onWTyping" bindblur="onWInput" bindconfirm="onWInput" />
                 <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="1" bindtap="onWStep">+</view>
               </view>
+              <text class="f-u">{{block.item.unitText || 'kg'}}</text>
               <text class="we-step">每次 {{block.item.wStepText}} kg</text>
               <text class="link we-reset" wx:if="{{block.item.manual}}" data-slot="{{block.item.slotId}}" bindtap="onWReset">恢复 {{block.item.baseText || block.item.autoText}}</text>
             </view>
@@ -203,7 +211,7 @@
                 <view class="flex1"><view class="in-label">实际分钟</view><view class="in-hint">{{block.item.amrapHint}}</view></view>
                 <view class="stepper">
                   <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="-1" bindtap="onStep">−</view>
-                  <input class="st-val num" type="number" value="{{block.item.value === null ? '' : block.item.value}}" placeholder="{{block.item.amrapTarget}}" placeholder-class="ph" data-slot="{{block.item.slotId}}" bindinput="onAmrap" />
+                  <input class="st-val num {{block.item.value === null || block.item.value === '' ? 'is-empty' : ''}}" type="number" value="{{block.item.value === null ? '' : block.item.value}}" placeholder="填写分钟" placeholder-class="num-ph" data-slot="{{block.item.slotId}}" bindinput="onAmrap" />
                   <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="1" bindtap="onStep">+</view>
                 </view>
               </view>
@@ -211,13 +219,16 @@
                 <view class="flex1"><view class="in-label">末组次数</view><view class="in-hint">{{block.item.amrapHint}}</view></view>
                 <view class="stepper">
                   <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="-1" bindtap="onStep">−</view>
-                  <input class="st-val num" type="number" value="{{block.item.value === null ? '' : block.item.value}}" placeholder="—" placeholder-class="ph" data-slot="{{block.item.slotId}}" bindinput="onAmrap" />
+                  <input class="st-val num {{block.item.value === null || block.item.value === '' ? 'is-empty' : ''}}" type="number" value="{{block.item.value === null ? '' : block.item.value}}" placeholder="填写次数" placeholder-class="num-ph" data-slot="{{block.item.slotId}}" bindinput="onAmrap" />
                   <view class="st-btn" data-slot="{{block.item.slotId}}" data-d="1" bindtap="onStep">+</view>
                 </view>
               </view>
               <view class="inrow" wx:if="{{block.item.need5RM}}">
                 <view class="flex1"><view class="in-label">新 5RM</view><view class="in-hint">未达标时按新 5RM 的 85% 重置</view></view>
-                <input class="mini-in num" type="digit" value="{{block.item.new5RM}}" placeholder="kg" placeholder-class="ph" data-slot="{{block.item.slotId}}" bindinput="on5RM" />
+                <view class="mini-wrap">
+                  <input class="mini-in num {{!block.item.new5RM ? 'is-empty' : ''}}" type="digit" value="{{block.item.new5RM}}" placeholder-class="num-ph" data-slot="{{block.item.slotId}}" bindinput="on5RM" />
+                  <text class="f-u">kg</text>
+                </view>
               </view>
               <view class="inrow col" wx:if="{{block.item.inputType === 'done'}}">
                 <view class="seg seg-done">
@@ -227,7 +238,7 @@
                 <view class="in-hint" wx:if="{{block.item.amrapHint}}">{{block.item.amrapHint}}</view>
                 <view class="subrow" wx:if="{{block.item.value === '未完成'}}">
                   <text class="in-hint">实际总次数（选填，不填则这次不计入容量）</text>
-                  <input class="mini-in num" type="number" value="{{block.item.reps2}}" placeholder="次数" placeholder-class="ph" data-slot="{{block.item.slotId}}" bindinput="onReps" />
+                  <input class="mini-in num {{!block.item.reps2 ? 'is-empty' : ''}}" type="number" value="{{block.item.reps2}}" placeholder="次数" placeholder-class="num-ph" data-slot="{{block.item.slotId}}" bindinput="onReps" />
                 </view>
               </view>
               <view class="verdict" wx:if="{{block.item.preview}}">

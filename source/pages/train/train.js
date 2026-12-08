@@ -696,7 +696,7 @@ Page({
       target: iconHint ? '末组请填实际次数' : ('目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次')),
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
       iconHint: iconHint,
-      reps: showReps, repsUnit: it.isCardio ? '分钟' : '次',
+      reps: showReps, repsUnit: it.isCardio ? '分钟' : '次', repsPh: it.isCardio ? '填写分钟' : '填写次数',
       canSave: showReps != null && String(showReps).trim() !== '',
       cta: '记下第 ' + (cur + 1) + ' 组',
       restText: fmtSec(left),
@@ -708,6 +708,7 @@ Page({
       corTitle: '更正第 ' + (ci + 1) + ' 组',
       corReps: bag.reps != null ? bag.reps : g.reps,
       corW: bag.weight != null ? bag.weight : g.weight,
+      corCanSave: (bag.reps != null ? bag.reps : g.reps) != null && String(bag.reps != null ? bag.reps : g.reps).trim() !== '',
       showUndo: ci === groups.length - 1,
       failTitle: '第 ' + (fail.index + 1) + ' 组还没有记到本机',
       failKeep: (fail.weight != null ? fail.weight : '') + ' kg × ' + fail.reps + ' 次',
@@ -889,6 +890,24 @@ Page({
     if (e.currentTarget.dataset.k === 'w') { bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep); bag.weightTouched = true; }
     else { bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType); bag.touched = true; }
     this.refresh();
+  },
+  onCorReps(e) {
+    const en = this.entry(this.logSlot);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    const g = (en.groups || [])[this.logCorrect || 0] || { reps: 0, weight: it.weight };
+    const bag = en.correctPending || (en.correctPending = { reps: g.reps, weight: g.weight });
+    bag.reps = e.detail.value;
+    bag.touched = true;
+    this.setData({ 'log.corReps': e.detail.value, 'log.corCanSave': String(e.detail.value).trim() !== '' });
+  },
+  onCorW(e) {
+    const en = this.entry(this.logSlot);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    const g = (en.groups || [])[this.logCorrect || 0] || { reps: 0, weight: it.weight };
+    const bag = en.correctPending || (en.correctPending = { reps: g.reps, weight: g.weight });
+    bag.weight = e.detail.value;
+    bag.weightTouched = true;
+    this.setData({ 'log.corW': e.detail.value });
   },
   logSave() {
     if (this._writing) return;

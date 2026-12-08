@@ -4,7 +4,7 @@
     <view wx:for="{{baselines}}" wx:key="name" class="cell">
       <text class="tier t-{{item.lastTier}}">{{item.lastTier}}</text>
       <view class="flex1">{{item.name}}<text class="val"> · {{item.lastDate}}</text></view>
-      <input class="f-in num" type="digit" value="{{item.weightText}}" data-name="{{item.name}}" bindblur="onBaseline" />
+      <input class="f-in num" type="digit" value="{{item.weightText}}" data-name="{{item.name}}" placeholder-class="num-ph" bindblur="onBaseline" />
       <text class="f-u">kg</text>
     </view>
   </view>

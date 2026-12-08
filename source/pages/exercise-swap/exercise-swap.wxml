@@ -46,7 +46,7 @@
     <view class="list" wx:if="{{swap.scope === 'perm' && !swap.editing && swap.selEquip !== '自重'}}">
       <view class="cell">
         <text class="flex1">起始重量</text>
-        <input class="cell-in num" type="digit" value="{{swap.weight}}" bindinput="swapWeight" />
+        <input class="cell-in num" type="digit" value="{{swap.weight}}" placeholder-class="num-ph" bindinput="swapWeight" />
         <text class="unit">{{swap.recUnit}}</text>
       </view>
     </view>
