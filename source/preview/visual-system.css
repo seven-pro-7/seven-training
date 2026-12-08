@@ -1025,7 +1025,6 @@
 }
 .app.on-train .qm-set.current .qm-node { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-train .qm-set.is-just-unlit .qm-node { animation: motion-unlit-pop 220ms var(--ease-out) both; }
-.app.on-train .qm-mini i.on.is-just-lit { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
 .app.on-train .qm-item.is-just-done .ex-done,
 .app.on-train .qm-item.is-just-done .qm-ord { animation: motion-pop-in 320ms var(--ease-spring) both; }
 @keyframes motion-unlit-pop {

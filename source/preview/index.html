@@ -599,10 +599,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .ex-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 13px; color: #6B7280; }
 .pg-train .sets { display: flex; align-items: center; gap: 6px; }
 .pg-train .sets-count { font-size: 13px; font-weight: 600; color: #141414; }
-.pg-train .set-pips { display: flex; align-items: center; gap: 6px; }
-.pg-train .pip { width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.6px #141414; }
-.pg-train .pip.done { background: #141414; box-shadow: none; }
-.pg-train .pip.next { width: 11px; height: 11px; box-shadow: inset 0 0 0 2px #E06A3C; }
 .pg-train .ex .ex-done { background: transparent; }
 .pg-train .ex .ex-done::after { border-color: #141414; }
 .pg-train .ex-log { padding: 0 14px 14px 44px; }
@@ -2707,9 +2703,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   line-height: 1.4;
   letter-spacing: 0.01em;
 }
-.app.on-train .qm-mini { display: flex; gap: 4px; align-items: center; }
-.app.on-train .qm-mini i { width: 5px; height: 5px; border: 1px solid #B9C0BE; border-radius: 50%; background: transparent; }
-.app.on-train .qm-mini i.on { background: #141414; border-color: #141414; }
 .app.on-train .qm-head { min-height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 10px; box-sizing: border-box; }
 .app.on-train .qm-fold {
   height: 44px;
@@ -4333,7 +4326,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app.on-train .qm-set.current .qm-node { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-train .qm-set.is-just-unlit .qm-node { animation: motion-unlit-pop 220ms var(--ease-out) both; }
-.app.on-train .qm-mini i.on.is-just-lit { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
 .app.on-train .qm-item.is-just-done .ex-done,
 .app.on-train .qm-item.is-just-done .qm-ord { animation: motion-pop-in 320ms var(--ease-spring) both; }
 @keyframes motion-unlit-pop {
@@ -12946,13 +12938,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     for (var i = n; i < (it && it.sets || 0); i++) if (SL.isAmrapIndex(it, i)) return i;
     return -1;
   }
-  function miniPips(it) {
-    var done = it.done || 0, n = it.sets || 0;
-    if (!n || done <= 0) return '';
-    var h = '<span class="qm-mini" aria-hidden="true">';
-    for (var i = 0; i < n; i++) h += '<i class="' + (i < done ? 'on' : '') + '"></i>';
-    return h + '</span>';
-  }
   function gateIndex(it) {
     var g = S.train.gate;
     return g && g.slot === it.slotId ? g.index : -1;
@@ -13024,7 +13009,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return '<button type="button" class="qm-row" data-act="qmexpand" data-slot="' + it.slotId + '" aria-expanded="false" aria-label="' + esc(it.name) + '，展开快速菜单' + (it.skip ? '，已跳过' : '') + '">' +
       '<span class="qm-gutter"><span class="qm-ord">' + ordinalText(i) + '</span></span>' +
       '<span class="qm-row-content"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
-      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.listSchemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
+      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.listSchemeLine(it)) + '</span></span>' + flagHtml(it) + '</span></button>';
   }
   function expandedHead(it, i) {
     var region = 'qm-panel-' + it.slotId;
@@ -13046,7 +13031,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var open = !!(t.open && it.slotId === t.focus);
       var collapsing = !open && collapseSlot === it.slotId;
       var from = open && t._expandSlot === it.slotId;
-      h += '<section class="qm-item' + (open ? ' is-open' : '') + (from ? ' is-from' : '') + (collapsing ? ' is-collapsing' : '') + (it.skip ? ' is-skip' : '') + '" data-slot="' + it.slotId + '"' + (collapsing ? ' data-from="' + collapseFrom + '"' : '') + '>';
+      h += '<section class="qm-item' + (open ? ' is-open' : '') + (from ? ' is-from' : '') + (collapsing ? ' is-collapsing' : '') + (it.skip ? ' is-skip' : '') + '" data-slot="' + it.slotId + '" data-done="' + (it.done || 0) + '" data-sets="' + (it.sets || 0) + '"' + (collapsing ? ' data-from="' + collapseFrom + '"' : '') + '>';
       if (open) h += expandedHead(it, i) + menuBody(it, false);
       else {
         h += collapsedRow(it, i);
@@ -16153,14 +16138,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var nodes = item.querySelectorAll('.qm-set');
       var total = nodes.length, done = item.querySelectorAll('.qm-set.done').length;
       if (!total) {
-        var pips = item.querySelectorAll('.qm-mini i');
-        total = pips.length;
-        done = item.querySelectorAll('.qm-mini i.on').length;
-        if (total && !reduce && prevMap[slot] != null && done > prevMap[slot]) {
-          item.querySelectorAll('.qm-mini i.on').forEach(function (pip, i) {
-            if (i >= prevMap[slot]) { pip.classList.add('is-just-lit'); pip.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
-          });
-        }
+        total = Number(item.getAttribute('data-sets')) || 0;
+        done = Number(item.getAttribute('data-done')) || 0;
       } else if (!reduce && prevMap[slot] != null && done > prevMap[slot]) {
         nodes.forEach(function (node, i) {
           if (i >= prevMap[slot] && i < done) { node.classList.add('is-just-lit'); node.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }

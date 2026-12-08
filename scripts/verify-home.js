@@ -251,6 +251,8 @@ check('今日列表重量列：单只/外加挪入副行，单位槽只留 kg，
   assert.ok(mpWxml.indexOf('block.item.weightUnit') >= 0);
   assert.ok(mpWxml.indexOf('unit is-empty') >= 0);
   assert.ok(mpWxss.indexOf('.wt .unit') >= 0 && mpWxss.indexOf('tabular-nums') >= 0);
+  assert.ok(webJs.indexOf('qm-mini') < 0 && webJs.indexOf('miniPips') < 0, 'Web 今日列表不应渲染动作进度点 (.qm-mini)');
+  assert.ok(mpWxml.indexOf('set-pips') < 0, '小程序今日列表不应渲染动作进度点 (.set-pips)');
 });
 
 if (failed) {
