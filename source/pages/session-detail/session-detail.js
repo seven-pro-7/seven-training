@@ -28,7 +28,6 @@ Page({
   editRecord() {
     const d = this.data.detail;
     if (!d) return;
-    app.globalData.editRecordId = d.id;
-    wx.switchTab({ url: '/pages/train/train' });
+    wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(d.id) });
   }
 });

@@ -2127,6 +2127,85 @@
     return entries;
   }
 
+  function syncEditEntry(en, it) {
+    if (!en || !it) return en;
+    if (en.skip) { en.done = 0; delete en.groups; return en; }
+    var w = manualW(en);
+    if (w === null) w = it.weight || 0;
+    if (it.inputType === 'sets') {
+      var arr = Array.isArray(en.sets) ? en.sets : [], gs = [];
+      for (var si = 0; si < (it.sets || arr.length); si++) {
+        var sn = arr[si];
+        if (sn === null || sn === undefined || sn === '' || isNaN(Number(sn))) break;
+        gs.push({ reps: Number(sn), weight: w });
+      }
+      en.groups = gs;
+      en.done = gs.length;
+      return en;
+    }
+    if (it.inputType === 'cardio') {
+      if (en.v !== null && en.v !== undefined && en.v !== '' && !isNaN(Number(en.v))) {
+        en.groups = [{ reps: Number(en.v), weight: 0 }];
+        en.done = 1;
+      } else {
+        en.groups = [];
+        en.done = 0;
+      }
+      return en;
+    }
+    if (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') {
+      if (en.v === '完成' || en.v === 1 || en.v === '1') {
+        var n = it.sets || 1, dg = [];
+        for (var di = 0; di < n; di++) dg.push({ reps: it.reps || 0, weight: w });
+        en.groups = dg;
+        en.done = n;
+      } else {
+        en.groups = [];
+        en.done = 0;
+      }
+      return en;
+    }
+    if (en.v !== null && en.v !== undefined && en.v !== '' && !isNaN(Number(en.v))) {
+      var total = it.sets || 1, ag = [];
+      for (var ai = 0; ai < total; ai++) {
+        var ld = it.loads && it.loads[ai];
+        var gw = ld && ld.weight != null ? ld.weight : w;
+        var gr = ai === total - 1 ? Number(en.v) : (ld && ld.reps != null ? ld.reps : (it.reps || 0));
+        ag.push({ reps: gr, weight: gw });
+      }
+      en.groups = ag;
+      en.done = total;
+    } else {
+      en.groups = [];
+      en.done = 0;
+    }
+    return en;
+  }
+
+  function editDraftFromRecord(db, rec) {
+    if (!db || !rec) return null;
+    var draft = blankDraft(db, rec.day);
+    var src = rec.entries || {};
+    Object.keys(draft).forEach(function (k) {
+      if (src[k]) draft[k] = Object.assign({ v: null, done: 0 }, JSON.parse(JSON.stringify(src[k])));
+    });
+    var vm = buildTrain(db, { day: rec.day, recordId: rec.id, draft: draft, deload: !!rec.deload });
+    (vm.items || []).forEach(function (it) {
+      var en = draft[it.slotId];
+      if (!en) return;
+      if (en.skip) { en.done = 0; return; }
+      if (it.inputType === 'sets' && (!Array.isArray(en.sets) || !en.sets.length) && Array.isArray(en.groups) && en.groups.length) {
+        en.sets = en.groups.map(function (g) { return g.reps; });
+      }
+      if (!Array.isArray(en.groups) || !en.groups.length) {
+        syncEditEntry(en, it);
+      } else {
+        en.done = en.groups.length;
+      }
+    });
+    return draft;
+  }
+
   function gzInputHint(P, s, def, equip, stage) {
     if (s.tier === 'T1') {
       if (P.ruleMode === 'excel') return '≥6 加重 · 3–5 保持 · <3 建议降阶';
@@ -4149,7 +4228,7 @@
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
-    blankDraft: blankDraft, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
+    blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
     setBaseline: setBaseline, baselineList: baselineList,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,

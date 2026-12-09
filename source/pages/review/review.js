@@ -36,7 +36,11 @@ Page({
   },
   onTab(e) { this.setData({ tab: Number(e.currentTarget.dataset.t) }); },
   toggle(e) { const id = e.currentTarget.dataset.id; this.setData({ ['open.' + id]: !this.data.open[id] }); },
-  edit(e) { app.globalData.editRecordId = e.currentTarget.dataset.id; wx.switchTab({ url: '/pages/train/train' }); },
+  edit(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(id) });
+  },
   del(e) {
     const id = e.currentTarget.dataset.id;
     wx.showModal({

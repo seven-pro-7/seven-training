@@ -60,8 +60,11 @@ Page({
   restoreOpen() {
     const snap = store.loadOpen();
     if (!GZ.applyOpenSession(this, snap)) return;
-    if (this.recordId && !GZ.getRecord(store.load(), this.recordId)) {
+    if (this.recordId) {
       this.recordId = null; this.editCreatedAt = null;
+      this.day = null; this.draft = null; this.deload = undefined;
+      this.bw = ''; this.note = ''; this.setDate(GZ.today());
+      this.log = null; this.swap = null; this.rest = null;
     } else this.editCreatedAt = this.createdAt;
     this.expanded = !!this.open;
     const log = this.log;
@@ -220,16 +223,8 @@ Page({
   },
 
   startEdit(id) {
-    const db = this.db(), rec = GZ.getRecord(db, id);
-    if (!rec) return this.refresh();
-    this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false; this.swapState = null;
-    this.recordId = id; this.day = rec.day; this.deload = !!rec.deload; this.editCreatedAt = rec.createdAt;
-    const draft = GZ.blankDraft(db, rec.day);
-    Object.keys(draft).forEach((k) => { if (rec.entries[k]) draft[k] = Object.assign({ done: 0 }, rec.entries[k]); });
-    this.draft = draft;
-    this.bw = rec.bw || ''; this.note = rec.note || '';
-    this.setDate(rec.date); this.setData({ bw: this.bw, note: this.note });
-    this.refresh();
+    if (!id) return this.refresh();
+    wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(id) });
   },
   cancelEdit() {
     this.recordId = null; this.day = null; this.draft = null; this.deload = undefined;
@@ -261,7 +256,11 @@ Page({
   onMore() { this.moreOpen = !this.moreOpen; this.setData({ moreOpen: this.moreOpen }); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
   goMe() { this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
-  onEditLocked(e) { this.startEdit(e.currentTarget.dataset.id); },
+  onEditLocked(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(id) });
+  },
   entry(slot) { return this.draft[slot] || (this.draft[slot] = { v: null, done: 0 }); },
 
   onStep(e) {
