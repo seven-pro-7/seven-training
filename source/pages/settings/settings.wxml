@@ -21,11 +21,11 @@
   <view class="list">
     <view class="cell" wx:for="{{lifts}}" wx:key="key">
       <text class="flex1">{{item.name}}</text>
-      <text class="tm">TM {{item.tm}}</text>
+      <text class="tm" wx:if="{{showTM}}">TM {{item.tm}}</text>
       <input class="f-in num" type="digit" value="{{item.oneRM}}" data-k="oneRM.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
     </view>
-    <view class="cell">
+    <view class="cell" wx:if="{{showTM}}">
       <text class="flex1">TM 比例</text>
       <input class="f-in num" type="digit" value="{{tmPct}}" data-k="tmRatio" data-pct="1" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">%</text>
@@ -41,9 +41,9 @@
     <view class="cell tap" bindtap="openBaselines"><text class="flex1">我的基线</text><text class="val">{{baselineText}}</text><text class="chev">›</text></view>
   </view>
 
-  <view class="sec-h">加重步幅</view>
+  <view class="sec-h">{{isGz ? '加重步幅与器材' : '器材与取整'}}</view>
   <view class="list">
-    <view class="cell" wx:for="{{steps}}" wx:key="key">
+    <view class="cell" wx:if="{{isGz}}" wx:for="{{steps}}" wx:key="key">
       <text class="flex1">{{item.label}}</text>
       <input class="f-in num" type="digit" value="{{item.v}}" data-k="steps.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
@@ -74,12 +74,14 @@
 
   <view class="sec-h">{{isGz ? '减载设置' : '周期'}}</view>
   <view class="list">
-    <view class="cell" wx:if="{{!isGz}}"><text class="flex1">每轮周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周 / 轮</text></view>
+    <view class="cell" wx:if="{{!isGz && isWave}}"><text class="flex1">计划总周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周</text></view>
+    <view class="cell" wx:if="{{!isGz && !isWave}}"><text class="flex1">每轮周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周 / 轮</text></view>
     <view class="cell" wx:if="{{isGz}}"><text class="flex1">减载周</text><switch checked="{{p.deloadEnabled}}" color="#34C759" bindchange="onDeload" /></view>
     <view class="cell" wx:if="{{isGz && p.deloadEnabled}}"><text class="flex1">每</text><input class="f-in num" type="number" value="{{p.deloadEvery}}" data-k="deloadEvery" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周减载</text></view>
   </view>
   <view class="sec-f" wx:if="{{isGz}}">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换{{p.deloadEnabled ? '；每 ' + p.deloadEvery + ' 周减载一次（T1 −50%、T2 −40%、T3 少 1 组，不影响进阶）' : '；当前不安排减载周'}}。</view>
-  <view class="sec-f" wx:else>这套计划每 {{p.totalWeeks}} 周一轮，按自己的进阶加重，独立运作，不使用 GZCLP 的减载规则。</view>
+  <view class="sec-f" wx:elif="{{isWave}}">5/3/1 固定每 4 周一个波浪，第 4 周为减载恢复周。计划总长度 {{p.totalWeeks}} 周。</view>
+  <view class="sec-f" wx:else>这套计划每 {{p.totalWeeks}} 周一轮，按该计划原版规则推进。</view>
 
   <view class="sec-h">动作</view>
   <view class="list">

@@ -260,13 +260,13 @@ check('双重进阶（dual）逐组提交、撤销、更正、换动作和统计
     assert.strictEqual(en.sets, null);
   }
   en = SL.commitGroup(en, it, { reps: 5, weight: it.weight }, function () { return true; }).entry;
-  assert.deepStrictEqual(en.sets, [5, 5, 5]);
+  assert.deepStrictEqual(en.sets, [5, 5, 5, 5]);
   var vmDone = GZ.buildTrain(db, { day: 'UP', draft: { UP1: en } });
   assert.strictEqual(vmDone.items[0].logged, true);
   assert.strictEqual(vmDone.filled, 1);
   // 更正其中一组同步更新 en.sets
   var fixed = SL.correctGroup(en, it, 1, 4, it.weight);
-  assert.deepStrictEqual(fixed.sets, [5, 4, 5]);
+  assert.deepStrictEqual(fixed.sets, [5, 4, 5, 5]);
   // 撤销最后一组清空 en.sets
   var undone = SL.undoLast(fixed, it);
   assert.strictEqual(undone.entry.sets, null);
@@ -274,7 +274,7 @@ check('双重进阶（dual）逐组提交、撤销、更正、换动作和统计
   var held = SL.holdForSwap(fixed, it.name);
   assert.strictEqual(held.sets, null);
   var back = SL.restoreHeld(held, it.name);
-  assert.deepStrictEqual(back.sets, [5, 4, 5]);
+  assert.deepStrictEqual(back.sets, [5, 4, 5, 5]);
   // 统计与分享、洞察不再出现 NaN 或丢记录
   var Share = require('../source/utils/share.js');
   var Insight = require('../source/utils/insight.js');
@@ -282,14 +282,14 @@ check('双重进阶（dual）逐组提交、撤销、更正、换动作和统计
   draft.UP1 = fixed;
   var rec = GZ.saveRecord(db, { date: '2026-11-01', day: 'UP', entries: draft, createdAt: 1 });
   var stats = GZ.buildStats(db);
-  assert.strictEqual(stats.kpi.reps, 14);
+  assert.strictEqual(stats.kpi.reps, 19);
   assert.strictEqual(Number.isNaN(stats.kpi.reps), false);
   var dayShare = Share.build(db, { id: rec.id });
   assert.ok(dayShare && dayShare.rows.length === 1);
-  assert.strictEqual(dayShare.reps, 14);
-  assert.strictEqual(dayShare.rows[0].result, '各组 5/4/5');
+  assert.strictEqual(dayShare.reps, 19);
+  assert.strictEqual(dayShare.rows[0].result, '各组 5/4/5/5');
   var ins = Insight.detail(db, it.name);
-  assert.ok(ins && ins.points.length === 1 && ins.points[0].reps === 14);
+  assert.ok(ins && ins.points.length === 1 && ins.points[0].reps === 19);
 });
 
 check('5/3/1 波浪组每组目标次数/重量、复盘涨幅与走势口径一致', function () {
