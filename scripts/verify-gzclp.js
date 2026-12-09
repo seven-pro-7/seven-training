@@ -446,7 +446,7 @@ check('模板 changes 不再挡住升级，两周历史照旧，第 3 周按统�
   var expect = {
     A1: [['杠铃深蹲', 72.5], ['罗马尼亚硬拉', 65], ['高位下拉', 50], ['坐姿腿屈伸', 25], ['哑铃侧平举', 6]],
     B1: [['站姿实力推', 35], ['上斜哑铃卧推', 16], ['引体向上', 0], ['绳索夹胸', 5], ['面拉', 17.5]],
-    A2: [['平板卧推', 67.5], ['坐姿哑铃推肩', 22.5], ['坐姿划船', 35], ['绳索三头屈伸', 10], ['杠铃弯举', 20]],
+    A2: [['平板卧推', 67.5], ['坐姿哑铃推肩', 22.5], ['坐姿划船', 35], ['绳索三头屈伸', 10], ['杠铃弯举', 15]],
     B2: [['传统硬拉', 97.5], ['前蹲', 47.5], ['单臂哑铃划船', 18], ['坐姿腿弯举', 25], ['哑铃弯举', 9]]
   };
   var plan = GZ.buildPlan(db);
@@ -900,19 +900,22 @@ check('计划模板：动作都在库里，起始重量走推荐模型', functio
   phul.days.forEach(function (d) { d.slots.forEach(function (s) {
     if (s.name === '平板哑铃飞鸟') fly = s;
     if (s.name === '杠铃弓步') lunge = s;
-    if (s.name === '腿举提踵') calf = s;
+    if (s.name === '提踵') calf = s;
   }); });
-  assert.ok(fly.init.value > 0 && lunge.init.value > 0 && calf.init.value > 0);
+  assert.ok(fly && fly.init.value > 0 && lunge && lunge.init.value > 0 && calf && calf.init.value > 0);
   var ppl = GZ.templateDef(db, 'ppl');
+  assert.deepStrictEqual(ppl.days.map(function (d) { return d.id; }), ['LA', 'PA', 'GA', 'LB', 'PB', 'GB']);
   ppl.days.forEach(function (d) {
     if (d.name.indexOf('推') !== 0) return;
     assert.strictEqual(d.slots.filter(function (s) { return s.name === '哑铃侧平举'; }).length, 1, d.id);
   });
-  var fb = GZ.templateDef(db, 'fb3').days[0].slots[0];
-  assert.strictEqual(fb.name, '杠铃深蹲');
-  assert.strictEqual(fb.scheme.repMin, 6);
-  assert.strictEqual(fb.init.value, GZ.modelWeight(db.params, GZ.libFindIn(db, '杠铃深蹲'), 'T2').weight);
-  assert.notStrictEqual(fb.init.value, GZ.modelWeight(db.params, GZ.libFindIn(db, '杠铃深蹲'), 'T1').weight);
+  var gbr = GZ.templateDef(db, 'gbr');
+  var gbrSq = gbr.days[0].slots[0];
+  assert.strictEqual(gbrSq.name, '杠铃深蹲');
+  assert.strictEqual(gbrSq.scheme.repMin, 6);
+  assert.strictEqual(gbrSq.scheme.repMax, 8);
+  assert.strictEqual(gbrSq.init.value, GZ.modelWeight(db.params, GZ.libFindIn(db, '杠铃深蹲'), 'T1', null, GZ.repRangePct(6, 8)).weight);
+  assert.notStrictEqual(gbrSq.init.value, GZ.modelWeight(db.params, GZ.libFindIn(db, '杠铃深蹲'), 'T1').weight);
 });
 
 check('5/3/1：训练最大重量向下取整，工作组向上取整，两轮失败再 ×0.9', function () {
@@ -1125,7 +1128,7 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
       });
     });
   });
-  assert.strictEqual(seen, 7);
+  assert.strictEqual(seen, 8);
   function named(id, name) {
     var out = [];
     GZ.templateDef(db, id).days.forEach(function (d) {
@@ -1134,9 +1137,9 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
     return out;
   }
   named('ppl', '面拉').forEach(function (s) { assert.strictEqual(s.scheme.step, 1.25); });
-  named('pp4', '绳索侧平举').forEach(function (s) { assert.strictEqual(s.scheme.step, 1.25); });
+  named('fierce5', '面拉').forEach(function (s) { assert.strictEqual(s.scheme.step, 1.25); });
   assert.ok(named('ppl', '面拉').length >= 1);
-  assert.strictEqual(named('pp4', '绳索侧平举').length, 1);
+  assert.ok(named('fierce5', '面拉').length >= 1);
 
   var dual = { id: 'x', tier: 'T3', name: 'EZ杆弯举', equip: '杠铃', prog: 'dual', scheme: { sets: 3, repMin: 8, repMax: 12, step: 1.25 } };
   var dualUp = GZ.PROGRESSIONS.dual.evaluate(dual, { stage: '8–12', weight: 20, fail: 0 }, { sets: [12, 12, 12] });
@@ -1399,6 +1402,141 @@ check('历史记录编辑草稿水合：无 done/groups 的旧记录与完成记
   GZ.syncEditEntry(skipEn, t1Item);
   assert.strictEqual(skipEn.done, 0);
   assert.strictEqual(skipEn.groups, undefined);
+});
+
+check('流行计划库 12 套模板：目录完整、lift 仅挂四大项、动作库校准与曲杆 10kg 下限', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  var ids = GZ.templateCatalog().map(function (c) { return c.id; });
+  assert.deepStrictEqual(ids, ['gzclp', 'sl5x5', 'greyskull', '531', 'fierce5', 'gbr', 'phul', 'phat', 'ppl', 'strongcurves', 'liss3', 'hybrid4']);
+  var CANONICAL = { squat: '杠铃深蹲', bench: '平板卧推', deadlift: '传统硬拉', ohp: '站姿实力推' };
+  ids.forEach(function (id) {
+    var def = GZ.templateDef(db, id);
+    def.days.forEach(function (d) {
+      d.slots.forEach(function (s) {
+        if (s.lift) assert.strictEqual(s.name, CANONICAL[s.lift], id + ' ' + s.id + ' 非四大项错挂 lift=' + s.lift);
+      });
+    });
+  });
+  var press = GZ.libFindIn(db, '坐姿哑铃推肩'), arnold = GZ.libFindIn(db, '阿诺德推举'), hyper = GZ.libFindIn(db, '山羊挺身');
+  assert.strictEqual(press.base, 'ohp');
+  assert.strictEqual(arnold.base, 'ohp');
+  assert.strictEqual(hyper.equip, '自重');
+  var skull = GZ.modelWeight(db.params, GZ.libFindIn(db, '仰卧臂屈伸'), 'T3', null, GZ.repRangePct(8, 12));
+  assert.ok(skull.weight >= 10 && skull.weight < 20, '仰卧臂屈伸不应强卡 20kg 奥杆: ' + skull.weight);
+  var pull = GZ.modelWeight(db.params, GZ.libFindIn(db, '高位下拉'), 'T2', null, GZ.repRangePct(8, 12));
+  assert.ok(pull.weight >= 30, '高位下拉不应过轻: ' + pull.weight);
+});
+
+check('StrongLifts 5×5 / Greyskull LP / Fierce 5 原版线性规则与非 GZCLP 参数隔离', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  // 1. StrongLifts 5×5：50% 1RM 保守起步，纯组次无 AMRAP，连败 3 次 -10%
+  var slDef = GZ.templateDef(db, 'sl5x5');
+  var slSq = slDef.days[0].slots[0], slDl = slDef.days[1].slots[2];
+  assert.strictEqual(slSq.init.value, 40); // 默认深蹲 1RM=80 → 50% = 40
+  assert.strictEqual(slDl.init.value, 50); // 默认硬拉 1RM=100 → 50% = 50
+  assert.strictEqual(slSq.scheme.amrap, false);
+  assert.strictEqual(slSq.scheme.failLimit, 3);
+  GZ.startProgram(db, slDef);
+  assert.strictEqual(db.params.steps, undefined);
+  assert.strictEqual(db.params.ruleMode, undefined);
+  assert.strictEqual(db.params.t3Threshold, undefined);
+  assert.strictEqual(db.params.deloadEnabled, undefined);
+  assert.strictEqual(db.params.tmRatio, undefined);
+  var slVm = GZ.buildTrain(db, { day: 'SLA' });
+  assert.strictEqual(slVm.items[0].dots[4].amrap, false);
+  assert.strictEqual(slVm.items[0].rest, 180);
+  var linEv = GZ.PROGRESSIONS.linear.evaluate;
+  var slHit = linEv(slSq, { stage: '5×5', weight: 60, fail: 2 }, { v: 5 }, db.params);
+  assert.strictEqual(slHit.judgment, '加重');
+  assert.strictEqual(slHit.nextWeight, 62.5);
+  assert.strictEqual(slHit.nextFail, 0);
+  var slMiss1 = linEv(slSq, { stage: '5×5', weight: 60, fail: 0 }, { v: 4 }, db.params);
+  assert.strictEqual(slMiss1.judgment, '保持');
+  assert.strictEqual(slMiss1.nextFail, 1);
+  var slMiss3 = linEv(slSq, { stage: '5×5', weight: 60, fail: 2 }, { v: 3 }, db.params);
+  assert.strictEqual(slMiss3.judgment, '减载');
+  assert.strictEqual(slMiss3.nextWeight, 55); // roundTo(54, 2.5) = 55
+  assert.strictEqual(slMiss3.nextFail, 0);
+  // groups 中间组未达标也能识别
+  var slMidMiss = linEv(slSq, { stage: '5×5', weight: 60, fail: 0 }, { v: 5, groups: [{ reps: 5 }, { reps: 5 }, { reps: 4 }, { reps: 5 }, { reps: 5 }] }, db.params);
+  assert.strictEqual(slMidMiss.judgment, '保持');
+  assert.strictEqual(slMidMiss.nextFail, 1);
+
+  // 2. Greyskull LP：3×5+ AMRAP，1 次失败即 -10%，≥10 次双倍加重
+  var gsDef = GZ.templateDef(db, 'greyskull');
+  var gsBp = gsDef.days[0].slots[0];
+  assert.strictEqual(gsBp.scheme.amrap, true);
+  assert.strictEqual(gsBp.scheme.failLimit, 1);
+  assert.strictEqual(gsBp.scheme.doubleAt, 10);
+  var gsFail = linEv(gsBp, { stage: '3×5+', weight: 50, fail: 0 }, { v: 4 }, db.params);
+  assert.strictEqual(gsFail.judgment, '减载');
+  assert.strictEqual(gsFail.nextWeight, 45);
+  var gsDouble = linEv(gsBp, { stage: '3×5+', weight: 50, fail: 0 }, { v: 10 }, db.params);
+  assert.strictEqual(gsDouble.judgment, '加重');
+  assert.strictEqual(gsDouble.nextWeight, 55); // +2 * 2.5
+
+  // 3. Fierce 5：3×5 纯组次，连败 2 次 -15%
+  var f5Def = GZ.templateDef(db, 'fierce5');
+  var f5Sq = f5Def.days[0].slots[0];
+  assert.strictEqual(f5Sq.scheme.failLimit, 2);
+  assert.strictEqual(f5Sq.scheme.deloadRatio, 0.85);
+  var f5Deload = linEv(f5Sq, { stage: '3×5', weight: 70, fail: 1 }, { v: 4 }, db.params);
+  assert.strictEqual(f5Deload.judgment, '减载');
+  assert.strictEqual(f5Deload.nextWeight, 60); // roundTo(59.5, 2.5) = 60
+
+  // PROGRESSION_RULES.linear 不残留 GZCLP 自适应多加文案
+  var linRule = GZ.progressionRules('linear');
+  assert.ok(JSON.stringify(linRule).indexOf('自适应') < 0);
+  assert.ok(JSON.stringify(linRule).indexOf('GZCLP') < 0);
+});
+
+check('5/3/1 BBB Forever 编排、纯有氧日矩阵、PPL 双深蹲聚合与自重双进边界', function () {
+  var db = GZ.normalize(GZ.defaults(false));
+  // 5/3/1 BBB：BBB 组间 105s，含 tmRatio 但不含 GZCLP steps/ruleMode
+  var wDef = GZ.templateDef(db, '531');
+  assert.strictEqual(wDef.days[0].slots[1].scheme.rest, 105);
+  GZ.startProgram(db, wDef);
+  assert.strictEqual(db.params.tmRatio, 0.9);
+  assert.strictEqual(db.params.steps, undefined);
+  assert.strictEqual(db.params.ruleMode, undefined);
+  assert.strictEqual(GZ.buildTrain(db, { day: 'F1' }).items[1].rest, 105);
+
+  // hybrid4 纯有氧日 buildPlan 显示 40 分钟而非 0
+  var hDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(hDb, GZ.templateDef(hDb, 'hybrid4'));
+  var hPlan = GZ.buildPlan(hDb);
+  var z1Cell = hPlan.rows[0].cells[1];
+  assert.strictEqual(z1Cell.day, 'HZ1');
+  assert.strictEqual(z1Cell.w, '40 分钟');
+  assert.strictEqual(z1Cell.isCardio, true);
+
+  // ppl 同周双深蹲（GA1 + GB1）在 liftSlots 与 buildStats / buildReview 中聚合
+  var pDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(pDb, GZ.templateDef(pDb, 'ppl'));
+  var pid = GZ.activeProgram(pDb).id;
+  pDb.records.push({ id: 'p_ga', programId: pid, date: '2026-04-01', day: 'GA', createdAt: 1, entries: { GA1: { v: 5, w: 80 } } });
+  pDb.records.push({ id: 'p_gb', programId: pid, date: '2026-04-04', day: 'GB', createdAt: 2, entries: { GB1: { v: 6, w: 82.5 } } });
+  var st = GZ.buildStats(pDb);
+  var sqE1 = st.e1rm.filter(function (x) { return x.key === 'squat'; })[0];
+  assert.ok(sqE1 && sqE1.n === 2, 'GA1 和 GB1 深蹲记录都应计入 e1RM');
+  var rev = GZ.buildReview(pDb);
+  var sqRow = rev.liftTable.filter(function (x) { return x.key === 'squat'; })[0];
+  assert.strictEqual(sqRow.n, 2);
+
+  // dualEvaluate 自重动作 0kg 未达下限不反增成 2.5kg
+  var bwSlot = { id: 'SC_BW', tier: 'T3', name: '山羊挺身', equip: '自重', prog: 'dual', scheme: { sets: 3, repMin: 12, repMax: 15, step: 0 } };
+  var bwFail = GZ.PROGRESSIONS.dual.evaluate(bwSlot, { stage: '12–15', weight: 0, fail: 0 }, { sets: [6, 6, 6] });
+  assert.strictEqual(bwFail.judgment, '未完成');
+  assert.strictEqual(bwFail.nextWeight, 0);
+
+  // 旧版已移除模板（例如已暂停的 pp4）在已有档案里仍可安全预览与切换
+  var legDb = GZ.normalize(GZ.defaults(false));
+  legDb.programs.push({
+    id: 'leg-pp4', template: 'pp4', name: '推拉 4 天', progression: 'dual', status: 'paused', startedAt: '2026-01-01', endedAt: '',
+    snap: { days: [{ id: 'P1', name: '推 A', slots: [{ id: 'P1_1', tier: 'T1', name: '平板卧推', equip: '杠铃', prog: 'dual', scheme: { sets: 3, repMin: 6, repMax: 8, step: 2.5 }, init: { type: 'fixed', value: 50 } }] }], params: { oneRM: legDb.params.oneRM, totalWeeks: 8, weeksPerCycle: 8, progression: 'dual' }, daysVersion: 8 }
+  });
+  var legPreview = GZ.templatePreview(legDb, 'pp4');
+  assert.ok(legPreview && legPreview.days.length === 1 && legPreview.days[0].id === 'P1');
 });
 
 if (failed) {
