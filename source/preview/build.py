@@ -227,7 +227,7 @@ tabbar = ''.join(
 side = """
 <div class="side">
   <h1>训练<span>手记</span></h1>
-  <div>8 周 · A1 → B1 → A2 → B2 循环</div>
+  <div>多计划力量训练记录与进阶手记</div>
   <ul>
     <li><b>今天</b>：这一练的动作、记组和完成</li>
     <li><b>计划</b>：当前计划总览；计划库从这里进入</li>

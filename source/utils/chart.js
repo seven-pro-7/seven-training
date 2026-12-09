@@ -180,7 +180,7 @@
       if (e.oneRM) series.push({ color: '#C7C7CC', data: e.series.map(function () { return e.oneRM; }), dashed: true, width: 1, dots: false });
       if (e.n >= 2) series.push({ color: BLUE, data: e.regLine, dashed: true, width: 1.5, dots: false, labelLast: e.predict });
       series.push({ color: ACCENT, data: e.series, width: 2.5, fill: 'rgba(255,107,26,0.22)' });
-      line(ctx, W, H, { labels: weekLabels(weeks), series: series, emptyText: '完成 T1 AMRAP 后生成', progress: progress });
+      line(ctx, W, H, { labels: weekLabels(weeks), series: series, emptyText: '完成主项记录后生成', progress: progress });
     },
     weight: function (ctx, W, H, d, weeks, progress) {
       line(ctx, W, H, { labels: weekLabels(weeks), progress: progress, series: d.cols.map(function (col, i) {
