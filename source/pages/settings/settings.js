@@ -70,7 +70,8 @@ Page({
       id: d.id, name: d.name,
       slots: d.slots.map((s) => {
         const wk = (rp.counts[d.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
-        const list = names[s.tier].indexOf(ef.slot.name) < 0 ? [ef.slot.name].concat(names[s.tier]) : names[s.tier];
+        const tierList = names[s.tier] || [];
+        const list = tierList.indexOf(ef.slot.name) < 0 ? [ef.slot.name].concat(tierList) : tierList;
         const eq = GZ.equipOf(ef.slot.name, ef.slot.equip), rec = GZ.recommendWeight(db, ef.slot.name, s.tier, { preferLast: false, slot: s });
         return {
         id: s.id, tier: s.tier, badge: GZ.slotBadge(s, curProg), name: ef.slot.name, equip: eq, equipLabel: eq + (eq === '哑铃' ? '·单只' : eq === '负重' ? '·外加' : ''),
@@ -193,7 +194,7 @@ Page({
       success: (r) => { if (r.confirm) this.mutate((db) => { GZ.clearRecords(db); }, '已清空'); } });
   },
   restore() {
-    wx.showModal({ title: '恢复 Excel 默认？', content: '参数、动作配置与记录将恢复为表格初始状态（含第 1 周 A1/B1 记录）。', confirmColor: '#FF3B30',
+    wx.showModal({ title: '恢复初始示例？', content: '参数、计划配置与记录将重置为初始示例状态（含第 1 周示例记录）。', confirmColor: '#FF3B30',
       success: (r) => { if (r.confirm) { store.reset(true); this.refresh(); wx.showToast({ title: '已恢复', icon: 'none' }); } } });
   }
 });
