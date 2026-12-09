@@ -1050,21 +1050,21 @@
    * 且只在高于设置里填的 1RM 时才采用——体现「随训练变强，换入的新动作起点跟着变高」。
    */
   /**
-   * 非 GZCLP 计划的独立次数区间强度表（NSCA %1RM 留余量保守起步）。
-   * 不再复用 GZCLP 的 TIER_PCT，使每个动作按自身目标次数区间估算起始重量。
+   * 非 GZCLP 计划的独立周期起步强度表（面向 8–12 周长周期渐进，第 1 周留足 3–4 次余量）。
+   * 不再复用 GZCLP 的 TIER_PCT，也不按单组极限 RM 硬顶，确保后续多周有充足加重跑道。
    */
   function repRangePct(lo, hi) {
     lo = Number(lo) || 8;
     hi = Number(hi) || lo;
-    if (hi <= 5) return 0.80;
-    if (hi <= 8 && lo >= 6) return 0.72;
-    if (hi <= 8) return 0.75;
-    if (hi <= 10) return 0.70;
-    if (hi <= 12 && lo >= 10) return 0.63;
-    if (hi <= 12) return 0.65;
-    if (hi <= 15 && lo >= 12) return 0.56;
-    if (hi <= 15) return 0.58;
-    return 0.50;
+    if (hi <= 5) return 0.70;
+    if (hi <= 8 && lo >= 6) return 0.62;
+    if (hi <= 8) return 0.65;
+    if (hi <= 10) return 0.58;
+    if (hi <= 12 && lo >= 10) return 0.52;
+    if (hi <= 12) return 0.55;
+    if (hi <= 15 && lo >= 12) return 0.46;
+    if (hi <= 15) return 0.48;
+    return 0.42;
   }
   function slotPct(s) {
     if (!s || !s.prog || !s.scheme) return 0;
@@ -3763,9 +3763,9 @@
   }
   function linSlot(db, id, tier, name, sets, reps, step, lift, opts) {
     opts = opts || {};
-    var pct = opts.pct > 0 ? opts.pct : (sets === 1 ? 0.78 : 0.75);
+    var pct = opts.pct > 0 ? opts.pct : (sets === 1 ? 0.55 : 0.60);
     var scheme = {
-      sets: sets, reps: reps, step: step, inc: opts.inc || 2.5,
+      sets: sets, reps: reps, step: step, inc: opts.inc || 2.5, pct: pct,
       amrap: opts.amrap !== false,
       failLimit: opts.failLimit > 0 ? opts.failLimit : 3,
       deloadRatio: opts.deloadRatio > 0 && opts.deloadRatio < 1 ? opts.deloadRatio : 0.9,
@@ -3776,43 +3776,53 @@
     return libSlot(id, tier, name, 'linear', scheme, lift || null);
   }
 
-  /** StrongLifts 5×5：经典 A/B 交替纯线性（非 AMRAP，连续 3 次失败卸重 10%，保守 50% 1RM 起手）。 */
+  /** StrongLifts 5×5：每周 3 练完整 3 天（A / B / A2），非 AMRAP 纯组次，连续 3 次失败卸重 10%，约 50% 1RM 起步。 */
   function sl5x5Days(db) {
     var sd = seedDbFor(db);
     var opt = function (minW) { return { amrap: false, failLimit: 3, deloadRatio: 0.9, pct: 0.50, minWeight: minW, rest: 180 }; };
     return [
-      { id: 'SLA', name: '训练 A', slots: [
-        linSlot(sd, 'SLA1', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
-        linSlot(sd, 'SLA2', 'T1', '平板卧推', 5, 5, 2.5, 'bench', opt(20)),
-        linSlot(sd, 'SLA3', 'T1', '潘德雷划船', 5, 5, 2.5, null, opt(30))
+      { id: 'SL1', name: '训练 A · 蹲推划', slots: [
+        linSlot(sd, 'SL11', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
+        linSlot(sd, 'SL12', 'T1', '平板卧推', 5, 5, 2.5, 'bench', opt(20)),
+        linSlot(sd, 'SL13', 'T1', '潘德雷划船', 5, 5, 2.5, null, opt(30))
       ] },
-      { id: 'SLB', name: '训练 B', slots: [
-        linSlot(sd, 'SLB1', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
-        linSlot(sd, 'SLB2', 'T1', '站姿实力推', 5, 5, 2.5, 'ohp', opt(20)),
-        linSlot(sd, 'SLB3', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', opt(40))
+      { id: 'SL2', name: '训练 B · 蹲举拉', slots: [
+        linSlot(sd, 'SL21', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
+        linSlot(sd, 'SL22', 'T1', '站姿实力推', 5, 5, 2.5, 'ohp', opt(20)),
+        linSlot(sd, 'SL23', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', opt(40))
+      ] },
+      { id: 'SL3', name: '训练 C · 蹲推划', slots: [
+        linSlot(sd, 'SL31', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
+        linSlot(sd, 'SL32', 'T1', '平板卧推', 5, 5, 2.5, 'bench', opt(20)),
+        linSlot(sd, 'SL33', 'T1', '潘德雷划船', 5, 5, 2.5, null, opt(30))
       ] }
     ];
   }
 
-  /** Phrak's Greyskull LP (GSLP)：Reddit r/Fitness 首推 3 练全身 AMRAP 线性（失败 1 次即卸重 10%，末组 ≥10 次双倍加重）。 */
+  /** Phrak's Greyskull LP (GSLP)：每周 3 练完整 3 天（深蹲 2×、硬拉 1×、卧推 2×、推举 1×、拉 3×），60% 1RM 起步（硬拉 55%），末组 AMRAP ≥10 双倍加重，单次失败即卸重 10%。 */
   function greyskullDays(db) {
     var sd = seedDbFor(db);
-    var opt = function (rest) { return { amrap: true, failLimit: 1, deloadRatio: 0.9, doubleAt: 10, pct: 0.72, rest: rest || 180 }; };
+    var opt = function (pct, rest) { return { amrap: true, failLimit: 1, deloadRatio: 0.9, doubleAt: 10, pct: pct, rest: rest || 180 }; };
     return [
-      { id: 'GSA', name: '全身 A', slots: [
-        linSlot(sd, 'GSA1', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp', opt(180)),
-        dualSlot(sd, 'GSA2', 'T2', '反握引体向上', 3, 5, 8, 0, null, { rest: 120 }),
-        linSlot(sd, 'GSA3', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', opt(180))
+      { id: 'GS1', name: '全身 A', slots: [
+        linSlot(sd, 'GS11', 'T1', '平板卧推', 3, 5, 2.5, 'bench', opt(0.60, 180)),
+        linSlot(sd, 'GS12', 'T1', '潘德雷划船', 3, 5, 2.5, null, opt(0.60, 150)),
+        linSlot(sd, 'GS13', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', opt(0.60, 180))
       ] },
-      { id: 'GSB', name: '全身 B', slots: [
-        linSlot(sd, 'GSB1', 'T1', '平板卧推', 3, 5, 2.5, 'bench', opt(180)),
-        linSlot(sd, 'GSB2', 'T1', '潘德雷划船', 3, 5, 2.5, null, opt(150)),
-        linSlot(sd, 'GSB3', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', opt(180))
+      { id: 'GS2', name: '全身 B', slots: [
+        linSlot(sd, 'GS21', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp', opt(0.60, 180)),
+        dualSlot(sd, 'GS22', 'T2', '反握引体向上', 3, 5, 8, 0, null, { rest: 120 }),
+        linSlot(sd, 'GS23', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', opt(0.55, 180))
+      ] },
+      { id: 'GS3', name: '全身 C', slots: [
+        linSlot(sd, 'GS31', 'T1', '平板卧推', 3, 5, 2.5, 'bench', opt(0.60, 180)),
+        dualSlot(sd, 'GS32', 'T2', '反握引体向上', 3, 5, 8, 0, null, { rest: 120 }),
+        linSlot(sd, 'GS33', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', opt(0.60, 180))
       ] }
     ];
   }
 
-  /** Jim Wendler 5/3/1 Boring But Big（遵循 5/3/1 Forever 每日 推 + 拉 + 单腿/核心 辅助结构）。 */
+  /** Jim Wendler 5/3/1 Boring But Big：4 练极简 4 项结构（主项 3 组 + BBB 5×10 + 1 背拉 + 1 低疲劳辅助，总 14 组控疲劳）。 */
   function fiveDays(db) {
     var sd = seedDbFor(db);
     function main(id, name, lift, step) {
@@ -3827,230 +3837,221 @@
         main('F1M', '站姿实力推', 'ohp', 2.5),
         bbb('F1B', '站姿实力推', 'F1M', 'ohp'),
         dualSlot(sd, 'F1A1', 'T3', '高位下拉', 3, 8, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'F1A2', 'T3', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 75 }),
-        dualSlot(sd, 'F1A3', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
+        dualSlot(sd, 'F1A2', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
       ] },
       { id: 'F2', name: '硬拉', slots: [
         main('F2M', '传统硬拉', 'deadlift', 5),
         bbb('F2B', '传统硬拉', 'F2M', 'deadlift'),
-        dualSlot(sd, 'F2A1', 'T3', '哑铃卧推', 3, 8, 12, 2, null, { rest: 75 }),
-        dualSlot(sd, 'F2A2', 'T3', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'F2A3', 'T3', '卷腹', 3, 12, 15, 0, null, { rest: 60 })
+        dualSlot(sd, 'F2A1', 'T3', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'F2A2', 'T3', '卷腹', 3, 12, 15, 0, null, { rest: 60 })
       ] },
       { id: 'F3', name: '卧推', slots: [
         main('F3M', '平板卧推', 'bench', 2.5),
         bbb('F3B', '平板卧推', 'F3M', 'bench'),
-        dualSlot(sd, 'F3A1', 'T3', '双杠臂屈伸', 3, 8, 12, 0, null, { rest: 75 }),
-        dualSlot(sd, 'F3A2', 'T3', '胸部支撑划船', 3, 8, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'F3A3', 'T3', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 75 })
+        dualSlot(sd, 'F3A1', 'T3', '胸部支撑划船', 3, 8, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'F3A2', 'T3', '面拉', 3, 15, 20, 1.25, null, { rest: 60 })
       ] },
       { id: 'F4', name: '深蹲', slots: [
         main('F4M', '杠铃深蹲', 'squat', 5),
         bbb('F4B', '杠铃深蹲', 'F4M', 'squat'),
-        dualSlot(sd, 'F4A1', 'T3', '坐姿哑铃推肩', 3, 8, 12, 2, null, { rest: 75 }),
-        dualSlot(sd, 'F4A2', 'T3', '引体向上', 3, 6, 10, 0, null, { rest: 75 }),
-        dualSlot(sd, 'F4A3', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
+        dualSlot(sd, 'F4A1', 'T3', '引体向上', 3, 6, 10, 0, null, { rest: 75 }),
+        dualSlot(sd, 'F4A2', 'T3', '坐姿腿弯举', 3, 10, 15, 2.5, null, { rest: 60 })
       ] }
     ];
   }
 
-  /** Fierce 5 新手全身：Bodybuilding.com 经典 A/B 交替（推拉 1:1 平衡，主项 80% 5RM 起手，连续 2 次失败卸重 15%）。 */
+  /** Fierce 5 全身：每周 3 练完整 3 天（每节精炼 5 项 / 14 组，推拉平衡，主项 60% 1RM 起步 +2.5kg，连续 2 次失败卸重 15%）。 */
   function fierce5Days(db) {
     var sd = seedDbFor(db);
-    var linOpt = { amrap: false, failLimit: 2, deloadRatio: 0.85, pct: 0.70, rest: 180 };
+    var linOpt = { amrap: false, failLimit: 2, deloadRatio: 0.85, pct: 0.60, rest: 180 };
     return [
-      { id: 'F5A', name: '全身 A', slots: [
-        linSlot(sd, 'F5A1', 'T1', '杠铃深蹲', 3, 5, 5, 'squat', linOpt),
-        linSlot(sd, 'F5A2', 'T1', '平板卧推', 3, 5, 2.5, 'bench', linOpt),
-        dualSlot(sd, 'F5A3', 'T2', '潘德雷划船', 3, 6, 8, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'F5A4', 'T3', '面拉', 3, 12, 15, 1.25, null, { rest: 75 }),
-        dualSlot(sd, 'F5A5', 'T3', '提踵', 2, 12, 15, 5, null, { rest: 60 }),
-        dualSlot(sd, 'F5A6', 'T3', '绳索下压', 2, 8, 10, 2.5, null, { rest: 60 })
+      { id: 'F51', name: '全身 A', slots: [
+        linSlot(sd, 'F511', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt),
+        linSlot(sd, 'F512', 'T1', '平板卧推', 3, 5, 2.5, 'bench', linOpt),
+        dualSlot(sd, 'F513', 'T2', '潘德雷划船', 3, 6, 8, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F514', 'T3', '面拉', 3, 12, 15, 1.25, null, { rest: 60 }),
+        dualSlot(sd, 'F515', 'T3', '绳索下压', 2, 10, 12, 2.5, null, { rest: 60 })
       ] },
-      { id: 'F5B', name: '全身 B', slots: [
-        linSlot(sd, 'F5B1', 'T1', '前蹲', 3, 5, 5, null, linOpt),
-        linSlot(sd, 'F5B2', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp', linOpt),
-        dualSlot(sd, 'F5B3', 'T2', '罗马尼亚硬拉', 3, 6, 8, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'F5B4', 'T2', '高位下拉', 3, 6, 8, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'F5B5', 'T3', '卷腹', 2, 12, 15, 0, null, { rest: 60 }),
-        dualSlot(sd, 'F5B6', 'T3', '哑铃弯举', 2, 8, 10, 1, null, { rest: 60 })
+      { id: 'F52', name: '全身 B', slots: [
+        linSlot(sd, 'F521', 'T1', '前蹲', 3, 5, 2.5, null, linOpt),
+        linSlot(sd, 'F522', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp', linOpt),
+        dualSlot(sd, 'F523', 'T2', '罗马尼亚硬拉', 3, 6, 8, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F524', 'T2', '高位下拉', 3, 6, 8, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F525', 'T3', '哑铃弯举', 2, 10, 12, 1, null, { rest: 60 })
+      ] },
+      { id: 'F53', name: '全身 C', slots: [
+        linSlot(sd, 'F531', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt),
+        linSlot(sd, 'F532', 'T1', '平板卧推', 3, 5, 2.5, 'bench', linOpt),
+        dualSlot(sd, 'F533', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F534', 'T3', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'F535', 'T3', '悬垂举腿', 2, 10, 15, 0, null, { rest: 60 })
       ] }
     ];
   }
 
-  /** Lyle McDonald Generic Bulking Routine (GBR)：经典 4 练纯肌肥大上下肢模板。 */
+  /** Lyle McDonald Generic Bulking Routine (GBR)：经典 4 练纯肌肥大上下肢（每节精炼 5 项 / 15–16 组）。 */
   function gbrDays(db) {
     var sd = seedDbFor(db);
     return [
       { id: 'L1', name: '下肢 A', slots: [
         dualSlot(sd, 'L11', 'T1', '杠铃深蹲', 4, 6, 8, 2.5, 'squat', { rest: 180 }),
-        dualSlot(sd, 'L12', 'T2', '罗马尼亚硬拉', 4, 6, 8, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'L12', 'T2', '罗马尼亚硬拉', 3, 6, 8, 2.5, null, { rest: 150 }),
         dualSlot(sd, 'L13', 'T2', '腿举', 3, 10, 12, 5, null, { rest: 120 }),
         dualSlot(sd, 'L14', 'T3', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'L15', 'T3', '提踵', 4, 6, 8, 5, null, { rest: 75 }),
-        dualSlot(sd, 'L16', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
+        dualSlot(sd, 'L15', 'T3', '提踵', 3, 10, 12, 5, null, { rest: 60 })
       ] },
       { id: 'U1', name: '上肢 A', slots: [
         dualSlot(sd, 'U11', 'T1', '平板卧推', 4, 6, 8, 2.5, 'bench', { rest: 180 }),
         dualSlot(sd, 'U12', 'T1', '杠铃划船', 4, 6, 8, 2.5, null, { rest: 150 }),
-        dualSlot(sd, 'U13', 'T2', '上斜哑铃卧推', 3, 10, 12, 2, null, { rest: 120 }),
-        dualSlot(sd, 'U14', 'T2', '高位下拉', 3, 10, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'U15', 'T3', '绳索下压', 2, 12, 15, 2.5, null, { rest: 60 }),
-        dualSlot(sd, 'U16', 'T3', '哑铃弯举', 2, 12, 15, 1, null, { rest: 60 })
+        dualSlot(sd, 'U13', 'T2', '坐姿哑铃推肩', 3, 10, 12, 2, null, { rest: 120 }),
+        dualSlot(sd, 'U14', 'T2', '高位下拉', 2, 10, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'U15', 'T3', '绳索下压', 2, 12, 15, 2.5, null, { rest: 60 })
       ] },
       { id: 'L2', name: '下肢 B', slots: [
-        dualSlot(sd, 'L21', 'T1', '传统硬拉', 3, 6, 8, 5, 'deadlift', { rest: 180 }),
+        dualSlot(sd, 'L21', 'T1', '传统硬拉', 3, 6, 8, 2.5, 'deadlift', { rest: 180 }),
         dualSlot(sd, 'L22', 'T2', '腿举', 4, 6, 8, 5, null, { rest: 150 }),
         dualSlot(sd, 'L23', 'T3', '坐姿腿屈伸', 3, 10, 12, 2.5, null, { rest: 90 }),
         dualSlot(sd, 'L24', 'T3', '俯卧腿弯举', 3, 10, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'L25', 'T3', '提踵', 4, 10, 12, 5, null, { rest: 75 }),
-        dualSlot(sd, 'L26', 'T3', '卷腹', 3, 12, 15, 0, null, { rest: 60 })
+        dualSlot(sd, 'L25', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
       ] },
       { id: 'U2', name: '上肢 B', slots: [
-        dualSlot(sd, 'U21', 'T1', '站姿实力推', 4, 6, 8, 2.5, 'ohp', { rest: 180 }),
+        dualSlot(sd, 'U21', 'T1', '上斜哑铃卧推', 4, 6, 8, 2, null, { rest: 150 }),
         dualSlot(sd, 'U22', 'T2', '引体向上', 4, 6, 8, 0, null, { rest: 150 }),
-        dualSlot(sd, 'U23', 'T2', '哑铃卧推', 3, 10, 12, 2, null, { rest: 120 }),
-        dualSlot(sd, 'U24', 'T2', '坐姿划船', 3, 10, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'U25', 'T3', '仰卧臂屈伸', 2, 12, 15, 2.5, null, { rest: 60 }),
-        dualSlot(sd, 'U26', 'T3', 'EZ杆弯举', 2, 12, 15, 2.5, null, { rest: 60 })
+        dualSlot(sd, 'U23', 'T1', '站姿实力推', 3, 8, 12, 2.5, 'ohp', { rest: 120 }),
+        dualSlot(sd, 'U24', 'T2', '坐姿划船', 2, 10, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'U25', 'T3', 'EZ杆弯举', 2, 12, 15, 2.5, null, { rest: 60 })
       ] }
     ];
   }
 
-  /** Brandon Campbell PHUL：经典 4 练力量 + 肌肥大上下肢模板。 */
+  /** Brandon Campbell PHUL：4 练力量 + 肌肥大上下肢（每节精炼 5 项 / 16–17 组，去除垃圾容量与疲劳过载）。 */
   function phulDays(db) {
     var sd = seedDbFor(db);
     return [
       { id: 'UP', name: '上肢力量', slots: [
         dualSlot(sd, 'UP1', 'T1', '平板卧推', 4, 3, 5, 2.5, 'bench', { rest: 180 }),
-        dualSlot(sd, 'UP2', 'T2', '上斜哑铃卧推', 4, 6, 10, 2, null, { rest: 120 }),
-        dualSlot(sd, 'UP3', 'T1', '杠铃划船', 4, 3, 5, 2.5, null, { rest: 180 }),
-        dualSlot(sd, 'UP4', 'T2', '高位下拉', 4, 6, 10, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'UP5', 'T2', '站姿实力推', 3, 5, 8, 2.5, 'ohp', { rest: 150 }),
-        dualSlot(sd, 'UP6', 'T3', '杠铃弯举', 3, 6, 10, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'UP7', 'T3', '仰卧臂屈伸', 3, 6, 10, 2.5, null, { rest: 90 })
+        dualSlot(sd, 'UP2', 'T1', '杠铃划船', 4, 3, 5, 2.5, null, { rest: 180 }),
+        dualSlot(sd, 'UP3', 'T2', '站姿实力推', 3, 5, 8, 2.5, 'ohp', { rest: 150 }),
+        dualSlot(sd, 'UP4', 'T2', '高位下拉', 3, 6, 10, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'UP5', 'T3', '杠铃弯举', 3, 8, 10, 2.5, null, { rest: 75 })
       ] },
       { id: 'LP', name: '下肢力量', slots: [
-        dualSlot(sd, 'LP1', 'T1', '杠铃深蹲', 4, 3, 5, 5, 'squat', { rest: 180 }),
-        dualSlot(sd, 'LP2', 'T1', '传统硬拉', 4, 3, 5, 5, 'deadlift', { rest: 180 }),
-        dualSlot(sd, 'LP3', 'T2', '腿举', 4, 10, 15, 5, null, { rest: 120 }),
-        dualSlot(sd, 'LP4', 'T3', '坐姿腿弯举', 3, 6, 10, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'LP5', 'T3', '提踵', 4, 6, 10, 5, null, { rest: 75 })
+        dualSlot(sd, 'LP1', 'T1', '杠铃深蹲', 4, 3, 5, 2.5, 'squat', { rest: 180 }),
+        dualSlot(sd, 'LP2', 'T1', '传统硬拉', 3, 3, 5, 2.5, 'deadlift', { rest: 180 }),
+        dualSlot(sd, 'LP3', 'T2', '腿举', 3, 8, 12, 5, null, { rest: 120 }),
+        dualSlot(sd, 'LP4', 'T3', '坐姿腿弯举', 3, 8, 10, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LP5', 'T3', '提踵', 3, 8, 12, 5, null, { rest: 60 })
       ] },
       { id: 'UH', name: '上肢肌肥大', slots: [
-        dualSlot(sd, 'UH1', 'T2', '上斜卧推', 4, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'UH2', 'T3', '平板哑铃飞鸟', 4, 8, 12, 2, null, { rest: 75 }),
-        dualSlot(sd, 'UH3', 'T2', '坐姿划船', 4, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'UH4', 'T2', '单臂哑铃划船', 4, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'UH5', 'T3', '哑铃侧平举', 4, 8, 12, 1, null, { rest: 60 }),
-        dualSlot(sd, 'UH6', 'T3', '上斜哑铃弯举', 4, 8, 12, 1, null, { rest: 60 }),
-        dualSlot(sd, 'UH7', 'T3', '绳索下压', 4, 8, 12, 2.5, null, { rest: 60 })
+        dualSlot(sd, 'UH1', 'T2', '上斜哑铃卧推', 4, 8, 12, 2, null, { rest: 120 }),
+        dualSlot(sd, 'UH2', 'T2', '坐姿划船', 4, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'UH3', 'T2', '对握高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'UH4', 'T3', '哑铃侧平举', 3, 12, 15, 1, null, { rest: 60 }),
+        dualSlot(sd, 'UH5', 'T3', '绳索下压', 3, 10, 12, 2.5, null, { rest: 60 })
       ] },
       { id: 'LH', name: '下肢肌肥大', slots: [
         dualSlot(sd, 'LH1', 'T2', '前蹲', 4, 8, 12, 2.5, null, { rest: 150 }),
-        dualSlot(sd, 'LH2', 'T2', '杠铃弓步', 4, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'LH3', 'T3', '坐姿腿屈伸', 4, 10, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'LH4', 'T3', '俯卧腿弯举', 4, 10, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'LH5', 'T3', '提踵', 4, 8, 12, 5, null, { rest: 60 })
+        dualSlot(sd, 'LH2', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'LH3', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'LH4', 'T3', '坐姿腿屈伸', 4, 10, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'LH5', 'T3', '提踵', 3, 12, 15, 5, null, { rest: 60 })
       ] }
     ];
   }
 
-  /** Layne Norton PHAT：经典 5 练力量 + 肌肥大混合（2 天上下肢力量 + 3 天分化肌肥大）。 */
+  /** Layne Norton PHAT：5 练力量 + 肌肥大混合（2 天上下肢力量 + 3 天分化肌肥大，每节精炼 5 项 / 15–16 组）。 */
   function phatDays(db) {
     var sd = seedDbFor(db);
     return [
       { id: 'D1', name: '上肢力量', slots: [
         dualSlot(sd, 'D11', 'T1', '杠铃划船', 3, 3, 5, 2.5, null, { rest: 180 }),
-        dualSlot(sd, 'D12', 'T2', '引体向上', 2, 6, 10, 0, null, { rest: 120 }),
-        dualSlot(sd, 'D13', 'T2', '坐姿划船', 2, 6, 10, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'D14', 'T1', '哑铃卧推', 3, 3, 5, 2, null, { rest: 180 }),
-        dualSlot(sd, 'D15', 'T2', '双杠臂屈伸', 2, 6, 10, 0, null, { rest: 120 }),
-        dualSlot(sd, 'D16', 'T2', '坐姿哑铃推肩', 3, 6, 10, 2, null, { rest: 120 }),
-        dualSlot(sd, 'D17', 'T3', 'EZ杆弯举', 3, 6, 10, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'D18', 'T3', '仰卧臂屈伸', 3, 6, 10, 2.5, null, { rest: 90 })
+        dualSlot(sd, 'D12', 'T1', '哑铃卧推', 3, 3, 5, 2, null, { rest: 180 }),
+        dualSlot(sd, 'D13', 'T2', '引体向上', 3, 6, 10, 0, null, { rest: 120 }),
+        dualSlot(sd, 'D14', 'T2', '坐姿哑铃推肩', 3, 6, 10, 2, null, { rest: 120 }),
+        dualSlot(sd, 'D15', 'T3', 'EZ杆弯举', 3, 6, 10, 2.5, null, { rest: 75 })
       ] },
       { id: 'D2', name: '下肢力量', slots: [
-        dualSlot(sd, 'D21', 'T1', '杠铃深蹲', 3, 3, 5, 5, 'squat', { rest: 180 }),
-        dualSlot(sd, 'D22', 'T2', '哈克深蹲', 2, 6, 10, 5, null, { rest: 120 }),
-        dualSlot(sd, 'D23', 'T3', '坐姿腿屈伸', 2, 6, 10, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'D24', 'T2', '罗马尼亚硬拉', 3, 5, 8, 2.5, null, { rest: 150 }),
-        dualSlot(sd, 'D25', 'T3', '坐姿腿弯举', 2, 6, 10, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'D26', 'T3', '提踵', 3, 6, 10, 5, null, { rest: 75 })
+        dualSlot(sd, 'D21', 'T1', '杠铃深蹲', 3, 3, 5, 2.5, 'squat', { rest: 180 }),
+        dualSlot(sd, 'D22', 'T2', '罗马尼亚硬拉', 3, 5, 8, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'D23', 'T2', '哈克深蹲', 3, 6, 10, 5, null, { rest: 120 }),
+        dualSlot(sd, 'D24', 'T3', '坐姿腿弯举', 3, 6, 10, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'D25', 'T3', '提踵', 3, 8, 10, 5, null, { rest: 60 })
       ] },
       { id: 'D3', name: '背与肩肌肥大', slots: [
-        dualSlot(sd, 'D31', 'T2', '杠铃划船', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'D32', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'D33', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'D34', 'T2', '单臂哑铃划船', 2, 12, 15, 2, null, { rest: 75 }),
-        dualSlot(sd, 'D35', 'T2', '坐姿哑铃推肩', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'D36', 'T3', '哑铃侧平举', 3, 12, 15, 1, null, { rest: 60 }),
-        dualSlot(sd, 'D37', 'T3', '反向飞鸟', 3, 12, 15, 1, null, { rest: 60 })
+        dualSlot(sd, 'D31', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'D32', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'D33', 'T2', '单臂哑铃划船', 3, 10, 12, 2, null, { rest: 75 }),
+        dualSlot(sd, 'D34', 'T2', '坐姿哑铃推肩', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'D35', 'T3', '哑铃侧平举', 4, 12, 15, 1, null, { rest: 60 })
       ] },
       { id: 'D4', name: '下肢肌肥大', slots: [
         dualSlot(sd, 'D41', 'T1', '杠铃深蹲', 3, 8, 12, 2.5, 'squat', { rest: 150 }),
-        dualSlot(sd, 'D42', 'T2', '腿举', 3, 12, 15, 5, null, { rest: 120 }),
-        dualSlot(sd, 'D43', 'T3', '坐姿腿屈伸', 3, 15, 20, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'D44', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'D45', 'T3', '俯卧腿弯举', 3, 12, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'D46', 'T3', '提踵', 4, 10, 15, 5, null, { rest: 60 })
+        dualSlot(sd, 'D42', 'T2', '腿举', 3, 10, 15, 5, null, { rest: 120 }),
+        dualSlot(sd, 'D43', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'D44', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'D45', 'T3', '坐姿腿屈伸', 4, 12, 15, 2.5, null, { rest: 75 })
       ] },
       { id: 'D5', name: '胸与手臂肌肥大', slots: [
         dualSlot(sd, 'D51', 'T1', '平板卧推', 3, 8, 12, 2.5, 'bench', { rest: 120 }),
         dualSlot(sd, 'D52', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
         dualSlot(sd, 'D53', 'T3', '绳索夹胸', 3, 12, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'D54', 'T3', 'EZ杆弯举', 3, 8, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'D55', 'T3', '上斜哑铃弯举', 3, 12, 15, 1, null, { rest: 60 }),
-        dualSlot(sd, 'D56', 'T3', '过头绳索臂屈伸', 3, 8, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'D57', 'T3', '绳索下压', 3, 12, 15, 2.5, null, { rest: 60 })
+        dualSlot(sd, 'D54', 'T3', '上斜哑铃弯举', 3, 10, 12, 1, null, { rest: 60 }),
+        dualSlot(sd, 'D55', 'T3', '过头绳索臂屈伸', 4, 10, 12, 2.5, null, { rest: 60 })
       ] }
     ];
   }
 
-  /** Metallicadpa Reddit PPL：原版 Pull → Push → Legs × 2，主项线性 AMRAP，辅助双重进阶。 */
+  /** Metallicadpa Reddit PPL：拉 → 推 → 腿 × 2（高频精简至每节 5 项 / 14–16 组，主项 60% 1RM 起步、硬拉 55%）。 */
   function pplDays(db) {
     var sd = seedDbFor(db);
-    var linOpt = function (sets) { return { amrap: true, failLimit: 3, deloadRatio: 0.9, pct: sets === 1 ? 0.78 : 0.75, rest: 180 }; };
-    function pull(id, heavy, sets, step, lift) {
-      return [
-        linSlot(sd, id + '1', 'T1', heavy, sets, 5, step, lift, linOpt(sets)),
-        dualSlot(sd, id + 'A0', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, id + 'A1', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, id + 'A2', 'T3', '面拉', 5, 15, 20, 1.25, null, { rest: 60 }),
-        dualSlot(sd, id + 'A3', 'T3', '锤式弯举', 4, 8, 12, 1, null, { rest: 60 }),
-        dualSlot(sd, id + 'A4', 'T3', '哑铃弯举', 4, 8, 12, 1, null, { rest: 60 })
-      ];
-    }
-    function push(id, heavyName, heavyLift, lightName) {
-      return [
-        linSlot(sd, id + '1', 'T1', heavyName, 5, 5, 2.5, heavyLift, linOpt(5)),
-        dualSlot(sd, id + 'L', 'T2', lightName, 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, id + 'A0', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, id + 'A1', 'T3', '绳索下压', 3, 8, 12, 2.5, null, { rest: 60 }),
-        dualSlot(sd, id + 'A2', 'T3', '哑铃侧平举', 3, 15, 20, 1, null, { rest: 60 }),
-        dualSlot(sd, id + 'A3', 'T3', '过头绳索臂屈伸', 3, 8, 12, 2.5, null, { rest: 60 })
-      ];
-    }
-    function legs(id, curlName) {
-      return [
-        linSlot(sd, id + '1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt(3)),
-        dualSlot(sd, id + 'A0', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, id + 'A1', 'T2', '腿举', 3, 8, 12, 5, null, { rest: 120 }),
-        dualSlot(sd, id + 'A2', 'T3', curlName, 3, 8, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, id + 'A3', 'T3', '提踵', 5, 8, 12, 5, null, { rest: 60 })
-      ];
-    }
+    var linOpt = function (sets) { return { amrap: true, failLimit: 3, deloadRatio: 0.9, pct: sets === 1 ? 0.55 : 0.60, rest: 180 }; };
     return [
-      { id: 'LA', name: '拉 · 硬拉', slots: pull('LA', '传统硬拉', 1, 5, 'deadlift') },
-      { id: 'PA', name: '推 · 卧推', slots: push('PA', '平板卧推', 'bench', '站姿实力推') },
-      { id: 'GA', name: '腿 A', slots: legs('GA', '坐姿腿弯举') },
-      { id: 'LB', name: '拉 · 划船', slots: pull('LB', '杠铃划船', 5, 2.5, null) },
-      { id: 'PB', name: '推 · 推举', slots: push('PB', '站姿实力推', 'ohp', '平板卧推') },
-      { id: 'GB', name: '腿 B', slots: legs('GB', '俯卧腿弯举') }
+      { id: 'LA', name: '拉 A · 硬拉', slots: [
+        linSlot(sd, 'LA1', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', linOpt(1)),
+        dualSlot(sd, 'LAA0', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LAA1', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LAA2', 'T3', '面拉', 4, 15, 20, 1.25, null, { rest: 60 }),
+        dualSlot(sd, 'LAA3', 'T3', '哑铃弯举', 3, 8, 12, 1, null, { rest: 60 })
+      ] },
+      { id: 'PA', name: '推 A · 卧推', slots: [
+        linSlot(sd, 'PA1', 'T1', '平板卧推', 4, 5, 2.5, 'bench', linOpt(4)),
+        dualSlot(sd, 'PAL', 'T2', '站姿实力推', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'PAA0', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'PAA1', 'T3', '哑铃侧平举', 3, 15, 20, 1, null, { rest: 60 }),
+        dualSlot(sd, 'PAA2', 'T3', '绳索下压', 3, 10, 12, 2.5, null, { rest: 60 })
+      ] },
+      { id: 'GA', name: '腿 A', slots: [
+        linSlot(sd, 'GA1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt(3)),
+        dualSlot(sd, 'GAA0', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'GAA1', 'T2', '腿举', 3, 10, 12, 5, null, { rest: 120 }),
+        dualSlot(sd, 'GAA2', 'T3', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'GAA3', 'T3', '提踵', 3, 10, 15, 5, null, { rest: 60 })
+      ] },
+      { id: 'LB', name: '拉 B · 划船', slots: [
+        linSlot(sd, 'LB1', 'T1', '杠铃划船', 4, 5, 2.5, null, linOpt(4)),
+        dualSlot(sd, 'LBA0', 'T2', '引体向上', 3, 6, 10, 0, null, { rest: 90 }),
+        dualSlot(sd, 'LBA1', 'T2', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'LBA2', 'T3', '反向飞鸟', 3, 12, 15, 1, null, { rest: 60 }),
+        dualSlot(sd, 'LBA3', 'T3', '锤式弯举', 3, 8, 12, 1, null, { rest: 60 })
+      ] },
+      { id: 'PB', name: '推 B · 推举', slots: [
+        linSlot(sd, 'PB1', 'T1', '站姿实力推', 4, 5, 2.5, 'ohp', linOpt(4)),
+        dualSlot(sd, 'PBL', 'T2', '平板卧推', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'PBA0', 'T3', '绳索夹胸', 3, 12, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'PBA1', 'T3', '哑铃侧平举', 3, 15, 20, 1, null, { rest: 60 }),
+        dualSlot(sd, 'PBA2', 'T3', '过头绳索臂屈伸', 3, 10, 12, 2.5, null, { rest: 60 })
+      ] },
+      { id: 'GB', name: '腿 B', slots: [
+        linSlot(sd, 'GB1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt(3)),
+        dualSlot(sd, 'GBA0', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'GBA1', 'T3', '俯卧腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'GBA2', 'T3', '坐姿腿屈伸', 3, 10, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'GBA3', 'T3', '提踵', 3, 10, 15, 5, null, { rest: 60 })
+      ] }
     ];
   }
 
-  /** Bret Contreras Strong Curves：经典 4 练全身臀腿优先塑形（每节含臀主导 + 推 + 蹲/单腿 + 拉 + 髋铰链/外展 + 核心）。 */
+  /** Bret Contreras Strong Curves：还原原版 4 练 × 5 动作模板（臀主导 + 上推 + 蹲/单腿 + 上拉 + 外展/后链/核心，每节 15–16 组）。 */
   function strongCurvesDays(db) {
     var sd = seedDbFor(db);
     return [
@@ -4059,34 +4060,28 @@
         dualSlot(sd, 'SC12', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
         dualSlot(sd, 'SC13', 'T2', '高脚杯深蹲', 3, 10, 15, 2, null, { rest: 90 }),
         dualSlot(sd, 'SC14', 'T2', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC15', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'SC16', 'T3', '腿外展', 3, 15, 20, 5, null, { rest: 60 }),
-        dualSlot(sd, 'SC17', 'T3', '卷腹', 3, 12, 20, 0, null, { rest: 60 })
+        dualSlot(sd, 'SC15', 'T3', '腿外展', 3, 15, 20, 5, null, { rest: 60 })
       ] },
       { id: 'SC2', name: '臀腿全身 B', slots: [
         dualSlot(sd, 'SC21', 'T1', '杠铃深蹲', 3, 8, 12, 2.5, 'squat', { rest: 150 }),
         dualSlot(sd, 'SC22', 'T2', '站姿实力推', 3, 8, 12, 2.5, 'ohp', { rest: 120 }),
-        dualSlot(sd, 'SC23', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'SC23', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
         dualSlot(sd, 'SC24', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'SC25', 'T3', '山羊挺身', 3, 12, 20, 0, null, { rest: 60 }),
-        dualSlot(sd, 'SC26', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
+        dualSlot(sd, 'SC25', 'T3', '卷腹', 3, 12, 20, 0, null, { rest: 60 })
       ] },
       { id: 'SC3', name: '臀腿全身 C', slots: [
         dualSlot(sd, 'SC31', 'T1', '臀推', 4, 6, 10, 2.5, null, { rest: 150 }),
         dualSlot(sd, 'SC32', 'T2', '哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC33', 'T2', '杠铃弓步', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'SC33', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
         dualSlot(sd, 'SC34', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'SC35', 'T3', '坐姿腿弯举', 3, 10, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'SC36', 'T3', '腿外展', 3, 15, 20, 5, null, { rest: 60 }),
-        dualSlot(sd, 'SC37', 'T3', '面拉', 3, 15, 20, 1.25, null, { rest: 60 })
+        dualSlot(sd, 'SC35', 'T3', '山羊挺身', 3, 12, 20, 0, null, { rest: 60 })
       ] },
       { id: 'SC4', name: '臀腿全身 D', slots: [
-        dualSlot(sd, 'SC41', 'T1', '传统硬拉', 3, 6, 8, 5, 'deadlift', { rest: 180 }),
+        dualSlot(sd, 'SC41', 'T1', '传统硬拉', 3, 6, 8, 2.5, 'deadlift', { rest: 180 }),
         dualSlot(sd, 'SC42', 'T2', '坐姿哑铃推肩', 3, 8, 12, 2, null, { rest: 90 }),
         dualSlot(sd, 'SC43', 'T2', '腿举', 3, 10, 15, 5, null, { rest: 120 }),
         dualSlot(sd, 'SC44', 'T2', '反握高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'SC45', 'T2', '臀推', 3, 12, 15, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'SC46', 'T3', '卷腹', 3, 12, 20, 0, null, { rest: 60 })
+        dualSlot(sd, 'SC45', 'T3', '腿外展', 3, 15, 20, 5, null, { rest: 60 })
       ] }
     ];
   }
@@ -4161,15 +4156,15 @@
   function templateCatalog() {
     return [
       { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '深蹲、卧推、硬拉、实力推。按原版 GZCLP 持续进阶：T1 三阶递进、T2 退阶重置、T3 达阈值加重，不按 8 周自动轮换。' },
-      { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '经典新手纯线性力量：A/B 两天交替做满 5×5（硬拉 1×5）即加重，从约 50% 1RM 起步，连续 3 次失败减重 10%。' },
-      { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength', 'recomp'], blurb: 'Reddit 社区首推 3 练全身线性：主项 3×5+（硬拉 1×5+）末组 AMRAP，≥10 次双倍加重，单次未达标即卸重 10% 重新冲纪录。' },
-      { id: '531', name: '5/3/1 BBB', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: 'Jim Wendler 四周波浪：训练最大重量取 1RM 的 90%，主项按周冲刺，BBB 同动作 5×10 固定容量，每日配推、拉与单腿/核心。' },
-      { id: 'fierce5', name: 'Fierce 5 全身', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'recomp', 'fat_loss'], blurb: '经典 A/B 平衡全身：推拉严格 1:1，主复合 3×5 线性进阶（两次失败卸重 15%），辅助双进，兼顾新手增肌与减脂保肌。' },
-      { id: 'gbr', name: 'Lyle McDonald GBR', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '口碑最高的 4 练纯肌肥大上下肢：主复合 4×6–8，次复合 3×10–12，手臂与小腿 12–15，全程双重进阶，结构紧凑均衡。' },
-      { id: 'phul', name: 'PHUL', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: 'Brandon Campbell 经典 4 练：两天大重量力量（3–5 次）+ 两天肌肥大（8–12 次），上肢下肢分开，力量与围度并进。' },
-      { id: 'phat', name: 'Layne Norton PHAT', days: '每周 5 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '2 天上下肢力量 + 3 天分化肌肥大（背肩 / 下肢 / 胸臂），每块大肌群每周 2 练，适合有训练基础的 5 练增肌者。' },
-      { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: 'Metallicadpa 经典 6 练推拉腿：按拉→推→腿两轮循环，五大主项线性 AMRAP 加重，全部辅助动作按次数区间双重进阶。' },
-      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', daysFit: ['4'], lean: 'female', focus: 'physique', goals: ['reshape', 'recomp'], blurb: 'Bret Contreras 经典 4 练臀腿塑形：每节以臀推/深蹲/硬拉领衔，配对上肢推拉、外展与核心，高频塑臀同时兼顾体态平衡。' },
+      { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '经典 3 练极简纯线性（每节仅 3 项）：从约 50% 1RM 起步，做满 5×5（硬拉 1×5）即加重，连续 3 次失败减重 10%。' },
+      { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength', 'recomp'], blurb: '经典 3 练全身线性（每节 3 项）：深蹲/卧推每周 2 次、硬拉/推举每周 1 次，60% 1RM 起步，末组 AMRAP ≥10 双倍加重，单次未达标即卸重 10%。' },
+      { id: '531', name: '5/3/1 BBB', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: 'Jim Wendler 四周波浪（每节精简 4 项 / 14 组）：TM 取 1RM 的 90%，主项按周冲刺，BBB 同动作 5×10 固定容量，配 1 背拉 + 1 低疲劳辅助。' },
+      { id: 'fierce5', name: 'Fierce 5 全身', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'recomp', 'fat_loss'], blurb: '经典 3 练平衡全身（每节 5 项 / 14 组）：推拉均衡护肩，主复合 60% 1RM 起步按 3×5 线性加重（两次失败卸重 15%），辅助双重进阶。' },
+      { id: 'gbr', name: 'Lyle McDonald GBR', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '口碑最高的 4 练纯肌肥大上下肢（每节 5 项 / 15–16 组）：主复合 6–8 次、次复合 10–12 次，周一起步留足渐进余量。' },
+      { id: 'phul', name: 'PHUL', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '经典 4 练力量 + 肌肥大上下肢（每节精炼 5 项 / 16–17 组）：两天 3–5 次重训打力量，两天 8–12 次高质肌肥大，推拉与蹲铰链均衡。' },
+      { id: 'phat', name: 'Layne Norton PHAT', days: '每周 5 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '2 天上下肢力量 + 3 天分化肌肥大（每节精炼 5 项 / 15–16 组），高频覆盖大肌群并严控单节垃圾容量，适合 5 练增肌者。' },
+      { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '经典 6 练拉→推→腿两轮循环（每节精简 5 项 / 14–16 组）：主项 60% 1RM 起步线性 AMRAP，高频分散容量避免疲劳透支。' },
+      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', daysFit: ['4'], lean: 'female', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '还原 Bret Contreras 原版 4 练 × 5 动作（每节 15–16 组）：臀主导 + 上推 + 蹲/单腿 + 上拉 + 外展/后链，高效塑臀不过载。' },
       { id: 'liss3', name: '力量 + 坡走燃脂', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '三次全身复合力量保住肌肉，紧接 25 分钟跑步机坡走或单车稳态有氧，适合减脂期高效燃脂。' },
       { id: 'hybrid4', name: '力量 + Zone 2 有氧', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '2 天上下肢力量 + 2 天 40 分钟 Zone 2 稳态有氧，兼顾肌肉保留、心肺耐力与减脂消耗。' }
     ];
