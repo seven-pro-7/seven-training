@@ -713,16 +713,23 @@ check('个人基线：瀑布、回写、播种、旧客户端合并', function (
   GZ.saveRecord(db, { date: '2026-11-02', day: 'B1', entries: { B1_3: { v: 8 } } });
   assert.ok(!db.exerciseBaselines['引体向上']);
 
+  // 已训练回写的四大项峰值（source=trained）不直接覆盖新计划第 1 周，仍按周期公式起步；
+  // 手动录入的辅助器械基线（source=manual）在新计划辅助槽位正常播种并标「个人基线」。
+  GZ.setBaseline(db, '高位下拉', 55, { source: 'manual', date: '2026-10-21' });
   var phul = GZ.templateDef(db, 'phul');
-  var bench = null;
-  phul.days.forEach(function (d) { d.slots.forEach(function (s) { if (s.name === '平板卧推') bench = s; }); });
-  assert.ok(bench);
-  assert.strictEqual(bench.init.value, 70);
+  var bench = null, latSlot = null;
+  phul.days.forEach(function (d) { d.slots.forEach(function (s) {
+    if (s.name === '平板卧推') bench = s;
+    if (s.name === '高位下拉') latSlot = s;
+  }); });
+  assert.ok(bench && latSlot);
+  assert.strictEqual(bench.init.value, 52.5);
+  assert.strictEqual(latSlot.init.value, 55);
   GZ.startProgram(db, phul);
-  var card = GZ.buildTrain(db).items.filter(function (it) { return it.name === '平板卧推'; })[0];
-  assert.ok(card);
-  assert.strictEqual(card.weight, 70);
-  assert.strictEqual(card.recSourceLabel, '个人基线');
+  var latCard = GZ.buildTrain(db).items.filter(function (it) { return it.name === '高位下拉'; })[0];
+  assert.ok(latCard);
+  assert.strictEqual(latCard.weight, 55);
+  assert.strictEqual(latCard.recSourceLabel, '个人基线');
 
   db.exerciseBaselines['卷腹'] = { lastWeight: 20, lastTier: 'T3', equip: '自重', source: 'trained', lastDate: '2026-10-01', updatedAt: 1 };
   db = GZ.normalize(db);
@@ -739,7 +746,7 @@ check('个人基线：瀑布、回写、播种、旧客户端合并', function (
   assert.ok(GZ.cfgPart(db).indexOf('平板卧推') >= 0);
 });
 
-check('个人基线不改 GZCLP 模型周，非 GZCLP 播种仍先用基线', function () {
+check('个人基线不改 GZCLP 模型周；新计划主项按周期公式计算，不直接照搬上套计划峰值重量', function () {
   var db = GZ.normalize(GZ.defaults(false));
   GZ.saveRecord(db, { date: '2026-10-20', day: 'A2', entries: { A2_1: { v: 5, w: 60 } } });
   assert.strictEqual(db.exerciseBaselines['平板卧推'].lastWeight, 60);
@@ -772,13 +779,15 @@ check('个人基线不改 GZCLP 模型周，非 GZCLP 播种仍先用基线', fu
   assert.notStrictEqual(rdl.weight, 90);
   assert.strictEqual(rdl.recSourceLabel, '');
 
+  // 主项平板卧推即使有基线，新计划 PHUL 仍按 1RM × 70% 周期公式起步，不直接照搬 82.5；
+  // 未录入手动基线的辅助动作走公式；手动录入的辅助器械基线（高位下拉=55）在辅助槽位优先沿用。
   var phul = GZ.templateDef(db, 'phul');
   var bench = null, incline = null;
   phul.days.forEach(function (d) { d.slots.forEach(function (s) {
     if (s.name === '平板卧推' && s.tier === 'T1') bench = s;
     if (s.name === '上斜哑铃卧推') incline = s;
   }); });
-  assert.strictEqual(bench.init.value, 82.5);
+  assert.strictEqual(bench.init.value, 50); // 70 * 70% = 49 -> 50，不误用 82.5
   assert.strictEqual(incline.init.value, GZ.modelWeight(db.params, GZ.libFindIn(db, '上斜哑铃卧推'), 'T2', null, GZ.repRangePct(incline.scheme.repMin, incline.scheme.repMax)).weight);
 
   GZ.setBaseline(db, '站姿实力推', 40, { source: 'manual', date: '2026-10-21' });
@@ -791,11 +800,20 @@ check('个人基线不改 GZCLP 模型周，非 GZCLP 播种仍先用基线', fu
   assert.notStrictEqual(ohp.init.value, 40);
   assert.strictEqual(lat.init.value, 55);
 
-  GZ.startProgram(db, phul);
-  var card = GZ.buildTrain(db).items.filter(function (it) { return it.name === '平板卧推'; })[0];
-  assert.ok(card);
-  assert.strictEqual(card.weight, 82.5);
-  assert.strictEqual(card.recSourceLabel, '个人基线');
+  // 真实 7 周 GZCLP 回归：练到第 7 周深蹲 80 kg 后，预览所有新计划第 1 周均按各计划周期公式算，绝不全部照搬 80 kg
+  var db7 = GZ.normalize(GZ.defaults(false));
+  GZ.saveRecord(db7, { date: '2026-10-25', day: 'A1', entries: { A1_1: { v: 4, w: 80 }, A1_2: { v: '完成', w: 65 }, A1_3: { v: '完成', w: 50 } } });
+  assert.strictEqual(db7.exerciseBaselines['杠铃深蹲'].lastWeight, 80);
+  assert.strictEqual(db7.exerciseBaselines['杠铃深蹲'].source, 'trained');
+  assert.strictEqual(db7.exerciseBaselines['高位下拉'].lastWeight, 50);
+  assert.strictEqual(db7.exerciseBaselines['高位下拉'].source, 'trained');
+  var pvSl = GZ.templatePreview(db7, 'sl5x5');
+  var pvF5 = GZ.templatePreview(db7, 'fierce5');
+  var pvSc = GZ.templatePreview(db7, 'strongcurves');
+  assert.strictEqual(pvSl.days[0].slots[0].weight, '40 kg'); // 50% 1RM，不再被 80kg 劫持
+  assert.strictEqual(pvF5.days[0].slots[0].weight, '50 kg'); // 60% 1RM，不再被 80kg 劫持
+  assert.strictEqual(pvSc.days[1].slots[0].weight, '45 kg'); // 55% 1RM (3x8-12)，不再被 80kg 劫持
+  assert.strictEqual(pvF5.days[1].slots[3].weight, '35 kg'); // 高位下拉 trained=50 不覆盖新周期第 1 周 35kg
 });
 
 check('进行中的训练：空白草稿不算已填写', function () {

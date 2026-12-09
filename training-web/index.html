@@ -6506,9 +6506,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           note: '沿用上次 ' + fmtW(last) + ' kg' };
       }
     }
-    if (equip !== '自重') {
+    var baseMode = opts.baselineMode || 'all';
+    if (equip !== '自重' && baseMode !== 'none') {
       var base = db.exerciseBaselines && db.exerciseBaselines[name];
-      if (base && base.lastWeight > 0) {
+      if (base && base.lastWeight > 0 && (baseMode !== 'manual' || base.source === 'manual')) {
         return { weight: fix(base.lastWeight), unit: unitOf(equip), text: fmtW(base.lastWeight), source: 'baseline', sourceLabel: REC_SOURCE_LABEL.baseline, equip: equip, inc: (lb && lb.inc) || 0,
           note: '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '') };
       }
@@ -9130,7 +9131,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   function liftRM(db, lift) {
     var p = oneRMProfile(db)[lift] || {};
-    return Math.max(Number(p.manual) || 0, p.latest && p.latest.v || 0) || (db.params.oneRM[lift] || 0);
+    var manual = Number(p.manual) || 0;
+    var est = p.latest && p.latest.v ? fix(p.latest.v * 0.9) : 0;
+    return Math.max(manual, est) || (db.params.oneRM[lift] || 0);
   }
   function seedDbFor(db) {
     var oneRM = { bench: liftRM(db, 'bench'), squat: liftRM(db, 'squat'), deadlift: liftRM(db, 'deadlift'), ohp: liftRM(db, 'ohp') };
@@ -9146,7 +9149,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function seedByScheme(db, name, tier, opts) {
     opts = opts || {};
-    var rec = recommendWeight(db, name, tier, { preferLast: false, pct: opts.pct, minWeight: opts.minWeight });
+    var rec = recommendWeight(db, name, tier, {
+      preferLast: false,
+      baselineMode: opts.baselineMode || 'none',
+      pct: opts.pct,
+      minWeight: opts.minWeight
+    });
     return rec && rec.weight > 0 ? rec.weight : (rec && rec.weight === 0 ? 0 : 20);
   }
   function dualSlot(db, id, tier, name, sets, lo, hi, step, lift, opts) {
@@ -9155,7 +9163,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var pct = opts.pct > 0 ? opts.pct : repRangePct(lo, hi);
     var scheme = {
       sets: sets, repMin: lo, repMax: hi, step: bw ? 0 : step,
-      weight: seedByScheme(db, name, tier, { pct: pct, minWeight: opts.minWeight })
+      weight: seedByScheme(db, name, tier, { pct: pct, minWeight: opts.minWeight, baselineMode: lift ? 'none' : 'manual' })
     };
     if (opts.rest > 0) scheme.rest = opts.rest;
     if (opts.equip) scheme.equip = opts.equip;
@@ -9172,7 +9180,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       amrap: opts.amrap !== false,
       failLimit: opts.failLimit > 0 ? opts.failLimit : 3,
       deloadRatio: opts.deloadRatio > 0 && opts.deloadRatio < 1 ? opts.deloadRatio : 0.9,
-      weight: seedByScheme(db, name, 'T1', { pct: pct, minWeight: opts.minWeight })
+      weight: seedByScheme(db, name, 'T1', { pct: pct, minWeight: opts.minWeight, baselineMode: 'none' })
     };
     if (opts.doubleAt > 0) scheme.doubleAt = opts.doubleAt;
     if (opts.rest > 0) scheme.rest = opts.rest;
@@ -17094,7 +17102,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + '</span>' + (showTM ? '<span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' : '') + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
       (showTM ? '<div class="cell"><span class="flex1">TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' : '') +
       '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div></div>' +
-      '<div class="sec-f">' + GZ.tierLabel(curProgId, 'T1') + '以四大项 1RM 推算；哑铃按单只、负重按外加重量、自重只记次数。训练时填写体重会自动同步这里。1RM 是四大项锚点，每个动作的起步重量在「我的基线」。</div>' +
+      '<div class="sec-f">新计划第 1 周起步重量按四大项 1RM 与各计划目标次数自动推算（留足周期渐进余量）；哑铃按单只、负重按外加、自重只记次数。你在「我的基线」手动录入的辅助器械重量会在新计划辅助槽位优先沿用。</div>' +
       '<div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
     h += '\u0000adv\u0000';
     h += '<div class="sec-h">' + (isCurGz ? '加重步幅与器材' : '器材与取整') + '</div><div class="list">' +
