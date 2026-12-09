@@ -713,7 +713,7 @@ check('个人基线：瀑布、回写、播种、旧客户端合并', function (
   GZ.saveRecord(db, { date: '2026-11-02', day: 'B1', entries: { B1_3: { v: 8 } } });
   assert.ok(!db.exerciseBaselines['引体向上']);
 
-  // 已训练回写的四大项峰值（source=trained）不直接覆盖新计划第 1 周，仍按周期公式起步；
+  // 已训练回写的四大项峰值（source=trained）与 GZCLP e1RM 均不覆盖新计划第 1 周，严格按共享 1RM 底座 × 周期公式起步；
   // 手动录入的辅助器械基线（source=manual）在新计划辅助槽位正常播种并标「个人基线」。
   GZ.setBaseline(db, '高位下拉', 55, { source: 'manual', date: '2026-10-21' });
   var phul = GZ.templateDef(db, 'phul');
@@ -723,7 +723,7 @@ check('个人基线：瀑布、回写、播种、旧客户端合并', function (
     if (s.name === '高位下拉') latSlot = s;
   }); });
   assert.ok(bench && latSlot);
-  assert.strictEqual(bench.init.value, 52.5);
+  assert.strictEqual(bench.init.value, 50); // 纯底座 70 × 70% = 49 -> 50，不受 GZCLP 训练记录反推影响
   assert.strictEqual(latSlot.init.value, 55);
   GZ.startProgram(db, phul);
   var latCard = GZ.buildTrain(db).items.filter(function (it) { return it.name === '高位下拉'; })[0];
@@ -800,7 +800,7 @@ check('个人基线不改 GZCLP 模型周；新计划主项按周期公式计算
   assert.notStrictEqual(ohp.init.value, 40);
   assert.strictEqual(lat.init.value, 55);
 
-  // 真实 7 周 GZCLP 回归：练到第 7 周深蹲 80 kg 后，预览所有新计划第 1 周均按各计划周期公式算，绝不全部照搬 80 kg
+  // 真实 7 周 GZCLP 回归：练到第 7 周深蹲 80 kg 后，预览所有新计划第 1 周均严格按共享底座 1RM × 各计划周期公式算，绝不被 80 kg 或 GZCLP e1RM 劫持
   var db7 = GZ.normalize(GZ.defaults(false));
   GZ.saveRecord(db7, { date: '2026-10-25', day: 'A1', entries: { A1_1: { v: 4, w: 80 }, A1_2: { v: '完成', w: 65 }, A1_3: { v: '完成', w: 50 } } });
   assert.strictEqual(db7.exerciseBaselines['杠铃深蹲'].lastWeight, 80);
@@ -810,10 +810,56 @@ check('个人基线不改 GZCLP 模型周；新计划主项按周期公式计算
   var pvSl = GZ.templatePreview(db7, 'sl5x5');
   var pvF5 = GZ.templatePreview(db7, 'fierce5');
   var pvSc = GZ.templatePreview(db7, 'strongcurves');
-  assert.strictEqual(pvSl.days[0].slots[0].weight, '40 kg'); // 50% 1RM，不再被 80kg 劫持
-  assert.strictEqual(pvF5.days[0].slots[0].weight, '50 kg'); // 60% 1RM，不再被 80kg 劫持
-  assert.strictEqual(pvSc.days[1].slots[0].weight, '45 kg'); // 55% 1RM (3x8-12)，不再被 80kg 劫持
+  assert.strictEqual(pvSl.days[0].slots[0].weight, '40 kg'); // 底座 80 × 50% = 40 kg
+  assert.strictEqual(pvF5.days[0].slots[0].weight, '47.5 kg'); // 底座 80 × 60% = 48 -> 47.5 kg
+  assert.strictEqual(pvSc.days[1].slots[0].weight, '45 kg'); // 底座 80 × 55% = 44 -> 45 kg
   assert.strictEqual(pvF5.days[1].slots[3].weight, '35 kg'); // 高位下拉 trained=50 不覆盖新周期第 1 周 35kg
+});
+
+check('多计划完全剥离 GZCLP 与共享 1RM 底座：切计划保留 1RM、GZCLP 记录不反推其他计划、非 GZCLP 换动作走通用底座换算', function () {
+  // 1) BASE_KEYS 包含 oneRM；任何计划的 planKeysFor 均不再私有化 oneRM
+  assert.ok(GZ.BASE_KEYS.indexOf('oneRM') >= 0);
+  ['gzclp', 'w531', 'linear', 'dual', 'cardio'].forEach(function (prog) {
+    assert.strictEqual(GZ.planKeysFor(prog).indexOf('oneRM'), -1, prog + ' 不应把 oneRM 放进计划私有参数');
+  });
+
+  // 2) 切换计划时，用户共享的 1RM 底座保持不变（即使旧存档暂停快照曾留过旧 oneRM）
+  var db = GZ.normalize(GZ.defaults(false));
+  db.params.oneRM.squat = 100;
+  var f5 = GZ.startProgram(db, GZ.templateDef(db, 'fierce5'));
+  assert.strictEqual(db.params.oneRM.squat, 100);
+  assert.strictEqual(db.days[0].slots[0].init.value, 60); // 100 × 60% = 60 kg
+  // 模拟旧存档暂停 GZCLP 里曾存过过期 oneRM=75
+  db.programs[0].snap.params.oneRM = { bench: 60, squat: 75, deadlift: 90, ohp: 25 };
+  db.params.oneRM.squat = 110;
+  GZ.switchProgram(db, db.programs[0].id);
+  assert.strictEqual(db.params.oneRM.squat, 110); // 切回旧计划绝不倒退底座 1RM
+  GZ.switchProgram(db, f5.id);
+  assert.strictEqual(db.params.oneRM.squat, 110);
+  // 已开始的 Fierce 5 冻结起步重量不受改 1RM 影响，未开始的计划按最新底座 110 实时换算
+  assert.strictEqual(GZ.buildTrain(db).items[0].weight, 60);
+  assert.strictEqual(GZ.templatePreview(db, 'sl5x5').days[0].slots[0].weight, '55 kg'); // 110 × 50%
+  assert.strictEqual(GZ.templatePreview(db, '531').days[3].slots[0].weight, 'TM 97.5 kg'); // floor(110 × 0.9, 2.5) = 97.5
+
+  // 3) GZCLP 高次 AMRAP 记录绝不偷改/覆盖共享 1RM 底座去推导其他计划
+  var db2 = GZ.normalize(GZ.defaults(false));
+  db2.params.oneRM.squat = 80;
+  GZ.saveRecord(db2, { date: '2026-10-25', day: 'A1', entries: { A1_1: { v: 10, w: 80 } } }); // e1RM=106.7
+  assert.strictEqual(GZ.baseOneRM(db2, 'squat'), 80);
+  assert.strictEqual(GZ.templatePreview(db2, 'sl5x5').days[0].slots[0].weight, '40 kg');
+  assert.strictEqual(GZ.templatePreview(db2, 'fierce5').days[0].slots[0].weight, '47.5 kg');
+  assert.strictEqual(GZ.templatePreview(db2, 'phul').days[1].slots[0].weight, '55 kg'); // 80 × 70% = 56 -> 55 kg
+  assert.strictEqual(GZ.templatePreview(db2, '531').days[3].slots[0].weight, 'TM 70 kg'); // floor(80 × 0.9, 2.5) = 70 kg
+
+  // 4) 非 GZCLP 计划内换动作走 weightFromBase(slotTargetPct)，不走 GZCLP TIER_PCT(76.5%) 或 GZCLP e1rm
+  var phulDb = GZ.normalize(GZ.defaults(false));
+  phulDb.params.oneRM.squat = 100;
+  GZ.startProgram(phulDb, GZ.templateDef(phulDb, 'phul'));
+  var sqSlot = phulDb.days[1].slots[0]; // 4x3-5 (70%)
+  var swapRec = GZ.recommendWeight(phulDb, '前蹲', sqSlot.tier, { preferLast: false, baselineMode: 'none', slot: sqSlot, e1rm: { squat: 150 } });
+  var expectedFront = GZ.weightFromBase(phulDb.params, GZ.libFindIn(phulDb, '前蹲'), 0.70).weight;
+  assert.strictEqual(swapRec.weight, expectedFront); // 100 × 0.82 × 0.70 = 57.4 -> 57.5，忽略 GZCLP e1rm=150 与 TIER_PCT=76.5%
+  assert.strictEqual(expectedFront, 57.5);
 });
 
 check('进行中的训练：空白草稿不算已填写', function () {

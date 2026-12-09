@@ -5,30 +5,34 @@ alwaysApply: true
 
 # 计划与底座
 
-一份档案里可以有多套计划。计划之间独立；切换计划不改底座。权威字段在 `source/utils/engine.js` 的 `BASE_KEYS` / `PLAN_KEYS`。
+本应用是**综合力量与体能训练计划平台**。一份档案可运行多套完全独立的训练计划；各计划共用同一份用户基础数据底座，彻底剥离单一以 GZCLP 逻辑或历史记录推导其他计划的做法。权威字段在 `source/utils/engine.js` 的 `BASE_KEYS` / `PLAN_KEYS`。
 
-## 共用（档案级，不进某一套计划）
+## 共用（用户基础数据底座，全计划共用，切换计划保持不变）
 
-- 底座 `BASE_KEYS`：`bodyWeight`、`barWeight`、`plates`、`rounding`、`shareProfile`（含头像、昵称、性别）
+- 底座 `BASE_KEYS`：`oneRM`（四大项基础 1RM）、`bodyWeight`、`barWeight`、`plates`、`rounding`、`shareProfile`（含头像、昵称、性别）
+- 底座通用换算层（`baseOneRM` / `weightFromBase` / `repRangePct`）：完全独立于 GZCLP 与任何具体计划，仅按「基础 1RM × 动作库生物力学系数 × 该计划声明的目标强度」换算并按器材物理档位取整
+- 跨计划的 `oneRMProfile`：仅作统计与档案参考视图（展示底座 1RM 与各计划历史实测 e1RM），**不得**反向篡改或覆盖用户底座 `oneRM` 去推导其他计划
+- 跨计划的 `exerciseBaselines`：跟 `customLib` 一样留在档案上，不进某一套计划的 snap。自动回写的 `source: 'trained'` 训练峰值**绝不**覆盖新计划第 1 周起步重量；仅手动录入的 `source: 'manual'` 辅助器械基线在非四大项辅助槽位优先沿用
 - 切入 `onboarding`：资料与训练方向已下架，不在入口或设置里打开；字段仍留在档案里，不参与当前单机流程
-- 跨计划的 `oneRMProfile`：只用于新计划估算起始重量，不回写已暂停计划的历史
-- 跨计划的 `exerciseBaselines`：跟 `customLib` 一样留在档案上，不进某一套计划的 snap。非 GZCLP 播种走 `recommendWeight({ preferLast: false })`：跳过本计划上次重量，仍先用基线。GZCLP 的 T2/T3 首周是 `model` 槽，直接 `modelWeight`，不读基线。5/3/1 的训练最大重量仍按 1RM 向下取整
 
-## 独立（属于某一套计划）
+## 独立（属于某一套计划，互不推理、互不污染）
 
 - `programs[]` 的模板、名称、状态、进阶 `progression`
-- 该计划的训练日、槽位、动作编排；非当前计划冻结在 `snap`
-- `PLAN_KEYS`：起始 1RM、周期、减载、轮换、判定模式、加重步幅等
+- 该计划的训练日、槽位、动作编排、各槽位已播种的起始重量与进阶状态；非当前计划冻结在 `snap`
+- `planKeysFor(prog)`（不含 `oneRM`）：
+  - GZCLP：`tmRatio`、`steps`、`t3Threshold`、`ruleMode`、`totalWeeks`、`weeksPerCycle`、`deloadEnabled`、`deloadEvery`、`t1FailLimit`、`adaptive`、`autoRotate`、`progression`
+  - 5/3/1：`tmRatio`、`totalWeeks`、`weeksPerCycle`、`progression`
+  - 其余线性/双重/有氧计划：`totalWeeks`、`weeksPerCycle`、`progression`
 - `records[].programId`：记录只属于记下它的那套计划
 
-## 命名
+## 命名与边界
 
-- `T1` / `T2` / `T3` 只作为 **GZCLP** 的界面层级。不要写到其他计划的文案、图例、规则速查。
+- `T1` / `T2` / `T3` 只作为 **GZCLP** 的界面层级；`GZCLP_TIER_PCT`（76.5% / 65% / 50%）只用于 GZCLP。不要写到其他计划的文案、图例、规则速查或换算路径里。
 - 其他计划用通用层级名：`主项` / `变式` / `孤立`，或该计划专有名（如 5/3/1 的 `BBB`）。显示名只写在 `TIER_LABELS`，界面走 `slotBadge` / `tierLabel`。
 - 槽位上的 `tier` 只是引擎内部分桶，不是通用分类名。动作库按动作模式筛选，不按 T1/T2/T3。
 
 ## 新增计划时
 
-- 只复用已有进阶（`gzclp` / `linear` / `dual` / `w531` / `fixed`），给每个槽位设 `prog`。
-- 不把 GZCLP 的减载文案、三阶规则、T2/T3 轮换套到别的模板上。
+- 只复用已有进阶（`gzclp` / `linear` / `dual` / `w531` / `fixed` / `cardio`），给每个槽位设 `prog`。
+- 起步重量直接通过 `weightFromBase` / `seedByScheme` 从用户共享底座 `oneRM` 换算，绝不调用 GZCLP 的三阶比例、不读取其他计划训练历史。
 - 改某套计划的动作或规则，不得改写其他计划的 `snap` 或记录。

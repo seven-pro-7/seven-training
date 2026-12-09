@@ -1,12 +1,15 @@
 /**
- * GZCLP 规则引擎（小程序 / H5 共用）
- * 1:1 复刻《SEVEN_GZCLP_扩展容量版_8周全自动追踪表.xlsx》的计算逻辑：
- *  - 参数设置：1RM → TM(×90%)、进阶步幅、T3 阈值、取整档位
- *  - A1/B1/A2/B2 四个训练日：首周重量 = ROUND(TM×系数/2.5)×2.5，之后每周 = 上周"下次重量"
- *  - T1 / T2 / T3 判定 → 下次阶段 → 下次重量（链式传递）
- *  - 统计：判定结果分布（COUNTIF）、各动作每周重量走势
- * 在此基础上扩展：完整三阶 T1 规则、减载周、容量、e1RM、线性回归、阶段总结
- * 设计：事件溯源 —— 只存"每次填写的 AMRAP/完成情况"，所有状态由回放计算（与 Excel 只填 F 列一致）
+ * 综合力量与体能训练计划引擎（小程序 / H5 共用）
+ *
+ * 架构边界：
+ *  1. 共享用户基础数据底座（BASE_KEYS）：oneRM（四大项基础 1RM）、bodyWeight、barWeight、plates、rounding、shareProfile
+ *     —— 全计划共用，切换计划保持不变，作为所有计划的统一换算基础。
+ *  2. 底座通用换算层（weightFromBase / baseOneRM / repRangePct）：
+ *     —— 完全脱离 GZCLP 与任何具体计划，按「基础 1RM × 动作生物力学系数 × 计划声明的目标强度」换算并按器材物理档位取整。
+ *  3. 多计划独立运行层（PLAN_KEYS + 可插拔进阶策略）：
+ *     —— GZCLP、StrongLifts 5×5、Greyskull LP、5/3/1 BBB、Fierce 5、GBR、PHUL、PHAT、PPL、Strong Curves、LISS、Hybrid
+ *        各自独立维护训练日、槽位、参数与历史记录，互不以 GZCLP 逻辑或历史记录推导其他计划。
+ *  4. 事件溯源：每次仅记录真实完成的重量与次数，所有下次目标与统计由该计划自己的记录回放得出。
  */
 (function (root, factory) {
   var api = factory();
@@ -938,7 +941,8 @@
    *   10 次 ≈ 75% → T2 取 70%（留 1~2 次余量，GZCLP 要求 3×10 能干净完成）
    *   15 次 ≈ 65% → T3 取 55%（末组要冲 15~25 次 AMRAP，起手不能太重）
    */
-  var TIER_PCT = { T1: 0.765, T2: 0.65, T3: 0.5 }; // 对 1RM 的直接比例：T1=TM(90%)×85%，T2≈15RM~10RM 之间，T3≈15RM 以下
+  var GZCLP_TIER_PCT = { T1: 0.765, T2: 0.65, T3: 0.5 }; // 仅用于 GZCLP：T1=TM(90%)×85%，T2≈3×10，T3≈3×15+
+  var TIER_PCT = GZCLP_TIER_PCT; // 兼容别名
   /**
    * 个人动作基线：档案级，跟 customLib 一样不进某一套计划。
    * 键是动作显示名。自重和有氧不记。新计划播种、换动作、设置「采用推荐」在没有本计划历史时先用这里。
@@ -1050,8 +1054,8 @@
    * 且只在高于设置里填的 1RM 时才采用——体现「随训练变强，换入的新动作起点跟着变高」。
    */
   /**
-   * 非 GZCLP 计划的独立周期起步强度表（面向 8–12 周长周期渐进，第 1 周留足 3–4 次余量）。
-   * 不再复用 GZCLP 的 TIER_PCT，也不按单组极限 RM 硬顶，确保后续多周有充足加重跑道。
+   * 通用次数区间 → 周期起步强度表（面向 8–12 周渐进，第 1 周留足 3–4 次余量）。
+   * 计划无关，独立于 GZCLP 的三阶强度比例。
    */
   function repRangePct(lo, hi) {
     lo = Number(lo) || 8;
@@ -1066,30 +1070,50 @@
     if (hi <= 15) return 0.48;
     return 0.42;
   }
-  function slotPct(s) {
-    if (!s || !s.prog || !s.scheme) return 0;
+  function slotTargetPct(s, progId) {
+    if (!s) return 0;
+    var pid = progId || s.prog || '';
     var sc = s.scheme;
-    if (sc.pct > 0) return sc.pct;
-    if (s.prog === 'dual') return repRangePct(sc.repMin, sc.repMax);
-    if (s.prog === 'linear' || s.prog === 'fixed') return repRangePct(sc.reps, sc.reps);
-    return 0;
+    if (sc && sc.pct > 0) return sc.pct;
+    if (pid === 'dual' && sc) return repRangePct(sc.repMin, sc.repMax);
+    if (pid === 'linear' && sc) return sc.sets === 1 ? 0.55 : (sc.sets >= 5 && sc.reps >= 5 ? 0.50 : 0.60);
+    if (pid === 'fixed') return 0.45;
+    if (pid === 'w531') return 0.70;
+    if (pid === 'gzclp') return GZCLP_TIER_PCT[s.tier] || 0.65;
+    return sc ? repRangePct(sc.repMin || sc.reps, sc.repMax || sc.reps) : 0.55;
   }
-  function modelWeight(P, lb, tier, e1rm, pctOverride, minWeight) {
-    var tierKey = tier || (lb && lb.tier) || 'T3', equip = lb ? lb.equip : '杠铃', base = (lb && lb.base) || 'bench';
+  /**
+   * 通用底座换算（完全脱离 GZCLP 与任何具体计划）：
+   * 仅以用户共享底座 P（oneRM / bodyWeight / barWeight / rounding）× 动作库生物力学系数 × 计划声明的目标强度 pct，
+   * 按器材物理档位（杠铃最小杆重与配重片 / 哑铃阶梯 / 器械配重销 / 负重下限 / 自重）输出重量。
+   */
+  function weightFromBase(P, lb, pct, opts) {
+    opts = opts || {};
+    var equip = (lb && lb.equip) || opts.equip || '杠铃';
+    var base = (lb && lb.base) || 'bench';
     var inc = (lb && lb.inc) || (EQUIP_RULE[equip] ? EQUIP_RULE[equip].inc : 2.5);
+    if (equip === '有氧') return { weight: 0, base: base, oneRM: 0, inc: 0, equip: equip, cardio: true };
     if (equip === '自重' || !lb || !lb.ratio) return { weight: 0, base: base, oneRM: P.oneRM[base], inc: 0, equip: equip, bw: true };
-    var rm = P.oneRM[base], est = e1rm && e1rm[base] ? fix(e1rm[base] * 0.9) : 0, fromE = est > rm;
+    var rm = Number(P.oneRM && P.oneRM[base]) || 0;
+    var est = opts.e1rm && opts.e1rm[base] ? fix(opts.e1rm[base] * 0.9) : 0;
+    var fromE = est > rm;
     if (fromE) rm = est;
-    var pct = pctOverride > 0 ? pctOverride : (TIER_PCT[tierKey] || 0.65);
-    var w = rm * lb.ratio * pct;
+    var ratioPct = pct > 0 ? pct : 0.55;
+    var w = rm * lb.ratio * ratioPct;
     if (equip === '负重') w = Math.max(w, (Number(P.bodyWeight) || 70) * 0.05); // 起步至少加体重 5%
     if (equip === '杠铃') {
       var minBar = PAIRED_BAR[lb.name] ? 10 : (P.barWeight || 20);
       w = Math.max(w, minBar); // 曲杆/手臂孤立杆最低 10 kg，其余杠铃动作不低于奥杆
     }
-    if (minWeight > 0) w = Math.max(w, minWeight);
+    if (opts.minWeight > 0) w = Math.max(w, opts.minWeight);
     var snapped = equip === '哑铃' ? dumbbellSnap(w, inc, 'round') : alignTo(w, inc);
-    return { weight: snapped || 0, base: base, oneRM: fix(rm), fromE1rm: fromE, ratio: lb.ratio, pct: pct, inc: inc, equip: equip };
+    return { weight: snapped || 0, base: base, oneRM: fix(rm), fromE1rm: fromE, ratio: lb.ratio, pct: ratioPct, inc: inc, equip: equip };
+  }
+  /** GZCLP 模型周及兼容入口（内部直接复用通用底座换算 weightFromBase）。 */
+  function modelWeight(P, lb, tier, e1rm, pctOverride, minWeight) {
+    var tierKey = tier || (lb && lb.tier) || 'T3';
+    var pct = pctOverride > 0 ? pctOverride : (GZCLP_TIER_PCT[tierKey] || 0.65);
+    return weightFromBase(P, lb, pct, { e1rm: e1rm, minWeight: minWeight });
   }
   function recommendWeight(db, name, tier, opts) {
     opts = opts || {};
@@ -1111,8 +1135,10 @@
           note: '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '') };
       }
     }
-    var pct = opts.pct > 0 ? opts.pct : (opts.slot ? slotPct(opts.slot) : 0);
-    var m = modelWeight(P, lb, tier, opts.e1rm, pct, opts.minWeight);
+    var progId = opts.slot ? progressionOf(db, opts.slot).id : progressionOf(db).id;
+    var isGz = progId === 'gzclp';
+    var pct = opts.pct > 0 ? opts.pct : (opts.slot ? slotTargetPct(opts.slot, progId) : (isGz ? (GZCLP_TIER_PCT[tier || (lb && lb.tier) || 'T3'] || 0.65) : 0.55));
+    var m = weightFromBase(P, lb, pct, { e1rm: isGz ? opts.e1rm : null, minWeight: opts.minWeight, equip: equip });
     if (m.bw) return { weight: 0, unit: unitOf(equip), text: '自重', source: 'bodyweight', sourceLabel: '', equip: equip, inc: 0, note: '以体重做次数，达到次数上限后再加重' };
     return { weight: m.weight, unit: unitOf(equip), text: fmtW(m.weight), source: 'model', sourceLabel: REC_SOURCE_LABEL.model, equip: equip, inc: m.inc,
       note: LIFTS[m.base] + (m.fromE1rm ? ' 估算 1RM ' : ' 1RM ') + fmtW(m.oneRM) + ' × ' + Math.round(m.ratio * 100) + '% × ' + Math.round(m.pct * 100) + '%' };
@@ -1372,17 +1398,16 @@
    *   records[].programId          —— 记录归属；旧记录没有这个字段，一律归第一个计划 LEGACY_PID，记录本身不改写
    *   exerciseBaselines            —— 档案级个人动作基线，跟 customLib 一起同步，不进计划 snap
    * 参数分两类：
-   *   BASE_KEYS 共享底座（体重、器材、名片）——所有计划共用，切换计划不变。规范见 .cursor/rules/plan-base.mdc
-   *   PLAN_KEYS 计划自己（规则参数、周期、减载、计划起始 1RM）——各计划独立，暂停时随计划冻结
+   *   BASE_KEYS 共享用户基础数据底座（四大项基础 1RM、体重、器材、取整、名片）——所有计划共用，切换计划保持不变，作为统一换算基础。
+   *   PLAN_KEYS 各计划专属参数（规则参数、周期、减载等，不含 oneRM）——各计划独立运行，暂停时随计划冻结。
    *   层级显示名只在 TIER_LABELS：GZCLP 是 T1/T2/T3，其他进阶是主项/变式/孤立或 BBB。界面走 slotBadge / tierLabel。
-   * 1RM 的口径：每个计划冻结自己的起始 1RM（避免改一次 1RM 就改写已暂停计划的历史）；
-   *   跨计划共享的是「1RM 档案」oneRMProfile：手动录入值 + 所有计划的估算 1RM，用于新计划的起始重量。
+   *   oneRMProfile 仅作为跨计划 1RM 档案参考视图（展示底座 1RM 与各计划历史实测 e1RM），不再跨计划反向覆盖其他计划的起步换算。
    */
   var LEGACY_PID = 'p-gzclp-1';
-  var BASE_KEYS = ['bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
-  var PLAN_KEYS = ['oneRM', 'tmRatio', 'steps', 't3Threshold', 'ruleMode', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
-  var W531_PLAN_KEYS = ['oneRM', 'tmRatio', 'totalWeeks', 'weeksPerCycle', 'progression'];
-  var GENERIC_PLAN_KEYS = ['oneRM', 'totalWeeks', 'weeksPerCycle', 'progression'];
+  var BASE_KEYS = ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
+  var PLAN_KEYS = ['tmRatio', 'steps', 't3Threshold', 'ruleMode', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
+  var W531_PLAN_KEYS = ['tmRatio', 'totalWeeks', 'weeksPerCycle', 'progression'];
+  var GENERIC_PLAN_KEYS = ['totalWeeks', 'weeksPerCycle', 'progression'];
   function planKeysFor(prog) {
     if (!prog || prog === 'gzclp') return PLAN_KEYS;
     if (prog === 'w531') return W531_PLAN_KEYS;
@@ -1941,10 +1966,14 @@
     }
     return { planned: planned, actual: actual };
   }
-  /** 换入新动作的起始重量：max(按当前估算 1RM 推算, 该动作上次重量 × 90%) */
+  /** 换入新动作的起始重量：GZCLP 按三阶模型与估算 1RM 推算；其他计划按该槽位目标强度从共享 1RM 底座换算。 */
   function autoStartWeight(db, s, name, hist) {
-    var lb = libFindIn(db, name), m = modelWeight(db.params, lb, s.tier, hist && hist.e1rm);
-    if (m.bw) return 0;
+    var lb = libFindIn(db, name);
+    var progId = progressionOf(db, s).id;
+    var m = progId === 'gzclp'
+      ? modelWeight(db.params, lb, s.tier, hist && hist.e1rm)
+      : weightFromBase(db.params, lb, slotTargetPct(s, progId));
+    if (m.bw || m.cardio) return 0;
     var last = hist && hist.lastW ? hist.lastW[name] : undefined;
     if (last > 0) {
       var scaled = m.equip === '哑铃' ? dumbbellSnap(last * 0.9, m.inc || dumbbellFineInc(name, m.equip), 'round') : alignTo(last * 0.9, m.inc);
@@ -3726,15 +3755,19 @@
   var RULES = PROGRESSION_RULES.gzclp.rules;
   var GENERAL_RULES = PROGRESSION_RULES.gzclp.general;
 
-  function liftRM(db, lift) {
-    var p = oneRMProfile(db)[lift] || {};
-    var manual = Number(p.manual) || 0;
-    var est = p.latest && p.latest.v ? fix(p.latest.v * 0.9) : 0;
-    return Math.max(manual, est) || (db.params.oneRM[lift] || 0);
+  /** 读取共享底座 1RM（只读用户设定的基础 1RM 底座，绝不再用 GZCLP 或其他计划的训练历史反推覆盖）。 */
+  function baseOneRM(db, lift) {
+    var rm = db && db.params && db.params.oneRM ? Number(db.params.oneRM[lift]) : 0;
+    return rm > 0 ? fix(rm) : (defaultParams().oneRM[lift] || 0);
+  }
+  function baseParamsOf(db) {
+    var dp = defaultParams();
+    var p = Object.assign({}, pickKeys(dp, BASE_KEYS), pickKeys(db && db.params, BASE_KEYS));
+    p.oneRM = { bench: baseOneRM(db, 'bench'), squat: baseOneRM(db, 'squat'), deadlift: baseOneRM(db, 'deadlift'), ohp: baseOneRM(db, 'ohp') };
+    return p;
   }
   function seedDbFor(db) {
-    var oneRM = { bench: liftRM(db, 'bench'), squat: liftRM(db, 'squat'), deadlift: liftRM(db, 'deadlift'), ohp: liftRM(db, 'ohp') };
-    return Object.assign({}, db, { params: Object.assign({}, db.params, { oneRM: oneRM }) });
+    return Object.assign({}, db, { params: baseParamsOf(db) });
   }
   function libSlot(id, tier, name, prog, scheme, lift) {
     var lb = libFind(name);
@@ -3744,15 +3777,18 @@
       prog: prog, scheme: scheme
     };
   }
-  function seedByScheme(db, name, tier, opts) {
+  /** 非 GZCLP 计划独立播种：直接从共享用户 1RM 底座按该计划目标强度换算，绝不经过 GZCLP TIER_PCT 或其他计划训练历史。 */
+  function seedByScheme(db, name, opts) {
     opts = opts || {};
-    var rec = recommendWeight(db, name, tier, {
-      preferLast: false,
-      baselineMode: opts.baselineMode || 'none',
-      pct: opts.pct,
-      minWeight: opts.minWeight
-    });
-    return rec && rec.weight > 0 ? rec.weight : (rec && rec.weight === 0 ? 0 : 20);
+    var lb = libFindIn(db, name);
+    var equip = (lb && lb.equip) || normEquip(opts.equip);
+    if (equip === '有氧' || equip === '自重') return 0;
+    if (opts.allowManualBaseline) {
+      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      if (base && base.source === 'manual' && base.lastWeight > 0) return fix(base.lastWeight);
+    }
+    var m = weightFromBase(db.params, lb, opts.pct, { minWeight: opts.minWeight, equip: equip });
+    return m && m.weight > 0 ? m.weight : (m && m.weight === 0 ? 0 : 20);
   }
   function dualSlot(db, id, tier, name, sets, lo, hi, step, lift, opts) {
     opts = opts || {};
@@ -3760,7 +3796,7 @@
     var pct = opts.pct > 0 ? opts.pct : repRangePct(lo, hi);
     var scheme = {
       sets: sets, repMin: lo, repMax: hi, step: bw ? 0 : step,
-      weight: seedByScheme(db, name, tier, { pct: pct, minWeight: opts.minWeight, baselineMode: lift ? 'none' : 'manual' })
+      weight: seedByScheme(db, name, { pct: pct, minWeight: opts.minWeight, allowManualBaseline: !lift })
     };
     if (opts.rest > 0) scheme.rest = opts.rest;
     if (opts.equip) scheme.equip = opts.equip;
@@ -3777,7 +3813,7 @@
       amrap: opts.amrap !== false,
       failLimit: opts.failLimit > 0 ? opts.failLimit : 3,
       deloadRatio: opts.deloadRatio > 0 && opts.deloadRatio < 1 ? opts.deloadRatio : 0.9,
-      weight: seedByScheme(db, name, 'T1', { pct: pct, minWeight: opts.minWeight, baselineMode: 'none' })
+      weight: seedByScheme(db, name, { pct: pct, minWeight: opts.minWeight, allowManualBaseline: false })
     };
     if (opts.doubleAt > 0) scheme.doubleAt = opts.doubleAt;
     if (opts.rest > 0) scheme.rest = opts.rest;
@@ -3834,7 +3870,7 @@
   function fiveDays(db) {
     var sd = seedDbFor(db);
     function main(id, name, lift, step) {
-      var tm0 = floorTo(liftRM(db, lift) * 0.9, 2.5);
+      var tm0 = floorTo(baseOneRM(db, lift) * 0.9, 2.5);
       return libSlot(id, 'T1', name, 'w531', { step: step, inc: 2.5, weight: tm0, rest: 180 }, lift);
     }
     function bbb(id, name, link, lift) {
@@ -4250,12 +4286,11 @@
     }) };
   }
   function templateDef(db, id) {
-    var oneRM = { bench: liftRM(db, 'bench'), squat: liftRM(db, 'squat'), deadlift: liftRM(db, 'deadlift'), ohp: liftRM(db, 'ohp') };
     if (id === 'gzclp') {
-      return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { oneRM: oneRM, autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
+      return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
     }
     if (id === '531') {
-      return { template: '531', name: '5/3/1 BBB', progression: 'w531', days: fiveDays(db), params: { oneRM: oneRM, weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' } };
+      return { template: '531', name: '5/3/1 BBB', progression: 'w531', days: fiveDays(db), params: { weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' } };
     }
     var built = {
       sl5x5: ['StrongLifts 5×5', 'linear', sl5x5Days, 12],
@@ -4270,7 +4305,7 @@
       hybrid4: ['力量 + Zone 2 有氧', 'dual', hybrid4Days, 8]
     }[id];
     if (!built) return null;
-    return { template: id, name: built[0], progression: built[1], days: built[2](db), params: { oneRM: oneRM, weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] } };
+    return { template: id, name: built[0], progression: built[1], days: built[2](db), params: { weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] } };
   }
 
   return {
@@ -4288,7 +4323,7 @@
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
     cycleOf: cycleOf, cycleLen: cycleLen, cycleStartWeek: cycleStartWeek, weekText: weekText,
     adaptiveUp: adaptiveUp, ADAPT: ADAPT, adjustSlot: adjustSlot, clearSlotAdjust: clearSlotAdjust, sameStimulusSlot: sameStimulusSlot, slotInfo: slotInfo, setNoRotate: setNoRotate, startState: startState, planCycles: planCycles, buildRotation: buildRotation, rotationOn: rotationOn, rotationPool: rotationPool, autoStartWeight: autoStartWeight,
-    ROTATION: ROTATION, ROTATION_PRINCIPLES: ROTATION_PRINCIPLES, modelWeight: modelWeight, repRangePct: repRangePct, restForSlot: restForSlot, planKeysFor: planKeysFor,
+    ROTATION: ROTATION, ROTATION_PRINCIPLES: ROTATION_PRINCIPLES, baseOneRM: baseOneRM, weightFromBase: weightFromBase, slotTargetPct: slotTargetPct, modelWeight: modelWeight, repRangePct: repRangePct, restForSlot: restForSlot, planKeysFor: planKeysFor,
     PROGRESSIONS: PROGRESSIONS, registerProgression: registerProgression, progressionOf: progressionOf, roleOf: roleOf, ROLE_NAME: ROLE_NAME, TIER_LABELS: TIER_LABELS, tierLabel: tierLabel, slotBadge: slotBadge, templateDef: templateDef, templateCatalog: templateCatalog, templatePreview: templatePreview, templateKey: templateKey, recommendTemplates: recommendTemplates, ceilTo: ceilTo, floorTo: floorTo,
     PROGRESSION_RULES: PROGRESSION_RULES, progressionRules: progressionRules, ruleModeNote: ruleModeNote,
     LEGACY_PID: LEGACY_PID, BASE_KEYS: BASE_KEYS, PLAN_KEYS: PLAN_KEYS, PROGRAM_STATUS: PROGRAM_STATUS, recPid: recPid, activePid: activePid, activeProgram: activeProgram, programById: programById,

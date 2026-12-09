@@ -10,7 +10,7 @@ function trainHost() {
 }
 
 Page({
-  data: { swap: null, progression: 'gzclp' },
+  data: { swap: null, progression: '' },
 
   onLoad() { this.sync(); },
   onShow() { this.sync(); },
@@ -28,7 +28,7 @@ Page({
     const vm = host.data.vm;
     this.setData({
       swap: host.swapState,
-      progression: (vm && vm.progression) || 'gzclp'
+      progression: (vm && vm.progression) || ''
     });
   },
 
