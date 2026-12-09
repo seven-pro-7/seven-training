@@ -1360,6 +1360,47 @@ check('计划页完成格短月日 M/D：去前导零，仅已完成格展示，
   });
 });
 
+check('历史记录编辑草稿水合：无 done/groups 的旧记录与完成记录都能拉出完整重量与次数，不污染原记录', function () {
+  var SL = require('../source/utils/set-log.js');
+  var db = GZ.normalize(GZ.defaults(true));
+  var rec = db.records[0];
+  assert.ok(rec, '样例档案应有第 1 条记录');
+  assert.ok(!rec.entries.A1_1.groups && !rec.entries.A1_1.done, '样例旧记录不含 groups/done');
+
+  var draft = GZ.editDraftFromRecord(db, rec);
+  assert.ok(draft && draft.A1_1, '应生成编辑草稿');
+  assert.strictEqual(draft.A1_1.v, rec.entries.A1_1.v, 'T1 末组次数应完整还原');
+  assert.ok(draft.A1_1.done >= 5 && Array.isArray(draft.A1_1.groups) && draft.A1_1.groups.length === 5, 'T1 done 与 groups 应按实际组数补全');
+  assert.strictEqual(draft.A1_1.groups[4].reps, rec.entries.A1_1.v, 'T1 末组 groups reps 应与原记录一致');
+  assert.strictEqual(draft.A1_2.v, '完成', 'T2 完成状态应完整还原');
+  assert.strictEqual(draft.A1_2.done, 3, 'T2 done 应补全为 3');
+  assert.strictEqual(draft.A1_3.v, rec.entries.A1_3.v, 'T3 次数应完整还原');
+
+  // 修改草稿不得原地污染 db.records
+  draft.A1_1.v = 9;
+  draft.A1_1.groups[4].reps = 9;
+  assert.notStrictEqual(rec.entries.A1_1.v, 9, '编辑草稿应为深拷贝，不污染原记录');
+
+  // SetLog.migrate 兜底：即使 done === 0 但已有完成值 v，也不应返回空 groups
+  var vm = GZ.buildTrain(db, { day: rec.day, recordId: rec.id, draft: GZ.blankDraft(db, rec.day) });
+  var t1Item = vm.items[0];
+  var legacyEn = { v: 7, done: 0 };
+  SL.migrate(legacyEn, t1Item);
+  assert.strictEqual(legacyEn.done, 5, 'SL.migrate 应对有 v 无 done 的旧记录补全组数');
+  assert.strictEqual(legacyEn.groups[4].reps, 7, 'SL.migrate 末组次数应等于原 v');
+
+  // syncEditEntry 覆盖跳过与未完成
+  var t2Item = vm.items[1];
+  var t2En = { v: '未完成', reps: 22 };
+  GZ.syncEditEntry(t2En, t2Item);
+  assert.strictEqual(t2En.done, 0);
+  assert.strictEqual(t2En.groups.length, 0);
+  var skipEn = { v: 7, skip: true, groups: [{ reps: 3, weight: 80 }] };
+  GZ.syncEditEntry(skipEn, t1Item);
+  assert.strictEqual(skipEn.done, 0);
+  assert.strictEqual(skipEn.groups, undefined);
+});
+
 if (failed) {
   console.error('\n' + failed + ' failed');
   process.exit(1);
