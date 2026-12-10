@@ -43,11 +43,39 @@
   color: #141414;
 }
 
+.app .pg-plan .gcell {
+  background: #F3F4F6;
+  color: #6B7280;
+}
+.app .pg-plan .gcell .cw {
+  color: #8E939E;
+  font-weight: 500;
+}
+.app .pg-plan .gcell.ready .cw {
+  color: #4B5563;
+}
+.app .pg-plan .gcell .cdot {
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.app .pg-plan .gcell .cdot.is-todo {
+  width: 6px;
+  height: 6px;
+  background: #CBD0D8;
+}
 .app .pg-plan .gcell.done {
   flex-direction: column;
   gap: 1px;
+  background: #ECF8F1;
+  box-shadow: inset 0 0 0 1px rgba(46, 173, 107, 0.28);
 }
 .app .pg-plan .gcell.done .cw {
+  color: #141414;
+  font-weight: 600;
   line-height: 1.15;
 }
 .app .pg-plan .gcell.done .cd {
@@ -57,20 +85,72 @@
   letter-spacing: 0;
   color: #6B7280;
 }
-.app .pg-plan .wide .gcell.done .cdot {
-  top: 3px;
-  right: 3px;
-  width: 5px;
-  height: 5px;
+.app .pg-plan .gcell .cdot.is-done {
+  background: #2EAD6B;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.88);
 }
-
 .app .pg-plan .gcell.next {
   background: #FFFFFF;
-  box-shadow: inset 0 0 0 1.5px #5BB887;
+  box-shadow: inset 0 0 0 1.5px #E8832A;
 }
 .app .pg-plan .gcell.next .cw {
   color: #141414;
   font-weight: 700;
+}
+.app .pg-plan .gcell .cdot.is-next {
+  background: #FFF6E8;
+  box-shadow: inset 0 0 0 2px #E8832A;
+}
+.app .pg-plan .gcell.is-doing {
+  background: #FFF6E8;
+  box-shadow: inset 0 0 0 1.5px #E8832A;
+}
+.app .pg-plan .gcell.is-doing .cw {
+  color: #141414;
+  font-weight: 700;
+}
+.app .pg-plan .gcell .cdot.is-doing {
+  background: #E8832A;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+}
+.app .pg-plan .wide .gcell .cdot {
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+}
+.app .pg-plan .wide .gcell .cdot.is-todo {
+  width: 5px;
+  height: 5px;
+}
+.app .pg-plan .plan-legend {
+  gap: 18px;
+}
+.app .pg-plan .plan-legend .lg {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #4B5563;
+}
+.app .pg-plan .plan-legend .lg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.app .pg-plan .plan-legend .lg-dot.is-done {
+  background: #2EAD6B;
+  box-shadow: 0 0 0 3px #E3F6EB;
+}
+.app .pg-plan .plan-legend .lg-dot.is-doing {
+  background: #E8832A;
+  box-shadow: 0 0 0 3px #FFF0D9;
+}
+.app .pg-plan .plan-legend .lg-dot.is-todo {
+  background: #CBD0D8;
+  box-shadow: 0 0 0 3px #ECEEF2;
 }
 
 .app .pg-plan .t-T1,
@@ -1200,13 +1280,78 @@
   --duration-chart: 420ms;
 }
 @keyframes motion-lit-pop {
-  0% { transform: scale(0.76); }
-  55% { transform: scale(1.16); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(0.68);
+    background: #5BB887;
+    border-color: #5BB887;
+    color: #141414;
+    box-shadow: 0 0 0 0 rgba(74, 201, 133, 0.55);
+  }
+  38% {
+    transform: scale(1.26);
+    background: #4AC985;
+    border-color: #4AC985;
+    color: #141414;
+    box-shadow: 0 0 0 7px rgba(74, 201, 133, 0.28);
+  }
+  72% {
+    transform: scale(0.95);
+    background: #1C3528;
+    border-color: #1C3528;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 11px rgba(74, 201, 133, 0);
+  }
+  100% {
+    transform: scale(1);
+    background: #141414;
+    border-color: #141414;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 0 rgba(74, 201, 133, 0);
+  }
 }
 @keyframes motion-lit-ripple {
-  0% { opacity: 0.55; transform: scale(0.72); }
-  100% { opacity: 0; transform: scale(1.9); }
+  0% { opacity: 0.92; transform: scale(0.84); }
+  55% { opacity: 0.45; }
+  100% { opacity: 0; transform: scale(2.45); }
+}
+@keyframes motion-lit-sparks {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+    box-shadow:
+      0 -8px 0 0 #4AC985,
+      7px -4px 0 0 #7FE0AA,
+      7px 4px 0 0 #F59E0B,
+      0 8px 0 0 #4AC985,
+      -7px 4px 0 0 #7FE0AA,
+      -7px -4px 0 0 #F59E0B;
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+    box-shadow:
+      0 -25px 0 0 #4AC985,
+      22px -12px 0 0 #7FE0AA,
+      22px 12px 0 0 #F59E0B,
+      0 25px 0 0 #4AC985,
+      -22px 12px 0 0 #7FE0AA,
+      -22px -12px 0 0 #F59E0B;
+  }
+}
+@keyframes motion-lit-badge {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.82); }
+  22% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.04); }
+  70% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.96); }
+}
+@keyframes motion-instrument-flash {
+  0% { background-color: rgba(74, 201, 133, 0); }
+  26% { background-color: rgba(74, 201, 133, 0.14); }
+  100% { background-color: rgba(74, 201, 133, 0); }
 }
 @keyframes motion-current-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(224, 106, 60, 0.28); }
@@ -1239,8 +1384,50 @@
   50% { box-shadow: 0 0 0 7px rgba(91, 184, 135, 0); }
 }
 @keyframes motion-next-pulse {
-  0%, 100% { box-shadow: inset 0 0 0 1.5px #5BB887; }
-  50% { box-shadow: inset 0 0 0 2.5px #5BB887, 0 0 0 3px rgba(91, 184, 135, 0.14); }
+  0%, 100% { box-shadow: inset 0 0 0 1.5px #E8832A; }
+  50% { box-shadow: inset 0 0 0 2px #E8832A, 0 0 0 3px rgba(232, 131, 42, 0.16); }
+}
+@keyframes motion-doing-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 0 0 rgba(232, 131, 42, 0.45); }
+  55% { transform: scale(1.16); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 0 5px rgba(232, 131, 42, 0); }
+}
+@keyframes motion-plan-cell-light {
+  0% {
+    background: #F3F4F6;
+    box-shadow: inset 0 0 0 1px rgba(46, 173, 107, 0);
+  }
+  48% {
+    background: #D5F3E2;
+    box-shadow: inset 0 0 0 1.5px rgba(46, 173, 107, 0.55), 0 4px 12px rgba(46, 173, 107, 0.16);
+  }
+  100% {
+    background: #ECF8F1;
+    box-shadow: inset 0 0 0 1px rgba(46, 173, 107, 0.28);
+  }
+}
+@keyframes motion-plan-dot-ignite {
+  0% {
+    background: #CBD0D8;
+    transform: scale(0.35);
+    opacity: 0.45;
+    box-shadow: 0 0 0 0 rgba(46, 173, 107, 0);
+  }
+  45% {
+    background: #34D37C;
+    transform: scale(1.65);
+    opacity: 1;
+    box-shadow: 0 0 0 5px rgba(46, 173, 107, 0.36);
+  }
+  100% {
+    background: #2EAD6B;
+    transform: scale(1);
+    opacity: 1;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.88);
+  }
+}
+@keyframes motion-plan-dot-ring {
+  0% { opacity: 0.85; transform: scale(0.7); }
+  100% { opacity: 0; transform: scale(2.8); }
 }
 @keyframes motion-celebrate {
   0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.6); }
@@ -1337,17 +1524,59 @@
 .app .seg.has-pill .seg-i.on, .app .tabs.has-pill .tab.on { background: transparent; box-shadow: none; }
 
 /* Set lighting: list quick menu */
+.app.on-train .qm-train { position: relative; }
 .app.on-train .qm-node { position: relative; }
-.app.on-train .qm-set.is-just-lit .qm-node { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
+.app.on-train .qm-set.is-just-lit .qm-node {
+  animation: motion-lit-pop 440ms var(--ease-spring) both;
+  animation-delay: var(--lit-delay, 0ms);
+}
+.app.on-train .qm-set.is-just-lit .qm-node::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: none;
+  animation: motion-lit-sparks 480ms var(--ease-out) both;
+  animation-delay: var(--lit-delay, 0ms);
+}
 .app.on-train .qm-set.is-just-lit .qm-node::after {
   content: "";
   position: absolute;
-  inset: -1px;
+  inset: -2px;
   border-radius: 50%;
-  border: 2px solid rgba(91, 184, 135, 0.65);
+  border: 2.5px solid rgba(74, 201, 133, 0.85);
+  box-shadow: 0 0 10px rgba(74, 201, 133, 0.32);
   pointer-events: none;
-  animation: motion-lit-ripple 380ms var(--ease-out) both;
+  animation: motion-lit-ripple 560ms var(--ease-out) both;
   animation-delay: var(--lit-delay, 0ms);
+}
+.app.on-train .qm-item.is-set-lit .qm-instrument {
+  border-radius: 14px;
+  animation: motion-instrument-flash 520ms var(--ease-out) both;
+}
+.app.on-train .qm-item.is-set-lit .qm-goal,
+.app.on-train .qm-item.is-set-lit .qm-stage-label {
+  animation: motion-bump 320ms var(--ease-spring) both;
+}
+.app.on-train .qm-lit-badge {
+  position: absolute;
+  top: 6px;
+  right: 18px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #E6F7ED;
+  color: #1F7A4C;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(46, 173, 107, 0.16);
+  animation: motion-lit-badge 880ms var(--ease-emphasized) both;
 }
 .app.on-train .qm-set.current .qm-node { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-train .qm-set.is-just-unlit .qm-node { animation: motion-unlit-pop 220ms var(--ease-out) both; }
@@ -1378,7 +1607,35 @@
 
 /* Set lighting: detail set path */
 .app.on-log .set-path { position: relative; }
-.app.on-log .set-path .sp.done.is-just-lit .dot { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
+.app.on-log .set-path .sp .dot { position: relative; }
+.app.on-log .set-path .sp.done.is-just-lit .dot {
+  animation: motion-lit-pop 440ms var(--ease-spring) both;
+  animation-delay: var(--lit-delay, 0ms);
+}
+.app.on-log .set-path .sp.done.is-just-lit .dot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: none;
+  animation: motion-lit-sparks 480ms var(--ease-out) both;
+  animation-delay: var(--lit-delay, 0ms);
+}
+.app.on-log .set-path .sp.done.is-just-lit .dot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(74, 201, 133, 0.85);
+  box-shadow: 0 0 10px rgba(74, 201, 133, 0.32);
+  pointer-events: none;
+  animation: motion-lit-ripple 560ms var(--ease-out) both;
+  animation-delay: var(--lit-delay, 0ms);
+}
 .app.on-log .set-path .sp.is-just-unlit .dot { animation: motion-unlit-pop 220ms var(--ease-out) both; }
 .app.on-log .set-path .sp.now .dot { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-log .rest-fill { transition: width 260ms linear; }
@@ -1439,6 +1696,25 @@
   transition: opacity 420ms var(--ease-emphasized), transform 460ms var(--ease-emphasized);
 }
 .app .pg-plan .gcell.next { animation: motion-next-pulse 2.2s ease-in-out infinite; }
+.app .pg-plan .gcell.is-doing .cdot.is-doing { animation: motion-doing-pulse 1.8s ease-in-out infinite; }
+.app .pg-plan .gcell.done.is-wave-lit {
+  animation: motion-plan-cell-light 460ms var(--ease-spring) both;
+  animation-delay: var(--wave-delay, 0ms);
+}
+.app .pg-plan .gcell.done.is-wave-lit .cdot.is-done {
+  animation: motion-plan-dot-ignite 560ms var(--ease-spring) both;
+  animation-delay: var(--wave-delay, 0ms);
+}
+.app .pg-plan .gcell.done.is-wave-lit .cdot.is-done::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(46, 173, 107, 0.7);
+  pointer-events: none;
+  animation: motion-plan-dot-ring 540ms var(--ease-out) both;
+  animation-delay: var(--wave-delay, 0ms);
+}
 
 /* Generic sheets, share panel and toast (train qm-layer sheets keep their own choreography) */
 .app .mask:not(.qm-layer) { animation: motion-mask-in 200ms var(--ease-out) both; }
@@ -2020,9 +2296,13 @@
   .app .pg-plan .gcell.done .cw {
     font-size: 13px;
   }
-  .app .pg-plan .gcell.done .cdot {
+  .app .pg-plan .gcell .cdot {
     top: 3px;
     right: 3px;
+    width: 6px;
+    height: 6px;
+  }
+  .app .pg-plan .gcell .cdot.is-todo {
     width: 5px;
     height: 5px;
   }
@@ -2058,9 +2338,11 @@
   .app.on-train .qm-set.current .qm-node,
   .app.on-log .set-path .sp.now .dot,
   .app .pg-plan .gcell.next,
+  .app .pg-plan .gcell.is-doing .cdot.is-doing,
   .app.on-train .qm-confirm.is-ready:not(:disabled),
   .app .qm-miss-save.is-ready,
   .app .rest-cap.is-nudge { animation: none !important; }
+  .app.on-train .qm-lit-badge { display: none; }
   .app.on-finish .celebrate-particles { display: none; }
   .app .scroll-wait { opacity: 1 !important; transform: none !important; }
   .qm-subpage-ghost { animation: qm-fade-out 150ms linear forwards !important; }

@@ -2768,6 +2768,17 @@
       '<button type="button" class="btn-primary" data-act="edit" data-id="' + esc(d.id) + '">修改这次</button>' +
       '</div></div></div>';
   }
+  function dayHasOpenProgress(dayId) {
+    var t = S.train;
+    if (!t || t.recordId) return false;
+    var draft = t.day === dayId ? t.draft : (t.drafts && t.drafts[dayId]);
+    if (!draft) return false;
+    return Object.keys(draft).some(function (k) {
+      var en = draft[k];
+      if (!en) return false;
+      return !!((en.groups && en.groups.length) || en.done > 0 || GZ.entryHasData(en));
+    });
+  }
   function renderPlan() {
     var p = S.plan;
     if (p.detail) return renderPlanDetailPage(p.detail);
@@ -2797,17 +2808,33 @@
         ? '<div class="cyc-nav"><span class="cyc-btn ' + (vm.canPrev ? '' : 'off') + '" data-act="cycle" data-d="-1">‹</span><span class="t cyc-label">' + vm.cycleText + '</span><span class="cyc-btn ' + (vm.canNext ? '' : 'off') + '" data-act="cycle" data-d="1">›</span></div>'
         : '<span class="t">训练进度 · ' + vm.cycleText + '</span>')
       : '<div class="cyc-nav"><span class="cyc-btn ' + (vm.canPrev ? '' : 'off') + '" data-act="cycle" data-d="-1">‹</span><span class="t cyc-label">' + vm.cycleText + (vm.isFuture ? ' · 预览' : vm.isCurCycle ? ' · 进行中' : '') + '</span><span class="cyc-btn ' + (vm.canNext ? '' : 'off') + '" data-act="cycle" data-d="1">›</span></div>';
-    h += '<div class="card"><div class="card-title">' + matTitle + '<span class="s">' + (db.params.progression === 'w531' ? '顶组 kg' : (vm.mainLabel || '主项') + ' 重量 kg') + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
-      vm.days.map(function (d) { return '<span class="gh num">' + d.id + '</span>'; }).join('') + '</div>';
+    var doneInGrid = 0;
     vm.rows.forEach(function (row) {
-      h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">W' + (vm.continuous ? row.week : row.wc) + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
-        row.cells.map(function (c) {
-          return '<div class="gcell ' + c.status + '" data-act="cell" data-day="' + c.day + '" data-status="' + c.status + '" data-id="' + (c.recordId || '') + '"><span class="cw num">' + c.w + '</span>' +
-            (c.status === 'done' && c.dateShort ? '<span class="cd num">' + esc(c.dateShort) + '</span>' : '') +
-            (c.status === 'done' ? '<div class="cdot" style="background:' + c.color + '"></div>' : '') + '</div>';
+      row.cells.forEach(function (c) { if (c.status === 'done') doneInGrid++; });
+    });
+    var gridSig = (cur ? cur.id : '') + '|' + vm.cycle + '|' + doneInGrid;
+    h += '<div class="card plan-matrix" data-plan-grid="' + esc(gridSig) + '"><div class="card-title">' + matTitle + '<span class="s">' + (db.params.progression === 'w531' ? '顶组 kg' : (vm.mainLabel || '主项') + ' 重量 kg') + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
+      vm.days.map(function (d) { return '<span class="gh num">' + d.id + '</span>'; }).join('') + '</div>';
+    vm.rows.forEach(function (row, rIdx) {
+      var wkLabel = 'W' + (vm.continuous ? row.week : row.wc);
+      h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">' + wkLabel + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
+        row.cells.map(function (c, cIdx) {
+          var isDone = c.status === 'done';
+          var isDoing = !isDone && (c.status === 'next' || c.status === 'ready') && dayHasOpenProgress(c.day);
+          var isNext = !isDone && !isDoing && c.status === 'next';
+          var stateCls = c.status + (isDoing ? ' is-doing' : '');
+          var dotCls = isDone ? 'is-done' : (isDoing ? 'is-doing' : (isNext ? 'is-next' : 'is-todo'));
+          var stateText = isDone ? '已完成' : (isDoing ? '进行中' : (isNext ? '待开练' : '未开始'));
+          return '<div class="gcell ' + stateCls + '" data-act="cell" data-day="' + c.day + '" data-status="' + c.status + '" data-id="' + (c.recordId || '') + '" data-r="' + rIdx + '" data-c="' + cIdx + '" aria-label="' + esc(wkLabel + ' ' + c.day + ' ' + stateText) + '"><span class="cw num">' + c.w + '</span>' +
+            (isDone && c.dateShort ? '<span class="cd num">' + esc(c.dateShort) + '</span>' : '') +
+            '<div class="cdot ' + dotCls + '" aria-hidden="true"></div></div>';
         }).join('') + '</div>';
     });
-    h += '<div class="legend"><div class="lg"><div class="sw" style="background:#141414"></div>已完成 · 圆点为判定</div><div class="lg"><div class="sw" style="box-shadow:inset 0 0 0 2px #5BB887"></div>下一次</div><div class="lg"><div class="sw" style="background:#E8E8EE"></div>每次加重的推演</div></div></div>';
+    h += '<div class="legend plan-legend">' +
+      '<div class="lg"><span class="lg-dot is-done"></span>已完成</div>' +
+      '<div class="lg"><span class="lg-dot is-doing"></span>进行中</div>' +
+      '<div class="lg"><span class="lg-dot is-todo"></span>未开始</div>' +
+      '</div></div>';
     var ov = vm.overview[p.ov];
     h += '<div class="card"><div class="card-title"><span class="t">当前状态</span><span class="s">点动作看趋势</span></div>' +
       seg(vm.overview.map(function (o) { return { html: '<span class="num">' + o.day + '</span>' }; }), p.ov, 'ov') +
@@ -4160,7 +4187,7 @@
   function haptic(pattern) {
     try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
   }
-  var _segPillCache = {}, _progressCache = {}, _collapseSeen = {}, _lastLogScreen = '', _finishCountedFor = '', _numCache = {}, _listProgressPrev = 0;
+  var _segPillCache = {}, _progressCache = {}, _collapseSeen = {}, _lastLogScreen = '', _finishCountedFor = '', _numCache = {}, _listProgressPrev = 0, _planMatrixPresent = false, _planVisitSeq = 0, _lastPlanWaveSig = '';
   function motionKey(el, salt) {
     var path = [], node = el;
     while (node && node !== document.body && path.length < 5) {
@@ -4278,9 +4305,21 @@
         total = Number(item.getAttribute('data-sets')) || 0;
         done = Number(item.getAttribute('data-done')) || 0;
       } else if (!reduce && prevMap[slot] != null && done > prevMap[slot]) {
+        var deltaLit = done - prevMap[slot];
         nodes.forEach(function (node, i) {
-          if (i >= prevMap[slot] && i < done) { node.classList.add('is-just-lit'); node.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
+          if (i >= prevMap[slot] && i < done) { node.classList.add('is-just-lit'); node.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 55) + 'ms'); }
         });
+        item.classList.add('is-set-lit');
+        var trainBox = item.querySelector('.qm-train');
+        if (trainBox) {
+          var badge = document.createElement('span');
+          badge.className = 'qm-lit-badge';
+          badge.setAttribute('aria-hidden', 'true');
+          badge.textContent = '✓ +' + deltaLit + ' 组';
+          trainBox.appendChild(badge);
+          badge.addEventListener('animationend', function () { if (badge.parentNode) badge.remove(); });
+          setTimeout(function () { if (badge.parentNode) badge.remove(); }, 950);
+        }
       } else if (!reduce && unlit && unlit.slot === slot) {
         nodes.forEach(function (node, i) {
           if (i >= unlit.from && i <= unlit.to) node.classList.add('is-just-unlit');
@@ -4297,8 +4336,11 @@
       var dDone = path.querySelectorAll('.sp.done').length;
       if (!reduce && prevMap[key] != null && dDone > prevMap[key]) {
         dots.forEach(function (sp, i) {
-          if (i >= prevMap[key] && i < dDone) { sp.classList.add('is-just-lit'); sp.style.setProperty('--lit-delay', ((i - prevMap[key]) * 45) + 'ms'); }
+          if (i >= prevMap[key] && i < dDone) { sp.classList.add('is-just-lit'); sp.style.setProperty('--lit-delay', ((i - prevMap[key]) * 55) + 'ms'); }
         });
+        path.classList.add('is-set-lit');
+        var capEl = document.querySelector('.set-screen .path-cap');
+        if (capEl) capEl.classList.add('is-bump');
       } else if (!reduce && unlit && unlit.slot === slotKey) {
         dots.forEach(function (sp, i) {
           if (i >= unlit.from && i <= unlit.to) sp.classList.add('is-just-unlit');
@@ -4396,6 +4438,34 @@
       setTimeout(function () { if (el.isConnected) { el.style.height = ''; el.style.overflow = ''; el.style.transition = ''; } }, 280);
     });
     _collapseSeen = seen;
+    var mat = document.querySelector('.plan-matrix');
+    if (mat) {
+      if (!_planMatrixPresent) { _planMatrixPresent = true; _planVisitSeq++; }
+      var waveSig = _planVisitSeq + '|' + (mat.getAttribute('data-plan-grid') || '');
+      if (waveSig !== _lastPlanWaveSig) {
+        _lastPlanWaveSig = waveSig;
+        if (!reduce) {
+          var doneCells = mat.querySelectorAll('.gcell.done');
+          var maxDiag = 1;
+          doneCells.forEach(function (cell) {
+            var r = Number(cell.getAttribute('data-r')) || 0;
+            var c = Number(cell.getAttribute('data-c')) || 0;
+            var d = r * 0.9 + c;
+            if (d > maxDiag) maxDiag = d;
+          });
+          var step = Math.min(72, Math.max(42, Math.round(620 / Math.max(1, maxDiag))));
+          doneCells.forEach(function (cell) {
+            var r = Number(cell.getAttribute('data-r')) || 0;
+            var c = Number(cell.getAttribute('data-c')) || 0;
+            var delay = Math.round(50 + (r * 0.9 + c) * step);
+            cell.style.setProperty('--wave-delay', delay + 'ms');
+            cell.classList.add('is-wave-lit');
+          });
+        }
+      }
+    } else {
+      _planMatrixPresent = false;
+    }
     document.querySelectorAll('.finish-row').forEach(function (row, i) {
       row.style.setProperty('--row-delay', Math.min(i * 35, 180) + 'ms');
     });
@@ -4734,7 +4804,10 @@
       : ((!gateOnboard() && SHARE_ACT[actName]) ? reviewAct(actName, el.dataset, el)
       : (gateOnboard() ? onboardAct(actName, el.dataset, el) : ACT[S.tab](actName, el.dataset, el)));
     if (!gateOnboard() && !wasEditing && !S.edit && S.tab === 'train') persistOpen();
-    if (res && type === 'click' && { qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, logsave: 1, misssave: 1, dot: 1, logdot: 1, done: 1, cardiodone: 1, edwstep: 1, edstep: 1, edsetstep: 1, eddone: 1 }[actName]) haptic(10);
+    if (res && type === 'click' && { qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, logsave: 1, misssave: 1, dot: 1, logdot: 1, done: 1, cardiodone: 1, edwstep: 1, edstep: 1, edsetstep: 1, eddone: 1 }[actName]) {
+      var isLitAct = (actName === 'qmset' || actName === 'logdot' || actName === 'qmall' || actName === 'qmconfirm' || actName === 'gateconfirm' || actName === 'logsave') && !(S.train && S.train._unlit);
+      haptic(isLitAct ? [14, 28, 10] : 8);
+    }
     if (res && type === 'click' && (actName === 'submit' || actName === 'editsave')) haptic([12, 40, 12]);
     if (res) render(prevTab === S.tab && !gateOnboard());
   }
