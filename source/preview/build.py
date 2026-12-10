@@ -479,6 +479,7 @@ html = f"""<!DOCTYPE html>
 <script>{(ROOT / 'utils' / 'engine.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'chart.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'badges.js').read_text()}</script>
+<script>{(ROOT / 'utils' / 'goals.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'insight.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'share.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'monthly.js').read_text()}</script>

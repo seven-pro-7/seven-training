@@ -617,8 +617,10 @@ Page({
       leadWeight: lead ? GZ.fmtW(lead.currentWeight) : '',
       leadHint: lead ? (lead.added && lead.nextWeight && lead.nextWeight > lead.currentWeight ? ('加重 → 下次 ' + GZ.fmtW(lead.nextWeight) + ' kg') : (lead.deltaFromStart > 0 ? ('较起点 +' + GZ.fmtW(lead.deltaFromStart) + ' kg') : '已记入走势')) : '',
       leadAdded: !!(lead && lead.added),
+      socialStamp: rc && rc.highlights ? rc.highlights.socialStamp : null,
+      challenge: rc && rc.highlights && rc.highlights.challenge && rc.highlights.challenge.target > 0 ? rc.highlights.challenge : null,
       newBadge: rc && rc.highlights && rc.highlights.newBadges && rc.highlights.newBadges[0] ? rc.highlights.newBadges[0] : null,
-      nextGoal: rc && rc.highlights ? rc.highlights.nextGoal : null,
+      nextGoal: rc && rc.highlights && rc.highlights.nextGoal && rc.highlights.nextGoal.pct >= 85 ? rc.highlights.nextGoal : null,
       rows: model.rows.map((row) => Object.assign({}, row, {
         nextText: !row.next ? '' : (row.next.kind === 'kg' ? (GZ.fmtW(row.next.value) + ' ' + (row.next.unit || 'kg')) : row.next.text)
       }))

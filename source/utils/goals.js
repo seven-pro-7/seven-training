@@ -540,7 +540,7 @@
       if (!ev || ev.achieved || seen[ev.id] || (ek && seenEx[ek])) return;
       seen[ev.id] = 1;
       if (ek) seenEx[ek] = 1;
-      out.push({ spec: ev.spec, title: ev.title, current: ev.current, target: ev.target, unit: ev.unit, pct: ev.pct, reason: reason });
+      out.push({ id: ev.id, spec: ev.spec, title: ev.title, current: ev.current, target: ev.target, unit: ev.unit, pct: ev.pct, progressText: ev.progressText, reason: reason });
     }
 
     // 识别当前计划偏向与动作
@@ -706,7 +706,7 @@
 
     // 1) 自选挑战标杆临门一脚（>= 90% 且未达成，且今日课表包含对应动作/有氧）
     var challenge = getPinnedChallenge(db, lifetime);
-    if (challenge && !challenge.achieved && challenge.pct >= 90 && challenge.target > 0) {
+    if (challenge && !challenge.achieved && challenge.pct >= 90 && challenge.target > 0 && challenge.remain > 0) {
       var items = vm.items || [];
       var relevant = false;
       if (challenge.type === 'cardio_monthly') {
@@ -745,15 +745,19 @@
     var ng0 = bs && Array.isArray(bs.nextGoals) && bs.nextGoals[0];
     var def = ng0 && bs.byId && bs.byId[ng0.id];
     var pg = ng0 && bs.prog && bs.prog[ng0.id];
-    if (def && pg && pg.t > 0 && Math.round((pg.pct || 0) * 100) >= 90) {
-      return {
-        kind: 'badge_near',
-        id: def.id,
-        title: def.title,
-        pct: Math.round((pg.pct || 0) * 100),
-        remain: Math.max(0, r1(pg.t - pg.v)),
-        unit: pg.u || ''
-      };
+    if (def && pg && pg.t > 0) {
+      var bPct = Math.min(99, Math.floor((pg.pct || 0) * 100));
+      var bRemain = Math.max(0, r1(pg.t - pg.v));
+      if (bPct >= 90 && bRemain > 0) {
+        return {
+          kind: 'badge_near',
+          id: def.id,
+          title: def.title,
+          pct: bPct,
+          remain: bRemain,
+          unit: pg.u || ''
+        };
+      }
     }
 
     return null;

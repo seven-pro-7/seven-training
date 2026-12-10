@@ -8,6 +8,25 @@
   <!-- 总结 -->
   <view wx:if="{{tab === 0}}">
     <view class="bento" wx:if="{{bento}}">
+      <view class="bento-card bento-week goal-bento" wx:if="{{bento.challenge}}" bindtap="pickChallenge">
+        <view class="gb-top">
+          <text class="bento-k"><text class="bento-dot {{bento.challenge.achieved ? 'sage' : ''}}"></text>{{bento.challenge.achieved ? '挑战标杆 · 已达成' : '挑战标杆'}}</text>
+          <text class="gb-action">{{bento.challenge.achieved ? '换新标杆' : '调整'}}</text>
+        </view>
+        <view class="gb-row">
+          <text class="gb-title">{{bento.challenge.title}}</text>
+          <text class="gb-pct num" wx:if="{{bento.challenge.target > 0}}">{{bento.challenge.pct}}%</text>
+        </view>
+        <view class="gb-track" wx:if="{{bento.challenge.target > 0}}"><view class="gb-fill" style="width:{{bento.challenge.pct}}%"></view></view>
+        <text class="bento-sub">{{bento.challenge.progressText}}</text>
+      </view>
+      <view class="bento-card bento-week bento-quiet goal-bento" wx:else bindtap="pickChallenge">
+        <view class="gb-top">
+          <text class="bento-k"><text class="bento-dot"></text>挑战标杆 · 可选</text>
+          <text class="gb-action">挑一个</text>
+        </view>
+        <text class="bento-sub">无期限、只记历史最高纪录，随时可换可取消。</text>
+      </view>
       <view class="bento-card bento-week" wx:if="{{bento.week}}" data-week="{{bento.week}}" bindtap="openWeek">
         <text class="bento-k"><text class="bento-dot"></text>周度报告</text>
         <text class="bento-hero">{{bento.weekLabel}}</text>
@@ -24,9 +43,10 @@
         <text class="bento-sub">{{bento.days}} 天 · {{bento.tons}} t</text>
       </view>
       <view class="bento-card">
-        <text class="bento-k"><text class="bento-dot amber"></text>里程碑徽章</text>
-        <text class="bento-hero">{{bento.earned}}<text class="bento-unit"> / {{bento.badges}}</text></text>
-        <view class="bento-em"><text wx:for="{{bento.icons}}" wx:key="*this">{{item}}</text></view>
+        <text class="bento-k"><text class="bento-dot amber"></text>成就与惊喜</text>
+        <text class="bento-hero">{{bento.litCount}}<text class="bento-unit"> 枚</text></text>
+        <text class="bento-sub" wx:if="{{bento.surpriseCount > 0}}">含 {{bento.surpriseCount}} 枚意外惊喜</text>
+        <view class="bento-em" wx:else><text wx:for="{{bento.icons}}" wx:key="*this">{{item}}</text></view>
       </view>
     </view>
     <view class="card">

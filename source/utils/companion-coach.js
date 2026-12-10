@@ -582,14 +582,15 @@
     var recId = ctx.recordId || res.logId || 'session';
     var subline = '已记在本机';
 
-    if (hl && hl.challengeDone && hl.challenge && hl.challenge.title) {
-      var rCh = choose(picker, 'celChallenge', recId + '|ch|' + hl.challenge.id, POOLS.celChallenge, { goalTitle: hl.challenge.title });
+    var chDone = (hl && hl.challengeDone && hl.challenge) ? hl.challenge : (ctx.challengeDone && typeof ctx.challengeDone === 'object' ? ctx.challengeDone : null);
+    if (chDone && chDone.title) {
+      var rCh = choose(picker, 'celChallenge', recId + '|ch|' + (chDone.id || chDone.title), POOLS.celChallenge, { goalTitle: chDone.title });
       return { headline: rCh.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rCh.bucket, id: rCh.id };
     }
 
-    var sp = hl && hl.newSurprises && hl.newSurprises[0];
+    var sp = (hl && hl.newSurprises && hl.newSurprises[0]) || (ctx.newSurprises && ctx.newSurprises[0]);
     if (sp && sp.title) {
-      var rSp = choose(picker, 'celSurprise', recId + '|surp|' + sp.id, POOLS.celSurprise, { surpriseTitle: sp.title });
+      var rSp = choose(picker, 'celSurprise', recId + '|surp|' + (sp.id || sp.title), POOLS.celSurprise, { surpriseTitle: sp.title });
       return { headline: rSp.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rSp.bucket, id: rSp.id };
     }
 
