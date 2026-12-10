@@ -223,6 +223,11 @@
       { id: 'hng4', text: '离「{goalTitle}」还差 {goalRemain}{goalUnit}，今天很有机会。' },
       { id: 'hng5', text: '里程碑就在眼前，把今天 {total} 项踏实收完。' }
     ],
+    homeWeekFinal: [
+      { id: 'hwf1', text: '今天是本周最后 1 练，稳稳拿下就收官。' },
+      { id: 'hwf2', text: '收完今天这一节，本周节奏就圆满了。' },
+      { id: 'hwf3', text: '本周收官日，按自己的节奏把今天做干净。' }
+    ],
     homeFirstPlan: [
       { id: 'hfp1', text: '计划第 1 练，从{lift}{load}稳稳起步。' },
       { id: 'hfp2', text: '今天是起点基准，{lift}{load}找准动作节奏。' },
@@ -314,6 +319,16 @@
       { id: 'em2', text: '不是每天都在峰值，能顶完这几组已经很棒。' },
       { id: 'em3', text: '身体今天给了反馈，稳住呼吸，别和自己较劲。' },
       { id: 'em4', text: '记下真实数据比硬凑次数更重要，下次再来。' }
+    ],
+    celChallenge: [
+      { id: 'cch1', text: '挑战标杆达成：{goalTitle}！' },
+      { id: 'cch2', text: '正式拿下「{goalTitle}」，这份实力值得纪念' },
+      { id: 'cch3', text: '水到渠成，「{goalTitle}」达成！' }
+    ],
+    celSurprise: [
+      { id: 'csp1', text: '意外惊喜：「{surpriseTitle}」点亮！' },
+      { id: 'csp2', text: '收获彩蛋纪念：{surpriseTitle}' },
+      { id: 'csp3', text: '藏在记录里的惊喜——「{surpriseTitle}」' }
     ],
     celBadge: [
       { id: 'cb1', text: '解锁「{badgeTitle}」！' },
@@ -434,14 +449,22 @@
       return { text: rDl.text, mood: 'idle', bucket: rDl.bucket, id: rDl.id };
     }
 
+    var hint = ctx.homeHint || null;
     var ng = ctx.nextGoal || null;
     var totalItems = Number(vm.total) || ((vm.items && vm.items.length) || 0);
-    if (ng && Number(ng.pct) >= 85 && ng.title) {
-      var rNg = choose(picker, 'homeNearGoal', date + '|' + day + '|' + (ng.id || ng.title), POOLS.homeNearGoal, {
-        goalTitle: ng.title,
-        goalPct: Math.round(Number(ng.pct) || 0),
-        goalRemain: ng.remain != null ? ng.remain : '',
-        goalUnit: ng.unit || '',
+    if (hint && hint.kind === 'week_final') {
+      var rWf = choose(picker, 'homeWeekFinal', date + '|' + day + '|' + (hint.id || 'wf'), POOLS.homeWeekFinal, {
+        total: totalItems
+      });
+      return { text: rWf.text, mood: 'idle', bucket: rWf.bucket, id: rWf.id };
+    }
+    var nearObj = (hint && (hint.kind === 'challenge_near' || hint.kind === 'badge_near')) ? hint : ng;
+    if (nearObj && Number(nearObj.pct) >= 85 && nearObj.title) {
+      var rNg = choose(picker, 'homeNearGoal', date + '|' + day + '|' + (nearObj.id || nearObj.title), POOLS.homeNearGoal, {
+        goalTitle: nearObj.title,
+        goalPct: Math.round(Number(nearObj.pct) || 0),
+        goalRemain: nearObj.remain != null ? nearObj.remain : '',
+        goalUnit: nearObj.unit || '',
         total: totalItems
       });
       return { text: rNg.text, mood: 'idle', bucket: rNg.bucket, id: rNg.id };
@@ -558,6 +581,17 @@
     var hl = rc && rc.highlights ? rc.highlights : null;
     var recId = ctx.recordId || res.logId || 'session';
     var subline = '已记在本机';
+
+    if (hl && hl.challengeDone && hl.challenge && hl.challenge.title) {
+      var rCh = choose(picker, 'celChallenge', recId + '|ch|' + hl.challenge.id, POOLS.celChallenge, { goalTitle: hl.challenge.title });
+      return { headline: rCh.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rCh.bucket, id: rCh.id };
+    }
+
+    var sp = hl && hl.newSurprises && hl.newSurprises[0];
+    if (sp && sp.title) {
+      var rSp = choose(picker, 'celSurprise', recId + '|surp|' + sp.id, POOLS.celSurprise, { surpriseTitle: sp.title });
+      return { headline: rSp.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rSp.bucket, id: rSp.id };
+    }
 
     var nb = hl && hl.newBadges && hl.newBadges[0];
     if (nb && nb.title) {

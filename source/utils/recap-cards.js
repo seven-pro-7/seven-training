@@ -458,18 +458,39 @@
       });
     }
 
-    // ===== 底部高光条：新里程碑 / 下一目标 / 刺激摘要 =====
+    // ===== 底部高光条：社交印章（挑战达成/意外惊喜/周期通关/里程碑） / 挑战标杆 / 刺激摘要 =====
     var botY = 1052, botH = 220;
     fillRound(ctx, PAD, botY, INW, botH, 24, P.card, P.border, 1.5);
+    var socialStamp = recap.highlights && recap.highlights.socialStamp;
+    var challenge = recap.highlights && recap.highlights.challenge;
     var newBadge = recap.highlights && recap.highlights.newBadges && recap.highlights.newBadges[0];
     var nextGoal = recap.highlights && recap.highlights.nextGoal;
-    if (newBadge) {
+    if (socialStamp) {
+      var warmStamp = socialStamp.kind === 'challenge' || socialStamp.kind === 'surprise';
+      drawPill(ctx, socialStamp.tag || '训练纪念', PAD + 28, botY + 26, {
+        size: 19, weight: 700, px: 16, h: 36,
+        bg: warmStamp ? P.rustTint : P.mintTint,
+        color: warmStamp ? P.rust : P.mintBright
+      });
+      setFont(ctx, 36, 700);
+      drawText(ctx, ellipsis(ctx, socialStamp.title || '', INW - 56), PAD + 28, botY + 80, 36, P.ink, 700);
+      setFont(ctx, 21, 400);
+      drawText(ctx, ellipsis(ctx, socialStamp.desc || '由本机真实训练累计解锁', INW - 56), PAD + 28, botY + 134, 21, P.muted, 400);
+    } else if (newBadge) {
       drawPill(ctx, '新解锁里程碑', PAD + 28, botY + 26, { size: 19, weight: 700, px: 16, h: 36, bg: P.mintTint, color: P.mintBright });
       drawText(ctx, newBadge.title, PAD + 28, botY + 80, 36, P.ink, 700);
       setFont(ctx, 21, 400);
       drawText(ctx, ellipsis(ctx, newBadge.desc || '由本机真实训练累计解锁', INW - 56), PAD + 28, botY + 134, 21, P.muted, 400);
-    } else if (nextGoal) {
-      drawText(ctx, '下一个里程碑进度', PAD + 28, botY + 26, 20, P.muted, 600);
+    } else if (challenge && challenge.target > 0) {
+      drawText(ctx, '挑战标杆 · ' + challenge.title, PAD + 28, botY + 26, 20, P.muted, 600);
+      drawText(ctx, challenge.pct + '%', W - PAD - 28, botY + 24, 28, P.mintBright, 700, 'right');
+      drawText(ctx, challenge.title, PAD + 28, botY + 66, 32, P.ink, 700);
+      fillRound(ctx, PAD + 28, botY + 122, INW - 56, 16, 8, P.barTrack);
+      fillRound(ctx, PAD + 28, botY + 122, Math.max(24, Math.round((INW - 56) * Math.min(100, challenge.pct) / 100)), 16, 8, P.mintBright);
+      setFont(ctx, 21, 500);
+      drawText(ctx, ellipsis(ctx, challenge.progressText, INW - 56), PAD + 28, botY + 156, 21, P.muted, 500);
+    } else if (nextGoal && nextGoal.pct >= 85) {
+      drawText(ctx, '即将解锁 · ' + nextGoal.title, PAD + 28, botY + 26, 20, P.muted, 600);
       drawText(ctx, nextGoal.pct + '%', W - PAD - 28, botY + 24, 28, P.mintBright, 700, 'right');
       drawText(ctx, nextGoal.title, PAD + 28, botY + 66, 32, P.ink, 700);
       fillRound(ctx, PAD + 28, botY + 122, INW - 56, 16, 8, P.barTrack);
