@@ -390,6 +390,16 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   assert.strictEqual(cGoal.bucket, 'homeNearGoal');
   var cPart = Coach.homeLine({ vm: vmBase, focusItem: Object.assign({}, vmBase.items[0], { done: 2 }), started: true, date: '2026-12-10', totalRecords: 5, progRecords: 5, picker: picker });
   assert.strictEqual(cPart.bucket, 'homeStartedPartial');
+  var cTrained = Coach.homeLine({ vm: vmBase, date: '2026-12-10', totalRecords: 5, progRecords: 5, trainedToday: true, started: false, picker: picker });
+  assert.strictEqual(cTrained.bucket, 'homeTrainedToday');
+  assert.strictEqual(cTrained.mood, 'idle');
+  var cTrainedDl = Coach.homeLine({ vm: Object.assign({}, vmBase, { deload: true }), date: '2026-12-10', totalRecords: 5, progRecords: 5, trainedToday: true, started: false, picker: picker });
+  assert.strictEqual(cTrainedDl.bucket, 'homeTrainedTodayDeload');
+  var cBonus = Coach.homeLine({ vm: vmBase, focusItem: Object.assign({}, vmBase.items[0], { done: 1 }), started: true, trainedToday: true, date: '2026-12-10', totalRecords: 5, progRecords: 5, picker: picker });
+  assert.strictEqual(cBonus.bucket, 'homeStartedPartial', '今日已练后若主动点亮加练，应切回进行中陪伴');
+  var vmBW = Object.assign({}, vmBase, { items: [{ slotId: 'B1', name: '引体向上', weightText: '自重', isBW: true, done: 0, sets: 3, logged: false, skip: false }] });
+  var cTrainedBW = Coach.homeLine({ vm: vmBW, date: '2026-12-11', totalRecords: 5, progRecords: 5, trainedToday: true, started: false, picker: picker });
+  assert.ok(cTrainedBW.text.indexOf('kg') < 0, '自重预告不应拼出 kg: ' + cTrainedBW.text);
 
   // 休息页两段式 + 单动作页方案 A（仅加重 happy，未完成/降阶 comfort，其余 idle）
   var rCalm = Coach.restLine({ date: '2026-12-10', day: 'A1', slotId: 'A1_1', doneIndex: 1, nextSet: 2, targetText: '3+', unitWord: '次', urgent: false, picker: picker });
@@ -423,6 +433,7 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   var viewJs = fs.readFileSync(path.join(__dirname, '../source/preview/companion-view.js'), 'utf8');
   assert.ok(appJs.indexOf('Coach.homeLine(') >= 0 && appJs.indexOf('Coach.restLine(') >= 0 && appJs.indexOf('Coach.exerciseLine(') >= 0 && appJs.indexOf('Coach.celebrateLine(') >= 0);
   assert.ok(appJs.indexOf('data-act="celskip"') >= 0 && appJs.indexOf('data-comp-size="L"') >= 0);
+  assert.ok(appJs.indexOf('nextDayPreview') >= 0 && appJs.indexOf('preview-pill') >= 0 && appJs.indexOf('下次预告 · ') >= 0);
   assert.ok(viewJs.indexOf('setRestUrgent') >= 0 && viewJs.indexOf("if (viewScene !== 'home') return;") >= 0);
 });
 

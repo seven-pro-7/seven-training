@@ -2334,9 +2334,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app.on-train .session-context {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   margin: 0 0 6px;
 }
 .app.on-train .when-line,
@@ -2347,6 +2347,33 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   line-height: 1.4;
   letter-spacing: 0;
   color: #6B7280;
+}
+.app.on-train .session-context.is-preview .when-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app.on-train .preview-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(91, 184, 135, 0.14);
+  color: #1E6B47;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+.app.on-train .preview-pill:active {
+  background: rgba(91, 184, 135, 0.24);
+  transform: scale(0.97);
 }
 .app.on-train .session-position { white-space: nowrap; }
 .app.on-train .session-position b { font-weight: 600; color: #141414; }
@@ -15221,6 +15248,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       { id: 'hsl1', text: '还剩最后 1 项{lift}，稳稳收官。' },
       { id: 'hsl2', text: '冲刺最后一关，把{lift}漂亮收尾。' }
     ],
+    homeTrainedToday: [
+      { id: 'htt1', text: '今日已打卡，下次轮到{focus}的{lift}{load}。' },
+      { id: 'htt2', text: '一日一练刚好，提前看看下回{lift}{load}。' },
+      { id: 'htt3', text: '今天任务已完成，明天再战{lift}{load}。' },
+      { id: 'htt4', text: '今日已落盘，先瞄一眼下节 {day}，好好恢复。' },
+      { id: 'htt5', text: '今天练得很到位，下次是{focus}日，留好体力。' },
+      { id: 'htt6', text: '今日已收官，下回主攻{lift}{load}，记得补蛋白。' },
+      { id: 'htt7', text: '今天稳稳打卡了，肌肉是在吃睡休息时长的。' }
+    ],
+    homeTrainedTodayDeload: [
+      { id: 'httd1', text: '今日已打卡，下次进入减载周，好好休整。' },
+      { id: 'httd2', text: '今天完成得很稳，下回是轻重减载日，先恢复。' },
+      { id: 'httd3', text: '今日已落盘，下节减载用来打磨动作，早点睡。' }
+    ],
     homeComeback: [
       { id: 'hcb1', text: '欢迎回来，今天先按舒服的节奏找回手感。' },
       { id: 'hcb2', text: '隔了 {gapDays} 天重新开练，站上场就已经赢了。' },
@@ -15434,6 +15475,21 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         filled: filled, total: total, lift: nextName, load: nextLoad
       });
       return { text: rNext.text, mood: 'idle', bucket: rNext.bucket, id: rNext.id };
+    }
+
+    if (ctx.trainedToday) {
+      var prevVars = {
+        day: day,
+        focus: dayFocus(vm.dayName || day),
+        lift: shortLift(targetIt && targetIt.name),
+        load: loadPhrase(targetIt)
+      };
+      if (vm.deload) {
+        var rTtd = choose(picker, 'homeTrainedTodayDeload', date + '|' + day + '|nextpreview-dl', POOLS.homeTrainedTodayDeload, prevVars);
+        return { text: rTtd.text, mood: 'idle', bucket: rTtd.bucket, id: rTtd.id };
+      }
+      var rTt = choose(picker, 'homeTrainedToday', date + '|' + day + '|nextpreview', POOLS.homeTrainedToday, prevVars);
+      return { text: rTt.text, mood: 'idle', bucket: rTt.bucket, id: rTt.id };
     }
 
     var totalRecords = Number(ctx.totalRecords) || 0;
@@ -18059,21 +18115,27 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return homeShell(false, body, '');
   }
   function homeCoachPrompt(db, vm, focusItem, started, ready) {
+    var recs = (db && db.records || []).filter(function (r) { return r && r.date; });
+    var pid = GZ.activePid(db);
+    var progRecs = recs.filter(function (r) { return GZ.recPid(r) === pid; });
+    var todayStr = shDate();
+    var todayRecs = progRecs.filter(function (r) { return r.date === todayStr; });
+    var trainedToday = todayRecs.length > 0;
+    var todayRec = todayRecs.length ? todayRecs[todayRecs.length - 1] : null;
     if (!Coach) {
       return {
         text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
           : (vm.editing ? Home.guidePrompt({ editing: true, name: focusItem && focusItem.name })
           : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。')),
-        mood: 'idle'
+        mood: 'idle',
+        trainedToday: trainedToday,
+        todayRecId: todayRec ? todayRec.id : ''
       };
     }
-    var recs = (db && db.records || []).filter(function (r) { return r && r.date; });
-    var pid = GZ.activePid(db);
-    var progRecs = recs.filter(function (r) { return (r.programId || 'p_init') === pid; });
     var lastDate = '';
     recs.forEach(function (r) { if (r.date && r.date > lastDate) lastDate = r.date; });
     var nextGoal = null;
-    if (recs.length > 0 && !started && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
+    if (recs.length > 0 && !started && !trainedToday && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
       try {
         var bs = Share.badgeState(db);
         var ng0 = bs && Array.isArray(bs.nextGoals) && bs.nextGoals[0];
@@ -18089,12 +18151,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         }
       } catch (e) {}
     }
-    return Coach.homeLine({
+    var cue = Coach.homeLine({
       vm: vm, focusItem: focusItem, started: started, ready: ready,
-      date: S.train.date || shDate(),
+      trainedToday: trainedToday,
+      date: S.train.date || todayStr,
       totalRecords: recs.length, progRecords: progRecs.length,
       lastDate: lastDate, nextGoal: nextGoal
     });
+    cue.trainedToday = trainedToday;
+    cue.todayRecId = todayRec ? todayRec.id : '';
+    return cue;
   }
   function renderTrain() {
     var db0 = load(), cur0 = GZ.activeProgram(db0);
@@ -18111,6 +18177,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var started = Home.sessionStarted(vm);
     var ready = vm.total > 0 && vm.filled === vm.total;
     var homeCue = homeCoachPrompt(db0, vm, it, started, ready);
+    var nextDayPreview = !!(homeCue.trainedToday && !vm.locked && !vm.editing && !started);
     var homeEv = homeCue.mood === 'comfort' ? ('comeback:' + (t.date || shDate())) : '';
     h += '<div class="qm-stage"><div class="qm-pad qm-pad-top" aria-hidden="true"></div>';
     h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-size="M" data-comp-scene="home" data-comp-mood="' + homeCue.mood + '" data-comp-event="' + esc(homeEv) + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
@@ -18118,14 +18185,23 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
-    h += '<div class="session-context"><p class="when-line">' + esc(Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day)) + '</p></div>';
+    if (nextDayPreview) {
+      var wLabel = vm.cycle > 1 ? ('第' + vm.cycle + '轮第' + vm.weekInCycle + '周') : ('第' + vm.weekInCycle + '周');
+      var pill = homeCue.todayRecId
+        ? '<button type="button" class="preview-pill" data-act="shareopen" data-id="' + esc(homeCue.todayRecId) + '">今日已练 · 战报 ›</button>'
+        : '<span class="preview-pill">今日已练</span>';
+      h += '<div class="session-context is-preview"><p class="when-line">下次预告 · ' + esc(wLabel) + ' · ' + esc(vm.day) + '</p>' + pill + '</div>';
+    } else {
+      h += '<div class="session-context"><p class="when-line">' + esc(Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day)) + '</p></div>';
+    }
     if (vm.locked && vm.lockedInfo) {
       var L = vm.lockedInfo;
+      var nextBtnLabel = (L.date === shDate() ? '预告 ' : '去练 ') + vm.recommended;
       h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">本周 ' + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
         sessionRows(L.items) +
         '<div class="lk-tip">下周的 ' + vm.day + ' 会在本周 ' + vm.round.leftText + ' 完成后开放</div>' +
         '<button type="button" class="btn-primary lk-share" data-act="shareopen" data-id="' + L.id + '">查看今日战报</button>' +
-        '<div class="sheet-btns"><div class="btn-ghost" data-act="editLocked" data-id="' + L.id + '">修改这次</div><div class="btn-ghost solid" data-act="day" data-day="' + vm.recommended + '">去练 ' + vm.recommended + '</div></div></div>';
+        '<div class="sheet-btns"><div class="btn-ghost" data-act="editLocked" data-id="' + L.id + '">修改这次</div><div class="btn-ghost solid" data-act="day" data-day="' + vm.recommended + '">' + esc(nextBtnLabel) + '</div></div></div>';
     } else if (!vm.locked) {
       if (vm.editing) h += '<button type="button" class="edit-cancel" data-act="cancelEdit">取消编辑</button>';
       h += exerciseStack(vm);

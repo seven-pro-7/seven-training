@@ -202,6 +202,20 @@
       { id: 'hsl1', text: '还剩最后 1 项{lift}，稳稳收官。' },
       { id: 'hsl2', text: '冲刺最后一关，把{lift}漂亮收尾。' }
     ],
+    homeTrainedToday: [
+      { id: 'htt1', text: '今日已打卡，下次轮到{focus}的{lift}{load}。' },
+      { id: 'htt2', text: '一日一练刚好，提前看看下回{lift}{load}。' },
+      { id: 'htt3', text: '今天任务已完成，明天再战{lift}{load}。' },
+      { id: 'htt4', text: '今日已落盘，先瞄一眼下节 {day}，好好恢复。' },
+      { id: 'htt5', text: '今天练得很到位，下次是{focus}日，留好体力。' },
+      { id: 'htt6', text: '今日已收官，下回主攻{lift}{load}，记得补蛋白。' },
+      { id: 'htt7', text: '今天稳稳打卡了，肌肉是在吃睡休息时长的。' }
+    ],
+    homeTrainedTodayDeload: [
+      { id: 'httd1', text: '今日已打卡，下次进入减载周，好好休整。' },
+      { id: 'httd2', text: '今天完成得很稳，下回是轻重减载日，先恢复。' },
+      { id: 'httd3', text: '今日已落盘，下节减载用来打磨动作，早点睡。' }
+    ],
     homeComeback: [
       { id: 'hcb1', text: '欢迎回来，今天先按舒服的节奏找回手感。' },
       { id: 'hcb2', text: '隔了 {gapDays} 天重新开练，站上场就已经赢了。' },
@@ -415,6 +429,21 @@
         filled: filled, total: total, lift: nextName, load: nextLoad
       });
       return { text: rNext.text, mood: 'idle', bucket: rNext.bucket, id: rNext.id };
+    }
+
+    if (ctx.trainedToday) {
+      var prevVars = {
+        day: day,
+        focus: dayFocus(vm.dayName || day),
+        lift: shortLift(targetIt && targetIt.name),
+        load: loadPhrase(targetIt)
+      };
+      if (vm.deload) {
+        var rTtd = choose(picker, 'homeTrainedTodayDeload', date + '|' + day + '|nextpreview-dl', POOLS.homeTrainedTodayDeload, prevVars);
+        return { text: rTtd.text, mood: 'idle', bucket: rTtd.bucket, id: rTtd.id };
+      }
+      var rTt = choose(picker, 'homeTrainedToday', date + '|' + day + '|nextpreview', POOLS.homeTrainedToday, prevVars);
+      return { text: rTt.text, mood: 'idle', bucket: rTt.bucket, id: rTt.id };
     }
 
     var totalRecords = Number(ctx.totalRecords) || 0;

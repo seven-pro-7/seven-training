@@ -660,9 +660,9 @@
 }
 .app.on-train .session-context {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   margin: 0 0 6px;
 }
 .app.on-train .when-line,
@@ -673,6 +673,33 @@
   line-height: 1.4;
   letter-spacing: 0;
   color: #6B7280;
+}
+.app.on-train .session-context.is-preview .when-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app.on-train .preview-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(91, 184, 135, 0.14);
+  color: #1E6B47;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+.app.on-train .preview-pill:active {
+  background: rgba(91, 184, 135, 0.24);
+  transform: scale(0.97);
 }
 .app.on-train .session-position { white-space: nowrap; }
 .app.on-train .session-position b { font-weight: 600; color: #141414; }
