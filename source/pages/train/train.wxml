@@ -299,25 +299,70 @@
     </view>
   </view>
   <view class="finish-screen" wx:if="{{result}}">
+    <view class="fin-top" wx:if="{{result.planTag}}">
+      <text class="fin-plan-pill">{{result.planTag}}</text>
+      <text class="fin-week-pill">{{result.weekTag}}</text>
+    </view>
     <text class="finish-ctx">{{result.context}}</text>
     <text class="finish-title">{{result.title}}</text>
-    <text class="finish-k">容量</text>
-    <view class="finish-vol"><text class="num">{{result.volumeText}}</text><text class="unit"> kg</text></view>
-    <view class="finish-adds" wx:if="{{result.adds > 0}}"><text class="rust">加重</text> · {{result.adds}} 项</view>
-    <view class="finish-row" wx:for="{{result.rows}}" wx:key="name">
-      <view class="finish-main">
-        <text class="finish-name">{{item.name}}</text>
-        <text class="finish-sub">{{item.result}}</text>
+    <view class="fin-hero">
+      <view class="fin-pills" wx:if="{{result.hlTag || result.vsShort}}">
+        <text class="fin-pill {{result.hlRust ? 'is-rust' : 'is-mint'}}" wx:if="{{result.hlTag}}">{{result.hlTag}}</text>
+        <text class="fin-pill {{result.vsUp ? 'is-mint' : 'is-muted'}}" wx:if="{{result.vsShort}}">{{result.vsShort}}</text>
       </view>
-      <view class="finish-side" wx:if="{{item.added || item.nextText}}">
-        <text class="finish-add" wx:if="{{item.added}}">加重</text>
-        <text class="finish-next-l" wx:if="{{item.nextText}}">下次</text>
-        <text class="finish-next-w" wx:if="{{item.nextText}}">{{item.nextText}}</text>
+      <text class="fin-hl-head" wx:if="{{result.hlHead}}">{{result.hlHead}}</text>
+      <text class="fin-hl-sub" wx:if="{{result.hlSub}}">{{result.hlSub}}</text>
+      <text class="finish-k">本次容量</text>
+      <view class="finish-vol"><text class="num">{{result.volumeText}}</text><text class="unit"> kg</text></view>
+      <view class="fin-kpis">
+        <text class="fin-kpi">有效 {{result.sets}} 组</text>
+        <text class="fin-kpi is-rust" wx:if="{{result.adds > 0}}">加重 {{result.adds}} 项</text>
       </view>
     </view>
-    <button class="home-cta" bindtap="closeResult">好</button>
+    <view class="fin-viz-card" wx:if="{{result.topMuscles.length || result.leadName}}">
+      <view class="fin-viz-block" wx:if="{{result.topMuscles.length}}">
+        <view class="fin-viz-h"><text>今日主要刺激部位</text><text class="fin-viz-s">{{result.sets}} 组</text></view>
+        <view class="fin-m-row" wx:for="{{result.topMuscles}}" wx:key="id">
+          <text class="fin-m-name">{{item.label}}</text>
+          <view class="fin-m-bar"><view class="fin-m-fill" style="width:{{item.share}}%"></view></view>
+          <text class="fin-m-num num">{{item.sets}} 组</text>
+        </view>
+      </view>
+      <view class="fin-lead-box" wx:if="{{result.leadName}}">
+        <view class="fin-viz-h"><text>主项走势 · {{result.leadName}}</text><text class="fin-viz-badge">{{result.leadBadge}}</text></view>
+        <view class="fin-lead-row">
+          <text class="fin-cv-w num">{{result.leadWeight}} kg</text>
+          <text class="fin-cv-hint {{result.leadAdded ? 'is-rust' : ''}}">{{result.leadHint}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="fin-goal is-unlocked" wx:if="{{result.newBadge}}">
+      <view class="fin-goal-top"><text class="fin-goal-k">新解锁里程碑</text><text class="fin-goal-pct">已达成</text></view>
+      <text class="fin-goal-t">{{result.newBadge.title}}</text>
+      <text class="fin-goal-s" wx:if="{{result.newBadge.desc}}">{{result.newBadge.desc}}</text>
+    </view>
+    <view class="fin-goal" wx:elif="{{result.nextGoal}}">
+      <view class="fin-goal-top"><text class="fin-goal-k">下一个里程碑 · {{result.nextGoal.title}}</text><text class="fin-goal-pct num">{{result.nextGoal.pct}}%</text></view>
+      <view class="fin-goal-track"><view class="fin-goal-fill" style="width:{{result.nextGoal.pct}}%"></view></view>
+      <text class="fin-goal-s">{{result.nextGoal.summary}}</text>
+    </view>
+    <view class="fin-list-card">
+      <text class="fin-list-h">本次动作与下次安排</text>
+      <view class="finish-row" wx:for="{{result.rows}}" wx:key="name">
+        <view class="finish-main">
+          <text class="finish-name">{{item.name}}</text>
+          <text class="finish-sub">{{item.result}}</text>
+        </view>
+        <view class="finish-side" wx:if="{{item.added || item.nextText}}">
+          <text class="finish-add" wx:if="{{item.added}}">加重</text>
+          <text class="finish-next-l" wx:if="{{item.nextText}}">下次</text>
+          <text class="finish-next-w" wx:if="{{item.nextText}}">{{item.nextText}}</text>
+        </view>
+      </view>
+    </view>
+    <button class="home-cta" data-id="{{result.logId}}" bindtap="openShare">生成小红书战报（3 张套图）</button>
     <view class="finish-links">
-      <text data-id="{{result.logId}}" bindtap="openShare">生成今日战报</text>
+      <text bindtap="closeResult">完成返回</text>
       <text bindtap="gotoStats">查看数据</text>
     </view>
   </view>

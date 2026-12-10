@@ -15,25 +15,29 @@
         <picker wx:if="{{periods.length}}" mode="selector" range="{{periods}}" value="{{periodIndex}}" bindchange="onPeriod">
           <view class="share-period">{{periodLabel}} ▾</view>
         </picker>
-      </view>
-      <view class="share-size-row">
-        <text class="share-sec-label">导出尺寸</text>
-        <view class="share-size-chip">小红书封面 · 3:4 · 1080×1440</view>
-      </view>
-      <view class="share-style-sec">
-        <view class="share-sec-label">卡片样式</view>
-        <view class="share-styles">
+        <view class="share-theme-seg">
           <view
-            wx:for="{{styles}}"
+            wx:for="{{themes}}"
             wx:key="id"
-            class="share-style-btn {{style === item.id ? 'on' : ''}}"
-            data-style="{{item.id}}"
-            bindtap="onStyle"
+            class="share-theme-btn {{theme === item.id ? 'on' : ''}}"
+            data-theme="{{item.id}}"
+            bindtap="onTheme"
           >{{item.label}}</view>
         </view>
       </view>
+      <view class="share-style-sec">
+        <view class="share-styles">
+          <view
+            wx:for="{{pages}}"
+            wx:key="id"
+            class="share-style-btn {{page === item.id ? 'on' : ''}}"
+            data-page="{{item.id}}"
+            bindtap="onPage"
+          >{{item.short}}</view>
+        </view>
+      </view>
     </view>
-    <view class="share-stage">
+    <view class="share-stage" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd">
       <canvas
         wx:if="{{hasData}}"
         type="2d"
@@ -45,9 +49,13 @@
     </view>
     <view class="share-foot">
       <view class="share-foot-grabber"></view>
+      <view class="share-util-row">
+        <view class="share-util-btn {{!ready ? 'off' : ''}}" bindtap="onSaveAll">保存全套 3 张</view>
+        <view class="share-util-btn {{!hasData ? 'off' : ''}}" bindtap="onCopy">复制小红书配文</view>
+      </view>
       <view class="share-actions">
-        <view class="share-btn share-save {{!ready ? 'off' : ''}}" bindtap="onSave">保存图片</view>
-        <view class="share-btn share-main {{!ready ? 'off' : ''}}" bindtap="onShare">分享</view>
+        <view class="share-btn share-save {{!ready ? 'off' : ''}}" bindtap="onSave">保存当前张</view>
+        <view class="share-btn share-main {{!ready ? 'off' : ''}}" bindtap="onShare">系统分享</view>
       </view>
     </view>
   </view>

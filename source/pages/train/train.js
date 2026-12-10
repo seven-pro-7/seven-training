@@ -1,6 +1,7 @@
 const GZ = require('../../utils/engine.js');
 const Home = require('../../utils/home-copy.js');
 const SL = require('../../utils/set-log.js');
+const Recap = require('../../utils/recap.js');
 const store = require('../../utils/store.js');
 const app = getApp();
 
@@ -585,10 +586,30 @@ Page({
     const cycleDone = !isCont && weekDone && nextCyc > doneCyc;
     const cyc = s ? GZ.cycleOf(s.week, db.params) : { wc: 1, cycle: 1 };
     const model = s ? Home.completionModel(s, { cycleDone: cycleDone, weekDone: weekDone, cycle: doneCyc }) : null;
+    const rc = s ? Recap.buildSessionRecap(db, rec.id) : null;
+    const hl = rc && rc.highlights && rc.highlights.primary ? rc.highlights.primary : null;
+    const lead = rc && rc.curves && rc.curves[0] ? rc.curves[0] : null;
     const result = model ? Object.assign(model, {
       context: Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day),
       logId: rec.id,
       volumeText: String(model.volume).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
+      planTag: rc ? (rc.identity.name + ' · #' + rc.seq + ' 练') : '',
+      weekTag: rc ? ('本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal)) : '',
+      hlTag: hl ? hl.tag : '',
+      hlRust: !!(hl && (hl.kind === 'pr' || hl.kind === 'upgrade')),
+      hlHead: hl ? hl.headline : '',
+      hlSub: hl ? hl.detail : '',
+      vsShort: rc && rc.highlights && rc.highlights.vsSameDay ? rc.highlights.vsSameDay.shortText : '',
+      vsUp: !!(rc && rc.highlights && rc.highlights.vsSameDay && rc.highlights.vsSameDay.up),
+      sets: rc ? rc.sets : 0,
+      topMuscles: rc && rc.muscles ? rc.muscles.ranked.slice(0, 4) : [],
+      leadName: lead ? lead.name : '',
+      leadBadge: lead ? (lead.badge || '主项') : '',
+      leadWeight: lead ? GZ.fmtW(lead.currentWeight) : '',
+      leadHint: lead ? (lead.added && lead.nextWeight && lead.nextWeight > lead.currentWeight ? ('加重 → 下次 ' + GZ.fmtW(lead.nextWeight) + ' kg') : (lead.deltaFromStart > 0 ? ('较起点 +' + GZ.fmtW(lead.deltaFromStart) + ' kg') : '已记入走势')) : '',
+      leadAdded: !!(lead && lead.added),
+      newBadge: rc && rc.highlights && rc.highlights.newBadges && rc.highlights.newBadges[0] ? rc.highlights.newBadges[0] : null,
+      nextGoal: rc && rc.highlights ? rc.highlights.nextGoal : null,
       rows: model.rows.map((row) => Object.assign({}, row, {
         nextText: !row.next ? '' : (row.next.kind === 'kg' ? (GZ.fmtW(row.next.value) + ' ' + (row.next.unit || 'kg')) : row.next.text)
       }))
