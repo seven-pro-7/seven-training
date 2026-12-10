@@ -3148,6 +3148,7 @@
     t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.result = null; t.celebrate = null; t.focusKey = '';
     clearTrainDays();
     S.plan.cycle = 0; S.plan.ov = 0; S.plan.slot = null; S.plan.detail = null;
+    S.view.pid = null;
     openBootUncertain = false;
     persistOpen();
   }
@@ -3643,7 +3644,7 @@
         shown++;
         var hasState = Object.prototype.hasOwnProperty.call(r.weekOpen, g.week);
         var wOpen = filter !== 'all' ? true : (hasState ? !!r.weekOpen[g.week] : idx < 2);
-        h += '<div class="card recap-week"><div class="wk-top"><div class="recap-wk-head"><div class="row"><span class="wk-n">第 ' + g.week + ' 周</span>' + (g.deload ? '<span class="dltag">减载</span>' : '') +
+        h += '<div class="card recap-week"><div class="wk-top"><div class="recap-wk-head"><div class="row"><span class="wk-n">' + esc(GZ.weekText(g.week, db.params)) + '</span>' + (g.deload ? '<span class="dltag">减载</span>' : '') +
           (g.range ? '<span class="recap-range">' + esc(g.range) + '</span>' : '') + '</div><div class="row dflags">' +
           (g.days || []).map(function (d) { return '<span class="dflag num ' + (d.on ? 'on' : '') + '">' + esc(d.id) + '</span>'; }).join('') +
           '<span class="recap-focus ' + esc(g.focusTone || 'info') + '">' + esc(g.focus) + '</span></div></div>' +
@@ -3705,16 +3706,23 @@
     if (viewingOther() && (act === 'del' || act === 'edit')) { toast('这是其他计划的记录，只读'); return false; }
     if (act === 'shareopen') {
       closeSheets();
-      r.share = { kind: 'day', id: ds.id, week: null, ym: null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
+      r.share = { kind: 'day', id: ds.id, week: null, ym: null, pid: sharePidForTab(), page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
       return true;
     }
     if (act === 'shareclose') { r.share = null; r.returnTo = null; return true; }
-    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
-    if (act === 'weekpick') { if (r.share) { r.share.week = Number(el.value); r.share.funVariant = 0; } return true; }
-    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
-    if (act === 'monthpick') { if (r.share) { r.share.ym = el.value; r.share.funVariant = 0; } return true; }
+    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, pid: sharePidForTab(), page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
+    if (act === 'weekpick') { if (r.share) { r.share.week = Number(el.value); r.share.id = null; r.share.ym = null; r.share.funVariant = 0; } return true; }
+    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, pid: sharePidForTab(), page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
+    if (act === 'monthpick') { if (r.share) { r.share.ym = el.value; r.share.id = null; r.share.week = null; r.share.funVariant = 0; } return true; }
     if (act === 'sharekind') {
-      if (r.share && (ds.kind === 'day' || ds.kind === 'week' || ds.kind === 'month')) { r.share.kind = ds.kind; }
+      if (r.share && (ds.kind === 'day' || ds.kind === 'week' || ds.kind === 'month') && ds.kind !== r.share.kind) {
+        var curPayload = shareRecapPayload(r.share);
+        var synced = Recap && Recap.syncKindTarget ? Recap.syncKindTarget(shareDb(r.share), curPayload, ds.kind) : {};
+        r.share.kind = ds.kind;
+        if (ds.kind === 'day' && synced.id) r.share.id = synced.id;
+        if (ds.kind === 'week' && synced.week) r.share.week = synced.week;
+        if (ds.kind === 'month' && synced.ym) r.share.ym = synced.ym;
+      }
       return true;
     }
     if (act === 'sharepage') {
@@ -3729,7 +3737,7 @@
     if (act === 'wallclose') { r.wall = false; return true; }
     if (act === 'badgeswap' || act === 'badgeagain') {
       if (!r.share || r.share.kind === 'week' || r.share.kind === 'month') return false;
-      var curB = Share.build(viewDb(), r.share.id, r.share);
+      var curB = Share.build(shareDb(r.share), r.share.id, r.share);
       var nCand = curB && curB.badgeCands ? curB.badgeCands.length : 0;
       if (nCand <= 1) r.share.badgePick = (curB && curB.badges && curB.badges.length) ? [] : null;
       else { r.share.badgePick = null; r.share.badgeVariant = (r.share.badgeVariant || 0) + 1; }
@@ -3757,7 +3765,8 @@
       (rc.metrics || []).forEach(function (m) { lines.push('· ' + m.label + ' ' + m.value + '（' + m.sub + '）'); });
       if ((rc.actions || []).length) { lines.push('下步关注：'); rc.actions.forEach(function (i) { lines.push('· ' + i.text); }); }
       if ((rc.lifts || []).length) lines.push((rc.mainLabel || '主项') + '成长：' + rc.lifts.map(function (x) { return x.name + ' ' + x.start + '→' + x.next + 'kg（' + x.gain + '）'; }).join('；'));
-      (rc.weekGroups || []).forEach(function (g) { lines.push('第 ' + g.week + ' 周：' + g.sessions + '/' + g.total + ' 次，容量 ' + g.volText + (g.dv ? '（较上周 ' + g.dv + '）' : '') + '，' + g.focus); });
+      var cdb = viewDb();
+      (rc.weekGroups || []).forEach(function (g) { lines.push(GZ.weekText(g.week, cdb.params) + '：' + g.sessions + '/' + g.total + ' 次，容量 ' + g.volText + (g.dv ? '（较上周 ' + g.dv + '）' : '') + '，' + g.focus); });
       copyText(lines.join('\n'), '已复制');
       return false;
     }
@@ -3790,18 +3799,31 @@
     try { localStorage.setItem(SHARE_THEME_KEY, clean); } catch (e) {}
     return clean;
   }
+  /** 分享面板的计划数据源：从「今天 / 计划」打开始终锁定当前训练计划；仅在「数据」页查看其他计划时跟该计划走。 */
+  function sharePidForTab() {
+    return (S.tab === 'stats' && viewingOther()) ? S.view.pid : null;
+  }
+  function shareDb(sh) {
+    var db = load();
+    if (sh && sh.pid && sh.pid !== GZ.activePid(db)) {
+      var v = GZ.planView(db, sh.pid);
+      if (v) return v;
+    }
+    return db;
+  }
   /** 跳去设置页（改名片）前记住当前分享面板，回来自动恢复；日 / 周 / 月共用 */
   function shareKeep(sh) {
-    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, page: Recap.normPage(sh.page), theme: Recap.normTheme(sh.theme || loadShareTheme()), style: Share.normStyle(sh.style), funVariant: sh.funVariant, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
+    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, pid: sh.pid || null, page: Recap.normPage(sh.page), theme: Recap.normTheme(sh.theme || loadShareTheme()), style: Share.normStyle(sh.style), funVariant: sh.funVariant, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
   }
   function shareRestore(b) {
-    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, page: Recap.normPage(b.page), theme: Recap.normTheme(b.theme || loadShareTheme()), style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
+    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, pid: b.pid || null, page: Recap.normPage(b.page), theme: Recap.normTheme(b.theme || loadShareTheme()), style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
   }
   function shareRecapPayload(sh) {
     if (!sh || !Recap) return null;
-    if (sh.kind === 'month') return Recap.buildMonthRecap(viewDb(), sh.ym, sh);
-    if (sh.kind === 'week') return Recap.buildWeekRecap(viewDb(), sh.week, sh);
-    return Recap.buildSessionRecap(viewDb(), sh.id, sh);
+    var db = shareDb(sh);
+    if (sh.kind === 'month') return Recap.buildMonthRecap(db, sh.ym, sh);
+    if (sh.kind === 'week') return Recap.buildWeekRecap(db, sh.week, sh);
+    return Recap.buildSessionRecap(db, sh.id, sh);
   }
   function renderShareModal() {
     var sh = S.review.share;
@@ -3812,12 +3834,12 @@
     var data = shareRecapPayload(sh);
     var empty = sh.kind === 'month' ? '还没有可生成月报的训练' : sh.kind === 'week' ? '还没有可生成周报的训练' : '这次没有可分享的训练';
     if (data) {
-      if (sh.kind === 'day') { sh.id = data.recordId; sh.date = data.date; sh.day = data.day; }
+      if (sh.kind === 'day') { sh.id = data.recordId; sh.date = data.date; sh.day = data.day; sh.week = data.week; if (data.date) sh.ym = data.date.slice(0, 7); }
       if (sh.kind === 'week') sh.week = data.week;
       if (sh.kind === 'month') sh.ym = data.ym;
     }
     var title = sh.kind === 'week' ? '分享本周训练' : sh.kind === 'month' ? '分享本月训练' : '小红书训练战报';
-    var db = viewDb(), period = '';
+    var db = shareDb(sh), period = '';
     if (data && sh.kind === 'week' && data.weeks && data.weeks.length) {
       period = '<label class="share-period">' + esc(data.weekText) + ' ▾<select data-act="weekpick" aria-label="选择训练周">' +
         data.weeks.map(function (w) { return '<option value="' + w + '"' + (w === data.week ? ' selected' : '') + '>' + esc(GZ.weekText(w, db.params)) + '</option>'; }).join('') +

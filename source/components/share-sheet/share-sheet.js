@@ -73,6 +73,12 @@ Component({
       const k = e.currentTarget.dataset.kind;
       if (k !== 'day' && k !== 'week' && k !== 'month') return;
       if (k === this._kind) return;
+      if (this._payload && Recap.syncKindTarget) {
+        const synced = Recap.syncKindTarget(store.load(), this._payload, k);
+        if (k === 'day' && synced.id) this._recordId = synced.id;
+        if (k === 'week' && synced.week) this._week = synced.week;
+        if (k === 'month' && synced.ym) this._ym = synced.ym;
+      }
       this._kind = k;
       this.rebuild();
     },
@@ -111,8 +117,8 @@ Component({
     onPeriod(e) {
       const i = Number(e.detail.value);
       const key = (this._keys || [])[i];
-      if (this._kind === 'week') this._week = key;
-      else this._ym = key;
+      if (this._kind === 'week') { this._week = key; this._recordId = ''; this._ym = null; }
+      else { this._ym = key; this._recordId = ''; this._week = null; }
       this.rebuild();
     },
     rebuild() {
@@ -135,7 +141,11 @@ Component({
         this.setData({ title, activeKind: kind, page, theme, hasData: false, emptyText, periods: [], ready: false });
         return;
       }
-      if (kind === 'day' && data.recordId) this._recordId = data.recordId;
+      if (kind === 'day' && data.recordId) {
+        this._recordId = data.recordId;
+        this._week = data.week;
+        if (data.date) this._ym = data.date.slice(0, 7);
+      }
       let periods = [], keys = [], periodIndex = 0, periodLabel = '';
       if (kind === 'week') {
         keys = data.weeks || [];

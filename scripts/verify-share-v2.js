@@ -144,10 +144,56 @@ async function verifyNodeAndMiniProgram() {
         var txt = c._texts.map(function (t) { return t.text; }).join(' ');
         assert.ok(txt.indexOf('训练手记') < 0, bKind + '/' + th + '/' + pg + ' 不得出现产品名称「训练手记」');
         assert.ok(txt.indexOf('Seven') < 0, bKind + '/' + th + '/' + pg + ' 不得出现 Seven');
+        assert.ok(txt.indexOf('undefined') < 0, bKind + '/' + th + '/' + pg + ' 不得出现 undefined，实际：' + txt);
         assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(txt), bKind + '/' + th + '/' + pg + ' 画布不应含 emoji');
       }
     }
   }
+  assert.ok(moRecap.weekText && moRecap.weekText.indexOf('undefined') < 0, '月报 weekText 应为规范年月文案');
+  assert.ok(typeof moRecap.seq === 'number' && moRecap.seq > 0, '月报 seq 应为有效训练次数');
+  assert.ok(moRecap.captions.concise.indexOf('undefined') < 0, '月报配文不得包含 undefined');
+
+  // 3b. 第 7 周真实训练阶段一致性校验（25 练 = 6 个完整周 + 第 7 周 A1）
+  var w7Db = GZ.normalize(GZ.defaults(false));
+  var w7DayIds = w7Db.days.map(function (d) { return d.id; });
+  var baseDate = new Date('2026-10-01T00:00:00Z');
+  var w7Recs = [];
+  for (var wi = 0; wi < 25; wi++) {
+    var dId = w7DayIds[wi % w7DayIds.length];
+    var dt = new Date(baseDate.getTime() + wi * 2 * 86400000).toISOString().slice(0, 10);
+    var vm7 = GZ.buildTrain(w7Db, { day: dId });
+    var en7 = {};
+    vm7.items.forEach(function (it) {
+      if (it.inputType === 'done') en7[it.slotId] = { v: '完成', done: it.sets };
+      else en7[it.slotId] = { v: (it.reps || 5) + 1, done: it.sets };
+    });
+    w7Recs.push(GZ.saveRecord(w7Db, { date: dt, day: dId, deload: vm7.deload, entries: en7, createdAt: 1000 + wi }));
+  }
+  var latestW7 = w7Recs[w7Recs.length - 1];
+  var w7DayRecap = Recap.buildSessionRecap(w7Db, latestW7.id);
+  assert.strictEqual(w7DayRecap.week, 7, '第 7 周 A1 战报周序必须为 7');
+  assert.strictEqual(w7DayRecap.weekText, '第 7 周', '第 7 周战报 weekText 必须为「第 7 周」');
+  assert.strictEqual(w7DayRecap.matrix.focusWeek, 7, '第 7 周战报点阵焦点周必须为 7');
+  var cW7P1 = makeMockCanvas();
+  await RecapCards.drawRecapCard(cW7P1, w7DayRecap, 'cover', 'dark');
+  var w7P1Txt = cW7P1._texts.map(function (t) { return t.text; }).join(' ');
+  assert.ok(w7P1Txt.indexOf('第 7 周') >= 0 && w7P1Txt.indexOf('第 1 周') < 0, '第 7 周 P1 封面必须显示第 7 周而非第 1 周：' + w7P1Txt);
+  var cW7P3 = makeMockCanvas();
+  await RecapCards.drawRecapCard(cW7P3, w7DayRecap, 'cycle', 'dark');
+  var w7P3Txt = cW7P3._texts.map(function (t) { return t.text; }).join(' ');
+  assert.ok(w7P3Txt.indexOf('第 7 周') >= 0 && w7P3Txt.indexOf('第 1 周') < 0, '第 7 周 P3 周期卡必须显示第 7 周而非第 1 周：' + w7P3Txt);
+  // 切换 这次 <-> 周报 <-> 月报 锚定同一阶段（含查看历史第 3 周）
+  var w3Recap = Recap.buildSessionRecap(w7Db, w7Recs[8].id);
+  assert.strictEqual(w3Recap.week, 3, '第 3 周记录应为第 3 周');
+  assert.strictEqual(Recap.syncKindTarget(w7Db, w3Recap, 'week').week, 3, '从第 3 周单次切周报应停在第 3 周');
+  var w3WeekRecap = Recap.buildWeekRecap(w7Db, 3);
+  var backDayId = Recap.syncKindTarget(w7Db, w3WeekRecap, 'day').id;
+  assert.strictEqual(Recap.buildSessionRecap(w7Db, backDayId).week, 3, '从第 3 周周报切回单次应停在第 3 周');
+  var w7MoRecap = Recap.buildMonthRecap(w7Db, null);
+  var cW7MoP3 = makeMockCanvas();
+  await RecapCards.drawRecapCard(cW7MoP3, w7MoRecap, 'cycle', 'dark');
+  var w7MoP3Txt = cW7MoP3._texts.map(function (t) { return t.text; }).join(' ');
+  assert.ok(w7MoP3Txt.indexOf('undefined') < 0 && w7MoP3Txt.indexOf('本月出勤') >= 0, '月报 P3 应显示本月出勤且无 undefined：' + w7MoP3Txt);
 
   // 4. 非 GZCLP 计划（PPL）绝不泄露 T1/T2/T3
   var pplDb = GZ.normalize(GZ.defaults(false));
@@ -644,6 +690,84 @@ async function verifyWeb() {
       }
       await browser.send('Target.closeTarget', { targetId: t.result.targetId });
     }
+
+    // 多计划防串 plan 回归：当前计划 GZCLP 第 7 周 + 暂停计划 StrongLifts 第 1 周
+    // 在数据页切看第 1 周暂停计划后，回到计划页打开第 7 周战报，仍须显示第 7 周而非第 1 周
+    var multiDb = GZ.normalize(GZ.defaults(false));
+    var gzPid = GZ.activePid(multiDb);
+    var mDays = multiDb.days.map(function (d) { return d.id; });
+    var mBase = new Date('2026-10-01T00:00:00Z');
+    for (var mi = 0; mi < 25; mi++) {
+      var mdId = mDays[mi % mDays.length];
+      var mDt = new Date(mBase.getTime() + mi * 2 * 86400000).toISOString().slice(0, 10);
+      var mVm = GZ.buildTrain(multiDb, { day: mdId });
+      var mEn = {};
+      mVm.items.forEach(function (it) {
+        if (it.inputType === 'done') mEn[it.slotId] = { v: '完成', done: it.sets };
+        else mEn[it.slotId] = { v: (it.reps || 5) + 1, done: it.sets };
+      });
+      GZ.saveRecord(multiDb, { date: mDt, day: mdId, deload: mVm.deload, entries: mEn, createdAt: 2000 + mi });
+    }
+    var slProg = GZ.startProgram(multiDb, GZ.templateDef(multiDb, 'sl5x5'));
+    var slDay = multiDb.days[0].id;
+    var slVm = GZ.buildTrain(multiDb, { day: slDay });
+    var slEn = {};
+    slVm.items.forEach(function (it) { slEn[it.slotId] = { v: it.reps || 5, done: it.sets || 5 }; });
+    GZ.saveRecord(multiDb, { date: '2026-11-21', day: slDay, entries: slEn, createdAt: 3000 });
+    GZ.resumeProgram(multiDb, gzPid);
+    var multiJson = JSON.stringify(GZ.normalize(multiDb));
+    var slPid = slProg.id;
+
+    var mt = await browser.send('Target.createTarget', { url: 'about:blank' });
+    var ma = await browser.send('Target.attachToTarget', { targetId: mt.result.targetId, flatten: true });
+    var ms = ma.result.sessionId;
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, ms);
+    await browser.send('Page.enable', {}, ms);
+    await browser.send('Runtime.enable', {}, ms);
+    var mReset = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: "try{localStorage.removeItem('training_open_v1');localStorage.setItem('training_db_v1'," + JSON.stringify(multiJson) + ");indexedDB.deleteDatabase('seven-training');}catch(e){}"
+    }, ms);
+    await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, ms);
+    await sleep(1600);
+    if (mReset && mReset.result && mReset.result.identifier) {
+      await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: mReset.result.identifier }, ms);
+    }
+    var multiCheckExpr = `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const click = (sel) => { const el = document.querySelector(sel); if (!el) throw new Error('missing ' + sel); el.click(); };
+      // 1) 去数据页切到暂停的第 1 周计划（设置 S.view.pid）
+      click('.tb-item[data-tab=stats]'); await wait(250);
+      const sel = document.querySelector('[data-act=viewplan]');
+      if (!sel) throw new Error('missing viewplan selector');
+      sel.value = ${JSON.stringify(slPid)};
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(250);
+      // 2) 回到计划页，点开第 7 周 A1 详情并点「分享这次」
+      click('.tb-item[data-tab=plan]'); await wait(250);
+      const doneCells = Array.from(document.querySelectorAll('[data-act=cell][data-status=done]'));
+      if (!doneCells.length) throw new Error('no completed cells on plan page');
+      doneCells[doneCells.length - 1].click(); await wait(250);
+      const subMeta = (document.querySelector('.plan-detail-page .sub-meta') || {}).textContent || '';
+      if (subMeta.indexOf('第 7 周') < 0) throw new Error('plan detail should be week 7, got: ' + subMeta);
+      click('.plan-detail-page [data-act=shareopen]'); await wait(400);
+      // 3) 切到周报，必须显示第 7 周，不能串成第 1 周
+      click('[data-act=sharekind][data-kind=week]'); await wait(350);
+      const wkLabel = (document.querySelector('.share-period') || {}).textContent || '';
+      if (wkLabel.indexOf('第 7 周') < 0) throw new Error('share week period must be 第 7 周, got: ' + wkLabel);
+      // 4) 切到月报，不能出现 undefined
+      click('[data-act=sharekind][data-kind=month]'); await wait(350);
+      const moLabel = (document.querySelector('.share-period') || {}).textContent || '';
+      if (!moLabel || moLabel.indexOf('undefined') >= 0) throw new Error('share month period invalid: ' + moLabel);
+      return JSON.stringify({ subMeta, wkLabel: wkLabel.trim(), moLabel: moLabel.trim() });
+    })()`;
+    var multiMsg = await browser.send('Runtime.evaluate', { expression: multiCheckExpr, awaitPromise: true, returnByValue: true }, ms);
+    if (multiMsg.result.exceptionDetails) {
+      var mex = multiMsg.result.exceptionDetails;
+      throw new Error('多计划第 7 周分享隔离校验失败: ' + ((mex.exception && mex.exception.description) || mex.text));
+    }
+    console.log('ok  多计划第 7 周分享隔离与周/月切换校验通过:', multiMsg.result.result.value);
+    await browser.send('Target.closeTarget', { targetId: mt.result.targetId });
+
     browser.close();
   } finally {
     chrome.kill('SIGKILL');
