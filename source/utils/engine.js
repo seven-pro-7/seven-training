@@ -1,12 +1,15 @@
 /**
- * GZCLP 规则引擎（小程序 / H5 共用）
- * 1:1 复刻《SEVEN_GZCLP_扩展容量版_8周全自动追踪表.xlsx》的计算逻辑：
- *  - 参数设置：1RM → TM(×90%)、进阶步幅、T3 阈值、取整档位
- *  - A1/B1/A2/B2 四个训练日：首周重量 = ROUND(TM×系数/2.5)×2.5，之后每周 = 上周"下次重量"
- *  - T1 / T2 / T3 判定 → 下次阶段 → 下次重量（链式传递）
- *  - 统计：判定结果分布（COUNTIF）、各动作每周重量走势
- * 在此基础上扩展：完整三阶 T1 规则、减载周、容量、e1RM、线性回归、阶段总结
- * 设计：事件溯源 —— 只存"每次填写的 AMRAP/完成情况"，所有状态由回放计算（与 Excel 只填 F 列一致）
+ * 综合力量与体能训练计划引擎（小程序 / H5 共用）
+ *
+ * 架构边界：
+ *  1. 共享用户基础数据底座（BASE_KEYS）：oneRM（四大项基础 1RM）、bodyWeight、barWeight、plates、rounding、shareProfile
+ *     —— 全计划共用，切换计划保持不变，作为所有计划的统一换算基础。
+ *  2. 底座通用换算层（weightFromBase / baseOneRM / repRangePct）：
+ *     —— 完全脱离 GZCLP 与任何具体计划，按「基础 1RM × 动作生物力学系数 × 计划声明的目标强度」换算并按器材物理档位取整。
+ *  3. 多计划独立运行层（PLAN_KEYS + 可插拔进阶策略）：
+ *     —— GZCLP、StrongLifts 5×5、Greyskull LP、5/3/1 BBB、Fierce 5、GBR、PHUL、PHAT、PPL、Strong Curves、LISS、Hybrid
+ *        各自独立维护训练日、槽位、参数与历史记录，互不以 GZCLP 逻辑或历史记录推导其他计划。
+ *  4. 事件溯源：每次仅记录真实完成的重量与次数，所有下次目标与统计由该计划自己的记录回放得出。
  */
 (function (root, factory) {
   var api = factory();
@@ -61,6 +64,13 @@
     var p = d.split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]);
     return (+p[1]) + '月' + (+p[2]) + '日 周' + '日一二三四五六'.charAt(dt.getDay());
   }
+  function shortMonthDay(d) {
+    if (!d) return '';
+    var s = String(d).trim();
+    var m = s.match(/(?:^\d{4}-)?0?(\d{1,2})[-/]0?(\d{1,2})$/);
+    if (m) return Number(m[1]) + '/' + Number(m[2]);
+    return s.replace(/^0/, '').replace(/-0?/g, '/');
+  }
   function backupLabel(ts) {
     if (!ts) return '从未备份';
     var d = Math.floor((Date.now() - ts) / 86400000);
@@ -103,21 +113,21 @@
     ['T2', '杠铃划船', '上肢·水平拉', '杠铃', '俯身杠铃划船，约为卧推的 95%', 'bench', 0.95, 2.5],
     ['T2', 'T杠划船', '上肢·水平拉', '杠铃', '背部厚度，约为卧推的 80%', 'bench', 0.8, 2.5],
     ['T2', '胸部支撑划船', '上肢·水平拉', '器械', '胸靠消除腰部借力的水平拉；配重约为卧推的 70%', 'bench', 0.7, 2.5],
-    ['T2', '坐姿哑铃推肩', '上肢·垂直推', '哑铃', '肩部容量；单只≈卧推的 32%', 'bench', 0.32, 2],
-    ['T2', '阿诺德推举', '上肢·垂直推', '哑铃', '旋转推举，三角肌前中束；单只≈卧推的 26%', 'bench', 0.26, 2],
+    ['T2', '坐姿哑铃推肩', '上肢·垂直推', '哑铃', '肩部容量；单只≈实力推的 45%', 'ohp', 0.45, 2],
+    ['T2', '阿诺德推举', '上肢·垂直推', '哑铃', '旋转推举，三角肌前中束；单只≈实力推的 38%', 'ohp', 0.38, 2],
     ['T2', '哑铃卧推', '上肢·水平推', '哑铃', '活动范围大；单只≈卧推的 38%', 'bench', 0.38, 2],
     ['T2', '上斜哑铃卧推', '上肢·水平推', '哑铃', '上胸容量；单只≈卧推的 30%', 'bench', 0.3, 2],
     ['T2', '单臂哑铃划船', '上肢·水平拉', '哑铃', '单侧背阔；单只≈卧推的 35%', 'bench', 0.35, 2],
     ['T2', '引体向上', '上肢·垂直拉', '自重', '垂直拉复合动作；以体重做次数，无外加重量', 'bench', 0, 0],
     ['T2', '负重引体向上', '上肢·垂直拉', '负重', '外加重量≈卧推的 10%，起步附加体重 5~10%', 'bench', 0.1, 2.5],
     ['T2', '反握引体向上', '上肢·垂直拉', '自重', '掌心朝内的垂直拉；以体重做次数', 'bench', 0, 0],
-    ['T2', '高位下拉', '上肢·垂直拉', '器械', '垂直拉复合动作；配重约为卧推的 55%', 'bench', 0.55, 2.5],
-    ['T2', '对握高位下拉', '上肢·垂直拉', '器械', '中立握垂直拉；配重约为卧推的 50%', 'bench', 0.5, 2.5],
-    ['T2', '反握高位下拉', '上肢·垂直拉', '器械', '反握垂直拉，肘部更靠近身体；配重约为卧推的 48%', 'bench', 0.48, 2.5],
+    ['T2', '高位下拉', '上肢·垂直拉', '器械', '垂直拉复合动作；配重约为卧推的 78%', 'bench', 0.78, 2.5],
+    ['T2', '对握高位下拉', '上肢·垂直拉', '器械', '中立握垂直拉；配重约为卧推的 72%', 'bench', 0.72, 2.5],
+    ['T2', '反握高位下拉', '上肢·垂直拉', '器械', '反握垂直拉，肘部更靠近身体；配重约为卧推的 70%', 'bench', 0.7, 2.5],
     ['T2', '俯身划船', '上肢·水平拉', '杠铃', '水平拉复合动作；约为卧推的 85%', 'bench', 0.85, 2.5],
-    ['T2', '山羊挺身', '下背·伸髋', '器械', '髋铰链辅助；以体重做次数，需要时再手动加重', 'deadlift', 0, 0],
-    ['T2', '高脚杯深蹲', '下肢·蹲', '哑铃', '深蹲模式变式；单只≈深蹲的 25%', 'squat', 0.25, 2],
-    ['T2', '保加利亚分腿蹲', '下肢·单腿', '哑铃', '单腿蹲变式；单只≈深蹲的 25%', 'squat', 0.25, 2],
+    ['T2', '山羊挺身', '下背·伸髋', '自重', '髋铰链辅助；以体重做次数，需要时再手动加重', 'deadlift', 0, 0],
+    ['T2', '高脚杯深蹲', '下肢·蹲', '哑铃', '深蹲模式变式；单只≈深蹲的 35%', 'squat', 0.35, 2],
+    ['T2', '保加利亚分腿蹲', '下肢·单腿', '哑铃', '单腿蹲变式；单只≈深蹲的 20%', 'squat', 0.2, 2],
     ['T2', '杠铃弓步', '下肢·单腿', '杠铃', '弓步；约为深蹲的 50%', 'squat', 0.5, 2.5],
     ['T2', '双杠臂屈伸', '上肢·水平推', '自重', '下胸与三头；以体重做次数', 'bench', 0, 0],
     ['T2', '负重双杠臂屈伸', '上肢·水平推', '负重', '外加重量≈卧推的 12%', 'bench', 0.12, 2.5],
@@ -617,18 +627,26 @@
 
   function normalize(db) {
     if (!db || !db.params || !db.days) return defaults(false);
-    var p = defaultParams();
-    db.params = Object.assign(p, db.params);
+    normalizePrograms(db);
+    var activeP = activeProgram(db);
+    var activeProg = (activeP && activeP.progression) || (db.params && db.params.progression) || 'gzclp';
+    var dp = defaultParams();
+    if (activeProg === 'gzclp') {
+      db.params = Object.assign(dp, db.params);
+      db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
+      db.params.steps = Object.assign(defaultParams().steps, db.params.steps);
+    } else {
+      var allow = BASE_KEYS.concat(planKeysFor(activeProg));
+      db.params = Object.assign(pickKeys(dp, allow), pickKeys(db.params, allow), { progression: activeProg });
+      db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
+    }
     if (db.params.watch !== undefined) delete db.params.watch;
-    db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
-    db.params.steps = Object.assign(defaultParams().steps, db.params.steps);
     db.records = db.records || [];
     db.customLib = db.customLib || [];
     if (db.params.shareProfile) {
       var g = db.params.shareProfile.gender;
       if (g !== 'male' && g !== 'female' && g !== 'undisclosed') delete db.params.shareProfile.gender;
     }
-    normalizePrograms(db);
     normalizeOnboarding(db);
     // 日期校正：A2 这条记录实际是 10-15 完成，早期误记为 10-16（与 B2 同日）。
     // 只改这一条，重复执行无副作用；同步时以更新后的 updatedAt 为准，两台设备都会跟随。
@@ -736,10 +754,13 @@
    *  - 严格按表格模式：沿用设置里的旧步幅，保证与 Excel 逐格一致
    */
   function stepOf(s, P) {
-    var legacy = P.steps[s.step];
+    if (s && s.scheme && s.scheme.step !== undefined && s.scheme.step !== null) {
+      return s.scheme.step > 0 ? atLeastPair(s.name, s.scheme.step) : 0;
+    }
+    var legacy = P && P.steps && P.steps[s.step];
     var lb = libFindIn(null, s.name);
     var eq = (lb && lb.equip) || normEquip(s.equip);
-    if (P.ruleMode === 'excel' && s.step && legacy) return atLeastPair(s.name, legacy);
+    if (P && P.ruleMode === 'excel' && s.step && legacy) return atLeastPair(s.name, legacy);
     var r = EQUIP_RULE[eq];
     if (!r) return legacy || 2.5;
     if (eq === '自重') return 0;
@@ -753,7 +774,7 @@
     if (!inc || inc <= 0) return fix(w);
     return roundTo(w, inc);
   }
-  function tm(P, lift) { return fix(P.oneRM[lift] * P.tmRatio); }
+  function tm(P, lift) { return fix(P.oneRM[lift] * (P.tmRatio || 0.9)); }
   function initWeight(s, P) {
     if (!s.init) return 0;
     if (s.init.type === 'fixed') return Number(s.init.value) || 0;
@@ -920,7 +941,8 @@
    *   10 次 ≈ 75% → T2 取 70%（留 1~2 次余量，GZCLP 要求 3×10 能干净完成）
    *   15 次 ≈ 65% → T3 取 55%（末组要冲 15~25 次 AMRAP，起手不能太重）
    */
-  var TIER_PCT = { T1: 0.765, T2: 0.65, T3: 0.5 }; // 对 1RM 的直接比例：T1=TM(90%)×85%，T2≈15RM~10RM 之间，T3≈15RM 以下
+  var GZCLP_TIER_PCT = { T1: 0.765, T2: 0.65, T3: 0.5 }; // 仅用于 GZCLP：T1=TM(90%)×85%，T2≈3×10，T3≈3×15+
+  var TIER_PCT = GZCLP_TIER_PCT; // 兼容别名
   /**
    * 个人动作基线：档案级，跟 customLib 一样不进某一套计划。
    * 键是动作显示名。自重和有氧不记。新计划播种、换动作、设置「采用推荐」在没有本计划历史时先用这里。
@@ -1031,17 +1053,67 @@
    * e1rm（可选）：训练中由 T1 末组 AMRAP 估算出的 1RM（Epley）。只取其 90% 参与，抵消高次数 AMRAP 的高估；
    * 且只在高于设置里填的 1RM 时才采用——体现「随训练变强，换入的新动作起点跟着变高」。
    */
-  function modelWeight(P, lb, tier, e1rm) {
-    var tierKey = tier || (lb && lb.tier) || 'T3', equip = lb ? lb.equip : '杠铃', base = (lb && lb.base) || 'bench';
+  /**
+   * 通用次数区间 → 周期起步强度表（面向 8–12 周渐进，第 1 周留足 3–4 次余量）。
+   * 计划无关，独立于 GZCLP 的三阶强度比例。
+   */
+  function repRangePct(lo, hi) {
+    lo = Number(lo) || 8;
+    hi = Number(hi) || lo;
+    if (hi <= 5) return 0.70;
+    if (hi <= 8 && lo >= 6) return 0.62;
+    if (hi <= 8) return 0.65;
+    if (hi <= 10) return 0.58;
+    if (hi <= 12 && lo >= 10) return 0.52;
+    if (hi <= 12) return 0.55;
+    if (hi <= 15 && lo >= 12) return 0.46;
+    if (hi <= 15) return 0.48;
+    return 0.42;
+  }
+  function slotTargetPct(s, progId) {
+    if (!s) return 0;
+    var pid = progId || s.prog || '';
+    var sc = s.scheme;
+    if (sc && sc.pct > 0) return sc.pct;
+    if (pid === 'dual' && sc) return repRangePct(sc.repMin, sc.repMax);
+    if (pid === 'linear' && sc) return sc.sets === 1 ? 0.55 : (sc.sets >= 5 && sc.reps >= 5 ? 0.50 : 0.60);
+    if (pid === 'fixed') return 0.45;
+    if (pid === 'w531') return 0.70;
+    if (pid === 'gzclp') return GZCLP_TIER_PCT[s.tier] || 0.65;
+    return sc ? repRangePct(sc.repMin || sc.reps, sc.repMax || sc.reps) : 0.55;
+  }
+  /**
+   * 通用底座换算（完全脱离 GZCLP 与任何具体计划）：
+   * 仅以用户共享底座 P（oneRM / bodyWeight / barWeight / rounding）× 动作库生物力学系数 × 计划声明的目标强度 pct，
+   * 按器材物理档位（杠铃最小杆重与配重片 / 哑铃阶梯 / 器械配重销 / 负重下限 / 自重）输出重量。
+   */
+  function weightFromBase(P, lb, pct, opts) {
+    opts = opts || {};
+    var equip = (lb && lb.equip) || opts.equip || '杠铃';
+    var base = (lb && lb.base) || 'bench';
     var inc = (lb && lb.inc) || (EQUIP_RULE[equip] ? EQUIP_RULE[equip].inc : 2.5);
+    if (equip === '有氧') return { weight: 0, base: base, oneRM: 0, inc: 0, equip: equip, cardio: true };
     if (equip === '自重' || !lb || !lb.ratio) return { weight: 0, base: base, oneRM: P.oneRM[base], inc: 0, equip: equip, bw: true };
-    var rm = P.oneRM[base], est = e1rm && e1rm[base] ? fix(e1rm[base] * 0.9) : 0, fromE = est > rm;
+    var rm = Number(P.oneRM && P.oneRM[base]) || 0;
+    var est = opts.e1rm && opts.e1rm[base] ? fix(opts.e1rm[base] * 0.9) : 0;
+    var fromE = est > rm;
     if (fromE) rm = est;
-    var w = rm * lb.ratio * TIER_PCT[tierKey];
+    var ratioPct = pct > 0 ? pct : 0.55;
+    var w = rm * lb.ratio * ratioPct;
     if (equip === '负重') w = Math.max(w, (Number(P.bodyWeight) || 70) * 0.05); // 起步至少加体重 5%
-    if (equip === '杠铃') w = Math.max(w, P.barWeight || 20); // 杠铃动作不低于空杆
+    if (equip === '杠铃') {
+      var minBar = PAIRED_BAR[lb.name] ? 10 : (P.barWeight || 20);
+      w = Math.max(w, minBar); // 曲杆/手臂孤立杆最低 10 kg，其余杠铃动作不低于奥杆
+    }
+    if (opts.minWeight > 0) w = Math.max(w, opts.minWeight);
     var snapped = equip === '哑铃' ? dumbbellSnap(w, inc, 'round') : alignTo(w, inc);
-    return { weight: snapped || 0, base: base, oneRM: fix(rm), fromE1rm: fromE, ratio: lb.ratio, pct: TIER_PCT[tierKey], inc: inc, equip: equip };
+    return { weight: snapped || 0, base: base, oneRM: fix(rm), fromE1rm: fromE, ratio: lb.ratio, pct: ratioPct, inc: inc, equip: equip };
+  }
+  /** GZCLP 模型周及兼容入口（内部直接复用通用底座换算 weightFromBase）。 */
+  function modelWeight(P, lb, tier, e1rm, pctOverride, minWeight) {
+    var tierKey = tier || (lb && lb.tier) || 'T3';
+    var pct = pctOverride > 0 ? pctOverride : (GZCLP_TIER_PCT[tierKey] || 0.65);
+    return weightFromBase(P, lb, pct, { e1rm: e1rm, minWeight: minWeight });
   }
   function recommendWeight(db, name, tier, opts) {
     opts = opts || {};
@@ -1055,14 +1127,18 @@
           note: '沿用上次 ' + fmtW(last) + ' kg' };
       }
     }
-    if (equip !== '自重') {
+    var baseMode = opts.baselineMode || 'all';
+    if (equip !== '自重' && baseMode !== 'none') {
       var base = db.exerciseBaselines && db.exerciseBaselines[name];
-      if (base && base.lastWeight > 0) {
+      if (base && base.lastWeight > 0 && (baseMode !== 'manual' || base.source === 'manual')) {
         return { weight: fix(base.lastWeight), unit: unitOf(equip), text: fmtW(base.lastWeight), source: 'baseline', sourceLabel: REC_SOURCE_LABEL.baseline, equip: equip, inc: (lb && lb.inc) || 0,
           note: '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '') };
       }
     }
-    var m = modelWeight(P, lb, tier, opts.e1rm);
+    var progId = opts.slot ? progressionOf(db, opts.slot).id : progressionOf(db).id;
+    var isGz = progId === 'gzclp';
+    var pct = opts.pct > 0 ? opts.pct : (opts.slot ? slotTargetPct(opts.slot, progId) : (isGz ? (GZCLP_TIER_PCT[tier || (lb && lb.tier) || 'T3'] || 0.65) : 0.55));
+    var m = weightFromBase(P, lb, pct, { e1rm: isGz ? opts.e1rm : null, minWeight: opts.minWeight, equip: equip });
     if (m.bw) return { weight: 0, unit: unitOf(equip), text: '自重', source: 'bodyweight', sourceLabel: '', equip: equip, inc: 0, note: '以体重做次数，达到次数上限后再加重' };
     return { weight: m.weight, unit: unitOf(equip), text: fmtW(m.weight), source: 'model', sourceLabel: REC_SOURCE_LABEL.model, equip: equip, inc: m.inc,
       note: LIFTS[m.base] + (m.fromE1rm ? ' 估算 1RM ' : ' 1RM ') + fmtW(m.oneRM) + ' × ' + Math.round(m.ratio * 100) + '% × ' + Math.round(m.pct * 100) + '%' };
@@ -1322,15 +1398,30 @@
    *   records[].programId          —— 记录归属；旧记录没有这个字段，一律归第一个计划 LEGACY_PID，记录本身不改写
    *   exerciseBaselines            —— 档案级个人动作基线，跟 customLib 一起同步，不进计划 snap
    * 参数分两类：
-   *   BASE_KEYS 共享底座（体重、器材、名片）——所有计划共用，切换计划不变。规范见 .cursor/rules/plan-base.mdc
-   *   PLAN_KEYS 计划自己（规则参数、周期、减载、计划起始 1RM）——各计划独立，暂停时随计划冻结
+   *   BASE_KEYS 共享用户基础数据底座（四大项基础 1RM、体重、器材、取整、名片）——所有计划共用，切换计划保持不变，作为统一换算基础。
+   *   PLAN_KEYS 各计划专属参数（规则参数、周期、减载等，不含 oneRM）——各计划独立运行，暂停时随计划冻结。
    *   层级显示名只在 TIER_LABELS：GZCLP 是 T1/T2/T3，其他进阶是主项/变式/孤立或 BBB。界面走 slotBadge / tierLabel。
-   * 1RM 的口径：每个计划冻结自己的起始 1RM（避免改一次 1RM 就改写已暂停计划的历史）；
-   *   跨计划共享的是「1RM 档案」oneRMProfile：手动录入值 + 所有计划的估算 1RM，用于新计划的起始重量。
+   *   oneRMProfile 仅作为跨计划 1RM 档案参考视图（展示底座 1RM 与各计划历史实测 e1RM），不再跨计划反向覆盖其他计划的起步换算。
    */
   var LEGACY_PID = 'p-gzclp-1';
-  var BASE_KEYS = ['bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
-  var PLAN_KEYS = ['oneRM', 'tmRatio', 'steps', 't3Threshold', 'ruleMode', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
+  var BASE_KEYS = ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
+  var PLAN_KEYS = ['tmRatio', 'steps', 't3Threshold', 'ruleMode', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
+  var W531_PLAN_KEYS = ['tmRatio', 'totalWeeks', 'weeksPerCycle', 'progression'];
+  var GENERIC_PLAN_KEYS = ['totalWeeks', 'weeksPerCycle', 'progression'];
+  function planKeysFor(prog) {
+    if (!prog || prog === 'gzclp') return PLAN_KEYS;
+    if (prog === 'w531') return W531_PLAN_KEYS;
+    return GENERIC_PLAN_KEYS;
+  }
+  function restForSlot(s, progHint) {
+    if (s && s.scheme && s.scheme.rest !== undefined && s.scheme.rest !== null) return Math.max(0, Number(s.scheme.rest) || 0);
+    var prog = (s && s.prog) || progHint || 'gzclp';
+    if (prog === 'cardio' || (s && s.tier === 'C')) return 0;
+    if (prog === 'fixed') return 105;
+    if (prog === 'w531' || prog === 'linear') return 180;
+    if (prog === 'dual') return s && s.tier === 'T1' ? 150 : (s && s.tier === 'T2' ? 105 : 75);
+    return REST[s && s.tier] != null ? REST[s.tier] : 75;
+  }
   var PROGRAM_STATUS = { active: '进行中', paused: '已暂停', ended: '已结束' };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   function pickKeys(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined) r[k] = clone(o[k]); }); return r; }
@@ -1388,25 +1479,30 @@
     db = root;
     var v = Object.assign({}, db);
     Object.defineProperty(v, '__root', { value: root, enumerable: false });   // 视图里仍能找到真正的当前计划
-    v.params = Object.assign({}, pickKeys(db.params, BASE_KEYS), clone(p.snap.params));
+    var prog = p.progression || (p.snap.params && p.snap.params.progression) || 'gzclp';
+    var keys = planKeysFor(prog);
+    v.params = Object.assign({}, pickKeys(db.params, BASE_KEYS), pickKeys(defaultParams(), keys), pickKeys(p.snap.params, keys));
     v.params.oneRM = Object.assign(defaultParams().oneRM, v.params.oneRM);
-    v.params.steps = Object.assign(defaultParams().steps, v.params.steps);
+    if (prog === 'gzclp') v.params.steps = Object.assign(defaultParams().steps, v.params.steps);
     v.days = clone(p.snap.days); v.daysVersion = p.snap.daysVersion; v.activeProgramId = pid;
     return v;
   }
   function freezeActive(db, status) {
     var p = activeProgram(db); if (!p) return;
-    p.snap = { params: pickKeys(db.params, PLAN_KEYS), days: clone(db.days), daysVersion: db.daysVersion };
+    var prog = p.progression || (db.params && db.params.progression) || 'gzclp';
+    p.snap = { params: pickKeys(db.params, planKeysFor(prog)), days: clone(db.days), daysVersion: db.daysVersion };
     p.status = status;
     if (status === 'paused') p.pausedAt = today();
   }
   function thaw(db, p) {
     var keep = pickKeys(db.params, BASE_KEYS);
     PLAN_KEYS.forEach(function (k) { delete db.params[k]; });
+    var prog = p.progression || (p.snap && p.snap.params && p.snap.params.progression) || 'gzclp';
+    var keys = planKeysFor(prog);
     var dp = defaultParams();
-    db.params = Object.assign(dp, keep, clone(p.snap.params));
-    db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
-    db.params.steps = Object.assign(defaultParams().steps, db.params.steps);
+    db.params = Object.assign({}, pickKeys(dp, BASE_KEYS), keep, pickKeys(dp, keys), pickKeys(p.snap.params, keys));
+    db.params.oneRM = Object.assign(dp.oneRM, db.params.oneRM);
+    if (prog === 'gzclp') db.params.steps = Object.assign(dp.steps, db.params.steps);
     db.days = clone(p.snap.days); db.daysVersion = p.snap.daysVersion;
     p.snap = null; db.activeProgramId = p.id;
   }
@@ -1437,8 +1533,10 @@
     var cur = activeProgram(db);
     if (cur) freezeActive(db, cur.status === 'ended' ? 'ended' : 'paused');
     var id = def.id || ('p-' + uid().slice(1));
-    var p = { id: id, template: def.template || '', name: def.name || '新计划', progression: def.progression || 'gzclp', status: 'paused', startedAt: def.startedAt || today(), endedAt: '',
-      snap: { params: Object.assign(pickKeys(defaultParams(), PLAN_KEYS), clone(def.params || {}), { progression: def.progression || 'gzclp' }), days: clone(def.days || defaultDays()), daysVersion: DAYS_VERSION } };
+    var prog = def.progression || 'gzclp';
+    var keys = planKeysFor(prog);
+    var p = { id: id, template: def.template || '', name: def.name || '新计划', progression: prog, status: 'paused', startedAt: def.startedAt || today(), endedAt: '',
+      snap: { params: Object.assign(pickKeys(defaultParams(), keys), pickKeys(def.params || {}, keys), { progression: prog }), days: clone(def.days || defaultDays()), daysVersion: DAYS_VERSION } };
     db.programs.push(p);
     thaw(db, p); p.status = 'active';
     return p;
@@ -1586,7 +1684,9 @@
   }
   function dualEvaluate(s, st, e) {
     var sc = s.scheme || { sets: 3, repMin: 8, repMax: 12, step: 2.5 };
-    var step = atLeastPair(s.name, sc.step || 2.5), planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
+    var isBW = equipOf(s.name, s.equip) === '自重';
+    var rawStep = (isBW || sc.step === 0) ? 0 : (sc.step || 2.5);
+    var step = rawStep > 0 ? atLeastPair(s.name, rawStep) : 0, planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
     var r = resultBase(s, st, w);
     r.manual = mw !== null; r.sets = sc.sets; r.reps = sc.repMax; r.inputMode = 'sets'; r.autoWeight = planned;
     r.nextStage = sc.repMin + '–' + sc.repMax;
@@ -1606,12 +1706,16 @@
     var best = Math.max.apply(null, nums);
     if (w > 0 && best > 0) r.e1rm = fix(w * (1 + Math.min(best, 12) / 30));
     if (nums.every(function (n) { return n >= sc.repMax; })) {
-      var bwDual = equipOf(s.name, s.equip) === '自重' && !(w > 0);
+      var bwDual = isBW && !(w > 0);
       if (bwDual) { r.judgment = '建议负重'; r.nextWeight = w; r.nextFail = 0; }
       else if (!(step > 0)) { r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0; }
       else { r.judgment = '加重'; r.nextWeight = advanceWeight(s.name, s.equip, w, step, step); r.nextFail = 0; }
     } else if (nums.some(function (n) { return n <= sc.repMin - 2; })) {
-      r.judgment = '减轻'; r.nextWeight = Math.max(step, advanceWeight(s.name, s.equip, w, -step, step)); r.nextFail = 0;
+      if ((isBW && !(w > 0)) || !(step > 0)) {
+        r.judgment = '未完成'; r.nextWeight = w; r.nextFail = 0;
+      } else {
+        r.judgment = '减轻'; r.nextWeight = Math.max(step, advanceWeight(s.name, s.equip, w, -step, step)); r.nextFail = 0;
+      }
     } else {
       r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0;
     }
@@ -1621,23 +1725,34 @@
   function linearEvaluate(s, st, e) {
     var sc = s.scheme || { sets: 5, reps: 5, step: 2.5 };
     var step = atLeastPair(s.name, sc.step || 2.5), inc = atLeastPair(s.name, sc.inc || 2.5), planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
+    var isAmrap = sc.amrap !== false;
+    var failLimit = sc.failLimit > 0 ? sc.failLimit : 3;
+    var deloadRatio = sc.deloadRatio > 0 && sc.deloadRatio < 1 ? sc.deloadRatio : 0.9;
+    var doubleAt = sc.doubleAt > 0 ? sc.doubleAt : 0;
     var r = resultBase(s, st, w);
     r.manual = mw !== null; r.sets = sc.sets; r.reps = sc.reps; r.inputMode = 'linear'; r.autoWeight = planned;
-    r.nextStage = sc.sets + '×' + sc.reps + '+';
+    r.nextStage = sc.sets + '×' + sc.reps + (isAmrap ? '+' : '');
     var amrap = e && e.v !== null && e.v !== undefined && e.v !== '' ? Number(e.v) : null;
     if (e && e.skip || amrap === null || isNaN(amrap)) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = planned; return r; }
     r.input = amrap;
     var straight = Math.max(0, sc.sets - 1);
-    r.workReps = straight * sc.reps + amrap;
+    var groups = e && Array.isArray(e.groups) && e.groups.length >= sc.sets ? e.groups : null;
+    r.workReps = groups ? groups.slice(0, sc.sets).reduce(function (a, g) { return a + (Number(g && g.reps) || 0); }, 0) : (straight * sc.reps + amrap);
     r.volume = fix(w * r.workReps);
-    if (w > 0 && amrap > 0) r.e1rm = fix(w * (1 + amrap / 30));
-    var ok = !e.miss && amrap >= sc.reps;
-    if (ok) { r.judgment = '加重'; r.nextWeight = advanceWeight(s.name, s.equip, w, step, inc); r.nextFail = 0; }
-    else {
+    if (w > 0 && amrap > 0) r.e1rm = fix(w * (1 + Math.min(amrap, 15) / 30));
+    var groupMiss = groups && groups.slice(0, sc.sets).some(function (g) { return (Number(g && g.reps) || 0) < sc.reps; });
+    var ok = !e.miss && !groupMiss && amrap >= sc.reps;
+    if (ok) {
+      var jump = (isAmrap && doubleAt && amrap >= doubleAt) ? fix(step * 2) : step;
+      r.judgment = '加重'; r.nextWeight = advanceWeight(s.name, s.equip, w, jump, inc); r.nextFail = 0;
+      if (jump > step) { r.boost = true; r.adaptNote = '末组 ≥ ' + doubleAt + ' 次，双倍加重 +' + fmtW(jump) + ' kg'; }
+    } else {
       var fails = (st.fail || 0) + 1;
-      if (fails >= 3) {
-        var cut = equipOf(s.name, s.equip) === '哑铃' ? dumbbellSnap(w * 0.9, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(w * 0.9, inc);
-        r.judgment = '减载'; r.nextWeight = Math.max(equipOf(s.name, s.equip) === '哑铃' ? dumbbellFineInc(s.name, s.equip, inc) : inc, cut); r.nextFail = 0;
+      if (fails >= failLimit) {
+        var eq = equipOf(s.name, s.equip);
+        var cut = eq === '哑铃' ? dumbbellSnap(w * deloadRatio, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(w * deloadRatio, inc);
+        var minW = eq === '杠铃' ? (PAIRED_BAR[s.name] ? 10 : 20) : (eq === '哑铃' ? dumbbellFineInc(s.name, s.equip, inc) : inc);
+        r.judgment = '减载'; r.nextWeight = Math.max(minW, cut); r.nextFail = 0;
       }
       else { r.judgment = '保持'; r.nextWeight = w; r.nextFail = fails; }
     }
@@ -1715,7 +1830,7 @@
       stageDef: function () { return { sets: 1, reps: 1, add: 1, hold: 1, next: null }; },
       initState: function (s) {
         var sc = s.scheme || {};
-        var stage = id === 'dual' ? (sc.repMin + '–' + sc.repMax) : id === 'w531' ? '第1周' : (sc.sets || 1) + '×' + (sc.reps || 5);
+        var stage = id === 'dual' ? (sc.repMin + '–' + sc.repMax) : id === 'w531' ? '第1周' : (sc.sets || 1) + '×' + (sc.reps || 5) + (id === 'linear' && sc.amrap !== false ? '+' : '');
         return { stage: stage, weight: s.init && s.init.type === 'fixed' ? Number(s.init.value) || 0 : 0, fail: 0, cycleMiss: 0 };
       },
       freshState: function (s, weight) {
@@ -1724,7 +1839,7 @@
         return st;
       },
       evaluate: evaluateFn,
-      amrapLast: function () { return id === 'linear' || id === 'w531'; }
+      amrapLast: function (tier, slot) { return id === 'w531' || (id === 'linear' && !(slot && slot.scheme && slot.scheme.amrap === false)); }
     });
   }
   registerProgression({
@@ -1851,10 +1966,14 @@
     }
     return { planned: planned, actual: actual };
   }
-  /** 换入新动作的起始重量：max(按当前估算 1RM 推算, 该动作上次重量 × 90%) */
+  /** 换入新动作的起始重量：GZCLP 按三阶模型与估算 1RM 推算；其他计划按该槽位目标强度从共享 1RM 底座换算。 */
   function autoStartWeight(db, s, name, hist) {
-    var lb = libFindIn(db, name), m = modelWeight(db.params, lb, s.tier, hist && hist.e1rm);
-    if (m.bw) return 0;
+    var lb = libFindIn(db, name);
+    var progId = progressionOf(db, s).id;
+    var m = progId === 'gzclp'
+      ? modelWeight(db.params, lb, s.tier, hist && hist.e1rm)
+      : weightFromBase(db.params, lb, slotTargetPct(s, progId));
+    if (m.bw || m.cardio) return 0;
     var last = hist && hist.lastW ? hist.lastW[name] : undefined;
     if (last > 0) {
       var scaled = m.equip === '哑铃' ? dumbbellSnap(last * 0.9, m.inc || dumbbellFineInc(name, m.equip), 'round') : alignTo(last * 0.9, m.inc);
@@ -2120,6 +2239,94 @@
     return entries;
   }
 
+  function syncEditEntry(en, it) {
+    if (!en || !it) return en;
+    if (en.skip) { en.done = 0; delete en.groups; return en; }
+    var w = manualW(en);
+    if (w === null) w = it.weight || 0;
+    if (it.inputType === 'sets') {
+      var arr = Array.isArray(en.sets) ? en.sets : [], gs = [];
+      for (var si = 0; si < (it.sets || arr.length); si++) {
+        var sn = arr[si];
+        if (sn === null || sn === undefined || sn === '' || isNaN(Number(sn))) break;
+        gs.push({ reps: Number(sn), weight: w });
+      }
+      en.groups = gs;
+      en.done = gs.length;
+      return en;
+    }
+    if (it.inputType === 'cardio') {
+      if (en.v !== null && en.v !== undefined && en.v !== '' && !isNaN(Number(en.v))) {
+        en.groups = [{ reps: Number(en.v), weight: 0 }];
+        en.done = 1;
+      } else {
+        en.groups = [];
+        en.done = 0;
+      }
+      return en;
+    }
+    if (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') {
+      if (en.v === '完成' || en.v === 1 || en.v === '1') {
+        var n = it.sets || 1, dg = [];
+        for (var di = 0; di < n; di++) dg.push({ reps: it.reps || 0, weight: w });
+        en.groups = dg;
+        en.done = n;
+      } else {
+        en.groups = [];
+        en.done = 0;
+      }
+      return en;
+    }
+    if (en.v !== null && en.v !== undefined && en.v !== '' && !isNaN(Number(en.v))) {
+      var total = it.sets || 1, ag = [];
+      for (var ai = 0; ai < total; ai++) {
+        var ld = it.loads && it.loads[ai];
+        var gw = ld && ld.weight != null ? ld.weight : w;
+        var gr = ai === total - 1 ? Number(en.v) : (ld && ld.reps != null ? ld.reps : (it.reps || 0));
+        ag.push({ reps: gr, weight: gw });
+      }
+      en.groups = ag;
+      en.done = total;
+    } else {
+      en.groups = [];
+      en.done = 0;
+    }
+    return en;
+  }
+
+  function editDraftFromRecord(db, rec) {
+    if (!db || !rec) return null;
+    var draft = blankDraft(db, rec.day);
+    var src = rec.entries || {};
+    Object.keys(draft).forEach(function (k) {
+      if (src[k]) draft[k] = Object.assign({ v: null, done: 0 }, JSON.parse(JSON.stringify(src[k])));
+    });
+    var vm = buildTrain(db, { day: rec.day, recordId: rec.id, draft: draft, deload: !!rec.deload });
+    (vm.items || []).forEach(function (it) {
+      var en = draft[it.slotId];
+      if (!en) return;
+      if (en.skip) { en.done = 0; return; }
+      if (it.inputType === 'sets' && (!Array.isArray(en.sets) || !en.sets.length) && Array.isArray(en.groups) && en.groups.length) {
+        en.sets = en.groups.map(function (g) { return g.reps; });
+      }
+      if (!Array.isArray(en.groups) || !en.groups.length) {
+        syncEditEntry(en, it);
+      } else {
+        en.done = en.groups.length;
+      }
+    });
+    return draft;
+  }
+
+  function linearInputHint(sc) {
+    sc = sc || {};
+    var fl = sc.failLimit > 0 ? sc.failLimit : 3;
+    var pct = Math.round((1 - (sc.deloadRatio > 0 && sc.deloadRatio < 1 ? sc.deloadRatio : 0.9)) * 100);
+    var head = sc.amrap === false ? ('全部做到 ' + (sc.reps || 5) + ' 次加重') : ('末组至少 ' + (sc.reps || 5) + ' 次加重');
+    if (sc.amrap !== false && sc.doubleAt) head += '（≥' + sc.doubleAt + ' 次双倍加）';
+    var tail = fl === 1 ? ('未达标减 ' + pct + '%') : ('连续 ' + fl + ' 次失败减 ' + pct + '%');
+    return head + '，' + tail;
+  }
   function gzInputHint(P, s, def, equip, stage) {
     if (s.tier === 'T1') {
       if (P.ruleMode === 'excel') return '≥6 加重 · 3–5 保持 · <3 建议降阶';
@@ -2165,7 +2372,7 @@
         var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db, s0));
         if (e.ex === ef0.slot.name) { delete e.ex; }
         else {
-          var subRec = recommendWeight(db, e.ex, s0.tier, { preferLast: true, rp: full, e1rm: hist && hist.e1rm });
+          var subRec = recommendWeight(db, e.ex, s0.tier, { preferLast: true, rp: full, e1rm: hist && hist.e1rm, slot: s0 });
           subDefault = subRec && subRec.weight > 0 ? subRec.weight : (lastW[e.ex] !== undefined ? lastW[e.ex] : st0.weight);
           if (subRec && (subRec.source === 'bodyweight' || subRec.source === 'cardio')) subDefault = subRec.weight;
           if (manualW(e) === null) e.w = subDefault;
@@ -2180,7 +2387,7 @@
       var planAdjusted = !res.sub && !deload && !!st.adjusted;
       var shownManual = res.sub ? manualW(e) !== subDefault : (res.manual || (planAdjusted && Math.abs(showW - baseW) >= 1e-9));
       var equipNow = equipOf(res.name, res.equip);
-      var recHit = !deload && equipNow !== '有氧' && equipNow !== '自重' ? recommendWeight(db, res.name, s.tier, { preferLast: true, rp: full, e1rm: hist && hist.e1rm }) : null;
+      var recHit = !deload && equipNow !== '有氧' && equipNow !== '自重' ? recommendWeight(db, res.name, s.tier, { preferLast: true, rp: full, e1rm: hist && hist.e1rm, slot: s }) : null;
       var recSourceLabel = recHit && recHit.sourceLabel && !shownManual && Math.abs(Number(showW) - Number(recHit.weight)) < 0.051 ? recHit.sourceLabel : '';
       var showSets = deload ? res.dSets : def.sets;
       var doneLog = logged(s0, e);
@@ -2190,12 +2397,13 @@
         var amrapDot = false;
         if (!deload) {
           if (res.loads && res.loads[k]) amrapDot = !!res.loads[k].amrap;
-          else amrapDot = run.prog.amrapLast(s.tier) && k === showSets - 1;
+          else amrapDot = run.prog.amrapLast(s.tier, s) && k === showSets - 1;
         }
         dots.push({ i: k, on: k < (e.done || 0), amrap: amrapDot });
       }
       var stepSlot = Object.assign({}, s, { name: res.name, equip: equipNow });
       var stepView = weightStepView(res.name, equipNow, showW, incOf(stepSlot, P) || 1);
+      var slotRest = restForSlot(s, run.prog.id);
       return {
         slotId: s.id, tier: s.tier, badge: slotBadge(s), tierColor: TIER_COLORS[s.tier], name: res.name, equip: equipOf(res.name, res.equip), equipNote: EQUIP_NOTE[equipOf(res.name, res.equip)] || '',
         unitText: unitOf(equipOf(res.name, res.equip)), isBW: equipOf(res.name, res.equip) === '自重',
@@ -2206,19 +2414,19 @@
         recSourceLabel: recSourceLabel,
         canAdjust: equipOf(res.name, res.equip) !== '自重' && res.inputMode !== 'wave' && res.inputMode !== 'cardio',
         plates: platesFor(showW, P, equipOf(res.name, res.equip)), fail: res.sub ? 0 : (st.fail || 0),
-        restText: fmtRest(REST[s.tier]),
+        restText: fmtRest(slotRest),
         manual: shownManual, planAdjusted: planAdjusted, editing: !!opts.recordId,
         baseWeight: baseW, baseText: fmtW(baseW),
         autoWeight: res.sub ? subDefault : res.autoWeight, autoText: fmtW(res.sub ? subDefault : res.autoWeight), wStep: stepView.wStep, wStepText: stepView.text, editW: !!e.editW,
-        repsText: res.inputMode === 'cardio' ? (def.reps + ' 分钟') : res.inputMode === 'sets' && s.scheme ? (res.sets + '×' + s.scheme.repMin + '–' + s.scheme.repMax) : (res.loads ? res.loads.map(function (ld) { return (ld.pct ? Math.round(ld.pct * 100) + '%×' : '') + ld.reps + (ld.amrap ? '+' : ''); }).join(' · ') : showSets + '×' + def.reps + (res.inputMode === 'linear' || (s.tier !== 'T2' && !deload && !res.inputMode) ? '+' : '')),
+        repsText: res.inputMode === 'cardio' ? (def.reps + ' 分钟') : res.inputMode === 'sets' && s.scheme ? (res.sets + '×' + s.scheme.repMin + '–' + s.scheme.repMax) : (res.loads ? res.loads.map(function (ld) { return (ld.pct ? Math.round(ld.pct * 100) + '%×' : '') + ld.reps + (ld.amrap ? '+' : ''); }).join(' · ') : showSets + '×' + def.reps + ((res.inputMode === 'linear' && !(s.scheme && s.scheme.amrap === false)) || (s.tier !== 'T2' && !deload && !res.inputMode) ? '+' : '')),
         inputType: res.inputMode || (deload ? 'deload' : s.tier === 'T2' ? 'done' : 'amrap'),
         loads: res.loads || null,
         scheme: s.scheme || null,
-        amrapHint: res.inputMode === 'cardio' ? ('填实际分钟，达到 ' + def.reps + ' 分钟算完成') : res.inputMode === 'sets' && s.scheme ? ('全部做到 ' + s.scheme.repMax + ' 次加重，有一组 ≤ ' + (s.scheme.repMin - 2) + ' 次减轻') : res.inputMode === 'linear' && s.scheme ? ('末组至少 ' + s.scheme.reps + ' 次加重，连续 3 次失败减 10%') : res.inputMode === 'wave' ? '规定次数没完成，这一轮不加训练最大重量' : res.inputMode === 'fixed' ? '重量固定为训练最大重量的 50%，不自动加重' : gzInputHint(P, s, def, equipOf(res.name, res.equip), st.stage),
-        amrapTarget: res.inputMode === 'cardio' ? def.reps : deload ? null : s.tier === 'T1' ? (P.ruleMode === 'excel' ? 6 : def.reps) : s.tier === 'T3' ? P.t3Threshold : null,
+        amrapHint: res.inputMode === 'cardio' ? ('填实际分钟，达到 ' + def.reps + ' 分钟算完成') : res.inputMode === 'sets' && s.scheme ? ('全部做到 ' + s.scheme.repMax + ' 次加重，有一组 ≤ ' + (s.scheme.repMin - 2) + ' 次减轻') : res.inputMode === 'linear' && s.scheme ? linearInputHint(s.scheme) : res.inputMode === 'wave' ? '规定次数没完成，这一轮不加训练最大重量' : res.inputMode === 'fixed' ? '重量固定为训练最大重量的 50%，不自动加重' : gzInputHint(P, s, def, equipOf(res.name, res.equip), st.stage),
+        amrapTarget: res.inputMode === 'cardio' ? def.reps : (res.inputMode === 'linear' || res.inputMode === 'wave') ? def.reps : res.inputMode ? null : (deload ? null : s.tier === 'T1' ? (P.ruleMode === 'excel' ? 6 : def.reps) : s.tier === 'T3' ? P.t3Threshold : null),
         value: e.v, setsIn: e.sets || null, miss: !!e.miss, logged: doneLog, reps2: e.reps, skip: !!e.skip, new5RM: e.new5RM || '', done: e.done || 0, dots: dots,
-        need5RM: s.tier === 'T1' && P.ruleMode !== 'excel' && st.stage === '10×1+',
-        rest: REST[s.tier],
+        need5RM: !s.prog && s.tier === 'T1' && P.ruleMode !== 'excel' && st.stage === '10×1+',
+        rest: slotRest,
         preview: (doneLog || (deload && !s0.prog)) ? {
           judgment: res.judgment, color: JUDGE_COLORS[res.judgment] || '#6C6C70', icon: JUDGE_ICON[res.judgment] || '',
           nextStage: res.nextStage, nextWeight: fmtW(res.barNext != null ? res.barNext : res.nextWeight), stageChanged: res.nextStage !== st.stage,
@@ -2270,12 +2478,17 @@
         var key = d.id + '_' + w, s = byDayWeek[key], t1 = d.slots[0];
         if (s) {
           var it = s.items[0];
-          return { day: d.id, week: w, status: 'done', date: s.rec.date.slice(5), recordId: s.rec.id,
-            w: fmtW(it.deload ? it.dWeight : it.weight), j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload };
+          var doneW = it.inputMode === 'cardio' ? ((it.minutes != null ? it.minutes : it.input) + ' 分钟') : fmtW(it.deload ? it.dWeight : it.weight);
+          return { day: d.id, week: w, status: 'done', date: s.rec.date ? s.rec.date.slice(5) : '', dateShort: shortMonthDay(s.rec.date), recordId: s.rec.id,
+            w: doneW, isCardio: it.inputMode === 'cardio', j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload };
         }
         var cnt = rp.counts[d.id] || 0, ahead = w - cnt - 1; // 0 = 下一次
         var nwT1 = cnt + 1, efT1 = effectiveSlot(db, t1, nwT1, rp.hist), progT1 = progressionOf(db, efT1.slot);
         var st = startState(t1, rp.states[t1.id], efT1, nwT1, progT1), proj;
+        if (t1.prog === 'cardio') {
+          return { day: d.id, week: w, status: (d.id === rec.day && ahead === 0) ? 'next' : (ahead === 0 && w === rec.week ? 'ready' : 'todo'),
+            w: st.stage || (((t1.scheme && t1.scheme.minutes) || 20) + ' 分钟'), isCardio: true, j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: false };
+        }
         if (t1.prog === 'w531') {
           var waveN = ((w - 1) % 4) + 1, pctW = { 1: 0.85, 2: 0.9, 3: 0.95, 4: 0.6 }[waveN];
           var tmW = st.weight + (t1.scheme.step || 0) * Math.max(0, Math.floor((w - 1) / 4) - Math.floor(cnt / 4));
@@ -2288,7 +2501,7 @@
           // 理想推演：每次正常训练都加重；减载周不推进
           var adds = 0;
           for (var k = cnt + 1; k < w; k++) if (!isDeloadWeek(k, P)) adds++;
-          proj = st.weight + (P.steps[t1.step] || 0) * adds;
+          proj = st.weight + ((P.steps && P.steps[t1.step]) || 0) * adds;
           if (isDeloadWeek(w, P)) proj = roundTo(proj * 0.5, P.rounding);
         }
         return { day: d.id, week: w, status: (d.id === rec.day && ahead === 0) ? 'next' : (ahead === 0 && w === rec.week ? 'ready' : 'todo'),
@@ -2387,14 +2600,21 @@
     var map = {};
     var rp = replay(db);
     db.days.forEach(function (d) { d.slots.forEach(function (s) {
-      if (s.tier === 'T1') map[s.lift || s.id] = { slot: s, day: d, name: effectiveSlot(db, s, (rp.counts[d.id] || 0) + 1).slot.name };
+      if (s.tier !== 'T1') return;
+      var key = s.lift || s.id;
+      var nm = effectiveSlot(db, s, (rp.counts[d.id] || 0) + 1).slot.name;
+      if (!map[key]) map[key] = { slot: s, day: d, name: nm, slotIds: [s.id], days: [d.id] };
+      else {
+        if (map[key].slotIds.indexOf(s.id) < 0) map[key].slotIds.push(s.id);
+        if (map[key].days.indexOf(d.id) < 0) map[key].days.push(d.id);
+      }
     }); });
     return map;
   }
 
   function buildStats(db) {
     var P = db.params, rp = replay(db), S = rp.sessions;
-    var judged = { '加重': 0, '保持': 0, '建议降阶': 0, '降阶': 0, '退阶': 0, '重置': 0 };
+    var judged = { '加重': 0, '纪录': 0, '建议负重': 0, '完成': 0, '保持': 0, '减轻': 0, '减载': 0, '未完成': 0, '建议降阶': 0, '降阶': 0, '退阶': 0, '重置': 0 };
     var t1n = 0, t1ok = 0, t2n = 0, t2ok = 0, t3n = 0, t3add = 0, totalVol = 0, reps = 0;
     S.forEach(function (s) {
       totalVol += s.volume;
@@ -2421,13 +2641,13 @@
       v1.push(Math.round(a)); v2.push(Math.round(b)); v3.push(Math.round(c));
     }
 
-    // e1RM + 回归（每个 T1 主项）
+    // e1RM + 回归（每个 T1 主项，多日同主项合并统计）
     var lifts = liftSlots(db), e1 = [];
     Object.keys(lifts).forEach(function (k) {
       var info = lifts[k], pts = [], wts = [];
       S.forEach(function (s) {
         s.items.forEach(function (it) {
-          if (it.slotId === info.slot.id && !it.deload && it.judgment !== '跳过' && !it.sub && it.name === info.name) {
+          if (info.slotIds.indexOf(it.slotId) >= 0 && !it.deload && it.judgment !== '跳过' && !it.sub && it.name === info.name) {
             if (it.e1rm) pts.push([s.week, it.e1rm, s.rec.date]);
             wts.push([s.week, it.weight]);
           }
@@ -2449,7 +2669,7 @@
         r2: reg ? reg.r2.toFixed(2) : '—',
         predict: reg ? fmtW(Math.round(reg.predict(P.totalWeeks) * 10) / 10) : '—',
         oneRM: oneRM, vs1RM: best && oneRM ? Math.round((best[1] / oneRM - 1) * 1000) / 10 : null,
-        sampleTip: pts.length < 2 ? '至少 2 次 AMRAP 记录才能回归' : pts.length < 4 ? '样本较少，趋势仅供参考' : ''
+        sampleTip: pts.length < 2 ? '至少 2 次有效记录才能回归' : pts.length < 4 ? '样本较少，趋势仅供参考' : ''
       });
     });
 
@@ -2545,7 +2765,7 @@
     var liftTable = [], lifts0 = liftSlots(db);
     Object.keys(lifts0).forEach(function (key) {
       var info = lifts0[key], hist = [];
-      S.forEach(function (s) { s.items.forEach(function (it) { if (it.slotId === info.slot.id && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
+      S.forEach(function (s) { s.items.forEach(function (it) { if (info.slotIds.indexOf(it.slotId) >= 0 && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
       var st0 = rp.states[info.slot.id], isWave = info.slot.prog === 'w531';
       var start = isWave ? (hist.length && hist[0].tm != null ? hist[0].tm : initWeight(info.slot, P)) : (hist.length ? hist[0].weight : initWeight(info.slot, P));
       var last = hist[hist.length - 1];
@@ -2569,7 +2789,7 @@
       var lifts = liftSlots(db);
       Object.keys(lifts).forEach(function (key) {
         var info = lifts[key], hist = [];
-        S.forEach(function (s) { s.items.forEach(function (it) { if (it.slotId === info.slot.id && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
+        S.forEach(function (s) { s.items.forEach(function (it) { if (info.slotIds.indexOf(it.slotId) >= 0 && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
         if (!hist.length) return;
         var first = hist[0], lastIt = hist[hist.length - 1], streak = 0;
         for (var i = hist.length - 1; i >= 0 && hist[i].judgment === '加重'; i--) streak++;
@@ -2609,7 +2829,7 @@
         if (lw.dv) insights.push({ type: lw.dvUp ? 'up' : 'tip', text: '第 ' + lw.week + ' 周容量 ' + lw.volText + '，环比 ' + lw.dv + '。' });
       }
       var rec = recommend(db, rp);
-      if (isDeloadWeek(rec.week, P)) {
+      if (isDeloadWeek(rec.week, P) || (curProg.id === 'w531' && waveWeek(rec.week) === 4)) {
         var dTip = isGZ ? '下一周是第 ' + rec.week + ' 周减载周：T1 −50%、T2 −40%、T3 少 1 组，不影响进阶链。' : curProg.id === 'w531' ? '下一周是第 4 周减载周（40%/50%/60%），促进恢复蓄力。' : '下一周是减载周，降低负荷与容量，促进充分恢复。';
         insights.push({ type: 'tip', text: dTip });
       }
@@ -3470,19 +3690,19 @@
     },
     linear: {
       name: '线性加重进阶 (Linear Progression)',
-      summary: '每次训练达标即加重。连续 3 次未能完成规定次数则卸重 10%，重新向上攀登。',
+      summary: '按各计划原版线性规则推进：完成规定组次即加重，触发失败上限后按比例卸重重新攀升。',
       rules: [
         { title: '主项线性进阶', rows: [
-          ['规定组次全部完成', '达到目标次数（如 3×5+）', '下次训练加重（上肢 +2.5kg，下肢 +2.5~5kg）'],
-          ['末组 AMRAP', '最后一组尽力多做', '次数多于 5 次记为巩固；自适应模式下可适当多加'],
-          ['连续 3 次未达标', '同一重量 3 次失败', '卸重 10%（工作重量 × 0.9），重新线性累积']] },
-        { title: '变式与孤立进阶', rows: [
-          ['双重进阶', '区间 8–12 或 15–20 次', '所有组达到上限时加重回到下限；某组低于下限降重']] }
+          ['规定组次全部完成', '纯组次（如 5×5 / 3×5）或末组 AMRAP 达标', '下次训练加重（按该动作预设步幅 +2.5 或 +5 kg）'],
+          ['AMRAP 冲刺（部分计划）', '如 Greyskull LP 末组 ≥ 10 次', '按原版规则触发双倍加重；其他 AMRAP 计划记录次数冲刺纪录'],
+          ['触发失败上限', '达到该计划失败次数（1 / 2 / 3 次）', '按原版比例卸重 10%～15%，重新线性累积']] },
+        { title: '辅助与孤立进阶', rows: [
+          ['双重进阶', '按各动作目标次数区间（如 6–8 / 8–12 / 15–20）', '全部组达到区间上限后加重回到下限；低于下限 2 次减轻']] }
       ],
       general: [
-        '加重步幅：上肢动作 2.5kg（哑铃 10 kg 及以下沿用细档，10–20 kg 每档 2 kg，20 kg 起每档 2.5 kg），下肢深蹲硬拉 2.5~5kg',
-        '安全与动作质量：末组 AMRAP 保持动作标准，保留 1 次余力（RPE 9），切忌力竭变形',
-        '三大项高频：深蹲每周 2~3 次高频刺激，强化神经募集'
+        '加重步幅：遵循各计划原版设定（上肢通常 +2.5 kg，下肢 +2.5～5 kg；哑铃按商业阶梯跳档）',
+        '安全与动作质量：末组 AMRAP 保持动作标准、留 1 次余力，切忌力竭变形',
+        '卸重重置：触发卸重并非倒退，而是释放累积疲劳、用更好质量重新刷新纪录'
       ]
     },
     dual: {
@@ -3535,9 +3755,19 @@
   var RULES = PROGRESSION_RULES.gzclp.rules;
   var GENERAL_RULES = PROGRESSION_RULES.gzclp.general;
 
-  function liftRM(db, lift) {
-    var p = oneRMProfile(db)[lift] || {};
-    return Math.max(Number(p.manual) || 0, p.latest && p.latest.v || 0) || (db.params.oneRM[lift] || 0);
+  /** 读取共享底座 1RM（只读用户设定的基础 1RM 底座，绝不再用 GZCLP 或其他计划的训练历史反推覆盖）。 */
+  function baseOneRM(db, lift) {
+    var rm = db && db.params && db.params.oneRM ? Number(db.params.oneRM[lift]) : 0;
+    return rm > 0 ? fix(rm) : (defaultParams().oneRM[lift] || 0);
+  }
+  function baseParamsOf(db) {
+    var dp = defaultParams();
+    var p = Object.assign({}, pickKeys(dp, BASE_KEYS), pickKeys(db && db.params, BASE_KEYS));
+    p.oneRM = { bench: baseOneRM(db, 'bench'), squat: baseOneRM(db, 'squat'), deadlift: baseOneRM(db, 'deadlift'), ohp: baseOneRM(db, 'ohp') };
+    return p;
+  }
+  function seedDbFor(db) {
+    return Object.assign({}, db, { params: baseParamsOf(db) });
   }
   function libSlot(id, tier, name, prog, scheme, lift) {
     var lb = libFind(name);
@@ -3547,473 +3777,418 @@
       prog: prog, scheme: scheme
     };
   }
-  function seedFixed(db, name, tier) {
-    var rec = recommendWeight(db, name, tier, { preferLast: false });
-    return rec && rec.weight > 0 ? rec.weight : (rec && rec.weight === 0 ? 0 : 20);
+  /** 非 GZCLP 计划独立播种：直接从共享用户 1RM 底座按该计划目标强度换算，绝不经过 GZCLP TIER_PCT 或其他计划训练历史。 */
+  function seedByScheme(db, name, opts) {
+    opts = opts || {};
+    var lb = libFindIn(db, name);
+    var equip = (lb && lb.equip) || normEquip(opts.equip);
+    if (equip === '有氧' || equip === '自重') return 0;
+    if (opts.allowManualBaseline) {
+      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      if (base && base.source === 'manual' && base.lastWeight > 0) return fix(base.lastWeight);
+    }
+    var m = weightFromBase(db.params, lb, opts.pct, { minWeight: opts.minWeight, equip: equip });
+    return m && m.weight > 0 ? m.weight : (m && m.weight === 0 ? 0 : 20);
   }
-  /**
-   * 槽位层级是界面角色（主项/变式/孤立）。T1 的 76.5% 只对应 5×3 这类低次数。
-   * 主项若写的是 6 次以上或区间顶到 10 次，按变式/孤立的档位播种，避免第一练就跌破下限。
-   */
-  function seedTierFor(tier, lo, hi) {
-    if (tier === 'T1' && (lo >= 6 || hi >= 10)) return hi >= 15 ? 'T3' : 'T2';
-    return tier;
-  }
-  function dualSlot(db, id, tier, name, sets, lo, hi, step, lift) {
+  function dualSlot(db, id, tier, name, sets, lo, hi, step, lift, opts) {
+    opts = opts || {};
     var bw = equipOf(name) === '自重';
-    return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: bw ? 0 : step, weight: seedFixed(db, name, seedTierFor(tier, lo, hi)) }, lift || null);
+    var pct = opts.pct > 0 ? opts.pct : repRangePct(lo, hi);
+    var scheme = {
+      sets: sets, repMin: lo, repMax: hi, step: bw ? 0 : step,
+      weight: seedByScheme(db, name, { pct: pct, minWeight: opts.minWeight, allowManualBaseline: !lift })
+    };
+    if (opts.rest > 0) scheme.rest = opts.rest;
+    if (opts.equip) scheme.equip = opts.equip;
+    return libSlot(id, tier, name, 'dual', scheme, lift || null);
   }
   function cardioSlot(id, name, minutes) {
-    return libSlot(id, 'C', name, 'cardio', { minutes: minutes, weight: 0 }, null);
+    return libSlot(id, 'C', name, 'cardio', { minutes: minutes, weight: 0, rest: 0 }, null);
   }
-  function linSlot(db, id, tier, name, sets, reps, step, lift) {
-    return libSlot(id, tier, name, 'linear', { sets: sets, reps: reps, step: step, inc: 2.5, weight: seedFixed(db, name, 'T1') }, lift || null);
+  function linSlot(db, id, tier, name, sets, reps, step, lift, opts) {
+    opts = opts || {};
+    var pct = opts.pct > 0 ? opts.pct : (sets === 1 ? 0.55 : 0.60);
+    var scheme = {
+      sets: sets, reps: reps, step: step, inc: opts.inc || 2.5, pct: pct,
+      amrap: opts.amrap !== false,
+      failLimit: opts.failLimit > 0 ? opts.failLimit : 3,
+      deloadRatio: opts.deloadRatio > 0 && opts.deloadRatio < 1 ? opts.deloadRatio : 0.9,
+      weight: seedByScheme(db, name, { pct: pct, minWeight: opts.minWeight, allowManualBaseline: false })
+    };
+    if (opts.doubleAt > 0) scheme.doubleAt = opts.doubleAt;
+    if (opts.rest > 0) scheme.rest = opts.rest;
+    return libSlot(id, tier, name, 'linear', scheme, lift || null);
   }
-  function phulDays(db) {
-    function d(id, tier, name, sets, lo, hi, step, lift, seedTier, equip) {
-      return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: step, weight: seedFixed(db, name, seedTier || tier), equip: equip }, lift);
-    }
+
+  /** StrongLifts 5×5：每周 3 练完整 3 天（A / B / A2），非 AMRAP 纯组次，连续 3 次失败卸重 10%，约 50% 1RM 起步。 */
+  function sl5x5Days(db) {
+    var sd = seedDbFor(db);
+    var opt = function (minW) { return { amrap: false, failLimit: 3, deloadRatio: 0.9, pct: 0.50, minWeight: minW, rest: 180 }; };
     return [
-      { id: 'UP', name: '上肢力量', slots: [
-        d('UP1', 'T1', '平板卧推', 3, 3, 5, 2.5, 'bench', 'T1'),
-        d('UP2', 'T2', '上斜哑铃卧推', 3, 6, 10, 2, null, 'T2'),
-        d('UP3', 'T1', '杠铃划船', 3, 3, 5, 2.5, null, 'T1'),
-        d('UP4', 'T2', '高位下拉', 3, 6, 10, 2.5, null, 'T2'),
-        d('UP5', 'T2', '站姿实力推', 2, 5, 8, 2.5, 'ohp', 'T2'),
-        d('UP6', 'T3', '杠铃弯举', 2, 6, 10, 2.5, null, 'T3'),
-        d('UP7', 'T3', '仰卧臂屈伸', 2, 6, 10, 2.5, null, 'T3')
+      { id: 'SL1', name: '训练 A · 蹲推划', slots: [
+        linSlot(sd, 'SL11', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
+        linSlot(sd, 'SL12', 'T1', '平板卧推', 5, 5, 2.5, 'bench', opt(20)),
+        linSlot(sd, 'SL13', 'T1', '潘德雷划船', 5, 5, 2.5, null, opt(30))
       ] },
-      { id: 'LP', name: '下肢力量', slots: [
-        d('LP1', 'T1', '杠铃深蹲', 3, 3, 5, 5, 'squat', 'T1'),
-        d('LP2', 'T1', '传统硬拉', 3, 3, 5, 5, 'deadlift', 'T1'),
-        d('LP3', 'T2', '腿举', 3, 10, 15, 5, null, 'T2'),
-        d('LP4', 'T3', '俯卧腿弯举', 3, 6, 10, 2.5, null, 'T3'),
-        d('LP5', 'T3', '提踵', 4, 6, 10, 5, null, 'T3')
+      { id: 'SL2', name: '训练 B · 蹲举拉', slots: [
+        linSlot(sd, 'SL21', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
+        linSlot(sd, 'SL22', 'T1', '站姿实力推', 5, 5, 2.5, 'ohp', opt(20)),
+        linSlot(sd, 'SL23', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', opt(40))
       ] },
-      { id: 'UH', name: '上肢肌肥大', slots: [
-        d('UH1', 'T2', '上斜卧推', 3, 8, 12, 2.5, 'bench', 'T2'),
-        d('UH2', 'T3', '平板哑铃飞鸟', 3, 8, 12, 2, null, 'T3', '哑铃'),
-        d('UH3', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, 'T2'),
-        d('UH4', 'T2', '单臂哑铃划船', 3, 8, 12, 2, null, 'T2'),
-        d('UH5', 'T3', '哑铃侧平举', 3, 8, 12, 1, null, 'T3'),
-        d('UH6', 'T3', '上斜哑铃弯举', 3, 8, 12, 1, null, 'T3'),
-        d('UH7', 'T3', '绳索三头屈伸', 3, 8, 12, 2.5, null, 'T3')
-      ] },
-      { id: 'LH', name: '下肢肌肥大', slots: [
-        d('LH1', 'T2', '前蹲', 3, 8, 12, 2.5, 'squat', 'T2'),
-        d('LH2', 'T2', '杠铃弓步', 3, 8, 12, 2.5, null, 'T2', '杠铃'),
-        d('LH3', 'T3', '坐姿腿屈伸', 3, 10, 15, 2.5, null, 'T3'),
-        d('LH4', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5, null, 'T3'),
-        d('LH5', 'T3', '提踵', 3, 8, 12, 5, null, 'T3'),
-        d('LH6', 'T3', '腿举提踵', 3, 8, 12, 5, null, 'T3', '器械')
+      { id: 'SL3', name: '训练 C · 蹲推划', slots: [
+        linSlot(sd, 'SL31', 'T1', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
+        linSlot(sd, 'SL32', 'T1', '平板卧推', 5, 5, 2.5, 'bench', opt(20)),
+        linSlot(sd, 'SL33', 'T1', '潘德雷划船', 5, 5, 2.5, null, opt(30))
       ] }
     ];
   }
-  function pplDays(db) {
-    function lin(id, tier, name, sets, step, lift) {
-      return libSlot(id, tier, name, 'linear', { sets: sets, reps: 5, step: step, inc: 2.5, weight: seedFixed(db, name, 'T1') }, lift);
-    }
-    function acc(id, tier, name, sets, lo, hi, step) {
-      return libSlot(id, tier, name, 'dual', { sets: sets, repMin: lo, repMax: hi, step: step, weight: seedFixed(db, name, tier) }, null);
-    }
-    var pushAcc = [
-      acc('PX2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-      acc('PX3', 'T3', '绳索下压', 3, 8, 12, 2.5),
-      acc('PX4', 'T3', '哑铃侧平举', 3, 15, 20, 1),
-      acc('PX5', 'T3', '过头绳索臂屈伸', 3, 8, 12, 2.5)
-    ];
-    function push(id, heavyName, heavyLift, lightName) {
-      var slots = [lin(id + '1', 'T1', heavyName, 5, 2.5, heavyLift), acc(id + 'L', 'T2', lightName, 3, 8, 12, heavyLift === 'bench' ? 2.5 : 2.5)];
-      pushAcc.forEach(function (s, i) { var c = JSON.parse(JSON.stringify(s)); c.id = id + 'A' + i; slots.push(c); });
-      return slots;
-    }
-    var pullAcc = [
-      acc('LX2', 'T2', '高位下拉', 3, 8, 12, 2.5),
-      acc('LX3', 'T2', '坐姿划船', 3, 8, 12, 2.5),
-      acc('LX4', 'T3', '面拉', 5, 15, 20, 1.25),
-      acc('LX5', 'T3', '锤式弯举', 4, 8, 12, 1),
-      acc('LX6', 'T3', '哑铃弯举', 4, 8, 12, 1)
-    ];
-    function pull(id, heavy, sets, step, lift) {
-      var slots = [lin(id + '1', 'T1', heavy, sets, step, lift)];
-      pullAcc.forEach(function (s, i) { var c = JSON.parse(JSON.stringify(s)); c.id = id + 'A' + i; slots.push(c); });
-      return slots;
-    }
-    var legsAcc = [
-      acc('GX2', 'T2', '罗马尼亚硬拉', 3, 8, 12, 5),
-      acc('GX3', 'T2', '腿举', 3, 8, 12, 5),
-      acc('GX4', 'T3', '俯卧腿弯举', 3, 8, 12, 2.5),
-      acc('GX5', 'T3', '提踵', 5, 8, 12, 5)
-    ];
-    function legs(id) {
-      var slots = [lin(id + '1', 'T1', '杠铃深蹲', 3, 2.5, 'squat')];
-      legsAcc.forEach(function (s, i) { var c = JSON.parse(JSON.stringify(s)); c.id = id + 'A' + i; slots.push(c); });
-      return slots;
-    }
+
+  /** Phrak's Greyskull LP (GSLP)：每周 3 练完整 3 天（深蹲 2×、硬拉 1×、卧推 2×、推举 1×、拉 3×），60% 1RM 起步（硬拉 55%），末组 AMRAP ≥10 双倍加重，单次失败即卸重 10%。 */
+  function greyskullDays(db) {
+    var sd = seedDbFor(db);
+    var opt = function (pct, rest) { return { amrap: true, failLimit: 1, deloadRatio: 0.9, doubleAt: 10, pct: pct, rest: rest || 180 }; };
     return [
-      { id: 'PA', name: '推 · 卧推', slots: push('PA', '平板卧推', 'bench', '站姿实力推') },
-      { id: 'LA', name: '拉 · 硬拉', slots: pull('LA', '传统硬拉', 1, 5, 'deadlift') },
-      { id: 'GA', name: '腿', slots: legs('GA') },
-      { id: 'PB', name: '推 · 推举', slots: push('PB', '站姿实力推', 'ohp', '平板卧推') },
-      { id: 'LB', name: '拉 · 划船', slots: pull('LB', '杠铃划船', 5, 2.5, null) },
-      { id: 'GB', name: '腿', slots: legs('GB') }
+      { id: 'GS1', name: '全身 A', slots: [
+        linSlot(sd, 'GS11', 'T1', '平板卧推', 3, 5, 2.5, 'bench', opt(0.60, 180)),
+        linSlot(sd, 'GS12', 'T1', '潘德雷划船', 3, 5, 2.5, null, opt(0.60, 150)),
+        linSlot(sd, 'GS13', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', opt(0.60, 180))
+      ] },
+      { id: 'GS2', name: '全身 B', slots: [
+        linSlot(sd, 'GS21', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp', opt(0.60, 180)),
+        dualSlot(sd, 'GS22', 'T2', '反握引体向上', 3, 5, 8, 0, null, { rest: 120 }),
+        linSlot(sd, 'GS23', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', opt(0.55, 180))
+      ] },
+      { id: 'GS3', name: '全身 C', slots: [
+        linSlot(sd, 'GS31', 'T1', '平板卧推', 3, 5, 2.5, 'bench', opt(0.60, 180)),
+        dualSlot(sd, 'GS32', 'T2', '反握引体向上', 3, 5, 8, 0, null, { rest: 120 }),
+        linSlot(sd, 'GS33', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', opt(0.60, 180))
+      ] }
     ];
   }
+
+  /** Jim Wendler 5/3/1 Boring But Big：4 练极简 4 项结构（主项 3 组 + BBB 5×10 + 1 背拉 + 1 低疲劳辅助，总 14 组控疲劳）。 */
   function fiveDays(db) {
+    var sd = seedDbFor(db);
     function main(id, name, lift, step) {
-      var tm0 = floorTo(liftRM(db, lift) * 0.9, 2.5);
-      return libSlot(id, 'T1', name, 'w531', { step: step, inc: 2.5, weight: tm0 }, lift);
+      var tm0 = floorTo(baseOneRM(db, lift) * 0.9, 2.5);
+      return libSlot(id, 'T1', name, 'w531', { step: step, inc: 2.5, weight: tm0, rest: 180 }, lift);
     }
     function bbb(id, name, link, lift) {
-      return libSlot(id, 'T2', name, 'fixed', { sets: 5, reps: 10, pct: 0.5, inc: 2.5, link: link, halfOnDeload: true, weight: 0 }, lift);
-    }
-    function acc(id, tier, name, sets, lo, hi, step) {
-      return dualSlot(db, id, tier, name, sets, lo, hi, step);
+      return libSlot(id, 'T2', name, 'fixed', { sets: 5, reps: 10, pct: 0.5, inc: 2.5, link: link, halfOnDeload: true, weight: 0, rest: 105 }, lift);
     }
     return [
       { id: 'F1', name: '实力推', slots: [
         main('F1M', '站姿实力推', 'ohp', 2.5),
         bbb('F1B', '站姿实力推', 'F1M', 'ohp'),
-        acc('F1A1', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        acc('F1A2', 'T3', '绳索下压', 3, 10, 15, 2.5),
-        acc('F1A3', 'T3', '悬垂举腿', 3, 10, 15, 0)
+        dualSlot(sd, 'F1A1', 'T3', '高位下拉', 3, 8, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'F1A2', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
       ] },
       { id: 'F2', name: '硬拉', slots: [
         main('F2M', '传统硬拉', 'deadlift', 5),
         bbb('F2B', '传统硬拉', 'F2M', 'deadlift'),
-        acc('F2A1', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        acc('F2A2', 'T2', '单臂哑铃划船', 3, 8, 12, 2),
-        acc('F2A3', 'T3', '卷腹', 3, 12, 15, 0)
+        dualSlot(sd, 'F2A1', 'T3', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'F2A2', 'T3', '卷腹', 3, 12, 15, 0, null, { rest: 60 })
       ] },
       { id: 'F3', name: '卧推', slots: [
         main('F3M', '平板卧推', 'bench', 2.5),
         bbb('F3B', '平板卧推', 'F3M', 'bench'),
-        acc('F3A1', 'T2', '杠铃划船', 3, 8, 12, 2.5),
-        acc('F3A2', 'T3', '哑铃侧平举', 3, 12, 15, 1),
-        acc('F3A3', 'T3', '面拉', 3, 12, 15, 2.5)
+        dualSlot(sd, 'F3A1', 'T3', '胸部支撑划船', 3, 8, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'F3A2', 'T3', '面拉', 3, 15, 20, 1.25, null, { rest: 60 })
       ] },
       { id: 'F4', name: '深蹲', slots: [
         main('F4M', '杠铃深蹲', 'squat', 5),
         bbb('F4B', '杠铃深蹲', 'F4M', 'squat'),
-        acc('F4A1', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        acc('F4A2', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2),
-        acc('F4A3', 'T3', '卷腹', 3, 12, 15, 0)
+        dualSlot(sd, 'F4A1', 'T3', '引体向上', 3, 6, 10, 0, null, { rest: 75 }),
+        dualSlot(sd, 'F4A2', 'T3', '坐姿腿弯举', 3, 10, 15, 2.5, null, { rest: 60 })
       ] }
     ];
   }
-  /** 新手全身力量：三个全身日，主项线性加重。 */
-  function nsbDays(db) {
+
+  /** Fierce 5 全身：每周 3 练完整 3 天（每节精炼 5 项 / 14 组，推拉平衡，主项 60% 1RM 起步 +2.5kg，连续 2 次失败卸重 15%）。 */
+  function fierce5Days(db) {
+    var sd = seedDbFor(db);
+    var linOpt = { amrap: false, failLimit: 2, deloadRatio: 0.85, pct: 0.60, rest: 180 };
     return [
-      { id: 'NA', name: '全身 A', slots: [
-        linSlot(db, 'NA1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat'),
-        linSlot(db, 'NA2', 'T1', '平板卧推', 3, 5, 2.5, 'bench'),
-        dualSlot(db, 'NA3', 'T2', '杠铃划船', 3, 6, 10, 2.5),
-        dualSlot(db, 'NA4', 'T3', '哑铃侧平举', 3, 12, 15, 1),
-        dualSlot(db, 'NA5', 'T3', '卷腹', 3, 12, 15, 0)
+      { id: 'F51', name: '全身 A', slots: [
+        linSlot(sd, 'F511', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt),
+        linSlot(sd, 'F512', 'T1', '平板卧推', 3, 5, 2.5, 'bench', linOpt),
+        dualSlot(sd, 'F513', 'T2', '潘德雷划船', 3, 6, 8, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F514', 'T3', '面拉', 3, 12, 15, 1.25, null, { rest: 60 }),
+        dualSlot(sd, 'F515', 'T3', '绳索下压', 2, 10, 12, 2.5, null, { rest: 60 })
       ] },
-      { id: 'NB', name: '全身 B', slots: [
-        linSlot(db, 'NB1', 'T1', '传统硬拉', 1, 5, 5, 'deadlift'),
-        linSlot(db, 'NB2', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp'),
-        dualSlot(db, 'NB3', 'T2', '高位下拉', 3, 6, 10, 2.5),
-        dualSlot(db, 'NB4', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5),
-        dualSlot(db, 'NB5', 'T3', '面拉', 3, 12, 15, 2.5)
+      { id: 'F52', name: '全身 B', slots: [
+        linSlot(sd, 'F521', 'T1', '前蹲', 3, 5, 2.5, null, linOpt),
+        linSlot(sd, 'F522', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp', linOpt),
+        dualSlot(sd, 'F523', 'T2', '罗马尼亚硬拉', 3, 6, 8, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F524', 'T2', '高位下拉', 3, 6, 8, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F525', 'T3', '哑铃弯举', 2, 10, 12, 1, null, { rest: 60 })
       ] },
-      { id: 'NC', name: '全身 C', slots: [
-        linSlot(db, 'NC1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat'),
-        dualSlot(db, 'NC2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'NC3', 'T2', '坐姿划船', 3, 8, 12, 2.5),
-        dualSlot(db, 'NC4', 'T3', '哑铃弯举', 3, 10, 15, 1),
-        dualSlot(db, 'NC5', 'T3', '绳索三头屈伸', 3, 10, 15, 2.5)
+      { id: 'F53', name: '全身 C', slots: [
+        linSlot(sd, 'F531', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt),
+        linSlot(sd, 'F532', 'T1', '平板卧推', 3, 5, 2.5, 'bench', linOpt),
+        dualSlot(sd, 'F533', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'F534', 'T3', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'F535', 'T3', '悬垂举腿', 2, 10, 15, 0, null, { rest: 60 })
       ] }
     ];
   }
-  /** 功能表现：蹲、铰链、推、拉，加上单腿与核心。 */
-  function athDays(db) {
-    return [
-      { id: 'AA', name: '蹲与推', slots: [
-        linSlot(db, 'AA1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat'),
-        linSlot(db, 'AA2', 'T1', '站姿实力推', 3, 5, 2.5, 'ohp'),
-        dualSlot(db, 'AA3', 'T2', '引体向上', 3, 6, 10, 0),
-        dualSlot(db, 'AA4', 'T2', '保加利亚分腿蹲', 3, 8, 10, 2),
-        dualSlot(db, 'AA5', 'T3', '悬垂举腿', 3, 10, 15, 0)
-      ] },
-      { id: 'AB', name: '铰链与拉', slots: [
-        linSlot(db, 'AB1', 'T1', '传统硬拉', 3, 5, 5, 'deadlift'),
-        linSlot(db, 'AB2', 'T1', '平板卧推', 3, 5, 2.5, 'bench'),
-        dualSlot(db, 'AB3', 'T2', '杠铃划船', 3, 6, 10, 2.5),
-        dualSlot(db, 'AB4', 'T2', '臀推', 3, 8, 12, 2.5),
-        dualSlot(db, 'AB5', 'T3', '山羊挺身', 3, 10, 15, 0)
-      ] },
-      { id: 'AC', name: '功能整合', slots: [
-        dualSlot(db, 'AC1', 'T2', '罗马尼亚硬拉', 3, 6, 10, 2.5, 'deadlift'),
-        dualSlot(db, 'AC2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'AC3', 'T2', '单臂哑铃划船', 3, 8, 12, 2),
-        dualSlot(db, 'AC4', 'T2', '高脚杯深蹲', 3, 8, 12, 2),
-        dualSlot(db, 'AC5', 'T3', '面拉', 3, 12, 15, 2.5)
-      ] }
-    ];
-  }
-  /** 减脂向全身：复合动作为主，中等次数，每周三次。 */
-  function fb3Days(db) {
-    return [
-      { id: 'FA', name: '全身 A', slots: [
-        dualSlot(db, 'FA1', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'FA2', 'T1', '平板卧推', 3, 6, 10, 2.5, 'bench'),
-        dualSlot(db, 'FA3', 'T2', '杠铃划船', 3, 8, 12, 2.5),
-        dualSlot(db, 'FA4', 'T3', '卷腹', 3, 10, 15, 0)
-      ] },
-      { id: 'FB', name: '全身 B', slots: [
-        dualSlot(db, 'FB1', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift'),
-        dualSlot(db, 'FB2', 'T1', '站姿实力推', 3, 6, 10, 2.5, 'ohp'),
-        dualSlot(db, 'FB3', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        dualSlot(db, 'FB4', 'T3', '提踵', 3, 10, 15, 5)
-      ] },
-      { id: 'FC', name: '全身 C', slots: [
-        dualSlot(db, 'FC1', 'T2', '腿举', 3, 10, 15, 5),
-        dualSlot(db, 'FC2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'FC3', 'T2', '单臂哑铃划船', 3, 8, 12, 2),
-        dualSlot(db, 'FC4', 'T3', '哑铃侧平举', 3, 12, 15, 1)
-      ] }
-    ];
-  }
-  /** 力量后有氧：短的全身力量，最后 15 分钟有氧，约占一次训练的三分之一。 */
-  function mix3Days(db) {
-    return [
-      { id: 'MA', name: '全身 A · 力量后有氧', slots: [
-        dualSlot(db, 'MA1', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'MA2', 'T1', '平板卧推', 3, 6, 10, 2.5, 'bench'),
-        dualSlot(db, 'MA3', 'T2', '杠铃划船', 3, 8, 12, 2.5),
-        cardioSlot('MA4', '单车', 15)
-      ] },
-      { id: 'MB', name: '全身 B · 力量后有氧', slots: [
-        dualSlot(db, 'MB1', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift'),
-        dualSlot(db, 'MB2', 'T1', '站姿实力推', 3, 6, 10, 2.5, 'ohp'),
-        dualSlot(db, 'MB3', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        cardioSlot('MB4', '跑步机坡走', 15)
-      ] },
-      { id: 'MC', name: '全身 C · 力量后有氧', slots: [
-        dualSlot(db, 'MC1', 'T2', '腿举', 3, 10, 15, 5),
-        dualSlot(db, 'MC2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'MC3', 'T2', '单臂哑铃划船', 3, 8, 12, 2),
-        cardioSlot('MC4', '椭圆机', 15)
-      ] }
-    ];
-  }
-  /** 有氧为主：四五个复合动作保住肌肉，再加 30 分钟有氧，有氧时间不少于力量。 */
-  function cut3Days(db) {
-    return [
-      { id: 'CA', name: '全身 A · 有氧为主', slots: [
-        dualSlot(db, 'CA1', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'CA2', 'T1', '平板卧推', 3, 6, 10, 2.5, 'bench'),
-        dualSlot(db, 'CA3', 'T2', '杠铃划船', 3, 8, 12, 2.5),
-        dualSlot(db, 'CA4', 'T2', '臀推', 3, 8, 12, 2.5),
-        cardioSlot('CA5', '跑步机坡走', 30)
-      ] },
-      { id: 'CB', name: '全身 B · 有氧为主', slots: [
-        dualSlot(db, 'CB1', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift'),
-        dualSlot(db, 'CB2', 'T1', '站姿实力推', 3, 6, 10, 2.5, 'ohp'),
-        dualSlot(db, 'CB3', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        dualSlot(db, 'CB4', 'T2', '腿举', 3, 10, 15, 5),
-        cardioSlot('CB5', '单车', 30)
-      ] },
-      { id: 'CC', name: '全身 C · 有氧为主', slots: [
-        dualSlot(db, 'CC1', 'T2', '腿举', 3, 10, 15, 5),
-        dualSlot(db, 'CC2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'CC3', 'T2', '单臂哑铃划船', 3, 8, 12, 2),
-        dualSlot(db, 'CC4', 'T2', '臀推', 3, 8, 12, 2.5),
-        cardioSlot('CC5', '椭圆机', 30)
-      ] }
-    ];
-  }
-  /** 有氧日：两天短力量、两天只做有氧，每次 40 分钟。 */
-  function cut4Days(db) {
-    return [
-      { id: 'KA', name: '力量 A', slots: [
-        dualSlot(db, 'KA1', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'KA2', 'T1', '平板卧推', 3, 6, 10, 2.5, 'bench'),
-        dualSlot(db, 'KA3', 'T2', '杠铃划船', 3, 8, 12, 2.5)
-      ] },
-      { id: 'KB', name: '有氧 A', slots: [
-        cardioSlot('KB1', '跑步机坡走', 40)
-      ] },
-      { id: 'KC', name: '力量 B', slots: [
-        dualSlot(db, 'KC1', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift'),
-        dualSlot(db, 'KC2', 'T1', '站姿实力推', 3, 6, 10, 2.5, 'ohp'),
-        dualSlot(db, 'KC3', 'T2', '高位下拉', 3, 8, 12, 2.5)
-      ] },
-      { id: 'KD', name: '有氧 B', slots: [
-        cardioSlot('KD1', '单车', 40)
-      ] }
-    ];
-  }
-  /** 上肢下肢塑形：全程肥大区间，肩、臀、核心配件更多。 */
-  function ul4Days(db) {
-    return [
-      { id: 'UA', name: '上肢 A', slots: [
-        dualSlot(db, 'UA1', 'T1', '平板卧推', 3, 8, 12, 2.5, 'bench'),
-        dualSlot(db, 'UA2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'UA3', 'T2', '杠铃划船', 3, 8, 12, 2.5),
-        dualSlot(db, 'UA4', 'T3', '哑铃侧平举', 3, 12, 15, 1),
-        dualSlot(db, 'UA5', 'T3', '绳索三头屈伸', 3, 10, 15, 2.5),
-        dualSlot(db, 'UA6', 'T3', '哑铃弯举', 3, 10, 15, 1)
-      ] },
-      { id: 'LA', name: '下肢 A', slots: [
-        dualSlot(db, 'LA1', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'LA2', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift'),
-        dualSlot(db, 'LA3', 'T2', '腿举', 3, 10, 15, 5),
-        dualSlot(db, 'LA4', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5),
-        dualSlot(db, 'LA5', 'T3', '提踵', 3, 10, 15, 5),
-        dualSlot(db, 'LA6', 'T3', '卷腹', 3, 10, 15, 0)
-      ] },
-      { id: 'UB', name: '上肢 B', slots: [
-        dualSlot(db, 'UB1', 'T1', '站姿实力推', 3, 8, 12, 2.5, 'ohp'),
-        dualSlot(db, 'UB2', 'T2', '哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'UB3', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        dualSlot(db, 'UB4', 'T3', '面拉', 3, 12, 15, 2.5),
-        dualSlot(db, 'UB5', 'T3', '反向飞鸟', 3, 12, 15, 1)
-      ] },
-      { id: 'LB', name: '下肢 B', slots: [
-        dualSlot(db, 'LB1', 'T2', '臀推', 3, 8, 12, 2.5),
-        dualSlot(db, 'LB2', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2),
-        dualSlot(db, 'LB3', 'T3', '坐姿腿屈伸', 3, 10, 15, 2.5),
-        dualSlot(db, 'LB4', 'T3', '腿外展', 3, 12, 15, 5),
-        dualSlot(db, 'LB5', 'T3', '坐姿腿弯举', 3, 10, 15, 2.5)
-      ] }
-    ];
-  }
-  /** 臀腿优先：下肢每周两次，臀推、铰链、外展放在前面。 */
-  function gluteDays(db) {
-    return [
-      { id: 'G1', name: '下肢 · 臀优先', slots: [
-        dualSlot(db, 'G11', 'T1', '臀推', 4, 6, 10, 2.5),
-        dualSlot(db, 'G12', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'G13', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift'),
-        dualSlot(db, 'G14', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2),
-        dualSlot(db, 'G15', 'T3', '腿外展', 3, 12, 20, 5)
-      ] },
-      { id: 'G2', name: '上肢', slots: [
-        dualSlot(db, 'G21', 'T2', '上斜卧推', 3, 8, 12, 2.5, 'bench'),
-        dualSlot(db, 'G22', 'T2', '坐姿划船', 3, 8, 12, 2.5),
-        dualSlot(db, 'G23', 'T3', '哑铃侧平举', 3, 12, 15, 1),
-        dualSlot(db, 'G24', 'T3', '面拉', 3, 12, 15, 2.5)
-      ] },
-      { id: 'G3', name: '下肢 · 铰链', slots: [
-        dualSlot(db, 'G31', 'T1', '罗马尼亚硬拉', 3, 6, 10, 2.5, 'deadlift'),
-        dualSlot(db, 'G32', 'T2', '臀推', 3, 8, 12, 2.5),
-        dualSlot(db, 'G33', 'T2', '高脚杯深蹲', 3, 8, 12, 2),
-        dualSlot(db, 'G34', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5),
-        dualSlot(db, 'G35', 'T3', '提踵', 3, 12, 15, 5)
-      ] },
-      { id: 'G4', name: '上肢 · 姿态', slots: [
-        dualSlot(db, 'G41', 'T2', '站姿实力推', 3, 8, 12, 2.5, 'ohp'),
-        dualSlot(db, 'G42', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        dualSlot(db, 'G43', 'T3', '反向飞鸟', 3, 12, 15, 1),
-        dualSlot(db, 'G44', 'T3', '卷腹', 3, 10, 15, 0)
-      ] }
-    ];
-  }
-  /** 三天里两天下肢，适合想练形体但每周只有三天。 */
-  function lulDays(db) {
+
+  /** Lyle McDonald Generic Bulking Routine (GBR)：经典 4 练纯肌肥大上下肢（每节精炼 5 项 / 15–16 组）。 */
+  function gbrDays(db) {
+    var sd = seedDbFor(db);
     return [
       { id: 'L1', name: '下肢 A', slots: [
-        dualSlot(db, 'L11', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'L12', 'T1', '臀推', 3, 8, 12, 2.5),
-        dualSlot(db, 'L13', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift'),
-        dualSlot(db, 'L14', 'T3', '腿外展', 3, 12, 20, 5)
+        dualSlot(sd, 'L11', 'T1', '杠铃深蹲', 4, 6, 8, 2.5, 'squat', { rest: 180 }),
+        dualSlot(sd, 'L12', 'T2', '罗马尼亚硬拉', 3, 6, 8, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'L13', 'T2', '腿举', 3, 10, 12, 5, null, { rest: 120 }),
+        dualSlot(sd, 'L14', 'T3', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'L15', 'T3', '提踵', 3, 10, 12, 5, null, { rest: 60 })
       ] },
-      { id: 'LU', name: '上肢', slots: [
-        dualSlot(db, 'LU1', 'T1', '平板卧推', 3, 8, 12, 2.5, 'bench'),
-        dualSlot(db, 'LU2', 'T2', '杠铃划船', 3, 8, 12, 2.5),
-        dualSlot(db, 'LU3', 'T3', '哑铃侧平举', 3, 12, 15, 1),
-        dualSlot(db, 'LU4', 'T3', '面拉', 3, 12, 15, 2.5),
-        dualSlot(db, 'LU5', 'T3', '绳索下压', 3, 10, 15, 2.5)
+      { id: 'U1', name: '上肢 A', slots: [
+        dualSlot(sd, 'U11', 'T1', '平板卧推', 4, 6, 8, 2.5, 'bench', { rest: 180 }),
+        dualSlot(sd, 'U12', 'T1', '杠铃划船', 4, 6, 8, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'U13', 'T2', '坐姿哑铃推肩', 3, 10, 12, 2, null, { rest: 120 }),
+        dualSlot(sd, 'U14', 'T2', '高位下拉', 2, 10, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'U15', 'T3', '绳索下压', 2, 12, 15, 2.5, null, { rest: 60 })
       ] },
       { id: 'L2', name: '下肢 B', slots: [
-        dualSlot(db, 'L21', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2),
-        dualSlot(db, 'L22', 'T2', '腿举', 3, 10, 15, 5),
-        dualSlot(db, 'L23', 'T2', '臀推', 3, 10, 15, 2.5),
-        dualSlot(db, 'L24', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5),
-        dualSlot(db, 'L25', 'T3', '卷腹', 3, 10, 15, 0)
+        dualSlot(sd, 'L21', 'T1', '传统硬拉', 3, 6, 8, 2.5, 'deadlift', { rest: 180 }),
+        dualSlot(sd, 'L22', 'T2', '腿举', 4, 6, 8, 5, null, { rest: 150 }),
+        dualSlot(sd, 'L23', 'T3', '坐姿腿屈伸', 3, 10, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'L24', 'T3', '俯卧腿弯举', 3, 10, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'L25', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 })
+      ] },
+      { id: 'U2', name: '上肢 B', slots: [
+        dualSlot(sd, 'U21', 'T1', '上斜哑铃卧推', 4, 6, 8, 2, null, { rest: 150 }),
+        dualSlot(sd, 'U22', 'T2', '引体向上', 4, 6, 8, 0, null, { rest: 150 }),
+        dualSlot(sd, 'U23', 'T1', '站姿实力推', 3, 8, 12, 2.5, 'ohp', { rest: 120 }),
+        dualSlot(sd, 'U24', 'T2', '坐姿划船', 2, 10, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'U25', 'T3', 'EZ杆弯举', 2, 12, 15, 2.5, null, { rest: 60 })
       ] }
     ];
   }
-  /** 五分化：胸、背、肩、腿、手臂，偏推拉与围度。 */
-  function broDays(db) {
+
+  /** Brandon Campbell PHUL：4 练力量 + 肌肥大上下肢（每节精炼 5 项 / 16–17 组，去除垃圾容量与疲劳过载）。 */
+  function phulDays(db) {
+    var sd = seedDbFor(db);
     return [
-      { id: 'BC', name: '胸', slots: [
-        dualSlot(db, 'BC1', 'T1', '平板卧推', 4, 6, 10, 2.5, 'bench'),
-        dualSlot(db, 'BC2', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'BC3', 'T3', '绳索夹胸', 3, 10, 15, 2.5),
-        dualSlot(db, 'BC4', 'T3', '绳索下压', 3, 10, 15, 2.5)
+      { id: 'UP', name: '上肢力量', slots: [
+        dualSlot(sd, 'UP1', 'T1', '平板卧推', 4, 3, 5, 2.5, 'bench', { rest: 180 }),
+        dualSlot(sd, 'UP2', 'T1', '杠铃划船', 4, 3, 5, 2.5, null, { rest: 180 }),
+        dualSlot(sd, 'UP3', 'T2', '站姿实力推', 3, 5, 8, 2.5, 'ohp', { rest: 150 }),
+        dualSlot(sd, 'UP4', 'T2', '高位下拉', 3, 6, 10, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'UP5', 'T3', '杠铃弯举', 3, 8, 10, 2.5, null, { rest: 75 })
       ] },
-      { id: 'BK', name: '背', slots: [
-        dualSlot(db, 'BK1', 'T1', '杠铃划船', 4, 6, 10, 2.5),
-        dualSlot(db, 'BK2', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        dualSlot(db, 'BK3', 'T2', '单臂哑铃划船', 3, 8, 12, 2),
-        dualSlot(db, 'BK4', 'T3', '面拉', 3, 12, 15, 2.5),
-        dualSlot(db, 'BK5', 'T3', '杠铃弯举', 3, 8, 12, 2.5)
+      { id: 'LP', name: '下肢力量', slots: [
+        dualSlot(sd, 'LP1', 'T1', '杠铃深蹲', 4, 3, 5, 2.5, 'squat', { rest: 180 }),
+        dualSlot(sd, 'LP2', 'T1', '传统硬拉', 3, 3, 5, 2.5, 'deadlift', { rest: 180 }),
+        dualSlot(sd, 'LP3', 'T2', '腿举', 3, 8, 12, 5, null, { rest: 120 }),
+        dualSlot(sd, 'LP4', 'T3', '坐姿腿弯举', 3, 8, 10, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LP5', 'T3', '提踵', 3, 8, 12, 5, null, { rest: 60 })
       ] },
-      { id: 'BS', name: '肩', slots: [
-        dualSlot(db, 'BS1', 'T1', '站姿实力推', 4, 6, 10, 2.5, 'ohp'),
-        dualSlot(db, 'BS2', 'T3', '哑铃侧平举', 4, 10, 15, 1),
-        dualSlot(db, 'BS3', 'T3', '反向飞鸟', 3, 12, 15, 1),
-        dualSlot(db, 'BS4', 'T3', '哑铃耸肩', 3, 8, 12, 2)
+      { id: 'UH', name: '上肢肌肥大', slots: [
+        dualSlot(sd, 'UH1', 'T2', '上斜哑铃卧推', 4, 8, 12, 2, null, { rest: 120 }),
+        dualSlot(sd, 'UH2', 'T2', '坐姿划船', 4, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'UH3', 'T2', '对握高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'UH4', 'T3', '哑铃侧平举', 3, 12, 15, 1, null, { rest: 60 }),
+        dualSlot(sd, 'UH5', 'T3', '绳索下压', 3, 10, 12, 2.5, null, { rest: 60 })
       ] },
-      { id: 'BL', name: '腿', slots: [
-        dualSlot(db, 'BL1', 'T1', '杠铃深蹲', 4, 6, 10, 2.5, 'squat'),
-        dualSlot(db, 'BL2', 'T1', '罗马尼亚硬拉', 3, 6, 10, 2.5, 'deadlift'),
-        dualSlot(db, 'BL3', 'T2', '腿举', 3, 10, 15, 5),
-        dualSlot(db, 'BL4', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5),
-        dualSlot(db, 'BL5', 'T3', '提踵', 4, 10, 15, 5)
-      ] },
-      { id: 'BA', name: '手臂', slots: [
-        dualSlot(db, 'BA1', 'T2', '窄距卧推', 3, 8, 12, 2.5, 'bench'),
-        dualSlot(db, 'BA2', 'T3', '杠铃弯举', 3, 8, 12, 2.5),
-        dualSlot(db, 'BA3', 'T3', '锤式弯举', 3, 10, 15, 1),
-        dualSlot(db, 'BA4', 'T3', '仰卧臂屈伸', 3, 8, 12, 2.5),
-        dualSlot(db, 'BA5', 'T3', '绳索三头屈伸', 3, 10, 15, 2.5)
+      { id: 'LH', name: '下肢肌肥大', slots: [
+        dualSlot(sd, 'LH1', 'T2', '前蹲', 4, 8, 12, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'LH2', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'LH3', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'LH4', 'T3', '坐姿腿屈伸', 4, 10, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'LH5', 'T3', '提踵', 3, 12, 15, 5, null, { rest: 60 })
       ] }
     ];
   }
-  /** 推拉四日：腿部动作并进推日和拉日。 */
-  function pp4Days(db) {
+
+  /** Layne Norton PHAT：5 练力量 + 肌肥大混合（2 天上下肢力量 + 3 天分化肌肥大，每节精炼 5 项 / 15–16 组）。 */
+  function phatDays(db) {
+    var sd = seedDbFor(db);
     return [
-      { id: 'P1', name: '推 A', slots: [
-        dualSlot(db, 'P11', 'T1', '平板卧推', 4, 6, 10, 2.5, 'bench'),
-        dualSlot(db, 'P12', 'T1', '站姿实力推', 3, 6, 10, 2.5, 'ohp'),
-        dualSlot(db, 'P13', 'T2', '上斜哑铃卧推', 3, 8, 12, 2),
-        dualSlot(db, 'P14', 'T3', '哑铃侧平举', 3, 12, 15, 1),
-        dualSlot(db, 'P15', 'T3', '绳索下压', 3, 10, 15, 2.5),
-        dualSlot(db, 'P16', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat')
+      { id: 'D1', name: '上肢力量', slots: [
+        dualSlot(sd, 'D11', 'T1', '杠铃划船', 3, 3, 5, 2.5, null, { rest: 180 }),
+        dualSlot(sd, 'D12', 'T1', '哑铃卧推', 3, 3, 5, 2, null, { rest: 180 }),
+        dualSlot(sd, 'D13', 'T2', '引体向上', 3, 6, 10, 0, null, { rest: 120 }),
+        dualSlot(sd, 'D14', 'T2', '坐姿哑铃推肩', 3, 6, 10, 2, null, { rest: 120 }),
+        dualSlot(sd, 'D15', 'T3', 'EZ杆弯举', 3, 6, 10, 2.5, null, { rest: 75 })
       ] },
-      { id: 'D1', name: '拉 A', slots: [
-        dualSlot(db, 'D11', 'T1', '传统硬拉', 3, 5, 8, 5, 'deadlift'),
-        dualSlot(db, 'D12', 'T2', '杠铃划船', 4, 6, 10, 2.5),
-        dualSlot(db, 'D13', 'T2', '高位下拉', 3, 8, 12, 2.5),
-        dualSlot(db, 'D14', 'T3', '面拉', 3, 12, 15, 2.5),
-        dualSlot(db, 'D15', 'T3', '杠铃弯举', 3, 8, 12, 2.5),
-        dualSlot(db, 'D16', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, 'deadlift')
+      { id: 'D2', name: '下肢力量', slots: [
+        dualSlot(sd, 'D21', 'T1', '杠铃深蹲', 3, 3, 5, 2.5, 'squat', { rest: 180 }),
+        dualSlot(sd, 'D22', 'T2', '罗马尼亚硬拉', 3, 5, 8, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'D23', 'T2', '哈克深蹲', 3, 6, 10, 5, null, { rest: 120 }),
+        dualSlot(sd, 'D24', 'T3', '坐姿腿弯举', 3, 6, 10, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'D25', 'T3', '提踵', 3, 8, 10, 5, null, { rest: 60 })
       ] },
-      { id: 'P2', name: '推 B', slots: [
-        dualSlot(db, 'P21', 'T2', '上斜卧推', 4, 8, 12, 2.5, 'bench'),
-        dualSlot(db, 'P22', 'T2', '坐姿哑铃推肩', 3, 8, 12, 2),
-        dualSlot(db, 'P23', 'T2', '双杠臂屈伸', 3, 6, 12, 0),
-        dualSlot(db, 'P24', 'T3', '绳索侧平举', 3, 12, 15, 1.25),
-        dualSlot(db, 'P25', 'T2', '腿举', 3, 10, 15, 5)
+      { id: 'D3', name: '背与肩肌肥大', slots: [
+        dualSlot(sd, 'D31', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'D32', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'D33', 'T2', '单臂哑铃划船', 3, 10, 12, 2, null, { rest: 75 }),
+        dualSlot(sd, 'D34', 'T2', '坐姿哑铃推肩', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'D35', 'T3', '哑铃侧平举', 4, 12, 15, 1, null, { rest: 60 })
       ] },
-      { id: 'D2', name: '拉 B', slots: [
-        dualSlot(db, 'D21', 'T2', '俯身划船', 4, 8, 12, 2.5),
-        dualSlot(db, 'D22', 'T2', '引体向上', 3, 5, 10, 0),
-        dualSlot(db, 'D23', 'T2', '坐姿划船', 3, 8, 12, 2.5),
-        dualSlot(db, 'D24', 'T3', '反向飞鸟', 3, 12, 15, 1),
-        dualSlot(db, 'D25', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5)
+      { id: 'D4', name: '下肢肌肥大', slots: [
+        dualSlot(sd, 'D41', 'T1', '杠铃深蹲', 3, 8, 12, 2.5, 'squat', { rest: 150 }),
+        dualSlot(sd, 'D42', 'T2', '腿举', 3, 10, 15, 5, null, { rest: 120 }),
+        dualSlot(sd, 'D43', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'D44', 'T3', '俯卧腿弯举', 3, 10, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'D45', 'T3', '坐姿腿屈伸', 4, 12, 15, 2.5, null, { rest: 75 })
+      ] },
+      { id: 'D5', name: '胸与手臂肌肥大', slots: [
+        dualSlot(sd, 'D51', 'T1', '平板卧推', 3, 8, 12, 2.5, 'bench', { rest: 120 }),
+        dualSlot(sd, 'D52', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'D53', 'T3', '绳索夹胸', 3, 12, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'D54', 'T3', '上斜哑铃弯举', 3, 10, 12, 1, null, { rest: 60 }),
+        dualSlot(sd, 'D55', 'T3', '过头绳索臂屈伸', 4, 10, 12, 2.5, null, { rest: 60 })
       ] }
     ];
   }
+
+  /** Metallicadpa Reddit PPL：拉 → 推 → 腿 × 2（高频精简至每节 5 项 / 14–16 组，主项 60% 1RM 起步、硬拉 55%）。 */
+  function pplDays(db) {
+    var sd = seedDbFor(db);
+    var linOpt = function (sets) { return { amrap: true, failLimit: 3, deloadRatio: 0.9, pct: sets === 1 ? 0.55 : 0.60, rest: 180 }; };
+    return [
+      { id: 'LA', name: '拉 A · 硬拉', slots: [
+        linSlot(sd, 'LA1', 'T1', '传统硬拉', 1, 5, 5, 'deadlift', linOpt(1)),
+        dualSlot(sd, 'LAA0', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LAA1', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LAA2', 'T3', '面拉', 4, 15, 20, 1.25, null, { rest: 60 }),
+        dualSlot(sd, 'LAA3', 'T3', '哑铃弯举', 3, 8, 12, 1, null, { rest: 60 })
+      ] },
+      { id: 'PA', name: '推 A · 卧推', slots: [
+        linSlot(sd, 'PA1', 'T1', '平板卧推', 4, 5, 2.5, 'bench', linOpt(4)),
+        dualSlot(sd, 'PAL', 'T2', '站姿实力推', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'PAA0', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'PAA1', 'T3', '哑铃侧平举', 3, 15, 20, 1, null, { rest: 60 }),
+        dualSlot(sd, 'PAA2', 'T3', '绳索下压', 3, 10, 12, 2.5, null, { rest: 60 })
+      ] },
+      { id: 'GA', name: '腿 A', slots: [
+        linSlot(sd, 'GA1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt(3)),
+        dualSlot(sd, 'GAA0', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'GAA1', 'T2', '腿举', 3, 10, 12, 5, null, { rest: 120 }),
+        dualSlot(sd, 'GAA2', 'T3', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'GAA3', 'T3', '提踵', 3, 10, 15, 5, null, { rest: 60 })
+      ] },
+      { id: 'LB', name: '拉 B · 划船', slots: [
+        linSlot(sd, 'LB1', 'T1', '杠铃划船', 4, 5, 2.5, null, linOpt(4)),
+        dualSlot(sd, 'LBA0', 'T2', '引体向上', 3, 6, 10, 0, null, { rest: 90 }),
+        dualSlot(sd, 'LBA1', 'T2', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'LBA2', 'T3', '反向飞鸟', 3, 12, 15, 1, null, { rest: 60 }),
+        dualSlot(sd, 'LBA3', 'T3', '锤式弯举', 3, 8, 12, 1, null, { rest: 60 })
+      ] },
+      { id: 'PB', name: '推 B · 推举', slots: [
+        linSlot(sd, 'PB1', 'T1', '站姿实力推', 4, 5, 2.5, 'ohp', linOpt(4)),
+        dualSlot(sd, 'PBL', 'T2', '平板卧推', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'PBA0', 'T3', '绳索夹胸', 3, 12, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'PBA1', 'T3', '哑铃侧平举', 3, 15, 20, 1, null, { rest: 60 }),
+        dualSlot(sd, 'PBA2', 'T3', '过头绳索臂屈伸', 3, 10, 12, 2.5, null, { rest: 60 })
+      ] },
+      { id: 'GB', name: '腿 B', slots: [
+        linSlot(sd, 'GB1', 'T1', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt(3)),
+        dualSlot(sd, 'GBA0', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'GBA1', 'T3', '俯卧腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'GBA2', 'T3', '坐姿腿屈伸', 3, 10, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'GBA3', 'T3', '提踵', 3, 10, 15, 5, null, { rest: 60 })
+      ] }
+    ];
+  }
+
+  /** Bret Contreras Strong Curves：还原原版 4 练 × 5 动作模板（臀主导 + 上推 + 蹲/单腿 + 上拉 + 外展/后链/核心，每节 15–16 组）。 */
+  function strongCurvesDays(db) {
+    var sd = seedDbFor(db);
+    return [
+      { id: 'SC1', name: '臀腿全身 A', slots: [
+        dualSlot(sd, 'SC11', 'T1', '臀推', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'SC12', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'SC13', 'T2', '高脚杯深蹲', 3, 10, 15, 2, null, { rest: 90 }),
+        dualSlot(sd, 'SC14', 'T2', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'SC15', 'T3', '腿外展', 3, 15, 20, 5, null, { rest: 60 })
+      ] },
+      { id: 'SC2', name: '臀腿全身 B', slots: [
+        dualSlot(sd, 'SC21', 'T1', '杠铃深蹲', 3, 8, 12, 2.5, 'squat', { rest: 150 }),
+        dualSlot(sd, 'SC22', 'T2', '站姿实力推', 3, 8, 12, 2.5, 'ohp', { rest: 120 }),
+        dualSlot(sd, 'SC23', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'SC24', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'SC25', 'T3', '卷腹', 3, 12, 20, 0, null, { rest: 60 })
+      ] },
+      { id: 'SC3', name: '臀腿全身 C', slots: [
+        dualSlot(sd, 'SC31', 'T1', '臀推', 4, 6, 10, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'SC32', 'T2', '哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'SC33', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'SC34', 'T2', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'SC35', 'T3', '山羊挺身', 3, 12, 20, 0, null, { rest: 60 })
+      ] },
+      { id: 'SC4', name: '臀腿全身 D', slots: [
+        dualSlot(sd, 'SC41', 'T1', '传统硬拉', 3, 6, 8, 2.5, 'deadlift', { rest: 180 }),
+        dualSlot(sd, 'SC42', 'T2', '坐姿哑铃推肩', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'SC43', 'T2', '腿举', 3, 10, 15, 5, null, { rest: 120 }),
+        dualSlot(sd, 'SC44', 'T2', '反握高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'SC45', 'T3', '腿外展', 3, 15, 20, 5, null, { rest: 60 })
+      ] }
+    ];
+  }
+
+  /** 力量 + 坡走燃脂：每周 3 练全身复合保肌 + 25 分钟 LISS 稳态坡走/单车有氧。 */
+  function liss3Days(db) {
+    var sd = seedDbFor(db);
+    return [
+      { id: 'LA3', name: '全身 A · 坡走燃脂', slots: [
+        dualSlot(sd, 'LA31', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat', { rest: 150 }),
+        dualSlot(sd, 'LA32', 'T1', '平板卧推', 3, 6, 10, 2.5, 'bench', { rest: 120 }),
+        dualSlot(sd, 'LA33', 'T2', '杠铃划船', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LA34', 'T3', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 }),
+        cardioSlot('LA35', '跑步机坡走', 25)
+      ] },
+      { id: 'LB3', name: '全身 B · 坡走燃脂', slots: [
+        dualSlot(sd, 'LB31', 'T1', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 150 }),
+        dualSlot(sd, 'LB32', 'T1', '站姿实力推', 3, 6, 10, 2.5, 'ohp', { rest: 120 }),
+        dualSlot(sd, 'LB33', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'LB34', 'T3', '坐姿腿弯举', 3, 10, 15, 2.5, null, { rest: 60 }),
+        cardioSlot('LB35', '单车', 25)
+      ] },
+      { id: 'LC3', name: '全身 C · 坡走燃脂', slots: [
+        dualSlot(sd, 'LC31', 'T1', '腿举', 3, 10, 15, 5, null, { rest: 120 }),
+        dualSlot(sd, 'LC32', 'T2', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'LC33', 'T2', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'LC34', 'T3', '哑铃侧平举', 3, 12, 15, 1, null, { rest: 60 }),
+        cardioSlot('LC35', '跑步机坡走', 25)
+      ] }
+    ];
+  }
+
+  /** 力量 + Zone 2 有氧：社区流行 2+2 混合减脂/体能结构（上肢 + Zone 2 + 下肢 + Zone 2）。 */
+  function hybrid4Days(db) {
+    var sd = seedDbFor(db);
+    return [
+      { id: 'HU', name: '上肢力量', slots: [
+        dualSlot(sd, 'HU1', 'T1', '平板卧推', 3, 6, 10, 2.5, 'bench', { rest: 150 }),
+        dualSlot(sd, 'HU2', 'T1', '杠铃划船', 3, 6, 10, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'HU3', 'T2', '站姿实力推', 3, 8, 12, 2.5, 'ohp', { rest: 120 }),
+        dualSlot(sd, 'HU4', 'T2', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, 'HU5', 'T3', '面拉', 3, 12, 15, 1.25, null, { rest: 60 })
+      ] },
+      { id: 'HZ1', name: 'Zone 2 有氧 A', slots: [
+        cardioSlot('HZ11', '跑步机坡走', 40)
+      ] },
+      { id: 'HL', name: '下肢力量', slots: [
+        dualSlot(sd, 'HL1', 'T1', '杠铃深蹲', 3, 6, 10, 2.5, 'squat', { rest: 150 }),
+        dualSlot(sd, 'HL2', 'T2', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, 'HL3', 'T2', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, 'HL4', 'T3', '坐姿腿弯举', 3, 10, 15, 2.5, null, { rest: 75 }),
+        dualSlot(sd, 'HL5', 'T3', '卷腹', 3, 12, 15, 0, null, { rest: 60 })
+      ] },
+      { id: 'HZ2', name: 'Zone 2 有氧 B', slots: [
+        cardioSlot('HZ21', '单车', 40)
+      ] }
+    ];
+  }
+
   function templateKey(id) { return id === 'gzclp-8w' ? 'gzclp' : (id || ''); }
   function schemeText(s) {
     var sc = s.scheme || {};
-    if (s.prog === 'linear') return (sc.sets || 1) + '×' + (sc.reps || 5) + '+';
+    if (s.prog === 'linear') return (sc.sets || 1) + '×' + (sc.reps || 5) + (sc.amrap === false ? '' : '+');
     if (s.prog === 'dual') return (sc.sets || 3) + '×' + sc.repMin + '–' + sc.repMax;
     if (s.prog === 'w531') return '百分比波浪 · 末组尽量多';
     if (s.prog === 'fixed') return (sc.sets || 5) + '×' + (sc.reps || 10) + (sc.pct ? ' · 训练最大重量 ' + Math.round(sc.pct * 100) + '%' : '');
@@ -4025,20 +4200,17 @@
   function templateCatalog() {
     return [
       { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '深蹲、卧推、硬拉、实力推。按原版 GZCLP 持续进阶：T1 三阶递进、T2 退阶重置、T3 达阈值加重，不按 8 周自动轮换。' },
-      { id: '531', name: '5/3/1', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '四周一个循环。训练最大重量取 1RM 的 90%，主项按百分比波浪，BBB 同一动作 5×10、重量固定。' },
-      { id: 'nsb', name: '新手全身力量', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '三个全身日。深蹲、卧推、硬拉和实力推完成规定次数就加重，适合刚开始建立力量。' },
-      { id: 'ath3', name: '功能表现 · 全身', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'function', goals: ['strength', 'recomp'], blurb: '蹲、髋铰链、推、拉，加上单腿和核心。练的是能用出来的力量，不只是单项最大重量。' },
-      { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '推、拉、腿各两次。主项完成规定次数就加重，变式全部组做到区间上限才加重。' },
-      { id: 'phul', name: 'PHUL', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '两天力量、两天肌肥大。上肢下肢分开，既加重量也加围度。' },
-      { id: 'bro5', name: '五分化增肌', days: '每周 5 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '胸、背、肩、腿、手臂各一天。次数偏中高，用来把推拉和手臂的容量做够。' },
-      { id: 'pp4', name: '推拉分化', days: '每周 4 练', daysFit: ['4'], lean: 'male', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '推、拉各两次。腿部分别放进推日和拉日，适合想加厚上肢、每周能练四天的人。' },
-      { id: 'ul4', name: '上肢下肢 · 塑形', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['reshape', 'muscle_gain', 'recomp'], blurb: '上肢、下肢各两次，全程用肥大次数。肩、臀和核心的孤立比力量计划更多。' },
-      { id: 'glute4', name: '臀腿优先 · 塑形', days: '每周 4 练', daysFit: ['4'], lean: 'female', focus: 'physique', goals: ['reshape', 'muscle_gain'], blurb: '下肢每周两次，臀推、髋铰链和外展放在前面；上肢保持姿态和平衡，不把容量全压在卧推上。' },
-      { id: 'lul3', name: '下 · 上 · 下', days: '每周 3 练', daysFit: ['2_3'], lean: 'female', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '三天里两天练下肢。想优先臀腿体态、又只有三天时间时用。' },
-      { id: 'fb3', name: '全身 · 减脂向', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '三次全身训练，复合动作为主，用来在减脂时保住肌肉。这套只练力量，有氧另排。' },
-      { id: 'mix3', name: '力量后有氧', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['reshape', 'recomp'], blurb: '三次全身力量，最后加 15 分钟单车、坡走或椭圆机。有氧约占一次训练的三分之一，力量仍是主体。' },
-      { id: 'cut3', name: '有氧为主', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss'], blurb: '每次四五个复合动作保住肌肉，再加 30 分钟有氧。有氧时间不少于力量，减脂优先。' },
-      { id: 'cut4', name: '有氧日', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss'], blurb: '两天短力量、两天只做 40 分钟有氧。一周里有氧占大头，力量用来保住肌肉。' }
+      { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '经典 3 练极简纯线性（每节仅 3 项）：从约 50% 1RM 起步，做满 5×5（硬拉 1×5）即加重，连续 3 次失败减重 10%。' },
+      { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength', 'recomp'], blurb: '经典 3 练全身线性（每节 3 项）：深蹲/卧推每周 2 次、硬拉/推举每周 1 次，60% 1RM 起步，末组 AMRAP ≥10 双倍加重，单次未达标即卸重 10%。' },
+      { id: '531', name: '5/3/1 BBB', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: 'Jim Wendler 四周波浪（每节精简 4 项 / 14 组）：TM 取 1RM 的 90%，主项按周冲刺，BBB 同动作 5×10 固定容量，配 1 背拉 + 1 低疲劳辅助。' },
+      { id: 'fierce5', name: 'Fierce 5 全身', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'recomp', 'fat_loss'], blurb: '经典 3 练平衡全身（每节 5 项 / 14 组）：推拉均衡护肩，主复合 60% 1RM 起步按 3×5 线性加重（两次失败卸重 15%），辅助双重进阶。' },
+      { id: 'gbr', name: 'Lyle McDonald GBR', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '口碑最高的 4 练纯肌肥大上下肢（每节 5 项 / 15–16 组）：主复合 6–8 次、次复合 10–12 次，周一起步留足渐进余量。' },
+      { id: 'phul', name: 'PHUL', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '经典 4 练力量 + 肌肥大上下肢（每节精炼 5 项 / 16–17 组）：两天 3–5 次重训打力量，两天 8–12 次高质肌肥大，推拉与蹲铰链均衡。' },
+      { id: 'phat', name: 'Layne Norton PHAT', days: '每周 5 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '2 天上下肢力量 + 3 天分化肌肥大（每节精炼 5 项 / 15–16 组），高频覆盖大肌群并严控单节垃圾容量，适合 5 练增肌者。' },
+      { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '经典 6 练拉→推→腿两轮循环（每节精简 5 项 / 14–16 组）：主项 60% 1RM 起步线性 AMRAP，高频分散容量避免疲劳透支。' },
+      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', daysFit: ['4'], lean: 'female', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '还原 Bret Contreras 原版 4 练 × 5 动作（每节 15–16 组）：臀主导 + 上推 + 蹲/单腿 + 上拉 + 外展/后链，高效塑臀不过载。' },
+      { id: 'liss3', name: '力量 + 坡走燃脂', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '三次全身复合力量保住肌肉，紧接 25 分钟跑步机坡走或单车稳态有氧，适合减脂期高效燃脂。' },
+      { id: 'hybrid4', name: '力量 + Zone 2 有氧', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '2 天上下肢力量 + 2 天 40 分钟 Zone 2 稳态有氧，兼顾肌肉保留、心肺耐力与减脂消耗。' }
     ];
   }
   function recommendTemplates(db) {
@@ -4048,7 +4220,7 @@
     function score(c) {
       var s = 0;
       if (days && (c.daysFit || []).indexOf(days) >= 0) s += 10;
-      if (goal === 'fat_loss' && (c.id === 'cut3' || c.id === 'cut4')) s += 4;
+      if (goal === 'fat_loss' && (c.id === 'liss3' || c.id === 'hybrid4')) s += 4;
       if (gender === 'female' && c.lean === 'female') s += 3;
       if (gender === 'male' && c.lean === 'male') s += 3;
       return s;
@@ -4059,12 +4231,11 @@
   }
   /**
    * 计划详情预览：
-   * - 如果该模板已有进行中或已暂停的实例，展示这套实例当前真实动作与工作重量（含手动调重与进阶进度）；
-   * - 尚未开始的新模板，合并共享底座参数后按当前 1RM 与个人基线估算起始重量。
+   * - 如果该模板已有进行中或已暂停的实例（含老版已下架模板），直接按实例当前真实动作与工作重量展示；
+   * - 尚未开始的新模板，合并共享底座参数后按该计划原版规则估算起始重量。
    */
   function templatePreview(db, id) {
     var cat = templateCatalog().filter(function (x) { return x.id === id; })[0];
-    if (!cat) return null;
     var key = templateKey(id);
     var insts = (db && db.programs || []).filter(function (p) { return templateKey(p.template) === key && p.status !== 'ended'; });
     var inst = insts.filter(function (p) { return p.id === activePid(db); })[0] || insts[0] || null;
@@ -4073,7 +4244,11 @@
       if (view) {
         var rp = replay(view), tplProgLive = progressionOf(view).id;
         return {
-          id: cat.id, name: cat.name, daysLabel: cat.days, blurb: cat.blurb, progression: tplProgLive,
+          id: cat ? cat.id : key,
+          name: cat ? cat.name : (inst.name || key),
+          daysLabel: cat ? cat.days : ('每周 ' + view.days.length + ' 练'),
+          blurb: cat ? cat.blurb : '当前档案中保留的历史计划实例，继续按原有编排与记录运行。',
+          progression: tplProgLive,
           live: true, status: inst.status,
           days: view.days.map(function (d) {
             var nw = (rp.counts[d.id] || 0) + 1;
@@ -4094,6 +4269,7 @@
         };
       }
     }
+    if (!cat) return null;
     var def = templateDef(db, id);
     if (!def) return null;
     var P = Object.assign(defaultParams(), pickKeys(db && db.params, BASE_KEYS), def.params || {}), byId = {};
@@ -4110,39 +4286,36 @@
     }) };
   }
   function templateDef(db, id) {
-    var base = {
-      autoRotate: false, adaptive: false, ruleMode: 'full',
-      oneRM: { bench: liftRM(db, 'bench'), squat: liftRM(db, 'squat'), deadlift: liftRM(db, 'deadlift'), ohp: liftRM(db, 'ohp') }
-    };
-    if (id === 'gzclp') return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { oneRM: base.oneRM, autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
+    if (id === 'gzclp') {
+      return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
+    }
+    if (id === '531') {
+      return { template: '531', name: '5/3/1 BBB', progression: 'w531', days: fiveDays(db), params: { weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' } };
+    }
     var built = {
+      sl5x5: ['StrongLifts 5×5', 'linear', sl5x5Days, 12],
+      greyskull: ["Phrak's Greyskull LP", 'linear', greyskullDays, 12],
+      fierce5: ['Fierce 5 全身', 'linear', fierce5Days, 8],
+      gbr: ['Lyle McDonald GBR', 'dual', gbrDays, 8],
       phul: ['PHUL', 'dual', phulDays, 12],
+      phat: ['Layne Norton PHAT', 'dual', phatDays, 8],
       ppl: ['Reddit PPL', 'linear', pplDays, 8],
-      nsb: ['新手全身力量', 'linear', nsbDays, 8],
-      ath3: ['功能表现 · 全身', 'dual', athDays, 8],
-      fb3: ['全身 · 减脂向', 'dual', fb3Days, 8],
-      mix3: ['力量后有氧', 'dual', mix3Days, 8],
-      cut3: ['有氧为主', 'dual', cut3Days, 8],
-      cut4: ['有氧日', 'dual', cut4Days, 8],
-      ul4: ['上肢下肢 · 塑形', 'dual', ul4Days, 8],
-      glute4: ['臀腿优先 · 塑形', 'dual', gluteDays, 8],
-      lul3: ['下 · 上 · 下', 'dual', lulDays, 8],
-      bro5: ['五分化增肌', 'dual', broDays, 8],
-      pp4: ['推拉分化', 'dual', pp4Days, 8]
+      strongcurves: ['Strong Curves 臀腿', 'dual', strongCurvesDays, 12],
+      liss3: ['力量 + 坡走燃脂', 'dual', liss3Days, 8],
+      hybrid4: ['力量 + Zone 2 有氧', 'dual', hybrid4Days, 8]
     }[id];
-    if (id === '531') return { template: '531', name: '5/3/1', progression: 'w531', days: fiveDays(db), params: Object.assign({}, base, { deloadEnabled: false, weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9 }) };
     if (!built) return null;
-    return { template: id, name: built[0], progression: built[1], days: built[2](db), params: Object.assign({}, base, { deloadEnabled: false, weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] }) };
+    return { template: id, name: built[0], progression: built[1], days: built[2](db), params: { weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] } };
   }
 
   return {
     VERSION: VERSION, LIFTS: LIFTS, LIFT_ORDER: LIFT_ORDER, STEP_KEYS: STEP_KEYS, STAGES: STAGES, FIRST_STAGE: FIRST_STAGE,
-    REST: REST, LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, backupLabel: backupLabel, TIER_COLORS: TIER_COLORS, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
+    REST: REST, LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, shortMonthDay: shortMonthDay, backupLabel: backupLabel, TIER_COLORS: TIER_COLORS, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
     defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
-    blankDraft: blankDraft, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
+    blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
     setBaseline: setBaseline, baselineList: baselineList,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
@@ -4150,7 +4323,7 @@
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
     cycleOf: cycleOf, cycleLen: cycleLen, cycleStartWeek: cycleStartWeek, weekText: weekText,
     adaptiveUp: adaptiveUp, ADAPT: ADAPT, adjustSlot: adjustSlot, clearSlotAdjust: clearSlotAdjust, sameStimulusSlot: sameStimulusSlot, slotInfo: slotInfo, setNoRotate: setNoRotate, startState: startState, planCycles: planCycles, buildRotation: buildRotation, rotationOn: rotationOn, rotationPool: rotationPool, autoStartWeight: autoStartWeight,
-    ROTATION: ROTATION, ROTATION_PRINCIPLES: ROTATION_PRINCIPLES, modelWeight: modelWeight,
+    ROTATION: ROTATION, ROTATION_PRINCIPLES: ROTATION_PRINCIPLES, baseOneRM: baseOneRM, weightFromBase: weightFromBase, slotTargetPct: slotTargetPct, modelWeight: modelWeight, repRangePct: repRangePct, restForSlot: restForSlot, planKeysFor: planKeysFor,
     PROGRESSIONS: PROGRESSIONS, registerProgression: registerProgression, progressionOf: progressionOf, roleOf: roleOf, ROLE_NAME: ROLE_NAME, TIER_LABELS: TIER_LABELS, tierLabel: tierLabel, slotBadge: slotBadge, templateDef: templateDef, templateCatalog: templateCatalog, templatePreview: templatePreview, templateKey: templateKey, recommendTemplates: recommendTemplates, ceilTo: ceilTo, floorTo: floorTo,
     PROGRESSION_RULES: PROGRESSION_RULES, progressionRules: progressionRules, ruleModeNote: ruleModeNote,
     LEGACY_PID: LEGACY_PID, BASE_KEYS: BASE_KEYS, PLAN_KEYS: PLAN_KEYS, PROGRAM_STATUS: PROGRAM_STATUS, recPid: recPid, activePid: activePid, activeProgram: activeProgram, programById: programById,

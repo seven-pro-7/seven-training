@@ -410,7 +410,7 @@
 }
 .app .more-pop button:hover,
 .app .more-pop button:focus-visible { background: var(--accent-soft); }
-.app.on-train .sheet {
+.app.on-train .sheet:not(.share-sheet) {
   margin-bottom: calc(var(--tabh) + var(--tabbottom));
   max-height: calc(100% - var(--tabh) - var(--tabbottom) - 28px);
 }
@@ -744,18 +744,22 @@
   border-right: 1.6px solid #141414;
   border-bottom: 1.6px solid #141414;
 }
-.app.on-train .wt { display: flex; align-items: baseline; gap: 3px; flex: 0 0 auto; }
+.app.on-train .wt { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 4px; flex: 0 0 auto; }
 .app.on-train .kg {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1;
+  text-align: right;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
   color: #141414;
+  white-space: nowrap;
 }
-.app.on-train .kg.bw { font-size: 16px; letter-spacing: -0.02em; }
+.app.on-train .kg.bw { font-size: 20px; letter-spacing: -0.02em; }
 .app.on-train .kg.manual { color: #E06A3C; }
 .app.on-train .unit { font-size: 12px; font-weight: 500; color: #6B7280; }
+.app.on-train .wt .unit { width: 18px; flex: 0 0 18px; margin-left: 0; text-align: left; font-weight: 400; line-height: 1; white-space: nowrap; }
 .app.on-train .ex-meta {
   display: flex;
   align-items: center;
@@ -1127,9 +1131,10 @@
   letter-spacing: -0.02em;
   color: #141414;
 }
-.app.on-train .qm-wt { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; flex: 0 0 auto; }
-.app.on-train .qm-wt .kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
-.app.on-train .qm-wt .unit { font-size: 12px; font-weight: 400; color: #6B7280; }
+.app.on-train .qm-wt { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 4px; flex: 0 0 auto; }
+.app.on-train .qm-wt .kg { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; white-space: nowrap; }
+.app.on-train .qm-wt .kg.bw { font-size: 20px; letter-spacing: -0.02em; }
+.app.on-train .qm-wt .unit { width: 18px; flex: 0 0 18px; margin-left: 0; text-align: left; font-size: 12px; font-weight: 400; line-height: 1; color: #6B7280; white-space: nowrap; }
 .app.on-train .qm-meta {
   display: flex;
   align-items: center;
@@ -1142,9 +1147,6 @@
   line-height: 1.4;
   letter-spacing: 0.01em;
 }
-.app.on-train .qm-mini { display: flex; gap: 4px; align-items: center; }
-.app.on-train .qm-mini i { width: 5px; height: 5px; border: 1px solid #B9C0BE; border-radius: 50%; background: transparent; }
-.app.on-train .qm-mini i.on { background: #141414; border-color: #141414; }
 .app.on-train .qm-head { min-height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 10px; box-sizing: border-box; }
 .app.on-train .qm-fold {
   height: 44px;
@@ -1368,9 +1370,7 @@
 .app.on-train .qm-result button:focus-visible,
 .app.on-train .qm-confirm:focus-visible,
 .app.on-train .more-btn:focus-visible,
-.app.on-train .sh-row:focus-visible,
-.app.on-train .qm-entry input:focus-visible,
-.app.on-train .qm-miss-row input:focus-visible {
+.app.on-train .sh-row:focus-visible {
   outline: 2px solid #141414;
   outline-offset: 2px;
 }

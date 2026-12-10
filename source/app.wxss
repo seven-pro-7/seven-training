@@ -45,7 +45,11 @@ page {
 .cell.tap:active { background: var(--fill2); }
 .cell .val { color: var(--label2); }
 .f-in { width: 140rpx; height: 56rpx; text-align: right; font-size: 32rpx; color: var(--label); background: transparent; }
-.f-u { color: var(--label2); margin-left: 8rpx; font-size: 30rpx; }
+.f-in.num { width: 160rpx; height: 72rpx; padding: 0 20rpx; border: 0; border-radius: 20rpx; background: #F3F3F4; text-align: right; font-size: 32rpx; font-weight: 600; color: #141414; box-sizing: border-box; flex-shrink: 0; }
+.f-u { color: #6B7280; margin-left: 12rpx; font-size: 26rpx; min-width: 44rpx; text-align: left; flex-shrink: 0; }
+.mini-wrap { display: inline-flex; align-items: center; gap: 12rpx; flex-shrink: 0; }
+.cell-in { width: 184rpx; height: 80rpx; padding: 0 24rpx; border: 0; border-radius: 24rpx; background: #F3F3F4; text-align: right; font-size: 34rpx; font-weight: 600; color: #141414; box-sizing: border-box; flex-shrink: 0; }
+.num-ph { color: #6B7280; font-size: 30rpx; font-weight: 400; }
 .chev { color: var(--label3); font-size: 30rpx; margin-left: 12rpx; }
 
 /* 分段控件 */

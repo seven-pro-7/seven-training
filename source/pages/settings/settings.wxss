@@ -1,8 +1,9 @@
 .sec-h:first-child { padding-top: 8rpx; }
-.f-in { width: 140rpx; height: 56rpx; text-align: right; font-size: 32rpx; color: var(--label); }
-.f-in.wide { width: 360rpx; }
-.f-in.sm { width: 90rpx; height: 52rpx; text-align: center; font-size: 28rpx; background: var(--fill); border-radius: 12rpx; margin: 0 10rpx; }
-.f-u { color: var(--label2); margin-left: 8rpx; font-size: 30rpx; }
+.f-in { width: 140rpx; height: 56rpx; text-align: right; font-size: 32rpx; color: var(--label); background: transparent; }
+.f-in.num { width: 160rpx; height: 72rpx; padding: 0 20rpx; border: 0; border-radius: 20rpx; background: #F3F3F4; text-align: right; font-size: 32rpx; font-weight: 600; color: #141414; box-sizing: border-box; }
+.f-in.wide { width: 360rpx; background: transparent; padding: 0; border-radius: 0; font-weight: 400; }
+.f-in.sm { width: 112rpx; height: 64rpx; padding: 0 16rpx; border: 0; text-align: center; font-size: 30rpx; font-weight: 600; color: #141414; background: #F3F3F4; border-radius: 20rpx; margin: 0 10rpx; box-sizing: border-box; }
+.f-u { color: #6B7280; margin-left: 12rpx; font-size: 26rpx; min-width: 44rpx; text-align: left; }
 .tm { color: var(--label2); font-size: 26rpx; margin-right: 24rpx; }
 
 .mode-seg { margin-bottom: 0; }

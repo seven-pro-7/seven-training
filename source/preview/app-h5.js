@@ -36,7 +36,7 @@
     if (!rows.length) return '<div class="sec-h">我的基线</div><div class="sec-f">练过的动作会自动出现在这里。</div>';
     return '<div class="sec-h">我的基线</div><div class="list">' + rows.map(function (b) {
       return '<div class="cell"><span class="tier t-' + b.lastTier + '">' + esc(b.lastTier) + '</span><span class="flex1">' + esc(b.name) + '<span class="val"> · ' + esc(b.lastDate) + '</span></span>' +
-        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '"><span class="f-u">kg</span></div>';
+        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '" placeholder=" "><span class="f-u">kg</span></div>';
     }).join('') + '</div>';
   }
   function baselineCountText(db) {
@@ -206,7 +206,7 @@
       removeJson(OPEN_KEY);
       return;
     }
-    if (restoredOpen.recordId && !GZ.getRecord(db, restoredOpen.recordId)) {
+    if (restoredOpen.recordId) {
       var stripped = JSON.parse(JSON.stringify(restoredOpen));
       stripped.recordId = null;
       stripped.createdAt = null;
@@ -534,6 +534,7 @@
   var S = {
     tab: 'train',
     train: { day: null, draft: null, recordId: null, deload: undefined, date: GZ.today(), bw: '', note: '', result: null, createdAt: null },
+    edit: null,
     view: { pid: null },
     plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '', from: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
     onboard: { step: 1, force: false, returnTab: '' }
@@ -702,8 +703,8 @@
     var h = '';
     if (it.editW) {
       h += '<div class="wedit"><div class="stepper"><div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="-1">−</div>' +
-        '<input class="st-val wide num" inputmode="decimal" data-act="winput" data-slot="' + it.slotId + '" value="' + it.weightText + '">' +
-        '<div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="1">+</div></div><span class="we-step">每次 ' + it.wStepText + ' kg</span>' +
+        '<input class="st-val wide num" inputmode="decimal" data-act="winput" data-slot="' + it.slotId + '" value="' + it.weightText + '" placeholder=" ">' +
+        '<div class="st-btn" data-act="wstep" data-slot="' + it.slotId + '" data-d="1">+</div></div><span class="f-u">' + esc(it.unitText || 'kg') + '</span><span class="we-step">每次 ' + it.wStepText + ' kg</span>' +
         (it.manual ? '<span class="link we-reset" data-act="wreset" data-slot="' + it.slotId + '">恢复 ' + (it.baseText || it.autoText) + '</span>' : '') + '</div>';
     }
     if (!it.skip) {
@@ -718,10 +719,10 @@
       else if (it.inputType === 'cardio') h += cardioBlock(it);
       else if (it.inputType === 'amrap') {
         h += '<div class="inrow"><div class="flex1"><div class="in-label">末组次数</div><div class="in-hint">' + esc(it.amrapHint) + '</div></div><div class="stepper">' +
-          '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="' + (it.amrapTarget || '') + '">' +
+          '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="填写次数">' +
           '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="1">+</div></div></div>';
       }
-      if (it.need5RM) h += '<div class="inrow"><div class="flex1"><div class="in-label">新 5RM</div><div class="in-hint">未达标时按新 5RM 的 85% 重置</div></div><input class="mini-in num" inputmode="decimal" data-act="5rm" data-slot="' + it.slotId + '" value="' + esc(it.new5RM) + '" placeholder="kg"></div>';
+      if (it.need5RM) h += '<div class="inrow"><div class="flex1"><div class="in-label">新 5RM</div><div class="in-hint">未达标时按新 5RM 的 85% 重置</div></div><div class="mini-wrap"><input class="mini-in num" inputmode="decimal" data-act="5rm" data-slot="' + it.slotId + '" value="' + esc(it.new5RM) + '" placeholder=" " aria-label="新 5RM"><span class="f-u">kg</span></div></div>';
       if (it.inputType === 'done') {
         h += '<div class="inrow col"><div class="seg seg-done"><div class="seg-i ' + (it.value === '完成' ? 'on ok' : '') + '" data-act="done" data-slot="' + it.slotId + '" data-v="完成">全部完成</div>' +
           '<div class="seg-i ' + (it.value === '未完成' ? 'on bad' : '') + '" data-act="done" data-slot="' + it.slotId + '" data-v="未完成">未完成</div></div>';
@@ -746,9 +747,10 @@
   }
   function ordinalText(i) { return (i < 9 ? '0' : '') + (i + 1); }
   function weightBlock(it) {
-    if (it.isCardio) return '<span class="kg">' + esc(it.weightText) + '</span><span class="unit">分钟</span>';
-    if (it.isBW) return '<span class="kg bw">自重</span>';
-    return '<span class="kg' + (it.manual ? ' manual' : '') + '">' + esc(it.weightText) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
+    var u = Home.weightUnit(it);
+    if (it.isCardio) return '<span class="kg num">' + esc(it.weightText) + '</span><span class="unit">' + esc(u) + '</span>';
+    if (it.isBW) return '<span class="kg bw">自重</span><span class="unit is-empty" aria-hidden="true"></span>';
+    return '<span class="kg num' + (it.manual ? ' manual' : '') + '">' + esc(it.weightText) + '</span><span class="unit">' + esc(u) + '</span>';
   }
   function itemBySlot(vm, slot) {
     var hit = null;
@@ -767,19 +769,14 @@
     if (!it || it.skip) return '已跳过';
     if (it.isCardio) return Home.schemeLine(it);
     var body = (it.sets != null ? it.sets : '') + ' 组';
-    return it.badge ? (it.badge + ' · ' + body) : body;
+    var base = it.badge ? (it.badge + ' · ' + body) : body;
+    var q = Home.weightQualifier(it);
+    return q ? (base + ' · ' + q) : base;
   }
   function amrapPendingIndex(it) {
     var n = it && it.done || 0;
     for (var i = n; i < (it && it.sets || 0); i++) if (SL.isAmrapIndex(it, i)) return i;
     return -1;
-  }
-  function miniPips(it) {
-    var done = it.done || 0, n = it.sets || 0;
-    if (!n || done <= 0) return '';
-    var h = '<span class="qm-mini" aria-hidden="true">';
-    for (var i = 0; i < n; i++) h += '<i class="' + (i < done ? 'on' : '') + '"></i>';
-    return h + '</span>';
   }
   function gateIndex(it) {
     var g = S.train.gate;
@@ -808,8 +805,9 @@
     var buf = (S.train.gates && S.train.gates[it.slotId]) || '';
     var empty = String(buf).trim() === '';
     var dis = empty ? ' disabled' : '';
+    var ph = it.isCardio ? '填写分钟' : '填写次数';
     var slotCls = 'qm-actual-slot' + (mode === 'arm' ? ' qm-arm' : ' is-on') + (mode === 'closing' ? ' is-closing' : '');
-    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><input id="qm-actual" inputmode="numeric" autocomplete="off" data-act="qreps" data-slot="' + it.slotId + '" value="' + esc(buf) + '" placeholder="—" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div>' +
+    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><input id="qm-actual" class="num" inputmode="numeric" autocomplete="off" data-act="qreps" data-slot="' + it.slotId + '" value="' + esc(buf) + '" placeholder="' + ph + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div>' +
       '<button type="button" class="qm-confirm' + (empty ? '' : ' is-ready') + '" data-act="qmconfirm" data-slot="' + it.slotId + '"' + dis + '>记下末组</button></div></div></div></div>';
   }
   function resultRow(it) {
@@ -852,7 +850,7 @@
     return '<button type="button" class="qm-row" data-act="qmexpand" data-slot="' + it.slotId + '" aria-expanded="false" aria-label="' + esc(it.name) + '，展开快速菜单' + (it.skip ? '，已跳过' : '') + '">' +
       '<span class="qm-gutter"><span class="qm-ord">' + ordinalText(i) + '</span></span>' +
       '<span class="qm-row-content"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
-      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.schemeLine(it)) + '</span>' + miniPips(it) + '</span>' + flagHtml(it) + '</span></button>';
+      '<span class="qm-meta"><span>' + esc(it.skip ? '已跳过' : Home.listSchemeLine(it)) + '</span></span>' + flagHtml(it) + '</span></button>';
   }
   function expandedHead(it, i) {
     var region = 'qm-panel-' + it.slotId;
@@ -874,7 +872,7 @@
       var open = !!(t.open && it.slotId === t.focus);
       var collapsing = !open && collapseSlot === it.slotId;
       var from = open && t._expandSlot === it.slotId;
-      h += '<section class="qm-item' + (open ? ' is-open' : '') + (from ? ' is-from' : '') + (collapsing ? ' is-collapsing' : '') + (it.skip ? ' is-skip' : '') + '" data-slot="' + it.slotId + '"' + (collapsing ? ' data-from="' + collapseFrom + '"' : '') + '>';
+      h += '<section class="qm-item' + (open ? ' is-open' : '') + (from ? ' is-from' : '') + (collapsing ? ' is-collapsing' : '') + (it.skip ? ' is-skip' : '') + '" data-slot="' + it.slotId + '" data-done="' + (it.done || 0) + '" data-sets="' + (it.sets || 0) + '"' + (collapsing ? ' data-from="' + collapseFrom + '"' : '') + '>';
       if (open) h += expandedHead(it, i) + menuBody(it, false);
       else {
         h += collapsedRow(it, i);
@@ -935,8 +933,9 @@
     var values = (S.train.miss && S.train.miss.slot === it.slotId && S.train.miss.values) || missValues(it);
     var ready = values.every(function (v) { return String(v).trim() !== ''; });
     var rows = '';
+    var missPh = it.isCardio ? '分钟' : '次数';
     for (var i = 0; i < it.sets; i++) {
-      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><input inputmode="numeric" autocomplete="off" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + esc(values[i]) + '" placeholder="—" aria-label="第 ' + (i + 1) + ' 组实际次数"><small>' + unitWord(it) + '</small></div>';
+      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><input class="num" inputmode="numeric" autocomplete="off" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + esc(values[i]) + '" placeholder="' + missPh + '" aria-label="第 ' + (i + 1) + ' 组实际次数"><small>' + unitWord(it) + '</small></div>';
     }
     var missArm = !!S.train._missIn;
     S.train._missIn = false;
@@ -1067,12 +1066,13 @@
       h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">更正第 ' + (ci + 1) + ' 组</h2>';
       h += '<p class="set-scheme">' + esc(it.name) + ' · ' + esc(Home.schemeLine(it)) + '</p>';
+      var corOk = shownReps != null && String(shownReps).trim() !== '';
       h += '<div class="origin-card"><span>原记录</span><b>' + esc(g.weight) + ' kg × ' + esc(g.correctedFrom != null ? g.correctedFrom : g.reps) + ' 次</b></div>';
-      h += '<p class="block-label">更正次数</p>' + stepperHtml('correps', shownReps, '次');
-      h += '<p class="block-label">重量</p>' + stepperHtml('corw', shownW, 'kg');
+      h += '<div class="correct-panel"><p class="block-label">更正次数</p>' + stepperHtml('correps', shownReps, it.isCardio ? '分钟' : '次') + '</div>';
+      h += '<div class="correct-panel"><p class="block-label">重量</p>' + stepperHtml('corw', shownW, it.unitText || 'kg') + '</div>';
       h += '<p class="hint">保存后会标明已更正。后面的组还在。中间组次数不改写进阶。</p>';
       h += '</div><div class="log-bottom">';
-      h += '<button type="button" class="home-cta" data-act="logcorrectsave">保存更正</button>';
+      h += '<button type="button" class="home-cta" data-act="logcorrectsave"' + (corOk ? '' : ' disabled') + '>保存更正</button>';
       h += '<div class="home-links">';
       if (ci === (en.groups || []).length - 1) h += '<button type="button" data-act="logundo">撤销这一组</button><i></i>';
       h += '<button type="button" data-act="logwork">返回</button></div></div>';
@@ -1093,7 +1093,7 @@
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += '<p class="block-label">第 ' + (gateIdx + 1) + ' 组目标 ' + esc(goalLabel(it, gateIdx)) + ' ' + unitWord(it) + '</p>';
-      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><input id="gate-actual" inputmode="numeric" autocomplete="off" data-act="gatereps" data-slot="' + it.slotId + '" value="' + esc(rawGate) + '" placeholder="—" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div></div>';
+      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><input id="gate-actual" class="num" inputmode="numeric" autocomplete="off" data-act="gatereps" data-slot="' + it.slotId + '" value="' + esc(rawGate) + '" placeholder="' + (it.isCardio ? '填写分钟' : '填写次数') + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div></div>';
       h += '<p class="hint">未记的组按目标补齐。末组按你填的实际记下，不会预填目标。</p>';
       h += '</div><div class="log-bottom">';
       h += '<button type="button" class="home-cta" data-act="gateconfirm" data-slot="' + it.slotId + '"' + (gateOk ? '' : ' disabled') + '>记下末组</button>';
@@ -1110,7 +1110,7 @@
         h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
         if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
         h += '</div>';
-        if (it.canAdjust && t.log.wedit) h += stepperHtml('logw', pending.weight, it.unitText || 'kg');
+        if (it.canAdjust && t.log.wedit) h += '<div class="w-adjust-panel"><p class="block-label">调整重量</p>' + stepperHtml('logw', pending.weight, it.unitText || 'kg') + '</div>';
       }
       h += logDots(it, en, cur);
       h += '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p>';
@@ -1729,9 +1729,12 @@
   }
   function stepperHtml(act, value, unit) {
     var empty = value == null || String(value).trim() === '';
-    var mode = act === 'logw' || act === 'corw' ? 'decimal' : 'numeric';
+    var isWeight = act === 'logw' || act === 'corw';
+    var mode = isWeight ? 'decimal' : 'numeric';
+    var cls = isWeight ? 'st-val wide num' : 'st-val num';
+    var ph = isWeight ? ' ' : (unit === '分钟' ? '填写分钟' : '填写次数');
     return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
-      '<input class="st-val" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '"' + (empty ? ' placeholder="—"' : '') + ' aria-label="' + esc(unit) + '">' +
+      '<input class="' + cls + '" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '" placeholder="' + ph + '" aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
   }
   function renderTrainHold(cur) {
@@ -1793,7 +1796,7 @@
       var v = arr[i];
       h += '<div class="inrow"><div class="flex1"><div class="in-label">第 ' + (i + 1) + ' 组</div><div class="in-hint">' + (sc.repMin || '') + '–' + (sc.repMax || '') + ' 次</div></div><div class="stepper">' +
         '<div class="st-btn" data-act="setrep" data-slot="' + it.slotId + '" data-i="' + i + '" data-d="-1">−</div>' +
-        '<input class="st-val num" inputmode="numeric" data-act="setin" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + (v === null || v === undefined ? '' : v) + '" placeholder="' + (sc.repMin || '') + '">' +
+        '<input class="st-val num" inputmode="numeric" data-act="setin" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + (v === null || v === undefined ? '' : v) + '" placeholder="次数">' +
         '<div class="st-btn" data-act="setrep" data-slot="' + it.slotId + '" data-i="' + i + '" data-d="1">+</div></div></div>';
     }
     h += '<div class="rest-btn" data-act="rest" data-rest="' + it.rest + '" data-name="' + esc(it.name) + '">休息 ' + it.restText + '</div>';
@@ -1808,7 +1811,7 @@
       }).join('') + '</div>';
     }
     h += '<div class="inrow"><div class="flex1"><div class="in-label">' + (it.inputType === 'wave' ? '最后一组次数' : '末组次数') + '</div><div class="in-hint">' + esc(it.amrapHint) + '</div></div><div class="stepper">' +
-      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="' + (it.reps || '') + '">' +
+      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="填写次数">' +
       '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="1">+</div></div></div>';
     h += '<div class="inrow"><div class="flex1"><div class="in-label">前面的规定组没完成</div></div><label class="ios-sw"><input type="checkbox" data-act="miss" data-slot="' + it.slotId + '" ' + (it.miss ? 'checked' : '') + '><i></i></label></div>';
     return h;
@@ -1817,7 +1820,7 @@
     var hit = it.value !== null && it.value !== undefined && it.value !== '' && Number(it.value) >= Number(it.amrapTarget || 0);
     return '<div class="inrow col"><div class="seg seg-done"><div class="seg-i ' + (hit ? 'on ok' : '') + '" data-act="cardiodone" data-slot="' + it.slotId + '">完成</div></div></div>' +
       '<div class="inrow"><div class="flex1"><div class="in-label">实际分钟</div><div class="in-hint">' + esc(it.amrapHint) + '</div></div><div class="stepper">' +
-      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="' + (it.amrapTarget || '') + '">' +
+      '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="-1">−</div><input class="st-val num" inputmode="numeric" data-act="amrap" data-slot="' + it.slotId + '" value="' + (it.value === null || it.value === undefined ? '' : it.value) + '" placeholder="填写分钟">' +
       '<div class="st-btn" data-act="step" data-slot="' + it.slotId + '" data-d="1">+</div></div></div>';
   }
   function fixedBlock(it) {
@@ -1830,7 +1833,7 @@
       case 'bkexport': exportFile(); return false;
       case 'bkdismiss': localStorage.setItem(BK_DISMISS, GZ.today()); return true;
       case 'bkset': leaveTrainTab(); S.tab = 'settings'; S.settings.view = ''; render(); setTimeout(function () { var x = document.getElementById('syncSec'); if (x) x.scrollIntoView({ block: 'start' }); }, 30); return false;
-      case 'editLocked': startEdit(ds.id); return true;
+      case 'editLocked': return startEdit(ds.id);
       case 'openswap':
         closeSheets();
         t.more = ''; t.miss = null; t.closeConfirm = null;
@@ -2013,7 +2016,11 @@
         if (saveBtn) saveBtn.disabled = String(el.value).trim() === '';
         return false;
       case 'logw': return logField('weight', el.value);
-      case 'correps': return logCorrectField('reps', el.value);
+      case 'correps':
+        logCorrectField('reps', el.value);
+        var corSaveBtn = document.querySelector('[data-act=logcorrectsave]');
+        if (corSaveBtn) corSaveBtn.disabled = String(el.value).trim() === '';
+        return false;
       case 'corw': return logCorrectField('weight', el.value);
       case 'logdot': return onLogDot(Number(ds.i));
       case 'closeconfirmyes': return acceptCloseConfirm();
@@ -2306,7 +2313,7 @@
       h += '<div class="sub-foot swap-dock">';
       if (!sw.editing) h += seg([{ html: '仅本次', on: sw.scope === 'once', data: ' data-s="once"' }, { html: '以后都用', on: sw.scope === 'perm', data: ' data-s="perm"' }], -1, 'swapscope', 'swap-scope');
       h += '<div class="swap-rec">' + equipTag(sw.selEquip) + '<div><div class="swap-rec-v">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div><div class="swap-rec-n">' + esc(sw.recSourceLabel || '') + (sw.recSourceLabel && sw.recNote ? ' · ' : '') + esc(sw.recNote) + '</div></div></div>';
-      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '"><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
+      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
         ? '本次用推荐重量练「' + esc(sw.sel) + '」，记录容量，不改变「' + esc(sw.planName) + '」的阶段和重量。'
         : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。') + '</div>' +
@@ -2409,12 +2416,244 @@
     return false;
   }
   function startEdit(id) {
-    var db = load(), rec = GZ.getRecord(db, id), t = S.train; if (!rec) return;
-    clearOpenChrome();
-    var draft = GZ.blankDraft(db, rec.day);
-    Object.keys(draft).forEach(function (k) { if (rec.entries[k]) draft[k] = Object.assign({ done: 0 }, rec.entries[k]); });
-    t.recordId = id; t.day = rec.day; t.deload = !!rec.deload; t.draft = draft; t.date = rec.date; t.bw = rec.bw || ''; t.note = rec.note || ''; t.createdAt = rec.createdAt;
-    S.tab = 'train';
+    var db = load(), rec = GZ.getRecord(db, id);
+    if (!rec) return false;
+    if (viewingOther() || GZ.recPid(rec) !== GZ.activePid(db)) {
+      toast('这是其他计划的记录，只读');
+      return false;
+    }
+    var draft = GZ.editDraftFromRecord(db, rec);
+    if (!draft) return false;
+    S.edit = {
+      recordId: id,
+      day: rec.day,
+      deload: !!rec.deload,
+      draft: draft,
+      date: rec.date || GZ.today(),
+      bw: rec.bw != null ? String(rec.bw) : '',
+      note: rec.note || '',
+      createdAt: rec.createdAt,
+      dirty: {},
+      _subIn: true
+    };
+    return true;
+  }
+  function editVM() {
+    var ed = S.edit;
+    if (!ed) return null;
+    var db = load();
+    return GZ.buildTrain(db, { day: ed.day, recordId: ed.recordId, draft: ed.draft, deload: ed.deload });
+  }
+  function editPreviewLine(it) {
+    if (!it || !it.preview || it.skip) return '';
+    var parts = [];
+    if (it.preview.volume > 0) parts.push('容量 ' + Math.round(it.preview.volume) + ' kg');
+    if (it.preview.nextWeight != null && !it.isBW && !it.isCardio) {
+      parts.push('下次 ' + GZ.fmtW(it.preview.nextWeight) + ' ' + (it.unitText || 'kg') + (it.preview.nextStage ? ' · ' + it.preview.nextStage : ''));
+    } else if (it.preview.nextStage) {
+      parts.push('下次 ' + it.preview.nextStage);
+    }
+    return parts.join(' · ');
+  }
+  function renderRecordEditPage() {
+    var ed = S.edit;
+    if (!ed) return '';
+    var db = load(), vm = editVM();
+    if (!vm) { S.edit = null; return ''; }
+    var enter = ed._subIn ? ' qm-enter' : '';
+    ed._subIn = false;
+    var isGzclp = GZ.progressionOf(db).id === 'gzclp';
+    var h = '<div class="subpage record-edit-page' + enter + '">' +
+      subpageTop('editcancel', '取消', '取消修改', '<span class="re-top-tag">历史记录</span>') +
+      '<div class="sub-scroll has-foot">' +
+      '<div class="sub-kicker">' + esc(vm.day + ' ' + vm.dayName + ' · ' + GZ.weekText(vm.week, db.params)) + '</div>' +
+      '<h1 class="sub-title">' + esc(GZ.dateLabel(ed.date)) + '</h1>';
+    h += '<div class="list re-meta-card">' +
+      '<div class="cell"><span class="re-lbl">训练日期</span><input type="date" class="re-date-in num" data-act="eddate" value="' + esc(ed.date) + '" aria-label="训练日期"></div>' +
+      '<div class="cell"><span class="re-lbl">当日体重</span><div class="re-bw-wrap"><input class="cell-in num" inputmode="decimal" data-act="edbw" value="' + esc(ed.bw) + '" placeholder="选填" aria-label="当日体重"><span class="unit">kg</span></div></div>' +
+      (isGzclp || ed.deload ? '<div class="cell"><span class="re-lbl">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="eddeload" ' + (vm.deload ? 'checked' : '') + '><i></i></label></div>' : '') +
+      '<div class="cell re-note-row"><span class="re-lbl">训练备注</span><input class="re-note-in" data-act="ednote" value="' + esc(ed.note) + '" placeholder="选填" aria-label="训练备注"></div>' +
+      '</div>';
+    h += '<div class="sec-h re-sec-h">训练内容 · ' + vm.filled + '/' + vm.total + ' 项</div>';
+    h += vm.items.map(function (it) {
+      var judge = it.skip ? '跳过' : (it.preview ? it.preview.judgment : '未填');
+      var judgeColor = it.skip ? '#6B7280' : (it.preview ? it.preview.color : '#6B7280');
+      var c = '<div class="re-card' + (it.skip ? ' is-skip' : '') + '" data-slot="' + esc(it.slotId) + '">' +
+        '<div class="re-head">' +
+        '<span class="tier t-' + esc(it.tier) + '">' + esc(it.badge || it.tier) + '</span>' +
+        '<div class="re-name-wrap"><div class="re-name">' + esc(it.name) + '</div>' +
+        '<div class="re-scheme">' + esc(it.repsText + (it.sub ? ' · 替换 ' + it.planName : '')) + '</div></div>' +
+        '<div class="re-head-r"><span class="jtag re-judge" style="color:' + judgeColor + '">' + esc(judge) + '</span>' +
+        '<button type="button" class="re-skip-btn" data-act="edskip" data-slot="' + esc(it.slotId) + '">' + (it.skip ? '恢复' : '跳过') + '</button></div></div>';
+      if (!it.skip) {
+        c += '<div class="re-body">';
+        if (!it.isBW && !it.isCardio && it.inputType !== 'wave') {
+          c += '<div class="re-row"><div class="re-field-l"><span>重量</span>' +
+            (it.manual && it.baseText ? '<button type="button" class="re-reset" data-act="edwreset" data-slot="' + esc(it.slotId) + '">恢复 ' + esc(it.baseText) + '</button>' : '') +
+            '</div><div class="re-ctrl"><div class="stepper">' +
+            '<button type="button" class="st-btn" data-act="edwstep" data-slot="' + esc(it.slotId) + '" data-d="-1" aria-label="减重">−</button>' +
+            '<input class="st-val wide num" inputmode="decimal" data-act="edw" data-slot="' + esc(it.slotId) + '" value="' + esc(it.weightText) + '" aria-label="' + esc(it.name) + '重量">' +
+            '<button type="button" class="st-btn" data-act="edwstep" data-slot="' + esc(it.slotId) + '" data-d="1" aria-label="加重">+</button>' +
+            '</div><span class="re-unit">' + esc(it.unitText || 'kg') + '</span></div></div>';
+        }
+        if (it.inputType === 'wave' && it.loads && it.loads.length) {
+          c += '<div class="re-loads">' + it.loads.map(function (l) {
+            return '<span class="re-load-chip num">' + esc(l.pct) + '% · ' + esc(l.weightText) + '×' + esc(l.repsText) + '</span>';
+          }).join('') + '</div>';
+        }
+        if (it.inputType === 'cardio') {
+          c += '<div class="re-row"><span class="re-field-l">实际时长</span><div class="re-ctrl"><div class="stepper">' +
+            '<button type="button" class="st-btn" data-act="edstep" data-slot="' + esc(it.slotId) + '" data-d="-5" aria-label="减 5 分钟">−</button>' +
+            '<input class="st-val wide num" inputmode="numeric" data-act="edamrap" data-slot="' + esc(it.slotId) + '" value="' + (it.value != null ? esc(it.value) : '') + '" aria-label="' + esc(it.name) + '时长">' +
+            '<button type="button" class="st-btn" data-act="edstep" data-slot="' + esc(it.slotId) + '" data-d="5" aria-label="加 5 分钟">+</button>' +
+            '</div><span class="re-unit">分钟</span></div></div>';
+        } else if (it.inputType === 'sets') {
+          var sArr = it.setsIn || [];
+          for (var si = 0; si < it.sets; si++) {
+            var sv = sArr[si];
+            c += '<div class="re-row"><span class="re-field-l">第 ' + (si + 1) + ' 组</span><div class="re-ctrl"><div class="stepper">' +
+              '<button type="button" class="st-btn" data-act="edsetstep" data-slot="' + esc(it.slotId) + '" data-i="' + si + '" data-d="-1" aria-label="减 1 次">−</button>' +
+              '<input class="st-val num" inputmode="numeric" data-act="edset" data-slot="' + esc(it.slotId) + '" data-i="' + si + '" value="' + (sv != null ? esc(sv) : '') + '" aria-label="' + esc(it.name) + '第' + (si + 1) + '组次数">' +
+              '<button type="button" class="st-btn" data-act="edsetstep" data-slot="' + esc(it.slotId) + '" data-i="' + si + '" data-d="1" aria-label="加 1 次">+</button>' +
+              '</div><span class="re-unit">次</span></div></div>';
+          }
+        } else if (it.inputType === 'done' || it.inputType === 'deload' || it.inputType === 'fixed') {
+          var doneOpts = it.inputType === 'fixed'
+            ? [{ html: '全部完成', on: it.value === '完成', data: ' data-slot="' + esc(it.slotId) + '" data-v="完成"' }]
+            : [{ html: '全部完成', on: it.value === '完成', data: ' data-slot="' + esc(it.slotId) + '" data-v="完成"' },
+               { html: '未完成', on: it.value === '未完成', data: ' data-slot="' + esc(it.slotId) + '" data-v="未完成"' }];
+          c += '<div class="re-row re-row-seg"><span class="re-field-l">完成情况</span>' + seg(doneOpts, -1, 'eddone', 're-seg') + '</div>';
+          if (it.value === '未完成') {
+            c += '<div class="re-row"><span class="re-field-l">实际总次数</span><div class="re-ctrl">' +
+              '<input class="cell-in num" inputmode="numeric" data-act="edreps" data-slot="' + esc(it.slotId) + '" value="' + esc(it.reps2) + '" placeholder="选填" aria-label="实际总次数">' +
+              '<span class="re-unit">次</span></div></div>';
+          }
+        } else {
+          c += '<div class="re-row"><span class="re-field-l">末组次数</span><div class="re-ctrl"><div class="stepper">' +
+            '<button type="button" class="st-btn" data-act="edstep" data-slot="' + esc(it.slotId) + '" data-d="-1" aria-label="减 1 次">−</button>' +
+            '<input class="st-val num" inputmode="numeric" data-act="edamrap" data-slot="' + esc(it.slotId) + '" value="' + (it.value != null ? esc(it.value) : '') + '" aria-label="' + esc(it.name) + '末组次数">' +
+            '<button type="button" class="st-btn" data-act="edstep" data-slot="' + esc(it.slotId) + '" data-d="1" aria-label="加 1 次">+</button>' +
+            '</div><span class="re-unit">次</span></div></div>';
+          if (it.amrapHint) c += '<div class="re-hint">' + esc(it.amrapHint) + '</div>';
+          if (it.inputType === 'linear' || it.inputType === 'wave') {
+            c += '<div class="re-row re-row-sw"><span class="re-field-l">前面规定组未完成</span><label class="ios-sw"><input type="checkbox" data-act="edmiss" data-slot="' + esc(it.slotId) + '" ' + (it.miss ? 'checked' : '') + '><i></i></label></div>';
+          }
+          if (it.need5RM) {
+            c += '<div class="re-row"><span class="re-field-l">新 5RM</span><div class="re-ctrl">' +
+              '<input class="cell-in num" inputmode="decimal" data-act="ed5rm" data-slot="' + esc(it.slotId) + '" value="' + esc(it.new5RM) + '" placeholder="选填" aria-label="新 5RM">' +
+              '<span class="re-unit">kg</span></div></div>';
+          }
+        }
+        var pv = editPreviewLine(it);
+        if (pv) c += '<div class="re-preview num">' + esc(pv) + '</div>';
+        c += '</div>';
+      }
+      c += '</div>';
+      return c;
+    }).join('');
+    h += '</div><div class="sub-foot"><div class="sub-actions">' +
+      '<button type="button" class="btn-ghost" data-act="editcancel">取消</button>' +
+      '<button type="button" class="btn-primary" data-act="editsave">保存修改</button>' +
+      '</div></div></div>';
+    return h;
+  }
+  function saveRecordEdit() {
+    var ed = S.edit;
+    if (!ed) return false;
+    var db = load(), vm = GZ.buildTrain(db, { day: ed.day, recordId: ed.recordId, draft: ed.draft, deload: ed.deload });
+    if (vm.filled === 0) { toast('至少保留一项记录'); return false; }
+    var bw = ed.bw === '' ? null : Number(ed.bw);
+    if (bw !== null && (isNaN(bw) || bw <= 20 || bw >= 300)) { toast('体重请在 20–300 kg 之间'); return false; }
+    (vm.items || []).forEach(function (it) {
+      var en = ed.draft[it.slotId];
+      if (!en) return;
+      if (ed.dirty[it.slotId] || !Array.isArray(en.groups) || !en.groups.length || en.skip) {
+        GZ.syncEditEntry(en, it);
+      }
+    });
+    GZ.saveRecord(db, {
+      id: ed.recordId,
+      date: ed.date || GZ.today(),
+      day: ed.day,
+      deload: vm.deload,
+      note: ed.note || '',
+      bw: bw,
+      entries: ed.draft,
+      createdAt: ed.createdAt
+    });
+    if (!save(db)) { toast('保存失败，请检查存储空间'); return false; }
+    if (S.plan && S.plan.detail && S.plan.detail.id === ed.recordId) {
+      var det = GZ.buildReview(load()).logs.filter(function (l) { return l.id === ed.recordId; })[0];
+      S.plan.detail = det || null;
+    }
+    S.edit = null;
+    toast('已保存修改，后续重量与阶段已重算');
+    return true;
+  }
+  function editAct(act, ds, el) {
+    var ed = S.edit;
+    if (!ed) return false;
+    if (act === 'editcancel') { S.edit = null; return true; }
+    if (act === 'editsave') return saveRecordEdit();
+    if (act === 'eddate') { ed.date = (el && el.value) || ed.date || GZ.today(); return true; }
+    if (act === 'edbw') { ed.bw = el ? el.value : ''; return false; }
+    if (act === 'ednote') { ed.note = el ? el.value : ''; return false; }
+    if (act === 'eddeload') { ed.deload = !!(el && el.checked); return true; }
+    var slot = ds && ds.slot;
+    if (!slot) return false;
+    var en = ed.draft[slot] || (ed.draft[slot] = { v: null, done: 0 });
+    var vm = editVM(), it = vm && vm.items.filter(function (x) { return x.slotId === slot; })[0];
+    if (!it) return false;
+    ed.dirty[slot] = true;
+    switch (act) {
+      case 'edskip':
+        en.skip = !en.skip;
+        return true;
+      case 'edwstep':
+        var nw = GZ.nudgeWeight(it.name, it.equip, it.weight, Number(ds.d), it.wStep);
+        SL.syncWeight(en, it, nw);
+        return true;
+      case 'edw':
+        SL.syncWeight(en, it, el ? el.value : '');
+        return true;
+      case 'edwreset':
+        delete en.w;
+        return true;
+      case 'edstep':
+        var tg = it.amrapTarget || it.reps || 0;
+        var cap = it.inputType === 'cardio' ? 300 : 60;
+        var v = en.v === null || en.v === '' || en.v === undefined ? (Number(ds.d) > 0 ? tg : Math.max(0, tg - 1)) : Number(en.v) + Number(ds.d);
+        en.v = Math.max(0, Math.min(cap, v));
+        return true;
+      case 'edamrap':
+        var acap = it.inputType === 'cardio' ? 300 : 60;
+        en.v = !el || el.value === '' ? null : Math.max(0, Math.min(acap, parseInt(el.value, 10) || 0));
+        return true;
+      case 'eddone':
+        en.v = en.v === ds.v ? null : ds.v;
+        if (en.v !== '未完成') delete en.reps;
+        return true;
+      case 'edreps':
+        en.reps = el ? el.value : '';
+        return true;
+      case 'edmiss':
+        en.miss = !!(el && el.checked);
+        return true;
+      case 'ed5rm':
+        en.new5RM = el ? el.value : '';
+        return true;
+      case 'edsetstep':
+        if (!Array.isArray(en.sets)) en.sets = [];
+        var ix = Number(ds.i), base = (it.scheme && it.scheme.repMin) || it.reps || 8, cur = en.sets[ix];
+        var nv = cur === null || cur === undefined || cur === '' ? (Number(ds.d) > 0 ? base : Math.max(0, base - 1)) : Number(cur) + Number(ds.d);
+        en.sets[ix] = Math.max(0, Math.min(60, nv));
+        return true;
+      case 'edset':
+        if (!Array.isArray(en.sets)) en.sets = [];
+        en.sets[Number(ds.i)] = !el || el.value === '' ? null : Math.max(0, Math.min(60, parseInt(el.value, 10) || 0));
+        return true;
+    }
+    return false;
   }
   function restLeft() { return rest.until ? Math.max(0, Math.ceil((rest.until - Date.now()) / 1000)) : 0; }
   function tickRest() {
@@ -2520,8 +2759,8 @@
     return '<div class="subpage plan-detail-page' + enter + '">' +
       subpageTop('closeDetail', '计划', '返回计划总览') +
       '<div class="sub-scroll has-foot">' +
-      '<p class="sub-kicker">' + esc(d.dateText) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
-      '<h1 class="sub-title">' + esc(d.day) + ' ' + esc(d.dayName) + '</h1>' +
+      '<h1 class="sub-title">' + esc(d.dateText) + '</h1>' +
+      '<p class="sub-meta">' + esc(d.day) + ' ' + esc(d.dayName) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
       '<div class="sess-card">' + sessionRows(d.items) + '</div>' +
       (d.note ? '<div class="note-box">' + esc(d.note) + '</div>' : '') +
       '</div><div class="sub-foot"><div class="sub-actions">' +
@@ -2564,6 +2803,7 @@
       h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">W' + (vm.continuous ? row.week : row.wc) + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
         row.cells.map(function (c) {
           return '<div class="gcell ' + c.status + '" data-act="cell" data-day="' + c.day + '" data-status="' + c.status + '" data-id="' + (c.recordId || '') + '"><span class="cw num">' + c.w + '</span>' +
+            (c.status === 'done' && c.dateShort ? '<span class="cd num">' + esc(c.dateShort) + '</span>' : '') +
             (c.status === 'done' ? '<div class="cdot" style="background:' + c.color + '"></div>' : '') + '</div>';
         }).join('') + '</div>';
     });
@@ -2624,8 +2864,8 @@
     if (info.canAdjust) {
       var stepNow = GZ.weightStepView(info.name, info.equip, Number(sl.w) || 0, info.wStep);
       h += '<div class="list"><div class="cell slot-adj"><span class="flex1">调整重量</span><div class="stepper">' +
-        '<div class="st-btn" data-act="swstep" data-d="-1">−</div><input class="st-val num" inputmode="decimal" data-act="swin" value="' + esc(sl.w) + '">' +
-        '<div class="st-btn" data-act="swstep" data-d="1">+</div></div></div></div>' +
+        '<div class="st-btn" data-act="swstep" data-d="-1">−</div><input class="st-val num" inputmode="decimal" data-act="swin" value="' + esc(sl.w) + '" placeholder=" ">' +
+        '<div class="st-btn" data-act="swstep" data-d="1">+</div></div><span class="f-u">' + esc(info.unitText || 'kg') + '</span></div></div>' +
         '<div class="sec-f">只改重量，阶段和失败次数都不变，也不会改动已有记录，之后照常按规则加重。' + (info.equip === '哑铃' ? ('每次 ' + esc(stepNow.text) + ' kg。') : '') + '</div>';
     }
     if (info.category && !info.category.locked) {
@@ -2750,14 +2990,16 @@
     var next = Object.assign({}, cycleSource(db, tpl));
     fn(next, prog);
     S.plan.tune = S.plan.tune || {};
-    S.plan.tune[tpl] = { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks, deloadEnabled: next.deloadEnabled, deloadEvery: next.deloadEvery };
+    S.plan.tune[tpl] = prog === 'gzclp'
+      ? { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks, deloadEnabled: next.deloadEnabled, deloadEvery: next.deloadEvery }
+      : { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks };
     toast('开始这套计划时会用这些设置'); return true;
   }
   function planCycleCard(db, tpl, dayCount) {
     var P = cycleSource(db, tpl), inst = openInstance(db, tpl);
     var prog = (inst && inst.progression) || ((GZ.templateDef(db, tpl) || {}).progression) || 'gzclp';
     var gz = prog === 'gzclp', wave = prog === 'w531', weeks = P.weeksPerCycle || P.totalWeeks || 8;
-    var inp = function (k, v, unit) { return '<input class="f-in num" inputmode="numeric" data-act="plannum" data-id="' + tpl + '" data-k="' + k + '" value="' + v + '"><span class="f-u">' + unit + '</span>'; };
+    var inp = function (k, v, unit) { return '<input class="f-in num" inputmode="numeric" data-act="plannum" data-id="' + tpl + '" data-k="' + k + '" value="' + v + '" placeholder=" "><span class="f-u">' + unit + '</span>'; };
     if (gz) {
       var hg = '<div class="sec-h">减载设置</div><div class="list">' +
         '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + tpl + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
@@ -2765,11 +3007,12 @@
       hg += '</div><div class="sec-f">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换。' + (P.deloadEnabled ? '每 ' + (P.deloadEvery || 6) + ' 周减载一次：T1 −50%、T2 −40%、T3 少 1 组（不影响进阶）。' : '这套计划目前不安排减载周。') + '</div>';
       return hg;
     }
-    var h = '<div class="sec-h">这套计划的周期</div><div class="list"><div class="cell"><span class="flex1">每轮周数</span>' + inp('len', weeks, '周 / 轮') + '</div>';
-    if (wave) h += '<div class="cell"><span class="flex1">计划总周数</span>' + inp('span', P.totalWeeks || weeks, '周') + '</div>';
+    var h = '<div class="sec-h">这套计划的周期</div><div class="list">';
+    if (wave) h += '<div class="cell"><span class="flex1">每轮周数</span><span class="val">固定 4 周 / 轮</span></div><div class="cell"><span class="flex1">计划总周数</span>' + inp('span', P.totalWeeks || 16, '周') + '</div>';
+    else h += '<div class="cell"><span class="flex1">每轮周数</span>' + inp('len', weeks, '周 / 轮') + '</div>';
     h += '</div><div class="sec-f">';
-    if (wave) h += '5/3/1 每 ' + weeks + ' 周一个波浪，第 4 周本身就是减载。计划总长度 ' + (P.totalWeeks || weeks) + ' 周。';
-    else h += '这套计划每 ' + weeks + ' 周一轮，按自己的进阶加重，不使用 GZCLP 的减载周规则。';
+    if (wave) h += '5/3/1 固定每 4 周一个波浪，第 4 周为减载恢复周。计划总长度 ' + (P.totalWeeks || 16) + ' 周。';
+    else h += '这套计划每 ' + weeks + ' 周一轮，按该计划原版规则推进。';
     return h + '</div>';
   }
   function browseOps(inst, tpl) {
@@ -2939,7 +3182,7 @@
       toast(infw.name + ' 改为 ' + wv + (infw.canAdjust ? ' ' + infw.unitText : '') + ' · ' + infw.when + '生效' + syncHint); return true;
     }
     if (act === 'closeDetail') { p.detail = null; return true; }
-    if (act === 'edit') { p.detail = null; startEdit(ds.id); return true; }
+    if (act === 'edit') { return startEdit(ds.id); }
   }
 
   // ================= 数据 =================
@@ -3194,6 +3437,10 @@
     var hist = d.n
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
       : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">全部记录</span><span class="ex-src">共 0 次</span></div><p class="ss-empty">还没有训练记录。完成第一次训练后，这里会列出全部记录。</p></div>';
+    var isGzEx = GZ.progressionOf(exerciseDb()).id === 'gzclp';
+    var methodNote = isGzEx
+      ? '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。'
+      : '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。线性与波浪主项取末组实际次数；双重进阶与固定组次按单组有效次数计，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重与有氧动作不估算。';
     return '<div class="subpage ex-page' + enter + '">' +
       subpageTop('exclose', label, '返回' + label) +
       '<div class="sub-scroll">' +
@@ -3202,7 +3449,7 @@
       kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
       e1sec + volsec + hist +
-      '<details class="quote-source ex-method"><summary>估算方法</summary><p>1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>' +
+      '<details class="quote-source ex-method"><summary>估算方法</summary><p>' + methodNote + '</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>' +
       '</div></div>';
   }
   function statsAct(act, ds, el) {
@@ -3381,7 +3628,7 @@
     if (act === 'wtoggle') { r.weekOpen[ds.week] = ds.open !== '1'; return true; }
     if (act === 'rules') { r.rules = !r.rules; return true; }
     if (act === 'toggle') { r.open[ds.id] = !r.open[ds.id]; return true; }
-    if (act === 'edit') { startEdit(ds.id); return true; }
+    if (act === 'edit') { return startEdit(ds.id); }
     if (act === 'del') { confirmBox('删除这次训练？', '删除后，之后所有训练的重量与阶段会按规则重新推算。', function () { var db = load(); GZ.deleteRecord(db, ds.id); save(db); render(true); toast('已删除'); }); return false; }
     if (act === 'copy') {
       var v = S._review; if (!v) return false;
@@ -3478,7 +3725,7 @@
         '<div class="share-foot-grabber" aria-hidden="true"></div>' +
         '<div class="share-actions">' +
           '<button type="button" class="share-save" data-act="shareexport" disabled>保存图片</button>' +
-          '<button type="button" class="share-main" data-act="sharesystem" disabled>系统分享</button>' +
+          '<button type="button" class="share-main" data-act="sharesystem" disabled>分享</button>' +
         '</div>' +
       '</div>' +
     '</div></div>';
@@ -3581,7 +3828,7 @@
       '<div class="cell"><label for="obName" class="flex1">昵称</label><input id="obName" class="profile-in" data-act="obname" maxlength="18" value="' + esc(pp.name) + '" placeholder="怎么称呼你"></div>' +
       '<div class="cell col"><span class="flex1" style="margin-bottom:8px">性别</span>' +
       seg(GZ.ONBOARD_GENDER.map(function (g) { return { html: g.label, on: pp.gender === g.id, data: ' data-v="' + g.id + '"' }; }), -1, 'obgender', 'mode-seg') + '</div>' +
-      '<div class="cell"><label for="obBw" class="flex1">体重 <span class="ob-opt">选填</span></label><input id="obBw" class="profile-in num" inputmode="decimal" data-act="obbw" value="' + (bw ? esc(bw) : '') + '" placeholder="kg"><span class="f-u">kg</span></div></div>' +
+      '<div class="cell"><label for="obBw" class="flex1">体重 <span class="ob-opt">选填</span></label><input id="obBw" class="cell-in num" inputmode="decimal" data-act="obbw" value="' + (bw ? esc(bw) : '') + '" placeholder="可选"><span class="f-u">kg</span></div></div>' +
       '<div class="ob-foot"><button type="button" class="btn-primary" data-act="obnext"' + (ready ? '' : ' disabled') + '>下一步</button></div>';
   }
   function renderOnboardDirection(db) {
@@ -3679,7 +3926,7 @@
     h += '<div class="filter-lab">部位</div>' + chips([{ id: '', k: 'part', label: '全部', on: !st.part }].concat(lib.parts.map(function (x) { return { id: x.id, k: 'part', label: x.label, n: x.n, on: st.part === x.id }; })), 'libfilter');
     h += '<div class="filter-lab">器械</div>' + chips([{ id: '', k: 'equip', label: '全部', on: !st.equip }].concat(lib.equips.map(function (x) { return { id: x.id, k: 'equip', label: x.id, n: x.n, on: st.equip === x.id }; })), 'libfilter');
     h += '<div id="libList"><div class="list">' + libRows(lib, {}) + '</div></div>';
-    h += '<button class="btn-primary add-btn" data-act="libadd">添加自定义动作</button><div class="sec-f" style="text-align:center">动作不区分 T1 / T2 / T3。换动作时，按当前计划给这个位置定的分类来选。</div>';
+    h += '<button class="btn-primary add-btn" data-act="libadd">添加自定义动作</button><div class="sec-f" style="text-align:center">动作库按动作模式和部位管理，不绑定计划层级。换动作时，按当前计划该位置的分类来选。</div>';
     if (st.add) {
       var a = st.add;
       h += '<div class="mask" data-act="addclose"><div class="sheet" data-stop="1"><div class="grabber"></div><div class="sheet-title">添加动作</div><div class="list">' +
@@ -3687,15 +3934,15 @@
         '<label class="cell tap pick-cell"><span class="f-l">部位</span><span class="f-v val">' + esc(a.part) + '</span><span class="chev">›</span><select data-act="addpart">' + GZ.PARTS.map(function (x) { return '<option ' + (x === a.part ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<label class="cell tap pick-cell"><span class="f-l">器械</span><span class="f-v val">' + esc(a.equip) + '</span><span class="chev">›</span><select data-act="addequip">' + GZ.EQUIPS.map(function (x) { return '<option ' + (x === a.equip ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<div class="cell"><span class="f-l">说明</span><input class="f-v" data-act="adddesc" maxlength="30" value="' + esc(a.desc) + '" placeholder="可选"></div></div>' +
-        '<div class="sec-f">部位决定它在动作库里的模式。计划里的主项、变式、孤立由那个训练位置决定，不写在动作上；GZCLP 里显示为 T1、T2、T3。</div>' +
+        '<div class="sec-f">部位决定它在动作库里的动作模式。主项、变式、孤立等角色由各训练计划的位置决定，不写在动作本身。</div>' +
         '<div class="sheet-btns"><div class="btn-ghost" data-act="addclose">取消</div><div class="btn-ghost solid" data-act="adddo">添加</div></div></div></div>';
     }
     return h;
   }
   function renderSettings() {
     if (S.settings.view === 'lib') return renderLibrary();
-    var db = load(), P = db.params, st = S.settings, h = '', tmPct = Math.round(P.tmRatio * 100), rp = GZ.replay(db), names = libNames(db);
-    var inp = function (k, v, unit, extra) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '"><span class="f-u">' + unit + '</span>'; };
+    var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100), rp = GZ.replay(db), names = libNames(db);
+    var inp = function (k, v, unit, extra, ph) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '" placeholder="' + (ph || ' ') + '"><span class="f-u">' + unit + '</span>'; };
     h += '<div class="lib-back" data-act="meback">‹ 训练</div><div class="pg-title">我的</div>';
     h += '\u0000base\u0000';
     var cp = window.CompanionView ? CompanionView.pref() : { motion: true, comfort: true };
@@ -3713,16 +3960,15 @@
       '<div class="cell"><label for="profileSignature" class="flex1">个性签名</label><input id="profileSignature" class="profile-in" data-act="profiletext" data-k="signature" maxlength="48" value="' + esc(pp.signature) + '" placeholder="可选，写给坚持训练的自己"></div>' +
       '<div class="cell"><span class="flex1">卡片公开当天体重</span><label class="ios-sw green"><input type="checkbox" data-act="profileweight" ' + (pp.showWeight ? 'checked' : '') + '><i></i></label></div></div>' +
       '<div class="sec-f">昵称、性别、ID、头像、签名会出现在名片相关能力里。体重默认隐藏；不显示训练备注、云仓库或令牌。名片随私人云同步保存。输入后离开字段自动保存。</div>';
-    var isCurGz = (P.progression || 'gzclp') === 'gzclp';
-    h += '<div class="sec-h">基础 1RM</div><div class="list">' +
-      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + '</span><span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
-      '<div class="cell"><span class="flex1">TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' +
-      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg') + '</div></div>' +
-      '<div class="sec-f">' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '以四大项 1RM 推算；哑铃按单只、负重按外加重量、自重只记次数。训练时填写体重会自动同步这里。1RM 是四大项锚点，每个动作的起步重量在「我的基线」。</div>' +
+    h += '<div class="sec-h">基础数据底座 · 全计划共用</div><div class="list">' +
+      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span>' + (showTM ? '<span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' : '') + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
+      (showTM ? '<div class="cell"><span class="flex1">当前计划 TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' : '') +
+      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div></div>' +
+      '<div class="sec-f">四大项 1RM、体重与器材参数是所有计划共用的基础底座，切换计划保持不变。各计划完全独立运行，仅按自己的目标次数与比例从底座换算起步重量，互不干扰；「我的基线」里手动录入的辅助器械重量会在辅助槽位优先沿用。</div>' +
       '<div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
     h += '\u0000adv\u0000';
-    h += '<div class="sec-h">加重步幅</div><div class="list">' +
-      GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') +
+    h += '<div class="sec-h">' + (isCurGz ? '加重步幅与器材' : '器材与取整') + '</div><div class="list">' +
+      (isCurGz && P.steps ? GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') : '') +
       (isCurGz ? '<div class="cell"><span class="flex1">T3 加重阈值</span>' + inp('t3Threshold', P.t3Threshold, '次') + '</div>' : '') +
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
       '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>';
@@ -3731,7 +3977,7 @@
         (P.ruleMode === 'full' ? '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive !== false ? 'checked' : '') + '><i></i></label></div></div>' : '') +
         '<div class="sec-f">' + GZ.ruleModeNote(P) + '</div>';
     } else {
-      var pRules = GZ.progressionRules(P.progression);
+      var pRules = GZ.progressionRules(curProgId);
       h += '<div class="sec-h">当前计划进阶</div><div class="list"><div class="cell"><span class="flex1">策略</span><span class="val">' + esc(pRules.name) + '</span></div></div>' +
         '<div class="sec-f">' + esc(pRules.summary) + '</div>';
     }
@@ -3769,12 +4015,12 @@
       (st.imp ? '<div class="cell"><div class="flex1"><textarea class="imp" id="impText" placeholder="粘贴导出的 JSON"></textarea><span class="btn-small rust" style="margin-top:8px" data-act="doImp">确认恢复（覆盖当前数据）</span></div></div>' : '') +
       '</div><div class="sec-f">共 ' + db.records.length + ' 条训练记录。' + (Sync.on() ? '已开启云同步；仍建议每周导出一次存到 iCloud「文件」，作为第二重备份。' : '数据只存在这台设备的浏览器里，建议开启云同步，或每周导出一次存到 iCloud「文件」。') + '</div>';
     h += '\u0000danger\u0000';
-    h += '<div class="list" style="margin-top:20px"><div class="cell tap" data-act="clear"><span class="flex1 red">清空训练记录</span></div><div class="cell tap" data-act="restore"><span class="flex1 red">恢复 Excel 默认</span></div></div>' +
-      '<div class="sec-f">修改参数后，所有历史判定与重量会按新参数重新推算</div>';
+    h += '<div class="list" style="margin-top:20px"><div class="cell tap" data-act="clear"><span class="flex1 red">清空训练记录</span></div><div class="cell tap" data-act="restore"><span class="flex1 red">恢复初始示例</span></div></div>' +
+      '<div class="sec-f">底座参数修改后立即保存；各计划历史记录与已开始槽位各自独立</div>';
     // 重新排列：常用在上，高级参数折叠
     var parts = {}, cur0 = 'base';
     h.split('\u0000').forEach(function (x, i) { if (i % 2 === 1) cur0 = x; else parts[cur0] = (parts[cur0] || '') + x; });
-    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">加重步幅 · 取整 · 判定规则</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
+    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">' + (isCurGz ? '加重步幅 · 取整 · 判定规则' : '取整 · 杆重 · 进阶策略') + '</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
     return (parts.base || '') + (parts.sync || '') + (parts.act || '') + (parts.data || '') + advHead + (st.adv ? '<div class="adv-body">' + (parts.adv || '') + '</div>' : '') + (parts.danger || '');
   }
   function setPath(o, p, v) { var ks = p.split('.'); for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; }
@@ -3795,7 +4041,7 @@
     markBackup(); render(true); toast('已下载备份文件');
   }
   function importText(txt) {
-    try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
+    try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; S.edit = null; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
     catch (e) { toast('文件内容不正确'); }
   }
   function syncAddInputs() {
@@ -3888,8 +4134,8 @@
         var rd = new FileReader(); rd.onload = function () { confirmBox('从文件恢复？', '当前设备上的数据会被备份文件覆盖。', function () { importText(rd.result); }); }; rd.readAsText(f); el.value = ''; return false;
       case 'imp': st.imp = !st.imp; return true;
       case 'doImp': importText(document.getElementById('impText').value); return false;
-      case 'clear': confirmBox('清空全部训练记录？', '参数与动作配置保留，记录无法恢复。', function () { mutate(function (db) { GZ.clearRecords(db); }, '已清空'); S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); render(true); }); return false;
-      case 'restore': confirmBox('恢复 Excel 默认？', '参数、动作配置与记录将恢复为表格初始状态（含第 1 周 A1/B1 记录）。', function () { save(GZ.replaceDb(load(), GZ.defaults(true))); S.train = { day: null, draft: null, recordId: null, date: GZ.today(), bw: '', note: '', result: null }; persistOpen(); render(true); toast('已恢复'); }); return false;
+      case 'clear': confirmBox('清空全部训练记录？', '参数与动作配置保留，记录无法恢复。', function () { mutate(function (db) { GZ.clearRecords(db); }, '已清空'); S.edit = null; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); render(true); }); return false;
+      case 'restore': confirmBox('恢复初始示例？', '参数、计划配置与记录将重置为初始示例状态（含第 1 周示例记录）。', function () { save(GZ.replaceDb(load(), GZ.defaults(true))); S.edit = null; S.train = { day: null, draft: null, recordId: null, date: GZ.today(), bw: '', note: '', result: null }; persistOpen(); render(true); toast('已恢复'); }); return false;
     }
   }
 
@@ -4029,14 +4275,8 @@
       var nodes = item.querySelectorAll('.qm-set');
       var total = nodes.length, done = item.querySelectorAll('.qm-set.done').length;
       if (!total) {
-        var pips = item.querySelectorAll('.qm-mini i');
-        total = pips.length;
-        done = item.querySelectorAll('.qm-mini i.on').length;
-        if (total && !reduce && prevMap[slot] != null && done > prevMap[slot]) {
-          item.querySelectorAll('.qm-mini i.on').forEach(function (pip, i) {
-            if (i >= prevMap[slot]) { pip.classList.add('is-just-lit'); pip.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
-          });
-        }
+        total = Number(item.getAttribute('data-sets')) || 0;
+        done = Number(item.getAttribute('data-done')) || 0;
       } else if (!reduce && prevMap[slot] != null && done > prevMap[slot]) {
         nodes.forEach(function (node, i) {
           if (i >= prevMap[slot] && i < done) { node.classList.add('is-just-lit'); node.style.setProperty('--lit-delay', ((i - prevMap[slot]) * 45) + 'ms'); }
@@ -4098,7 +4338,7 @@
     if (tb) {
       var on = tb.querySelector('.tb-item.on');
       var pill = tb.querySelector('.tab-pill');
-      if (on) {
+      if (on && on.offsetWidth > 0) {
         if (!pill) { pill = document.createElement('span'); pill.className = 'tab-pill'; pill.setAttribute('aria-hidden', 'true'); tb.insertBefore(pill, tb.firstChild); }
         tb.classList.add('has-pill');
         pill.style.left = on.offsetLeft + 'px';
@@ -4106,7 +4346,7 @@
         pill.style.width = on.offsetWidth + 'px';
         pill.style.height = on.offsetHeight + 'px';
         pill.style.opacity = '1';
-      } else if (pill) pill.style.opacity = '0';
+      } else if (!on && pill) pill.style.opacity = '0';
     }
     document.querySelectorAll('.seg, .tabs').forEach(function (seg, segIdx) {
       var onEl = seg.querySelector('.seg-i.on, .tab.on');
@@ -4263,8 +4503,11 @@
   }
   kickMotion._n = 0;
   var SHARE_ACT = { shareopen: 1, shareclose: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1 };
+  var EDIT_ACT = { editcancel: 1, editsave: 1, eddate: 1, edbw: 1, eddeload: 1, ednote: 1, edskip: 1, edw: 1, edwstep: 1, edwreset: 1, edamrap: 1, edstep: 1, eddone: 1, edreps: 1, edmiss: 1, ed5rm: 1, edset: 1, edsetstep: 1 };
+  var EDIT_LIVE_INPUT = { edbw: 1, ednote: 1, edw: 1, edamrap: 1, edreps: 1, ed5rm: 1, edset: 1 };
   function isSubpage() {
     if (gateOnboard()) return false;
+    if (S.edit) return true;
     if (S.tab === 'train') {
       var t = S.train;
       if (t.celebrate || t.result) return false;
@@ -4276,31 +4519,30 @@
   }
   function routeStack() {
     if (gateOnboard()) return S.onboard.step === 2 ? ['onboard/2'] : [];
+    var st = [];
     if (S.tab === 'train') {
       var t = S.train;
-      if (t.celebrate || t.result) return [];
-      var st = [];
-      if (t.log) st.push('train/log:' + t.log.slot);
-      if (t.swap && t.swap.show) st.push('train/swap:' + t.swap.slotId);
-      return st;
-    }
-    if (S.tab === 'plan') {
+      if (!(t.celebrate || t.result)) {
+        if (t.log) st.push('train/log:' + t.log.slot);
+        if (t.swap && t.swap.show) st.push('train/swap:' + t.swap.slotId);
+      }
+    } else if (S.tab === 'plan') {
       var p = S.plan;
-      if (p.detail) return ['plan/detail:' + p.detail.id];
-      if (p.slot) return p.slot.mode === 'pick' ? ['plan/slot:' + p.slot.day + ':' + p.slot.slot, 'plan/slot-pick'] : ['plan/slot:' + p.slot.day + ':' + p.slot.slot];
-      if (S.stats.ex) return ['plan/ex:' + S.stats.ex];
-      if (p.view === 'browse') return ['plan/lib', 'plan/browse:' + p.tpl];
-      if (p.view === 'lib') return ['plan/lib'];
-      return [];
+      if (p.detail) st.push('plan/detail:' + p.detail.id);
+      else if (p.slot) st = p.slot.mode === 'pick' ? ['plan/slot:' + p.slot.day + ':' + p.slot.slot, 'plan/slot-pick'] : ['plan/slot:' + p.slot.day + ':' + p.slot.slot];
+      else if (S.stats.ex) st.push('plan/ex:' + S.stats.ex);
+      else if (p.view === 'browse') st = ['plan/lib', 'plan/browse:' + p.tpl];
+      else if (p.view === 'lib') st.push('plan/lib');
+    } else if (S.tab === 'stats') {
+      if (S.stats.ex) st.push('stats/ex:' + S.stats.ex);
+      else if (S.review.wall) st.push('stats/wall');
+    } else if (S.tab === 'settings') {
+      if (S.settings.view === 'lib') st.push('settings/lib');
+    } else if (S.tab === 'tools') {
+      if (S.plan.view === 'browse') st.push('tools/browse:' + S.plan.tpl);
     }
-    if (S.tab === 'stats') {
-      if (S.stats.ex) return ['stats/ex:' + S.stats.ex];
-      if (S.review.wall) return ['stats/wall'];
-      return [];
-    }
-    if (S.tab === 'settings') return S.settings.view === 'lib' ? ['settings/lib'] : [];
-    if (S.tab === 'tools') return S.plan.view === 'browse' ? ['tools/browse:' + S.plan.tpl] : [];
-    return [];
+    if (S.edit) st.push('edit/' + S.edit.recordId);
+    return st;
   }
   var _histDepth = 0, _ignorePop = 0, _inPopstate = false;
   var _lastRoute = '', _lastDepth = 0, _scrollByRoute = {};
@@ -4346,7 +4588,8 @@
     }
     var body = document.getElementById('body'), y = body.scrollTop;
     var tb = document.getElementById('tabbar');
-    var trainHome = !gateOnboard() && S.tab === 'train';
+    var editing = !!S.edit;
+    var trainHome = !gateOnboard() && !editing && S.tab === 'train';
     if (trainHome) {
       var dbPre = load(), curPre = GZ.activeProgram(dbPre);
       if (!(curPre && curPre.status !== 'active' && !S.train.recordId)) maybeAutoClose();
@@ -4359,6 +4602,7 @@
       appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log) && !finishing && !subpage);
       appEl.classList.toggle('on-finish', trainHome && finishing);
       appEl.classList.toggle('on-subpage', subpage);
+      appEl.classList.toggle('on-share', !!(S.review && S.review.share));
     }
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');
@@ -4376,11 +4620,12 @@
     var title = TABS.filter(function (t) { return t.id === S.tab; })[0].title;
     var isLib = S.tab === 'settings' && S.settings.view === 'lib';
     var toolsBrowse = S.tab === 'tools' && S.plan.view === 'browse';
-    document.getElementById('navTitle').textContent = isLib ? '动作库' : toolsBrowse ? '计划详情' : title;
+    document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : toolsBrowse ? '计划详情' : title;
     var bigTitle = S.tab === 'train' || S.tab === 'plan' || S.tab === 'settings' || isLib || toolsBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
     var shareHtml = S.review.share ? renderShareModal() : '';
     var shellCls = (PGCLS[S.tab] || ('pg-' + S.tab)) + (trainHome ? ' muse' : '');
-    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + RENDER[S.tab]() + '</div>' + shareHtml + '</div>';
+    var contentHtml = editing ? renderRecordEditPage() : RENDER[S.tab]();
+    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + contentHtml + '</div>' + shareHtml + '</div>';
     if (!_ghostDone) {
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
@@ -4407,11 +4652,12 @@
       el.classList.toggle('on', on);
       el.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    if (S.stats.ex) requestAnimationFrame(startChartMotion);
+    if (editing) cleanupChartReveal(true);
+    else if (S.stats.ex) requestAnimationFrame(startChartMotion);
     else if (S.tab === 'stats' && S.data.seg === 0 && !S.review.wall) requestAnimationFrame(startChartMotion);
     else cleanupChartReveal(true);
     if (S.review.share) paintSharePreview();
-    if (S.tab === 'train' && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
+    if (trainHome && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
     if (S.train && S.train.celebrate && !S.train._celTimer) {
       var happyMs = (window.CompanionCore && CompanionCore.ONCE_MS && CompanionCore.ONCE_MS.happy) || 2000;
@@ -4459,7 +4705,7 @@
     if (type === 'click' && isField) return;
     if (type === 'change' && !isField) return;
     // 次数、重量、体重、备注在输入过程中就落盘，不等失焦。失焦前切到后台时，这些值也还在。
-    if (!gateOnboard() && S.tab === 'train' && window.CompanionView) {
+    if (!gateOnboard() && !S.edit && S.tab === 'train' && window.CompanionView) {
       var ca = el.dataset.act;
       if (type === 'input' && { amrap: 1, winput: 1, '5rm': 1, reps: 1, setin: 1 }[ca]) {
         CompanionView.machine.dispatch('input');
@@ -4469,7 +4715,11 @@
         CompanionView.machine.dispatch({ dot: 1, step: 1, wstep: 1, setrep: 1, done: 1, cardiodone: 1, qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, misssave: 1 }[ca] ? 'set' : 'activity');
       }
     }
-    if (type === 'input' && LIVE_INPUT[el.dataset.act] && !gateOnboard() && S.tab === 'train') {
+    if (type === 'input' && !gateOnboard() && S.edit && EDIT_LIVE_INPUT[el.dataset.act]) {
+      editAct(el.dataset.act, el.dataset, el);
+      return;
+    }
+    if (type === 'input' && LIVE_INPUT[el.dataset.act] && !gateOnboard() && !S.edit && S.tab === 'train') {
       trainAct(el.dataset.act, el.dataset, el);
       persistOpen();
       return;
@@ -4479,10 +4729,13 @@
     if (el.classList.contains('mask') && e.target.closest('[data-stop]')) return;
     var prevTab = S.tab;
     var actName = el.dataset.act;
-    var res = (!gateOnboard() && SHARE_ACT[actName]) ? reviewAct(actName, el.dataset, el) : (gateOnboard() ? onboardAct(actName, el.dataset, el) : ACT[S.tab](actName, el.dataset, el));
-    if (!gateOnboard() && S.tab === 'train') persistOpen();
-    if (res && type === 'click' && { qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, logsave: 1, misssave: 1, dot: 1, logdot: 1, done: 1, cardiodone: 1 }[actName]) haptic(10);
-    if (res && type === 'click' && actName === 'submit') haptic([12, 40, 12]);
+    var wasEditing = !!S.edit;
+    var res = (!gateOnboard() && EDIT_ACT[actName]) ? editAct(actName, el.dataset, el)
+      : ((!gateOnboard() && SHARE_ACT[actName]) ? reviewAct(actName, el.dataset, el)
+      : (gateOnboard() ? onboardAct(actName, el.dataset, el) : ACT[S.tab](actName, el.dataset, el)));
+    if (!gateOnboard() && !wasEditing && !S.edit && S.tab === 'train') persistOpen();
+    if (res && type === 'click' && { qmset: 1, qmall: 1, qmconfirm: 1, gateconfirm: 1, logsave: 1, misssave: 1, dot: 1, logdot: 1, done: 1, cardiodone: 1, edwstep: 1, edstep: 1, edsetstep: 1, eddone: 1 }[actName]) haptic(10);
+    if (res && type === 'click' && (actName === 'submit' || actName === 'editsave')) haptic([12, 40, 12]);
     if (res) render(prevTab === S.tab && !gateOnboard());
   }
   /** 当前如果在二级页面里，返回上一级要触发的动作；根页面和轻弹层里不响应 */
@@ -4499,10 +4752,11 @@
   function runParentBack(back) {
     if (!back) return;
     if (back.onboard) { if (onboardAct(back.act, {}, null)) render(); return; }
-    var prevTab = S.tab;
-    if (prevTab === 'train') captureOpenInputs();
-    var res = SHARE_ACT[back.act] ? reviewAct(back.act, back.ds, back.el) : ACT[S.tab](back.act, back.ds, back.el);
-    if (!gateOnboard() && (prevTab === 'train' || S.tab === 'train')) persistOpen();
+    var prevTab = S.tab, wasEditing = !!S.edit;
+    if (prevTab === 'train' && !wasEditing) captureOpenInputs();
+    var res = EDIT_ACT[back.act] ? editAct(back.act, back.ds, back.el)
+      : (SHARE_ACT[back.act] ? reviewAct(back.act, back.ds, back.el) : ACT[S.tab](back.act, back.ds, back.el));
+    if (!gateOnboard() && !wasEditing && !S.edit && (prevTab === 'train' || S.tab === 'train')) persistOpen();
     if (res) render(prevTab === S.tab && !gateOnboard());
   }
   /** 从屏幕左侧右滑，跟手退出当前目录，松手超过一段距离才回到上一级 */
@@ -4582,6 +4836,7 @@
       var back = S.review.returnTo;
       var restore = back && prevTab === 'settings' && dest === back.from ? back : null;
       if (prevTab === 'train' && dest !== 'train') leaveTrainTab();
+      S.edit = null;
       closeSheets();
       S.train.more = '';
       if (dest === 'plan') { S.plan.view = ''; S.plan.slot = null; S.plan.detail = null; }
@@ -4640,6 +4895,12 @@
     });
     bindSwipeBack();
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && S.edit) {
+        S.edit = null;
+        render(true);
+        e.preventDefault();
+        return;
+      }
       if (!S.train || S.tab !== 'train') return;
       if (e.key === 'Escape') {
         if (S.train.miss) { S.train._missLeave = true; S.train.miss = null; persistOpen(); render(true); e.preventDefault(); return; }

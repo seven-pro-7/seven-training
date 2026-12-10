@@ -1,19 +1,26 @@
 const GZ = require('../../utils/engine.js');
 const store = require('../../utils/store.js');
 
-const TIER_TIP = {
+const TIER_TIP_GZ = {
   T1: 'T1 严格限定四大项：杠铃深蹲、平板卧推、传统硬拉、站姿实力推。不能添加其他 T1 动作。',
   T2: 'T2：完成当前组次就加重；做不满才退到 3×8、3×6，3×6 失败才重置',
   T3: 'T3：做满 15 次保持重量，达到阈值加重，低于 15 次减轻一档',
   C: '有氧只记分钟，不记重量。跑步机、单车、椭圆机、划船机、楼梯机。'
 };
+const TIER_TIP_GEN = {
+  T1: '核心主项：杠铃深蹲、平板卧推、传统硬拉、站姿实力推。',
+  T2: '多关节复合与变式动作：划船、下拉、卧推/深蹲变式、单腿复合等。',
+  T3: '单关节孤立与核心辅助动作：肩束、手臂、腿弯举/屈伸、小腿与腹肌等。',
+  C: '有氧只记分钟，不记重量。跑步机、单车、椭圆机、划船机、楼梯机。'
+};
 
 Page({
-  data: { tier: 'T1', q: '', lib: null, baselines: [], tierTip: TIER_TIP, parts: GZ.PARTS, equips: GZ.EQUIPS, add: { show: false } },
+  data: { tier: 'T1', q: '', lib: null, baselines: [], tierTip: TIER_TIP_GEN, parts: GZ.PARTS, equips: GZ.EQUIPS, add: { show: false } },
   onShow() { this.refresh(); },
   refresh() {
     const db = store.load();
-    this.setData({ lib: GZ.buildLibrary(db, { tier: this.data.tier, q: this.data.q }), baselines: GZ.baselineList(db) });
+    const isGz = GZ.progressionOf(db).id === 'gzclp';
+    this.setData({ lib: GZ.buildLibrary(db, { tier: this.data.tier, q: this.data.q }), baselines: GZ.baselineList(db), tierTip: isGz ? TIER_TIP_GZ : TIER_TIP_GEN });
   },
   onBaseline(e) {
     const name = e.currentTarget.dataset.name;

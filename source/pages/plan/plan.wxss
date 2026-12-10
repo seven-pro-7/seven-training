@@ -21,8 +21,9 @@
 .grid-row { margin-bottom: 12rpx; }
 .gcell { position: relative; flex: 1; height: 84rpx; border-radius: 18rpx; background: var(--fill2); display: flex; align-items: center; justify-content: center; }
 .gcell .cw { font-size: 28rpx; font-weight: 500; color: var(--label2); }
-.gcell.done { background: var(--accent-soft); }
-.gcell.done .cw { color: var(--label); font-weight: 600; }
+.gcell.done { background: var(--accent-soft); flex-direction: column; gap: 2rpx; }
+.gcell.done .cw { color: var(--label); font-weight: 600; line-height: 1.15; }
+.gcell.done .cd { font-size: 20rpx; font-weight: 400; line-height: 1.1; letter-spacing: 0; color: var(--label2); }
 .gcell.ready .cw { color: var(--label); }
 .gcell.next { background: var(--card); box-shadow: inset 0 0 0 3rpx #5BB887; }
 .gcell.next .cw { color: #141414; font-weight: 700; }

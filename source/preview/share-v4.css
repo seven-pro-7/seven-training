@@ -258,7 +258,12 @@
   padding: 20px;
 }
 
-/* 底栏贴底：保存图片（次）+ 系统分享（主，薄荷 #5BB887 + 墨字 #141414） */
+/* 分享导出预览态：隐藏主导航胶囊，避免与底栏操作重叠 */
+.app.on-share .tabbar {
+  display: none;
+}
+
+/* 底栏贴底：保存图片（次）+ 分享（主，薄荷 #5BB887 + 墨字 #141414） */
 .app .share-foot {
   flex: 0 0 auto;
   padding: 10px 16px calc(14px + env(safe-area-inset-bottom));

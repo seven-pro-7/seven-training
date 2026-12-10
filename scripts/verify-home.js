@@ -219,6 +219,42 @@ check('完成页用引擎容量和下次重量，末组不留 3+', function () {
   assert.ok(shown.rows[0].result.indexOf('+') < 0, shown.rows[0].result);
 });
 
+check('今日列表重量列：单只/外加挪入副行，单位槽只留 kg，自重占位不渲染 kg（Web + 小程序）', function () {
+  var vmB1 = GZ.buildTrain(fresh(), { day: 'B1' });
+  // B1: 站姿实力推(杠铃), 上斜哑铃卧推(哑铃), 引体向上(自重), 绳索夹胸(器械), 面拉(器械)
+  assert.strictEqual(Home.weightUnit(vmB1.items[0]), 'kg');
+  assert.strictEqual(Home.listSchemeLine(vmB1.items[0]), 'T1 · 5 组 × 3+');
+
+  assert.strictEqual(Home.weightUnit(vmB1.items[1]), 'kg');
+  assert.strictEqual(Home.weightQualifier(vmB1.items[1]), '单只');
+  assert.strictEqual(Home.listSchemeLine(vmB1.items[1]), 'T2 · 3 组 × 10 · 单只');
+
+  assert.strictEqual(Home.weightUnit(vmB1.items[2]), '');
+  assert.strictEqual(Home.weightQualifier(vmB1.items[2]), '');
+  assert.strictEqual(Home.listSchemeLine(vmB1.items[2]), 'T2 · 3 组 × 10');
+
+  assert.strictEqual(Home.weightUnit({ equip: '负重', unitText: 'kg 外加', badge: 'T2', sets: 3, reps: 8, repsText: '3×8' }), 'kg');
+  assert.strictEqual(Home.listSchemeLine({ equip: '负重', unitText: 'kg 外加', badge: 'T2', sets: 3, reps: 8, repsText: '3×8' }), 'T2 · 3 组 × 8 · 外加');
+  assert.strictEqual(Home.weightUnit({ isCardio: true, equip: '有氧', unitText: '分钟' }), '分钟');
+
+  var webJs = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
+  var webCss = fs.readFileSync(path.join(__dirname, '../source/preview/muse-home.css'), 'utf8');
+  var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
+  var mpWxml = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxml'), 'utf8');
+  var mpWxss = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxss'), 'utf8');
+  assert.ok(webJs.indexOf('Home.listSchemeLine(it)') >= 0);
+  assert.ok(webJs.indexOf('Home.weightUnit(it)') >= 0);
+  assert.ok(webJs.indexOf('unit is-empty') >= 0);
+  assert.ok(webCss.indexOf('.qm-wt .unit') >= 0 && webCss.indexOf('tabular-nums') >= 0);
+  assert.ok(mpJs.indexOf('Home.listSchemeLine(it)') >= 0);
+  assert.ok(mpJs.indexOf('Home.weightUnit(it)') >= 0);
+  assert.ok(mpWxml.indexOf('block.item.weightUnit') >= 0);
+  assert.ok(mpWxml.indexOf('unit is-empty') >= 0);
+  assert.ok(mpWxss.indexOf('.wt .unit') >= 0 && mpWxss.indexOf('tabular-nums') >= 0);
+  assert.ok(webJs.indexOf('qm-mini') < 0 && webJs.indexOf('miniPips') < 0, 'Web 今日列表不应渲染动作进度点 (.qm-mini)');
+  assert.ok(mpWxml.indexOf('set-pips') < 0, '小程序今日列表不应渲染动作进度点 (.set-pips)');
+});
+
 if (failed) {
   console.error('\n' + failed + ' failed');
   process.exit(1);

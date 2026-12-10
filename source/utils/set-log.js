@@ -49,6 +49,9 @@
       return en;
     }
     var done = en.done || 0;
+    if (!en.groups.length && done === 0 && it && !en.skip && en.v !== null && en.v !== undefined && en.v !== '' && en.v !== '未完成') {
+      done = it.sets || 1;
+    }
     if (!en.groups.length && done > 0 && it) {
       for (var i = 0; i < done && i < (it.sets || done); i++) {
         var last = i === (it.sets || done) - 1;

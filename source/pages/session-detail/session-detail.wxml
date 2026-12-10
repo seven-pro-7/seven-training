@@ -1,7 +1,7 @@
 <view class="sub-page" wx:if="{{detail}}">
   <view class="sub-body">
-    <text class="sub-kicker">{{detail.dateText}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>
-    <view class="sub-title">{{detail.day}} {{detail.dayName}}</view>
+    <view class="sub-title">{{detail.dateText}}</view>
+    <text class="sub-meta">{{detail.day}} {{detail.dayName}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>
 
     <view class="sess-card">
       <view class="sess-row" wx:for="{{detail.items}}" wx:key="name">

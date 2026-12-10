@@ -7,12 +7,13 @@
     "pages/settings/settings",
     "pages/library/library",
     "pages/exercise-swap/exercise-swap",
-    "pages/session-detail/session-detail"
+    "pages/session-detail/session-detail",
+    "pages/session-edit/session-edit"
   ],
   "window": {
     "navigationBarBackgroundColor": "#F2F2F7",
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "GZCLP",
+    "navigationBarTitleText": "训练计划",
     "backgroundColor": "#F2F2F7",
     "backgroundTextStyle": "dark"
   },

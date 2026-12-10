@@ -1,0 +1,137 @@
+<view class="sub-page" wx:if="{{vm}}">
+  <view class="sub-body">
+    <text class="sub-kicker">{{vm.day}} {{vm.dayName}} · {{weekText}}</text>
+    <view class="sub-title">{{dateText}}</view>
+
+    <view class="meta-card">
+      <view class="meta-row">
+        <text class="meta-lbl">训练日期</text>
+        <picker mode="date" value="{{date}}" bindchange="onDate">
+          <view class="meta-pill num">{{date}}</view>
+        </picker>
+      </view>
+      <view class="meta-row">
+        <text class="meta-lbl">当日体重</text>
+        <view class="meta-right">
+          <input class="meta-in num" type="digit" value="{{bw}}" placeholder="选填" bindinput="onBw" />
+          <text class="meta-unit">kg</text>
+        </view>
+      </view>
+      <view class="meta-row" wx:if="{{showDeload}}">
+        <text class="meta-lbl">减载周</text>
+        <switch checked="{{deload}}" color="#5BB887" bindchange="onDeload" />
+      </view>
+      <view class="meta-row">
+        <text class="meta-lbl">训练备注</text>
+        <input class="meta-note" value="{{note}}" placeholder="选填" bindinput="onNote" />
+      </view>
+    </view>
+
+    <text class="sec-h">训练内容 · {{vm.filled}}/{{vm.total}} 项</text>
+
+    <view class="re-card {{item.skip ? 'is-skip' : ''}}" wx:for="{{items}}" wx:key="slotId">
+      <view class="re-head">
+        <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
+        <view class="re-name-wrap">
+          <text class="re-name">{{item.name}}</text>
+          <text class="re-scheme">{{item.repsText}}{{item.sub ? ' · 替换 ' + item.planName : ''}}</text>
+        </view>
+        <view class="re-head-r">
+          <text class="re-judge" style="color: {{item.judgeColor}}">{{item.judgeText}}</text>
+          <view class="re-skip-btn" data-slot="{{item.slotId}}" bindtap="onSkip">{{item.skip ? '恢复' : '跳过'}}</view>
+        </view>
+      </view>
+
+      <view class="re-body" wx:if="{{!item.skip}}">
+        <view class="re-row" wx:if="{{!item.isBW && !item.isCardio && item.inputType !== 'wave'}}">
+          <view class="re-field-l">
+            <text>重量</text>
+            <text class="re-reset" wx:if="{{item.manual && item.baseText}}" data-slot="{{item.slotId}}" bindtap="onWReset">恢复 {{item.baseText}}</text>
+          </view>
+          <view class="re-ctrl">
+            <view class="st-btn" data-slot="{{item.slotId}}" data-d="-1" bindtap="onWStep">−</view>
+            <input class="st-val wide num" type="digit" value="{{item.weightText}}" data-slot="{{item.slotId}}" bindblur="onWInput" bindconfirm="onWInput" />
+            <view class="st-btn" data-slot="{{item.slotId}}" data-d="1" bindtap="onWStep">+</view>
+            <text class="re-unit">{{item.unitText || 'kg'}}</text>
+          </view>
+        </view>
+
+        <view class="re-loads" wx:if="{{item.inputType === 'wave' && item.loads && item.loads.length}}">
+          <text class="re-load-chip num" wx:for="{{item.loads}}" wx:for-item="ld" wx:key="pct">{{ld.pct}}% · {{ld.weightText}}×{{ld.repsText}}</text>
+        </view>
+
+        <view class="re-row" wx:if="{{item.inputType === 'cardio'}}">
+          <text class="re-field-l">实际时长</text>
+          <view class="re-ctrl">
+            <view class="st-btn" data-slot="{{item.slotId}}" data-d="-5" bindtap="onStep">−</view>
+            <input class="st-val wide num" type="number" value="{{item.valueStr}}" data-slot="{{item.slotId}}" bindblur="onAmrap" bindconfirm="onAmrap" />
+            <view class="st-btn" data-slot="{{item.slotId}}" data-d="5" bindtap="onStep">+</view>
+            <text class="re-unit">分钟</text>
+          </view>
+        </view>
+
+        <block wx:elif="{{item.inputType === 'sets'}}">
+          <view class="re-row" wx:for="{{item.setRows}}" wx:for-item="sr" wx:key="i">
+            <text class="re-field-l">{{sr.label}}</text>
+            <view class="re-ctrl">
+              <view class="st-btn" data-slot="{{item.slotId}}" data-i="{{sr.i}}" data-d="-1" bindtap="onSetStep">−</view>
+              <input class="st-val num" type="number" value="{{sr.val}}" data-slot="{{item.slotId}}" data-i="{{sr.i}}" bindblur="onSetInput" bindconfirm="onSetInput" />
+              <view class="st-btn" data-slot="{{item.slotId}}" data-i="{{sr.i}}" data-d="1" bindtap="onSetStep">+</view>
+              <text class="re-unit">次</text>
+            </view>
+          </view>
+        </block>
+
+        <block wx:elif="{{item.inputType === 'done' || item.inputType === 'deload' || item.inputType === 'fixed'}}">
+          <view class="re-row">
+            <text class="re-field-l">完成情况</text>
+            <view class="re-seg">
+              <view class="re-seg-i {{item.value === '完成' ? 'on' : ''}}" data-slot="{{item.slotId}}" data-v="完成" bindtap="onDone">全部完成</view>
+              <view class="re-seg-i {{item.value === '未完成' ? 'on' : ''}}" wx:if="{{item.inputType !== 'fixed'}}" data-slot="{{item.slotId}}" data-v="未完成" bindtap="onDone">未完成</view>
+            </view>
+          </view>
+          <view class="re-row" wx:if="{{item.value === '未完成'}}">
+            <text class="re-field-l">实际总次数</text>
+            <view class="re-ctrl">
+              <input class="st-val wide num" type="number" value="{{item.reps2}}" placeholder="选填" data-slot="{{item.slotId}}" bindinput="onReps" />
+              <text class="re-unit">次</text>
+            </view>
+          </view>
+        </block>
+
+        <block wx:else>
+          <view class="re-row">
+            <text class="re-field-l">末组次数</text>
+            <view class="re-ctrl">
+              <view class="st-btn" data-slot="{{item.slotId}}" data-d="-1" bindtap="onStep">−</view>
+              <input class="st-val num" type="number" value="{{item.valueStr}}" data-slot="{{item.slotId}}" bindblur="onAmrap" bindconfirm="onAmrap" />
+              <view class="st-btn" data-slot="{{item.slotId}}" data-d="1" bindtap="onStep">+</view>
+              <text class="re-unit">次</text>
+            </view>
+          </view>
+          <text class="re-hint" wx:if="{{item.amrapHint}}">{{item.amrapHint}}</text>
+          <view class="re-row" wx:if="{{item.inputType === 'linear' || item.inputType === 'wave'}}">
+            <text class="re-field-l">前面规定组未完成</text>
+            <switch checked="{{item.miss}}" color="#141414" data-slot="{{item.slotId}}" bindchange="onMiss" />
+          </view>
+          <view class="re-row" wx:if="{{item.need5RM}}">
+            <text class="re-field-l">新 5RM</text>
+            <view class="re-ctrl">
+              <input class="st-val wide num" type="digit" value="{{item.new5RM}}" placeholder="选填" data-slot="{{item.slotId}}" bindinput="on5RM" />
+              <text class="re-unit">kg</text>
+            </view>
+          </view>
+        </block>
+
+        <text class="re-preview num" wx:if="{{item.previewLine}}">{{item.previewLine}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="sub-foot">
+    <view class="sub-actions">
+      <button class="sub-ghost" bindtap="onCancel">取消</button>
+      <button class="sub-primary" bindtap="onSave">保存修改</button>
+    </view>
+  </view>
+</view>

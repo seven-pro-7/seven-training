@@ -196,21 +196,64 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[1].route, 'pages/session-detail/session-detail');
   var det = stack[1];
   assert(det.data.detail && det.data.detail.id === recId, '计划日详情加载对应记录');
+  var planWxml = fs.readFileSync(path.join(ROOT, 'source/pages/plan/plan.wxml'), 'utf8');
+  assert(planWxml.indexOf('c.dateShort') >= 0 && planWxml.indexOf("c.status === 'done' && c.dateShort") >= 0, '小程序 plan.wxml 仅在完成格渲染短月日');
+  var detWxml = fs.readFileSync(path.join(ROOT, 'source/pages/session-detail/session-detail.wxml'), 'utf8');
+  assert(detWxml.indexOf('<view class="sub-title">{{detail.dateText}}</view>') >= 0, '小程序 session-detail.wxml 主标题应为 dateText');
+  assert(detWxml.indexOf('<text class="sub-meta">{{detail.day}} {{detail.dayName}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>') >= 0, '小程序 session-detail.wxml 副行应为日代号+日名+周次+容量');
   det.openShare();
   assert.strictEqual(stack.length, 1, '点击分享这次先返回计划页，避免页+弹层叠放');
   assert.strictEqual(plan.data.share.show, true, '分享卡片保持底栏弹层');
   assert.strictEqual(plan.data.share.recordId, recId, '分享卡片对应同一条记录');
   plan.closeShare();
 
-  // 4) plan -> session-detail -> editRecord -> train full edit page
+  // 4) plan -> session-detail -> editRecord -> independent session-edit page (never hijacks train tab)
+  assert.notStrictEqual(appJson.pages.indexOf('pages/session-edit/session-edit'), -1, 'app.json 应注册 session-edit 独立编辑页');
   plan.onCell({ currentTarget: { dataset: { c: { status: 'done', recordId: recId, day: db.records[0].day } } } });
   assert.strictEqual(stack.length, 2);
   stack[1].editRecord();
-  assert.strictEqual(stack.length, 1, '修改这次切到训练编辑全页');
-  assert.strictEqual(stack[0].route, 'pages/train/train');
-  assert.strictEqual(stack[0].recordId, recId, '训练页进入对应记录编辑模式');
+  assert.strictEqual(stack.length, 3, '修改这次应 push 为独立编辑页，保留计划日详情在栈底');
+  assert.strictEqual(stack[2].route, 'pages/session-edit/session-edit');
+  var editPage = stack[2];
+  assert.strictEqual(editPage.recordId, recId, '编辑页加载对应记录');
+  assert(editPage.data.items && editPage.data.items.length > 0, '编辑页应展示该次动作列表');
+  var origRec = GZ.getRecord(require(path.join(ROOT, 'source/utils/store.js')).load(), recId);
+  var origT1V = origRec.entries.A1_1.v;
+  assert.strictEqual(editPage.data.items[0].value, origT1V, '编辑页 T1 应拉取已完成次数而非空值');
+  assert(editPage.data.items[0].weight > 0, '编辑页 T1 应拉取已完成重量');
+  assert.strictEqual(editPage.data.items[1].value, '完成', '编辑页 T2 应拉取已完成状态');
+  // 取消编辑应直接退回 session-detail，不改动数据、不切去训练页
+  editPage.onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '1' } } });
+  assert.strictEqual(editPage.data.items[0].value, origT1V + 1);
+  editPage.onCancel();
+  assert.strictEqual(stack.length, 2, '取消编辑应退回计划日详情页');
+  assert.strictEqual(stack[1].route, 'pages/session-detail/session-detail');
+  assert.strictEqual(GZ.getRecord(require(path.join(ROOT, 'source/utils/store.js')).load(), recId).entries.A1_1.v, origT1V, '取消编辑不得改写原记录');
+  // 再次进入编辑页并保存修改 -> 应落盘并退回已刷新的 session-detail
+  stack[1].editRecord();
+  assert.strictEqual(stack.length, 3);
+  stack[2].onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '1' } } });
+  stack[2].onNote({ detail: { value: '小程序历史核对修改' } });
+  stack[2].onSave();
+  assert.strictEqual(stack.length, 2, '保存修改后应退回计划日详情页');
+  assert.strictEqual(stack[1].route, 'pages/session-detail/session-detail');
+  assert.strictEqual(GZ.getRecord(require(path.join(ROOT, 'source/utils/store.js')).load(), recId).entries.A1_1.v, origT1V + 1, '保存修改应持久化新次数');
+  assert.strictEqual(stack[1].data.detail.note, '小程序历史核对修改', '计划日详情应立即刷新为新备注');
+  // 还原原值以免影响后续检查
+  stack[1].editRecord();
+  stack[2].onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '-1' } } });
+  stack[2].onNote({ detail: { value: origRec.note || '' } });
+  stack[2].onSave();
+  // 验证 review 页点击修改也走 session-edit，不切换训练 Tab
+  wx.switchTab({ url: '/pages/review/review' });
+  stack[0].edit({ currentTarget: { dataset: { id: recId } } });
+  assert.strictEqual(stack.length, 2);
+  assert.strictEqual(stack[1].route, 'pages/session-edit/session-edit');
+  stack[1].onCancel();
+  assert.strictEqual(stack.length, 1);
+  assert.strictEqual(stack[0].route, 'pages/review/review');
 
-  console.log('ok  小程序页面栈：调整今天已移除，更换动作 / 计划日详情全页推入、返回、分享与编辑均通过');
+  console.log('ok  小程序页面栈：调整今天已移除，更换动作 / 计划日详情 / 独立历史编辑页推入、数据回填、取消与保存均通过');
 }
 
 // ==================== Part B: Web 无头浏览器验证 ====================
@@ -393,10 +436,33 @@ var WEB_SCRIPT = `(async function () {
   await wait(120);
   var doneCell = q('.gcell.done');
   if (!doneCell) throw new Error('计划矩阵缺少已完成日格');
+  var cdEl = doneCell.querySelector('.cd');
+  if (!cdEl) throw new Error('计划已完成日格缺少短月日 .cd');
+  if (!/^\\d{1,2}\\/\\d{1,2}$/.test(cdEl.textContent.trim())) throw new Error('完成格短月日格式应为 M/D，实际：' + cdEl.textContent);
+  var cdStyle = getComputedStyle(cdEl);
+  if (cdStyle.fontSize !== '10px') throw new Error('完成格短月日字号应为 10px，实际：' + cdStyle.fontSize);
+  if (cdStyle.color !== 'rgb(107, 114, 128)') throw new Error('完成格短月日颜色应为 #6B7280，实际：' + cdStyle.color);
+  if (Math.round(doneCell.getBoundingClientRect().height) !== 42) throw new Error('完成格高度不应改变，应为 42px，实际：' + doneCell.getBoundingClientRect().height);
+  if (q('.gcell:not(.done) .cd')) throw new Error('下一次或推演格不应显示日期');
   doneCell.click();
   await wait(100);
   assertNoMask('计划日详情');
   assertMintCta('.plan-detail-page .btn-primary', '计划日详情');
+  var detTitle = q('.plan-detail-page .sub-title');
+  var detMeta = q('.plan-detail-page .sub-meta');
+  if (!detTitle || detTitle.textContent.indexOf('月') < 0 || detTitle.textContent.indexOf('日') < 0) {
+    throw new Error('计划日详情主标题应为日期 dateText，实际：' + (detTitle && detTitle.textContent));
+  }
+  var detTitleCs = getComputedStyle(detTitle);
+  if (detTitleCs.fontSize !== '26px' || detTitleCs.color !== 'rgb(20, 20, 20)') {
+    throw new Error('计划日详情主标题样式异常：' + detTitleCs.fontSize + ' / ' + detTitleCs.color);
+  }
+  if (!detMeta || detMeta.textContent.indexOf('容量') < 0 || detMeta.textContent.indexOf('第 ') < 0) {
+    throw new Error('计划日详情副行应含日代号/日名/周次/容量，实际：' + (detMeta && detMeta.textContent));
+  }
+  if (getComputedStyle(detMeta).color !== 'rgb(107, 114, 128)') {
+    throw new Error('计划日详情副行颜色应为 #6B7280，实际：' + getComputedStyle(detMeta).color);
+  }
   // 点击“分享这次”应关闭详情全页并打开保留的底部战报分享弹层（不叠放）
   click('[data-act=shareopen]');
   await wait(120);
@@ -404,7 +470,7 @@ var WEB_SCRIPT = `(async function () {
   if (!q('.mask.share-mask .share-sheet')) throw new Error('分享卡片应保持为底部弹层');
   click('[data-act=shareclose]');
   await wait(80);
-  // 再进计划日详情，验证 history.back() 和“修改这次”
+  // 再进计划日详情，验证 history.back() 与独立「修改这次」历史编辑页（不切今日 Tab、拉取真实完成数据、支持取消/返回/保存）
   q('.gcell.done').click();
   await wait(100);
   window.history.back();
@@ -412,10 +478,69 @@ var WEB_SCRIPT = `(async function () {
   if (q('.plan-detail-page')) throw new Error('计划日详情 history.back() 未返回计划总览');
   q('.gcell.done').click();
   await wait(100);
+  var openBeforeEdit = localStorage.getItem('training_open_v1');
   click('[data-act=edit]');
   await wait(120);
-  if (!q('.edit-cancel')) throw new Error('计划日详情“修改这次”未进入完整训练编辑页');
-  click('[data-act=cancelEdit]');
+  assertNoMask('历史记录编辑');
+  if (!q('.record-edit-page')) throw new Error('点击“修改这次”未打开独立历史编辑全页 .record-edit-page');
+  assertMintCta('.record-edit-page .btn-primary', '历史记录编辑');
+  if (!q('.tb-item[data-tab=plan].on')) throw new Error('打开历史编辑页时不应切到今天 Tab，当前高亮 Tab 应仍为 plan');
+  if (q('.qm-stage') || q('.edit-cancel')) throw new Error('历史编辑不应复用今天训练页的 .qm-stage 或 .edit-cancel');
+  if (localStorage.getItem('training_open_v1') !== openBeforeEdit) throw new Error('打开历史编辑页不得改写今天的进行中草稿 training_open_v1');
+  // 校验已拉取已完成数据（非空！）
+  var reCards = document.querySelectorAll('.record-edit-page .re-card');
+  if (reCards.length < 3) throw new Error('历史编辑页应展示该次所有训练动作，实际：' + reCards.length);
+  var t1WInput = q('.record-edit-page [data-act=edw]');
+  var t1RepInput = q('.record-edit-page [data-act=edamrap]');
+  if (!t1WInput || !(Number(t1WInput.value) > 0)) throw new Error('历史编辑页 T1 应回填真实重量，实际：' + (t1WInput && t1WInput.value));
+  if (!t1RepInput || t1RepInput.value === '' || Number(t1RepInput.value) <= 0) throw new Error('历史编辑页 T1 应回填真实末组次数，实际：' + (t1RepInput && t1RepInput.value));
+  var origT1Val = Number(t1RepInput.value);
+  var t2DoneOn = q('.record-edit-page .re-seg .seg-i.on');
+  if (!t2DoneOn) throw new Error('历史编辑页 T2 应回填已完成选择状态');
+  // 校验取消退出方式 1：改一个数字后点顶部「‹ 取消」应直接退回计划日详情且不保存改动
+  click('.record-edit-page [data-act=edstep][data-d="1"]');
+  await wait(60);
+  if (Number(q('.record-edit-page [data-act=edamrap]').value) !== origT1Val + 1) throw new Error('历史编辑页步进加次数未生效');
+  click('.record-edit-page .sub-top [data-act=editcancel]');
+  await wait(120);
+  if (q('.record-edit-page') || !q('.plan-detail-page')) throw new Error('点击顶部取消未退出历史编辑并回到计划日详情');
+  // 校验取消退出方式 2：底部「取消」按钮
+  click('[data-act=edit]');
+  await wait(100);
+  if (Number(q('.record-edit-page [data-act=edamrap]').value) !== origT1Val) throw new Error('取消编辑后原数据应保持未改动');
+  click('.record-edit-page .sub-foot [data-act=editcancel]');
+  await wait(100);
+  if (q('.record-edit-page') || !q('.plan-detail-page')) throw new Error('点击底部取消未退出历史编辑');
+  // 校验取消退出方式 3：系统 history.back()
+  click('[data-act=edit]');
+  await wait(100);
+  window.history.back();
+  await wait(120);
+  if (q('.record-edit-page') || !q('.plan-detail-page')) throw new Error('历史编辑页 history.back() 未退回计划日详情');
+  // 校验保存修改：改次数与备注 -> 点「保存修改」-> 回到计划日详情并立即展示新数据，且不影响今天草稿
+  click('[data-act=edit]');
+  await wait(100);
+  click('.record-edit-page [data-act=edstep][data-d="1"]');
+  await wait(40);
+  var noteIn = q('.record-edit-page [data-act=ednote]');
+  noteIn.value = '核对后修正';
+  noteIn.dispatchEvent(new Event('input', { bubbles: true }));
+  click('.record-edit-page [data-act=editsave]');
+  await wait(140);
+  if (q('.record-edit-page') || !q('.plan-detail-page')) throw new Error('保存修改后应退出编辑并回到计划日详情');
+  if ((q('.plan-detail-page .note-box') || {}).textContent !== '核对后修正') throw new Error('保存修改后计划日详情未刷新为新备注');
+  if (localStorage.getItem('training_open_v1') !== openBeforeEdit) throw new Error('保存历史记录修改不得改写今天的进行中草稿 training_open_v1');
+  // 还原测试修改并退出详情回到计划总览
+  click('[data-act=edit]');
+  await wait(100);
+  click('.record-edit-page [data-act=edstep][data-d="-1"]');
+  await wait(40);
+  var noteIn2 = q('.record-edit-page [data-act=ednote]');
+  noteIn2.value = '';
+  noteIn2.dispatchEvent(new Event('input', { bubbles: true }));
+  click('.record-edit-page [data-act=editsave]');
+  await wait(120);
+  click('.plan-detail-page [data-act=closeDetail]');
   await wait(100);
 
   // 切回计划页验证 4. 计划槽位面板（含二级 pick 推送、搜索不失焦、双层 history.back()）

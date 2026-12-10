@@ -70,8 +70,9 @@ Page({
       id: d.id, name: d.name,
       slots: d.slots.map((s) => {
         const wk = (rp.counts[d.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
-        const list = names[s.tier].indexOf(ef.slot.name) < 0 ? [ef.slot.name].concat(names[s.tier]) : names[s.tier];
-        const eq = GZ.equipOf(ef.slot.name, ef.slot.equip), rec = GZ.recommendWeight(db, ef.slot.name, s.tier, { preferLast: false });
+        const tierList = names[s.tier] || [];
+        const list = tierList.indexOf(ef.slot.name) < 0 ? [ef.slot.name].concat(tierList) : tierList;
+        const eq = GZ.equipOf(ef.slot.name, ef.slot.equip), rec = GZ.recommendWeight(db, ef.slot.name, s.tier, { preferLast: false, slot: s });
         return {
         id: s.id, tier: s.tier, badge: GZ.slotBadge(s, curProg), name: ef.slot.name, equip: eq, equipLabel: eq + (eq === '哑铃' ? '·单只' : eq === '负重' ? '·外加' : ''),
         recText: rec.text + (rec.unit === '自重' ? '' : ' ' + rec.unit), recNote: rec.note, recWeight: rec.weight,
@@ -81,16 +82,18 @@ Page({
         baseIdx: s.init.type === 'pct' ? GZ.LIFT_ORDER.indexOf(s.init.base) : 0,
         baseName: s.init.type === 'pct' ? GZ.LIFTS[s.init.base] : '',
         pctText: s.init.type === 'pct' ? Math.round(s.init.pct * 100) : '',
-        stepText: eq === '自重' ? '每次 +达阈值后改负重' : eq === '哑铃' ? GZ.dumbbellStepText(GZ.dumbbellFineInc(ef.slot.name, eq, GZ.incOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P))) : ('每次 +' + GZ.stepOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P) + ' kg · 按 ' + GZ.incOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P) + ' kg 档')
+        stepText: eq === '有氧' ? '有氧 · 记分钟' : eq === '自重' ? '自重 · 达上限后改负重' : eq === '哑铃' ? GZ.dumbbellStepText(GZ.dumbbellFineInc(ef.slot.name, eq, GZ.incOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P))) : ('每次 +' + GZ.stepOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P) + ' kg · 按 ' + GZ.incOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P) + ' kg 档')
       }; })
     }));
     const isGz = curProg === 'gzclp';
+    const isWave = curProg === 'w531';
+    const showTM = isGz || isWave;
     const pRules = GZ.progressionRules ? GZ.progressionRules(curProg) : { name: curProg, summary: '' };
     this.setData({
-      p: P, profile: Share.profile(P.shareProfile), isGz, mainLabel: GZ.tierLabel(curProg, 'T1'), progName: pRules.name, progSummary: pRules.summary, ruleNote: GZ.ruleModeNote(P), days, libCount: GZ.libAll(db).length, customCount: db.customLib.length, recordCount: db.records.length, tmPct: Math.round(P.tmRatio * 100), backupText: GZ.backupLabel(store.lastBackup()),
+      p: P, profile: Share.profile(P.shareProfile), isGz, isWave, showTM, mainLabel: GZ.tierLabel(curProg, 'T1'), progName: pRules.name, progSummary: pRules.summary, ruleNote: isGz ? GZ.ruleModeNote(P) : '', days, libCount: GZ.libAll(db).length, customCount: db.customLib.length, recordCount: db.records.length, tmPct: Math.round((P.tmRatio || 0.9) * 100), backupText: GZ.backupLabel(store.lastBackup()),
       baselineText: Object.keys(db.exerciseBaselines || {}).length ? Object.keys(db.exerciseBaselines).length + ' 个' : '练过自动记下',
       lifts: GZ.LIFT_ORDER.map((k) => ({ key: k, name: GZ.LIFTS[k], oneRM: P.oneRM[k], tm: GZ.fmtW(GZ.tm(P, k)) })),
-      steps: GZ.STEP_KEYS.map((s) => ({ key: s.key, label: s.label, note: s.note, v: P.steps[s.key] }))
+      steps: isGz && P.steps ? GZ.STEP_KEYS.map((s) => ({ key: s.key, label: s.label, note: s.note, v: P.steps[s.key] })) : []
     });
   },
   mutate(fn, tip) { const db = store.load(); fn(db); store.save(db); this.refresh(); if (tip !== false) wx.showToast({ title: tip || '已更新，数据已重算', icon: 'none' }); },
@@ -159,7 +162,7 @@ Page({
   onFixed(e) { const v = parseFloat(e.detail.value); if (isNaN(v)) return; this.slotMut(Number(e.currentTarget.dataset.si), (s) => { s.init.value = v; }); },
   onApplyRec(e) {
     const si = Number(e.currentTarget.dataset.si), di = this.data.dIdx, view = this.data.days[di].slots[si];
-    const db = store.load(), day = db.days[di], s = day.slots[si], rec = GZ.recommendWeight(db, view.name, s.tier, { preferLast: false });
+    const db = store.load(), day = db.days[di], s = day.slots[si], rec = GZ.recommendWeight(db, view.name, s.tier, { preferLast: false, slot: s });
     const wk = (GZ.replay(db).counts[day.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
     let synced = [];
     if (ef.change) {
@@ -191,7 +194,7 @@ Page({
       success: (r) => { if (r.confirm) this.mutate((db) => { GZ.clearRecords(db); }, '已清空'); } });
   },
   restore() {
-    wx.showModal({ title: '恢复 Excel 默认？', content: '参数、动作配置与记录将恢复为表格初始状态（含第 1 周 A1/B1 记录）。', confirmColor: '#FF3B30',
+    wx.showModal({ title: '恢复初始示例？', content: '参数、计划配置与记录将重置为初始示例状态（含第 1 周示例记录）。', confirmColor: '#FF3B30',
       success: (r) => { if (r.confirm) { store.reset(true); this.refresh(); wx.showToast({ title: '已恢复', icon: 'none' }); } } });
   }
 });

@@ -49,8 +49,9 @@ Page({
   },
   closeShare() { this.setData({ 'share.show': false }); },
   editRecord(e) {
-    app.globalData.editRecordId = e.currentTarget.dataset.id;
-    wx.switchTab({ url: '/pages/train/train' });
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(id) });
   },
   noop() {}
 });

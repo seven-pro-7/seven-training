@@ -43,6 +43,27 @@
   color: #141414;
 }
 
+.app .pg-plan .gcell.done {
+  flex-direction: column;
+  gap: 1px;
+}
+.app .pg-plan .gcell.done .cw {
+  line-height: 1.15;
+}
+.app .pg-plan .gcell.done .cd {
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: #6B7280;
+}
+.app .pg-plan .wide .gcell.done .cdot {
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+}
+
 .app .pg-plan .gcell.next {
   background: #FFFFFF;
   box-shadow: inset 0 0 0 1.5px #5BB887;
@@ -475,6 +496,18 @@
   margin-top: 10px;
 }
 
+.app .plan-detail-page .sub-title {
+  margin: 0 4px 6px;
+}
+
+.app .plan-detail-page .sub-meta {
+  margin: 0 4px 16px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #6B7280;
+}
+
 .app .plan-detail-page .sess-card {
   background: #FFFFFF;
   border-radius: 16px;
@@ -490,6 +523,299 @@
   background: #FFFFFF;
   border: 1px solid #E8E8EE;
   margin-top: 12px;
+}
+
+.app .record-edit-page .sub-title {
+  margin: 0 4px 14px;
+}
+
+.app .record-edit-page .re-top-tag {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6B7280;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #F3F3F4;
+}
+
+.app .record-edit-page .re-meta-card {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+
+.app .record-edit-page .re-meta-card .cell {
+  gap: 10px;
+  min-height: 46px;
+}
+
+.app .record-edit-page .re-meta-card .ios-sw {
+  margin-left: auto;
+}
+
+.app .record-edit-page .re-lbl {
+  font-size: 14px;
+  font-weight: 500;
+  color: #141414;
+  flex: 0 0 auto;
+}
+
+.app .record-edit-page .re-date-in {
+  margin-left: auto;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: #F3F3F4;
+  color: #141414;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.app .record-edit-page .re-bw-wrap {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app .record-edit-page .re-note-row {
+  gap: 12px;
+}
+
+.app .record-edit-page .re-note-in {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: #F3F3F4;
+  color: #141414;
+  font-size: 14px;
+  text-align: right;
+  font-family: inherit;
+}
+
+.app .record-edit-page .re-note-in:focus,
+.app .record-edit-page .re-date-in:focus {
+  outline: none;
+  background: #EFEFF0;
+}
+
+.app .record-edit-page .re-sec-h {
+  margin: 0 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6B7280;
+}
+
+.app .record-edit-page .re-card {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.app .record-edit-page .re-card.is-skip {
+  opacity: 0.72;
+}
+
+.app .record-edit-page .re-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app .record-edit-page .re-name-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app .record-edit-page .re-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #141414;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app .record-edit-page .re-scheme {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #6B7280;
+  line-height: 1.3;
+}
+
+.app .record-edit-page .re-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.app .record-edit-page .re-judge {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.app .record-edit-page .re-skip-btn {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #E8E8EE;
+  border-radius: 999px;
+  background: #F8F8F8;
+  color: #6B7280;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.app .record-edit-page .re-skip-btn:active {
+  background: #EFEFF0;
+}
+
+.app .record-edit-page .re-body {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #F1F1F4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app .record-edit-page .re-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.app .record-edit-page .re-field-l {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6B7280;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.app .record-edit-page .re-reset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #141414;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.app .record-edit-page .re-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.app .record-edit-page .stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.app .record-edit-page .st-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: #F3F3F4;
+  color: #141414;
+  font-size: 18px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.app .record-edit-page .st-btn:active {
+  background: #E8E8EE;
+}
+
+.app .record-edit-page .st-val {
+  width: 64px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: #F3F3F4;
+  color: #141414;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  font-family: inherit;
+}
+
+.app .record-edit-page .st-val.wide {
+  width: 64px;
+}
+
+.app .record-edit-page .st-val:focus {
+  outline: none;
+  background: #EFEFF0;
+}
+
+.app .record-edit-page .re-unit {
+  font-size: 12px;
+  color: #6B7280;
+  min-width: 26px;
+  text-align: left;
+}
+
+.app .record-edit-page .re-seg {
+  min-width: 150px;
+  max-width: 210px;
+}
+
+.app .record-edit-page .re-loads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app .record-edit-page .re-load-chip {
+  font-size: 12px;
+  color: #6B7280;
+  background: #F8F8F8;
+  border: 1px solid #E8E8EE;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.app .record-edit-page .re-hint {
+  font-size: 11px;
+  color: #6B7280;
+  line-height: 1.4;
+}
+
+.app .record-edit-page .re-preview {
+  font-size: 12px;
+  color: #6B7280;
+  background: #F8F8F8;
+  border-radius: 10px;
+  padding: 8px 10px;
+  line-height: 1.4;
 }
 
 .app .slot-page .slot-head {
@@ -1025,7 +1351,6 @@
 }
 .app.on-train .qm-set.current .qm-node { animation: motion-current-pulse 1.9s ease-in-out infinite; }
 .app.on-train .qm-set.is-just-unlit .qm-node { animation: motion-unlit-pop 220ms var(--ease-out) both; }
-.app.on-train .qm-mini i.on.is-just-lit { animation: motion-lit-pop var(--duration-pop) var(--ease-spring) both; animation-delay: var(--lit-delay, 0ms); }
 .app.on-train .qm-item.is-just-done .ex-done,
 .app.on-train .qm-item.is-just-done .qm-ord { animation: motion-pop-in 320ms var(--ease-spring) both; }
 @keyframes motion-unlit-pop {
@@ -1179,6 +1504,546 @@
 .qm-subpage-ghost .wall-b { background: #FFFFFF; border: 1px solid #E8E8EE; }
 .qm-subpage-ghost .wall-b.on { border-color: #5BB887; }
 .qm-subpage-ghost .lib-list { max-height: none; overflow: visible; margin: 10px 0 0; }
+
+/* ==========================================================================
+   Unified Numeric Input System (t79u / t80u)
+   Borderless #F3F3F4 default fill -> #EFEFF0 focus fill (no ink outline/ring).
+   Short caret on empty via :placeholder-shown; unit always outside value slot.
+   ========================================================================== */
+
+.app .set-screen .st-val,
+.app.on-log .set-screen .st-val,
+.app .ex-log .st-val,
+.app.on-train .ex-log .st-val,
+.app .slot-sheet .slot-adj .stepper .st-val,
+.app .qm-entry input,
+.app.on-train .qm-entry input,
+.app.on-log .qm-entry input,
+.app .qm-miss-row input,
+.app.on-train .qm-miss-row input,
+.app .mini-in,
+.app .cell-in,
+.app .f-in.num,
+.app .f-in.sm {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans SC', 'PingFang SC', sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: #141414;
+  caret-color: #141414;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: #F3F3F4;
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.app .set-screen .st-val:focus,
+.app .set-screen .st-val:focus-visible,
+.app.on-log .set-screen .st-val:focus,
+.app.on-log .set-screen .st-val:focus-visible,
+.app .ex-log .st-val:focus,
+.app .ex-log .st-val:focus-visible,
+.app.on-train .ex-log .st-val:focus,
+.app.on-train .ex-log .st-val:focus-visible,
+.app .qm-entry input:focus,
+.app .qm-entry input:focus-visible,
+.app.on-train .qm-entry input:focus,
+.app.on-train .qm-entry input:focus-visible,
+.app.on-log .qm-entry input:focus,
+.app.on-log .qm-entry input:focus-visible,
+.app .qm-miss-row input:focus,
+.app .qm-miss-row input:focus-visible,
+.app.on-train .qm-miss-row input:focus,
+.app.on-train .qm-miss-row input:focus-visible,
+.app .mini-in:focus,
+.app .mini-in:focus-visible,
+.app .cell-in:focus,
+.app .cell-in:focus-visible,
+.app .f-in.num:focus,
+.app .f-in.num:focus-visible,
+.app .f-in.sm:focus,
+.app .f-in.sm:focus-visible {
+  outline: none;
+  border: 0;
+  background: #EFEFF0;
+  box-shadow: inset 0 1px 2px rgba(20, 20, 20, 0.05);
+}
+
+.app .set-screen .st-val::placeholder,
+.app.on-log .set-screen .st-val::placeholder,
+.app .ex-log .st-val::placeholder,
+.app.on-train .ex-log .st-val::placeholder,
+.app .slot-sheet .slot-adj .stepper .st-val::placeholder,
+.app .qm-entry input::placeholder,
+.app.on-train .qm-entry input::placeholder,
+.app.on-log .qm-entry input::placeholder,
+.app .qm-miss-row input::placeholder,
+.app.on-train .qm-miss-row input::placeholder,
+.app .mini-in::placeholder,
+.app .cell-in::placeholder,
+.app .f-in.num::placeholder,
+.app .f-in.sm::placeholder {
+  font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #6B7280;
+  opacity: 0.78;
+}
+
+.app .set-screen .st-val.wide:placeholder-shown,
+.app.on-log .set-screen .st-val.wide:placeholder-shown,
+.app .ex-log .wedit .st-val.wide:placeholder-shown,
+.app .set-screen .st-val:placeholder-shown,
+.app.on-log .set-screen .st-val:placeholder-shown,
+.app .ex-log .st-val:placeholder-shown,
+.app.on-train .ex-log .st-val:placeholder-shown,
+.app .slot-sheet .slot-adj .stepper .st-val:placeholder-shown,
+.app .qm-entry input:placeholder-shown,
+.app.on-train .qm-entry input:placeholder-shown,
+.app.on-log .qm-entry input:placeholder-shown,
+.app.on-log .qm-actual.detail .qm-entry input:placeholder-shown,
+.app .qm-miss-row input:placeholder-shown,
+.app.on-train .qm-miss-row input:placeholder-shown,
+.app .mini-in:placeholder-shown,
+.app .cell-in:placeholder-shown,
+.app .f-in.num:placeholder-shown,
+.app .f-in.sm:placeholder-shown {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: normal;
+}
+
+/* 1, 2, 3. Immersive set logging, weight adjust, and correction primary steppers */
+.app.on-log .rep-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  max-width: 100%;
+}
+
+.app.on-log .set-screen .st-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.04);
+  color: #141414;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.app.on-log .set-screen .st-btn:active {
+  background: #F3F3F4;
+}
+
+.app.on-log .set-screen .st-val {
+  width: min(176px, calc(100% - 116px));
+  min-width: 112px;
+  max-width: calc(100% - 116px);
+  height: 72px;
+  min-height: 72px;
+  padding: 0 14px;
+  border-radius: 20px;
+  text-align: center;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 72px;
+  letter-spacing: -0.03em;
+}
+
+.app.on-log .set-screen .st-val.wide {
+  width: min(204px, calc(100% - 116px));
+  font-size: 36px;
+  letter-spacing: -0.025em;
+}
+
+.app.on-log .set-screen .st-unit {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 400;
+  color: #6B7280;
+}
+
+.app.on-log .w-adjust-panel,
+.app.on-log .correct-panel {
+  margin: 12px 0 0;
+  padding: 14px 14px 12px;
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  border-radius: 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.app.on-log .w-adjust-panel .block-label,
+.app.on-log .correct-panel .block-label {
+  margin: 0 0 10px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6B7280;
+}
+
+@media (max-height: 680px) {
+  .app.on-log .set-screen .st-val {
+    height: 60px;
+    min-height: 60px;
+    line-height: 60px;
+    font-size: 34px;
+    border-radius: 18px;
+  }
+  .app.on-log .set-screen .st-val.wide {
+    font-size: 30px;
+  }
+}
+
+/* 2b, 4, 5. Inline steppers in exercise log cards (wedit / setin / amrap / cardio) */
+.app .ex-log .stepper,
+.app .ex-log .wedit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.app .ex-log .stepper .st-btn,
+.app .ex-log .wedit .st-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.04);
+  color: #141414;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.app .ex-log .stepper .st-btn:active,
+.app .ex-log .wedit .st-btn:active {
+  background: #F3F3F4;
+}
+
+.app .ex-log .stepper .st-val,
+.app .ex-log .wedit .st-val {
+  width: 96px;
+  min-width: 82px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 44px;
+  letter-spacing: -0.02em;
+}
+
+.app .ex-log .stepper .st-val[data-act="setin"] {
+  width: 84px;
+  min-width: 74px;
+}
+
+.app .ex-log .wedit .st-val.wide {
+  width: 96px;
+  font-size: 20px;
+}
+
+.app .ex-log .wedit .f-u {
+  margin-left: 2px;
+  font-size: 13px;
+  color: #6B7280;
+  flex-shrink: 0;
+}
+
+/* Quick-menu AMRAP & miss-sheet inline numeric slots */
+.app.on-train .qm-entry,
+.app.on-log .qm-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app.on-train .qm-entry input,
+.app.on-log .qm-entry input {
+  width: 96px;
+  min-width: 84px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 44px;
+  letter-spacing: -0.02em;
+}
+
+.app.on-log .qm-actual.detail .qm-entry input {
+  width: 112px;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 16px;
+  font-size: 24px;
+  line-height: 48px;
+}
+
+.app.on-train .qm-entry small,
+.app.on-log .qm-entry small {
+  font-size: 13px;
+  font-weight: 400;
+  color: #6B7280;
+}
+
+.app .qm-miss-row input {
+  width: 80px;
+  min-width: 72px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 44px;
+}
+
+/* 6 & 7. Mini inline slots (New 5RM / Incomplete actual reps) */
+.app .mini-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.app .mini-in {
+  width: 78px;
+  min-width: 68px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 40px;
+}
+
+.app .mini-wrap .f-u {
+  margin-left: 0;
+  font-size: 13px;
+  color: #6B7280;
+  min-width: 18px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+/* 8. Cell inline right-aligned numeric slots (Body weight / Swap starting weight) */
+.app .cell-in {
+  width: 92px;
+  min-width: 76px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  text-align: right;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 40px;
+  flex-shrink: 0;
+}
+
+.app .cell-in:placeholder-shown {
+  text-align: center;
+}
+
+.app .cell .unit {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #6B7280;
+  min-width: 22px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+/* 9. Settings & plan numeric fields (.f-in.num / .f-in.sm) */
+.app .f-in.num {
+  width: 80px;
+  min-width: 68px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  text-align: right;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 36px;
+  flex-shrink: 0;
+}
+
+.app .f-in.num:placeholder-shown {
+  text-align: center;
+}
+
+.app .f-in.sm {
+  width: 56px;
+  min-width: 48px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 32px;
+  flex-shrink: 0;
+}
+
+.app .f-u {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #6B7280;
+  min-width: 22px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+/* 10. Slot-form weight capsule stepper */
+.app .slot-sheet .slot-adj .stepper {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  height: 44px;
+  min-height: 44px;
+  background: #F3F3F4;
+  border: 1px solid #E8E8EE;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: none;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.app .slot-sheet .slot-adj .stepper:focus-within {
+  background: #EFEFF0;
+  border-color: #E8E8EE;
+  box-shadow: inset 0 1px 2px rgba(20, 20, 20, 0.04);
+}
+
+.app .slot-sheet .slot-adj .stepper .st-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: #141414;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.app .slot-sheet .slot-adj .stepper .st-btn:active {
+  background: rgba(20, 20, 20, 0.06);
+}
+
+.app .slot-sheet .slot-adj .stepper .st-val {
+  width: 68px;
+  min-width: 56px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 42px;
+}
+
+.app .slot-sheet .slot-adj .stepper .st-val:focus,
+.app .slot-sheet .slot-adj .stepper .st-val:focus-visible {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  border: 0;
+}
+
+.app .slot-sheet .slot-adj .f-u {
+  margin-left: 8px;
+  font-size: 13px;
+  color: #6B7280;
+  flex-shrink: 0;
+}
+
+@media (max-width: 350px) {
+  .app .pg-plan .gcell.done .cw {
+    font-size: 13px;
+  }
+  .app .pg-plan .gcell.done .cdot {
+    top: 3px;
+    right: 3px;
+    width: 5px;
+    height: 5px;
+  }
+  .app .ex-log .stepper,
+  .app .ex-log .wedit {
+    gap: 6px;
+  }
+  .app .ex-log .stepper .st-val,
+  .app .ex-log .wedit .st-val {
+    width: 76px;
+    min-width: 66px;
+  }
+  .app .slot-sheet .slot-adj .stepper .st-val {
+    width: 58px;
+    min-width: 50px;
+  }
+  .app .f-in.num {
+    width: 70px;
+    min-width: 60px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .app *,
