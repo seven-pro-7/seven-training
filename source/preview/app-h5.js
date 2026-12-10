@@ -594,7 +594,7 @@
     t.deload = t.deloads && t.deloads[day] ? true : undefined;
     if (t.focusByDay && t.focusByDay[day]) { t.focus = t.focusByDay[day]; t.focusKey = day + '|'; }
     else { t.focus = null; t.focusKey = ''; }
-    t.open = false; t.more = '';
+    t.open = true; t.more = '';
   }
   function dropTrainDay(day) {
     var t = S.train;
@@ -648,7 +648,7 @@
       var f0 = vm.items.filter(function (x) { return !(x.skip || x.preview); })[0];
       t.focus = f0 ? f0.slotId : (vm.items[0] ? vm.items[0].slotId : null);
       t.focusKey = fkey;
-      t.open = false;
+      t.open = !!t.focus;
       t.more = '';
     }
   }

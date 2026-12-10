@@ -156,8 +156,8 @@ async function main() {
   }
 
   var page = await openAt(390, 844, false);
-  await shot(page.s, 'motion-collapsed.png');
-  await run(page.s, `(function(){var row=document.querySelector('.qm-row'); if(!row) throw new Error('no row'); row.click();})()`);
+  await shot(page.s, 'motion-default-expanded.png');
+  await run(page.s, `(function(){if(!document.querySelector('.qm-item.is-open')){var row=document.querySelector('.qm-row'); if(!row) throw new Error('no row'); row.click();}})()`);
   await sleep(400);
   await run(page.s, `(function(){document.querySelectorAll('.qm-item.is-open [data-act=qmset]')[1].click();})()`);
   await sleep(400);
@@ -224,11 +224,10 @@ async function main() {
   var narrow = await openAt(360, 700, false);
   await run(narrow.s, `(async function(){
     function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
-    var row = null;
-    for (var i = 0; i < 20 && !row; i++) { row = document.querySelector('.qm-row'); if (!row) await wait(100); }
-    if (!row) throw new Error('360 没有列表');
-    row.click();
-    await wait(150);
+    var item = null;
+    for (var i = 0; i < 20 && !item; i++) { item = document.querySelector('.qm-item'); if (!item) await wait(100); }
+    if (!item) throw new Error('360 没有列表');
+    if (!item.classList.contains('is-open')) { var row = item.querySelector('.qm-row'); if (row) row.click(); await wait(150); }
     var sets = document.querySelectorAll('.qm-item.is-open [data-act=qmset]');
     if (!sets[4]) throw new Error('360 组点 ' + sets.length);
     sets[4].click();
@@ -239,14 +238,14 @@ async function main() {
   await shot(narrow.s, 'motion-last-360.png');
 
   var short = await openAt(390, 640, false);
-  await run(short.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}var row=null;for(var i=0;i<20&&!row;i++){row=document.querySelector('.qm-row');if(!row)await wait(100);}if(!row)throw new Error('短屏没有列表');row.click();})()`);
+  await run(short.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}var item=null;for(var i=0;i<20&&!item;i++){item=document.querySelector('.qm-item');if(!item)await wait(100);}if(!item)throw new Error('短屏没有列表');if(!item.classList.contains('is-open')){var row=item.querySelector('.qm-row');if(row)row.click();}})()`);
   await sleep(400);
   var gap = JSON.parse(await run(short.s, `JSON.stringify((function(){var cue=document.querySelector('.guide-title').getBoundingClientRect();var block=document.querySelector('.training-block').getBoundingClientRect();return{cueGap:Math.round(block.top-cue.bottom)};})())`));
   if (gap.cueGap < 32) throw new Error('短屏伙伴间隙只有 ' + gap.cueGap);
   await shot(short.s, 'motion-short-expanded.png');
 
   var reduce = await openAt(390, 844, true);
-  await run(reduce.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}var row=null;for(var i=0;i<20&&!row;i++){row=document.querySelector('.qm-row');if(!row)await wait(100);}if(!row)throw new Error('降低动效没有列表');row.click();})()`);
+  await run(reduce.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}var item=null;for(var i=0;i<20&&!item;i++){item=document.querySelector('.qm-item');if(!item)await wait(100);}if(!item)throw new Error('降低动效没有列表');if(!item.classList.contains('is-open')){var row=item.querySelector('.qm-row');if(row)row.click();}})()`);
   await sleep(80);
   var reduced = JSON.parse(await run(reduce.s, `JSON.stringify((function(){var item=document.querySelector('.qm-item.is-open');var reveal=item.querySelector('.qm-reveal');var body=item.querySelector('.qm-body');var rs=getComputedStyle(reveal);var bs=getComputedStyle(body);return{transform:rs.transform,rows:bs.gridTemplateRows,delay:rs.transitionDelay,from:item.classList.contains('is-from')};})())`));
   if (reduced.transform !== 'none') throw new Error('降低动效仍有位移 ' + reduced.transform);

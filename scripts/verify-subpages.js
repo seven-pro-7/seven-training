@@ -360,11 +360,9 @@ var WEB_SCRIPT = `(async function () {
   if ((document.body.innerText || '').indexOf('调整今天') >= 0) {
     throw new Error('今天页文案中不应再出现「调整今天」');
   }
-  var firstRow = q('.qm-item .qm-row');
-  firstRow.click();
-  await wait(80);
-  if (!q('.qm-item.is-open')) throw new Error('未能展开首项');
-  if (localStorage.getItem('training_open_v1')) throw new Error('仅展开列表项不应写入 training_open_v1');
+  var items0 = document.querySelectorAll('.qm-item');
+  if (!items0.length || !items0[0].classList.contains('is-open')) throw new Error('今日列表首项应默认展开');
+  if (localStorage.getItem('training_open_v1')) throw new Error('默认展开首项不应写入 training_open_v1');
 
   // === 2. 更换动作（从 set-screen 进入 -> 保留 moreSheet 为轻弹层 -> 更换动作全屏 -> 返回同一槽位记组页）===
   q('.qm-item.is-open [data-act=qmopen]').click();
