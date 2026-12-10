@@ -1654,10 +1654,18 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   background: linear-gradient(150deg, #FFF9F4 0%, #FFFFFF 100%);
   border-color: rgba(196, 92, 40, 0.2);
 }
+.app .wall-b.is-tap {
+  width: 100%; text-align: left; cursor: pointer; font-family: inherit;
+}
+.app .wall-b.is-tap:active, .app .wall-cyc.is-tap:active { transform: scale(0.98); }
+.app .wall-lit-empty {
+  padding: 18px 16px; border-radius: 18px; background: rgba(255,255,255,0.72);
+  border: 1px dashed rgba(30, 50, 35, 0.14); color: var(--label2); font-size: 13px; line-height: 1.5;
+}
 .app .wall-cycles { display: flex; flex-direction: column; gap: 8px; }
 .app .wall-cyc {
-  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px;
-  border-radius: 18px; background: #fff; border: 1px solid rgba(46, 107, 69, 0.16);
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; width: 100%; text-align: left;
+  border-radius: 18px; background: #fff; border: 1px solid rgba(46, 107, 69, 0.16); font-family: inherit;
 }
 .app .wall-cyc .wall-e { font-size: 22px; line-height: 1.1; }
 .app .wall-cyc-b { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
@@ -10580,24 +10588,31 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, animate: animate, cancelAll: cancelAll };
 });
 </script>
-<script>/* 里程碑徽章：纯计算，不读写存储、不联网。
- * 输入是「有效训练」列表（由 share.js 整理），输出每枚徽章何时获得、每次训练新获得了哪些。 */
+<script>/* 里程碑成就陈列馆：纯计算，不读写存储、不联网。
+ * 保留全部既有 54 枚徽章 ID 向后兼容，补齐相对体重俱乐部、三项总和、周期通关、有氧与自重系列。
+ * 遵循零负反馈：全指标按历史最高水位线计算（只升不降），陈列馆支持按系列分阶揭示。 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine'));
   else root.GZBadges = factory(root.GZ);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (GZ) {
   'use strict';
 
-  // ---------- 徽章定义 ----------
-  // rank 只决定徽章墙/候选列表的先后；卡片上展示哪一枚由「随机或手动选择」决定
+  // ---------- 成就分类与定义 ----------
   var GROUPS = [
+    { id: 'bw_strength', name: '相对体重俱乐部', rank: 11 },
+    { id: 'club', name: '三项总和俱乐部', rank: 10 },
+    { id: 'cycle', name: '周期通关', rank: 9 },
     { id: 'strength', name: '主项重量', rank: 8 },
-    { id: 'volume', name: '累计容量', rank: 7 },
+    { id: 'volume', name: '累计容量奇观', rank: 7 },
     { id: 'session', name: '单次容量', rank: 6 },
+    { id: 'cardio', name: '有氧耐力', rank: 5.5 },
+    { id: 'bodyweight', name: '自重掌控', rank: 5.2 },
     { id: 'progress', name: '加重进阶', rank: 5 },
     { id: 'count', name: '训练次数', rank: 4 },
-    { id: 'streak', name: '坚持', rank: 3 }
+    { id: 'streak', name: '单月专注', rank: 3 }
   ];
+
+  // 既有 54 枚核心档位（ID 100% 保持不变）
   var COUNTS = [1, 5, 10, 25, 50, 75, 100, 150, 200, 300];
   var VOLUMES = [
     { kg: 5000, title: '一头非洲象', desc: '累计容量 5 t，约一头成年非洲象的体重', e: '🐘' },
@@ -10611,117 +10626,333 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     { kg: 1000000, title: '千吨容量', desc: '累计容量 1,000 t', e: '⛰️' },
     { kg: 7300000, title: '一座埃菲尔铁塔', desc: '累计容量 7,300 t，约埃菲尔铁塔的钢铁结构', e: '🗼' }
   ];
-  var SESSION_VOLS = [3000, 5000, 8000, 10000, 15000];          // 单次训练容量（kg）
-  var ADDS = [10, 25, 50, 100, 200, 300];                        // 累计达到加重条件的动作数
-  var MONTH_N = [8, 12, 16];                                     // 单个自然月的训练次数
+  var SESSION_VOLS = [3000, 5000, 8000, 10000, 15000];
+  var ADDS = [10, 25, 50, 100, 200, 300];
+  var MONTH_N = [8, 12, 16];
   var LIFT_NAME = { squat: '深蹲', bench: '卧推', deadlift: '硬拉', ohp: '推举' };
   var LIFT_E = { squat: '🦵', bench: '🏋️', deadlift: '🏗️', ohp: '🚀' };
-  var LIFT_KG = { squat: [80, 100, 120, 140, 160], bench: [60, 80, 100, 120], deadlift: [100, 120, 140, 160, 180, 200], ohp: [30, 40, 50, 60, 70] };
+  var LIFT_KG = {
+    squat: [80, 100, 120, 140, 160],
+    bench: [60, 80, 100, 120],
+    deadlift: [100, 120, 140, 160, 180, 200],
+    ohp: [30, 40, 50, 60, 70]
+  };
   var LIFT_ORDER = ['squat', 'bench', 'deadlift', 'ohp'];
+
+  // 二期新增高社交价值与全人群兼容系列
+  var BW_RATIOS = {
+    squat: [1, 1.25, 1.5, 2],
+    bench: [0.75, 1, 1.25],
+    deadlift: [1.25, 1.5, 2],
+    ohp: [0.5, 0.75]
+  };
+  var CLUB_KG = [200, 300, 400, 500];
+  var CYCLES_N = [1, 3, 6, 12];
+  var CARDIO_MINS = [60, 300, 600, 1500];
+  var BW_REPS = [100, 500, 1000, 3000];
+
+  function fmtRatio(r) {
+    return Number(r).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
+  }
 
   function defs(P) {
     var out = [];
-    // m：进度指标名；t：目标值；u：单位。无 m 的徽章（完美一周等）没有进度条
-    function add(group, id, title, desc, e, tier, repeat, m, t, u) { out.push({ id: id, group: group, title: title, desc: desc, e: e, tier: tier, repeat: !!repeat, m: m || null, t: t || 0, u: u || '' }); }
-    COUNTS.forEach(function (n) { add('count', 'count-' + n, '第 ' + n + ' 次训练', '累计完成 ' + n + ' 次训练', '🎯', n, false, 'count', n, '次'); });
-    ADDS.forEach(function (n) { add('progress', 'adds-' + n, '累计加重 ' + n + ' 次', '累计 ' + n + ' 次有动作达到加重条件（按计划规则判定）', '📈', n, false, 'adds', n, '次'); });
-    VOLUMES.forEach(function (v, i) { add('volume', 'vol-' + v.kg, v.title, v.desc, v.e, i + 1, false, 'volume', v.kg / 1000, 't'); });
-    SESSION_VOLS.forEach(function (kg) { add('session', 'sess-' + kg, '单次 ' + kg / 1000 + ' 吨', '单次训练的容量（重量 × 次数）达到 ' + kg / 1000 + ' t', '💥', kg, false, 'sess', kg / 1000, 't'); });
+    // series：分阶揭示的序列键，每个 series 在图鉴中只展示下一档未解锁项
+    function add(group, id, title, desc, e, tier, repeat, m, t, u, series) {
+      out.push({
+        id: id, group: group, title: title, desc: desc, e: e,
+        tier: tier, repeat: !!repeat, m: m || null, t: t || 0, u: u || '',
+        series: series || m || group
+      });
+    }
+
+    // 1) 相对体重力量俱乐部
     LIFT_ORDER.forEach(function (k) {
-      LIFT_KG[k].forEach(function (kg) {
-        add('strength', 'lift-' + k + '-' + kg, LIFT_NAME[k] + ' ' + kg + ' kg', '主项 ' + LIFT_NAME[k] + ' 的工作重量达到 ' + kg + ' kg，并完成当次目标', LIFT_E[k], kg, false, 'lift-' + k, kg, 'kg');
+      BW_RATIOS[k].forEach(function (ratio) {
+        var rText = fmtRatio(ratio) + '×';
+        add(
+          'bw_strength',
+          'bw-' + k + '-' + ratio,
+          LIFT_NAME[k] + ' ' + rText + ' 体重',
+          LIFT_NAME[k] + '工作重量达到 ' + rText + ' 体重并完成目标',
+          LIFT_E[k],
+          Math.round(ratio * 100),
+          false,
+          'bw-' + k,
+          ratio,
+          '×BW',
+          'bw-' + k
+        );
       });
     });
-    MONTH_N.forEach(function (n) { add('streak', 'month-' + n, '单月 ' + n + ' 练', '同一个自然月内训练 ' + n + ' 次', '📆', n, false, 'month', n, '次'); });
+
+    // 2) 力量三项总和俱乐部（深蹲 + 卧推 + 硬拉历史最高工作重量之和）
+    CLUB_KG.forEach(function (kg) {
+      add(
+        'club',
+        'club-' + kg,
+        '三项 ' + kg + ' kg 俱乐部',
+        '深蹲、卧推、硬拉历史最高工作重量之和达到 ' + kg + ' kg',
+        '🏅',
+        kg,
+        false,
+        'club',
+        kg,
+        'kg',
+        'club'
+      );
+    });
+
+    // 3) 跨计划周期通关
+    CYCLES_N.forEach(function (n) {
+      add(
+        'cycle',
+        'cycle-' + n,
+        '周期通关 ×' + n,
+        '跨计划完整跑完 ' + n + ' 轮训练周期',
+        '🏁',
+        n,
+        false,
+        'cycle',
+        n,
+        '轮',
+        'cycle'
+      );
+    });
+
+    // 4) 既有 54 枚完整保留
+    COUNTS.forEach(function (n) {
+      add('count', 'count-' + n, '第 ' + n + ' 次训练', '累计完成 ' + n + ' 次训练', '🎯', n, false, 'count', n, '次', 'count');
+    });
+    ADDS.forEach(function (n) {
+      add('progress', 'adds-' + n, '累计加重 ' + n + ' 次', '累计 ' + n + ' 次有动作达到加重条件（按计划规则判定）', '📈', n, false, 'adds', n, '次', 'adds');
+    });
+    VOLUMES.forEach(function (v, i) {
+      add('volume', 'vol-' + v.kg, v.title, v.desc, v.e, i + 1, false, 'volume', v.kg / 1000, 't', 'volume');
+    });
+    SESSION_VOLS.forEach(function (kg) {
+      add('session', 'sess-' + kg, '单次 ' + kg / 1000 + ' 吨', '单次训练的容量（重量 × 次数）达到 ' + kg / 1000 + ' t', '💥', kg, false, 'sess', kg / 1000, 't', 'sess');
+    });
+    LIFT_ORDER.forEach(function (k) {
+      LIFT_KG[k].forEach(function (kg) {
+        add('strength', 'lift-' + k + '-' + kg, LIFT_NAME[k] + ' ' + kg + ' kg', '主项 ' + LIFT_NAME[k] + ' 的工作重量达到 ' + kg + ' kg，并完成当次目标', LIFT_E[k], kg, false, 'lift-' + k, kg, 'kg', 'lift-' + k);
+      });
+    });
+    MONTH_N.forEach(function (n) {
+      add('streak', 'month-' + n, '单月 ' + n + ' 练', '同一个自然月内训练 ' + n + ' 次', '📆', n, false, 'month', n, '次', 'month');
+    });
+
+    // 5) 有氧耐力与自重掌控
+    CARDIO_MINS.forEach(function (mins) {
+      var label = mins >= 60 && mins % 60 === 0 ? (mins / 60 + ' 小时') : (mins + ' 分钟');
+      add('cardio', 'cardio-' + mins, '有氧累计 ' + label, '跨计划累计完成有氧训练 ' + mins + ' 分钟', '🫀', mins, false, 'cardio', mins, '分钟', 'cardio');
+    });
+    BW_REPS.forEach(function (reps) {
+      add('bodyweight', 'bwreps-' + reps, '自重 ' + reps + ' 次', '累计完成自重动作 ' + reps + ' 次发力', '🤸', reps, false, 'bwreps', reps, '次', 'bwreps');
+    });
+
     return out;
   }
-  function groupRank(g) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === g) return GROUPS[i].rank; return 0; }
 
-  // ---------- 工具 ----------
-  function r2(n) { return Math.round(n * 100) / 100; }
+  function groupRank(g) {
+    for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === g) return GROUPS[i].rank;
+    return 0;
+  }
 
-  // ---------- 核心计算 ----------
-  /**
-   * sessions：按时间先后的有效训练 [{id,date,day,week,volume,order,adds,lifts}]
-   *   adds：这次达到加重条件的动作数；lifts：{squat,bench,deadlift,ohp} 这次 T1 完成目标（加重/保持）的工作重量
-   * 里程碑只收「所有计划都通用」的：次数、加重、主项重量、容量、单次容量、单月训练。
-   * 依赖计划周定义的（完美一周、连续全勤、完成周期、减载）不在这里——不同计划训练日数不同，无法跨计划比较。
-   * sessions 应为全部计划的有效训练（按时间先后），即「终身」口径。
-   * opts：{ params, today }
-   * 返回 { defs, earned, bySession, progress, prog, nextGoals, ... }
-   */
+  function r1(n) { return Math.round((Number(n) || 0) * 10) / 10; }
+  function r2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
+  // ---------- 核心计算（纯函数、事件溯源、严格单调历史峰值） ----------
   function compute(sessions, opts) {
     opts = opts || {};
-    var P = opts.params || {}, ds = defs(P), byId = {}, earned = {}, bySession = {}, events = [];
+    var P = opts.params || {};
+    var fallbackBW = Number(P.bodyWeight) || 0;
+    var ds = defs(P), byId = {}, earned = {}, bySession = {}, events = [];
     ds.forEach(function (d) { byId[d.id] = d; });
-    function award(id, sess, extra) {
+
+    function award(id, sess, fact) {
       if (!byId[id]) return;
       var d = byId[id];
       if (!d.repeat && earned[id]) return;
       var cur = earned[id] || { id: id, count: 0 };
-      cur.count += 1; cur.date = sess.date; cur.recordId = sess.id; cur.seq = sess.seq;
+      cur.count += 1;
+      cur.date = sess.date;
+      cur.recordId = sess.id;
+      cur.seq = sess.seq;
+      if (fact) cur.fact = fact;
       earned[id] = cur;
       (bySession[sess.id] = bySession[sess.id] || []).push(id);
-      events.push({ id: id, recordId: sess.id, extra: extra || null });
+      events.push({ id: id, recordId: sess.id, fact: fact || '' });
     }
 
     var list = sessions.slice().sort(function (a, b) { return a.order - b.order; });
     list.forEach(function (s, i) { s.seq = i + 1; });
-    var M = {};                      // 各进度指标的当前值
+    var M = {};
 
-    // 1) 训练次数、累计容量、单次容量、累计加重、主项重量
-    var cum = 0, addsNow = 0, liftMax = { squat: 0, bench: 0, deadlift: 0, ohp: 0 }, sessMax = 0;
+    var cum = 0, addsNow = 0, sessMax = 0, cycleDone = 0, cardioNow = 0, bwRepsNow = 0;
+    var liftMax = { squat: 0, bench: 0, deadlift: 0, ohp: 0 };
+    var bwRatioMax = { squat: 0, bench: 0, deadlift: 0, ohp: 0 };
+    var clubMax = 0;
+
     list.forEach(function (s) {
-      if (COUNTS.indexOf(s.seq) >= 0) award('count-' + s.seq, s);
-      var before = cum; cum += Number(s.volume) || 0;
-      VOLUMES.forEach(function (v) { if (before < v.kg && cum >= v.kg) award('vol-' + v.kg, s); });
-      var sv = Number(s.volume) || 0; sessMax = Math.max(sessMax, sv);
-      SESSION_VOLS.forEach(function (kg) { if (sv >= kg) award('sess-' + kg, s); });
-      var ab = addsNow; addsNow += Number(s.adds) || 0;
-      ADDS.forEach(function (n) { if (ab < n && addsNow >= n) award('adds-' + n, s); });
+      var sv = Number(s.volume) || 0;
+      if (COUNTS.indexOf(s.seq) >= 0) {
+        award('count-' + s.seq, s, '终身累计第 ' + s.seq + ' 次有效训练');
+      }
+
+      var before = cum;
+      cum += sv;
+      VOLUMES.forEach(function (v) {
+        if (before < v.kg && cum >= v.kg) {
+          award('vol-' + v.kg, s, '终身累计容量达 ' + r2(cum / 1000) + ' t');
+        }
+      });
+
+      if (sv > sessMax) sessMax = sv;
+      SESSION_VOLS.forEach(function (kg) {
+        if (sv >= kg) {
+          award('sess-' + kg, s, '单次训练容量 ' + r2(sv / 1000) + ' t');
+        }
+      });
+
+      var ab = addsNow;
+      addsNow += Number(s.adds) || 0;
+      ADDS.forEach(function (n) {
+        if (ab < n && addsNow >= n) {
+          award('adds-' + n, s, '累计完成 ' + addsNow + ' 次加重推进');
+        }
+      });
+
+      var bw = Number(s.bw) > 0 ? Number(s.bw) : fallbackBW;
       LIFT_ORDER.forEach(function (k) {
         var w = Number(s.lifts && s.lifts[k]) || 0;
         if (w > liftMax[k]) liftMax[k] = w;
-        LIFT_KG[k].forEach(function (kg) { if (w >= kg) award('lift-' + k + '-' + kg, s); });
+        LIFT_KG[k].forEach(function (kg) {
+          if (w >= kg) {
+            award('lift-' + k + '-' + kg, s, LIFT_NAME[k] + ' 工作重量 ' + r1(w) + ' kg');
+          }
+        });
+        if (w > 0 && bw > 0) {
+          var ratio = r2(w / bw);
+          if (ratio > bwRatioMax[k]) bwRatioMax[k] = ratio;
+          BW_RATIOS[k].forEach(function (targetR) {
+            if (ratio >= targetR) {
+              award('bw-' + k + '-' + targetR, s, LIFT_NAME[k] + ' ' + r1(w) + ' kg · 体重 ' + r1(bw) + ' kg（' + fmtRatio(ratio) + '×）');
+            }
+          });
+        }
       });
+
+      // 三项总和俱乐部：深蹲、卧推、硬拉三项均有真实完成纪录后按历史最高之和计算
+      if (liftMax.squat > 0 && liftMax.bench > 0 && liftMax.deadlift > 0) {
+        var sbd = r1(liftMax.squat + liftMax.bench + liftMax.deadlift);
+        if (sbd > clubMax) clubMax = sbd;
+        CLUB_KG.forEach(function (kg) {
+          if (sbd >= kg) {
+            award('club-' + kg, s, '蹲 ' + r1(liftMax.squat) + ' + 推 ' + r1(liftMax.bench) + ' + 拉 ' + r1(liftMax.deadlift) + ' = ' + sbd + ' kg');
+          }
+        });
+      }
+
+      if (s.cycleCompleted) {
+        cycleDone += 1;
+        CYCLES_N.forEach(function (n) {
+          if (cycleDone >= n) {
+            award('cycle-' + n, s, '累计完整通关第 ' + cycleDone + ' 轮训练周期');
+          }
+        });
+      }
+
+      var cm = Math.max(0, Number(s.cardioMins) || 0);
+      if (cm > 0) {
+        var cb = cardioNow;
+        cardioNow += cm;
+        CARDIO_MINS.forEach(function (m) {
+          if (cb < m && cardioNow >= m) {
+            award('cardio-' + m, s, '累计有氧训练达 ' + Math.round(cardioNow) + ' 分钟');
+          }
+        });
+      }
+
+      var br = Math.max(0, Number(s.bwReps) || 0);
+      if (br > 0) {
+        var bb = bwRepsNow;
+        bwRepsNow += br;
+        BW_REPS.forEach(function (n) {
+          if (bb < n && bwRepsNow >= n) {
+            award('bwreps-' + n, s, '累计自重发力达 ' + Math.round(bwRepsNow) + ' 次');
+          }
+        });
+      }
     });
-    M.count = list.length; M.volume = cum / 1000; M.sess = sessMax / 1000; M.adds = addsNow;
-    LIFT_ORDER.forEach(function (k) { M['lift-' + k] = liftMax[k]; });
 
+    M.count = list.length;
+    M.volume = cum / 1000;
+    M.sess = sessMax / 1000;
+    M.adds = addsNow;
+    M.club = r1(liftMax.squat + liftMax.bench + liftMax.deadlift);
+    M.cycle = cycleDone;
+    M.cardio = Math.round(cardioNow);
+    M.bwreps = Math.round(bwRepsNow);
+    LIFT_ORDER.forEach(function (k) {
+      M['lift-' + k] = liftMax[k];
+      M['bw-' + k] = bwRatioMax[k];
+    });
 
-    // 2) 单月训练次数（自然月，与计划无关）
-    var monthCnt = {};
+    // 单月训练次数（历史最高单月水位线用于进度条，绝不随跨月清零倒退）
+    var monthCnt = {}, monthMax = 0;
     list.forEach(function (s) {
-      var ym = s.date.slice(0, 7); monthCnt[ym] = (monthCnt[ym] || 0) + 1;
-      if (MONTH_N.indexOf(monthCnt[ym]) >= 0) award('month-' + monthCnt[ym], s);
+      var ym = s.date.slice(0, 7);
+      monthCnt[ym] = (monthCnt[ym] || 0) + 1;
+      if (monthCnt[ym] > monthMax) monthMax = monthCnt[ym];
+      if (MONTH_N.indexOf(monthCnt[ym]) >= 0) {
+        award('month-' + monthCnt[ym], s, ym + ' 单月完成 ' + monthCnt[ym] + ' 次训练');
+      }
     });
-    var curYM = (opts.today || (list.length ? list[list.length - 1].date : '')).slice(0, 7);
-    M.month = monthCnt[curYM] || 0;
+    M.month = monthMax;
 
-    // 排序：候选列表先后（周期 > 主项重量 > 容量 > …）
+    // 单次排序与同系列去重（只保留本次跨过的最高档）
     function prio(id) { var d = byId[id]; return groupRank(d.group) * 100000 + d.tier; }
     Object.keys(bySession).forEach(function (k) {
-      // 同一次训练一口气跨过同一系列的多档（如单次 3 吨 + 5 吨）：候选里只留最高一档，徽章墙仍各自点亮
       var top = {};
-      bySession[k].forEach(function (id) { var d = byId[id]; if (d.m && (!top[d.m] || d.tier > byId[top[d.m]].tier)) top[d.m] = id; });
+      bySession[k].forEach(function (id) {
+        var d = byId[id];
+        if (d.m && (!top[d.m] || d.tier > byId[top[d.m]].tier)) top[d.m] = id;
+      });
       bySession[k] = bySession[k].filter(function (id) { var d = byId[id]; return !d.m || top[d.m] === id; });
       bySession[k].sort(function (a, b) { return prio(b) - prio(a); });
     });
 
-    // 进度（徽章墙 + 「下一个目标」）
     function nextOf(arr, v) { for (var i = 0; i < arr.length; i++) if (v < arr[i]) return arr[i]; return null; }
     var progress = {
       count: { value: list.length, next: nextOf(COUNTS, list.length), unit: '次' },
       volume: { value: r2(cum / 1000), next: (function () { var n = nextOf(VOLUMES.map(function (v) { return v.kg; }), cum); return n ? n / 1000 : null; })(), unit: 't' }
     };
-    var all = ds.concat(Object.keys(byId).filter(function (k) { return !ds.some(function (d) { return d.id === k; }); }).map(function (k) { return byId[k]; }));
+
+    var all = ds.slice();
     var prog = {};
     all.forEach(function (d) {
       if (!d.m) return;
       var v = Number(M[d.m]) || 0;
       prog[d.id] = { v: r2(v), t: d.t, u: d.u, pct: d.t ? Math.max(0, Math.min(1, v / d.t)) : 0 };
     });
-    // 每一类里「最接近」的未达成目标，按完成度从高到低
+
+    // 每个系列只揭示下一档未达成挑战（Progressive Disclosure，杜绝满屏灰格子）
+    var seriesNext = {};
+    all.forEach(function (d) {
+      if (earned[d.id]) return;
+      var sk = d.series || d.m || d.group;
+      if (!seriesNext[sk] || d.tier < seriesNext[sk].tier) seriesNext[sk] = d;
+    });
+    var visibleNext = Object.keys(seriesNext).map(function (sk) { return seriesNext[sk]; })
+      .sort(function (a, b) {
+        var pa = prog[a.id] ? prog[a.id].pct : 0;
+        var pb = prog[b.id] ? prog[b.id].pct : 0;
+        if (pb !== pa) return pb - pa;
+        return groupRank(b.group) - groupRank(a.group);
+      });
+
+    // 每一类里最接近的未达成目标
     var best = {};
     all.forEach(function (d) {
       if (!d.m || earned[d.id] || !prog[d.id]) return;
@@ -10729,12 +10960,25 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (!cur || pg.pct > prog[cur.id].pct || (pg.pct === prog[cur.id].pct && d.tier < cur.tier)) best[d.group] = d;
     });
     var nextGoals = Object.keys(best).map(function (g) { return { id: best[g].id, group: g, pct: prog[best[g].id].pct }; })
-      .filter(function (x) { return x.pct > 0; }).sort(function (a, b) { return b.pct - a.pct; });
-    return { defs: all, byId: byId, earned: earned, bySession: bySession, progress: progress, prog: prog, nextGoals: nextGoals, metrics: M, events: events,
-      total: ds.length, earnedCount: ds.filter(function (d) { return earned[d.id]; }).length };
+      .filter(function (x) { return x.pct > 0; })
+      .sort(function (a, b) { return b.pct - a.pct; });
+
+    return {
+      defs: all,
+      byId: byId,
+      earned: earned,
+      bySession: bySession,
+      progress: progress,
+      prog: prog,
+      nextGoals: nextGoals,
+      visibleNext: visibleNext,
+      metrics: M,
+      events: events,
+      total: ds.length,
+      earnedCount: ds.filter(function (d) { return earned[d.id]; }).length
+    };
   }
 
-  /** 从候选里稳定地「随机」挑一枚：同一次训练、同一个 variant 永远得到同一个结果，点「换一个」则 variant+1 */
   function pickOne(ids, seed, variant) {
     if (!ids || !ids.length) return '';
     var h = 2166136261, str = String(seed || '') + '|' + ids.slice().sort().join(',');
@@ -12090,23 +12334,94 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     out.forEach(function (x, i) { x.seq = i + 1; });
     return out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.order - a.order; });
   }
+  var CANON_LIFT = { '杠铃深蹲': 'squat', '平板卧推': 'bench', '传统硬拉': 'deadlift', '站姿杠铃推举': 'ohp' };
   /** 有效训练（时间先后）：徽章计算的输入，口径与分享卡片一致 */
-  function validSessions(rp) {
+  function validSessions(rp, ctx) {
+    ctx = ctx || {};
     var out = [];
+    var fallbackBW = Number(ctx.bodyWeight) || 0;
+    var dayIds = Array.isArray(ctx.dayIds) ? ctx.dayIds : [];
+    var weeksPerCycle = Math.max(1, Number(ctx.weeksPerCycle) || 4);
+    var weekDaysSeen = {};
+    var cycleAwarded = {};
+
     rp.sessions.forEach(function (s, i) {
       var ok = s.items.some(function (it) { var e = (s.rec.entries || {})[it.slotId]; return hasEntry(e, s.rec.deload) && it.judgment !== '跳过'; });
       if (!ok || !/^\d{4}-\d{2}-\d{2}$/.test(s.rec.date || '')) return;
-      // adds：这次达到加重条件的动作数；lifts：T1 主项这次完成目标（加重/保持）的工作重量，失败或降阶不算
-      var adds = 0, lifts = {};
+      // adds：这次达到加重条件的动作数；lifts：主项这次完成目标（加重/保持/完成）的工作重量，失败或降阶不算
+      var adds = 0, lifts = {}, e1rm = {}, cardioMins = 0, bwReps = 0;
+      var bw = Number(s.rec.bw) > 0 ? Number(s.rec.bw) : fallbackBW;
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
-        if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过' || it.deload) return;
+        if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过') return;
+        var eq = GZ.equipOf(it.name, it.equip);
+        var isCardio = it.inputMode === 'cardio' || eq === '有氧';
+        if (isCardio) {
+          var mins = Math.max(0, Number(it.input != null ? it.input : (e && e.v)) || 0);
+          cardioMins += mins;
+          return;
+        }
+        var nsets = it.deload ? (it.dSets || it.sets || 1) : (it.sets || 1);
+        var repsTotal = 0;
+        if (it.deload) repsTotal = nsets * (Number(it.reps) || 0);
+        else if (it.workReps != null && !isNaN(Number(it.workReps))) repsTotal = Number(it.workReps);
+        else if (Array.isArray(e && e.groups) && e.groups.length) {
+          e.groups.forEach(function (g) { repsTotal += Math.max(0, Number(g.reps) || 0); });
+        } else if (Array.isArray(e && e.sets) && e.sets.length) {
+          e.sets.forEach(function (v) { repsTotal += Math.max(0, Number(v) || 0); });
+        } else if (it.tier === 'T2' && !it.inputMode) {
+          repsTotal = e && e.v === '完成' ? nsets * (Number(it.reps) || 0) : (Number(it.actualReps) || 0);
+        } else {
+          repsTotal = Math.max(0, (nsets - 1) * (Number(it.reps) || 0) + (Number(it.input) || 0));
+        }
+        if (eq === '自重') bwReps += Math.max(0, Math.round(repsTotal));
+        if (it.deload) return;
         if (it.judgment === '加重') adds++;
-        if (it.tier === 'T1' && it.lift && (it.judgment === '加重' || it.judgment === '保持') && GZ.equipOf(it.name, it.equip) !== '自重') {
-          lifts[it.lift] = Math.max(lifts[it.lift] || 0, Number(it.weight) || 0);
+        var liftKey = it.lift || CANON_LIFT[it.name] || '';
+        var pass = it.judgment === '加重' || it.judgment === '保持' || it.judgment === '完成';
+        if (liftKey && pass && eq !== '自重') {
+          var w = Number(it.weight) || 0;
+          if (w > 0) {
+            if (it.tier === 'T1' || it.lift) {
+              lifts[liftKey] = Math.max(lifts[liftKey] || 0, w);
+            }
+            var topReps = Number(it.input) || Number(it.reps) || 1;
+            var est = topReps > 1 ? Math.round(w * (1 + Math.min(12, topReps) / 30) * 10) / 10 : w;
+            e1rm[liftKey] = Math.max(e1rm[liftKey] || 0, est);
+          }
         }
       });
-      out.push({ id: s.rec.id, date: s.rec.date, day: s.rec.day, week: s.week, order: i, volume: sessionVolume(s), adds: adds, lifts: lifts });
+
+      var cycleCompleted = false;
+      if (dayIds.length > 0 && s.week > 0) {
+        var wk = s.week;
+        weekDaysSeen[wk] = weekDaysSeen[wk] || {};
+        weekDaysSeen[wk][s.rec.day] = true;
+        var cycIdx = Math.ceil(wk / weeksPerCycle);
+        if (!cycleAwarded[cycIdx]) {
+          var startW = (cycIdx - 1) * weeksPerCycle + 1;
+          var endW = cycIdx * weeksPerCycle;
+          var allDone = true;
+          for (var wi = startW; wi <= endW; wi++) {
+            var seenW = weekDaysSeen[wi] || {};
+            for (var di = 0; di < dayIds.length; di++) {
+              if (!seenW[dayIds[di]]) { allDone = false; break; }
+            }
+            if (!allDone) break;
+          }
+          if (allDone) {
+            cycleAwarded[cycIdx] = true;
+            cycleCompleted = true;
+          }
+        }
+      }
+
+      out.push({
+        id: s.rec.id, date: s.rec.date, day: s.rec.day, week: s.week, order: i,
+        volume: sessionVolume(s), adds: adds, lifts: lifts, e1rm: e1rm,
+        cardioMins: Math.round(cardioMins), bwReps: Math.round(bwReps),
+        bw: bw, deload: !!s.rec.deload, cycleCompleted: cycleCompleted
+      });
     });
     return out;
   }
@@ -12119,12 +12434,26 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
    */
   function allFacts(db) {
     var out = [];
+    var fallbackBW = Number(db && db.params && db.params.bodyWeight) || 0;
     (GZ.replayAll ? GZ.replayAll(db) : [{ program: { id: '' }, rp: GZ.replay(db) }]).forEach(function (x) {
-      validSessions(x.rp).forEach(function (f) { f.programId = x.program.id; f.createdAt = 0; out.push(f); });
+      var p = x.program || {};
+      var snap = p.snap || {};
+      var pDays = (x.active ? (db && db.days) : (snap.days || (db && db.days))) || [];
+      var pParams = (x.active ? (db && db.params) : (snap.params || (db && db.params))) || {};
+      var dayIds = pDays.map(function (d) { return d.id; }).filter(Boolean);
+      var weeksPerCycle = Math.max(1, Number(pParams.weeksPerCycle) || (p.progression === 'gzclp' ? 8 : 4));
+      validSessions(x.rp, { bodyWeight: fallbackBW, dayIds: dayIds, weeksPerCycle: weeksPerCycle }).forEach(function (f) {
+        f.programId = p.id || '';
+        f.createdAt = 0;
+        out.push(f);
+      });
     });
     var ca = {}; (db.records || []).forEach(function (r) { ca[r.id] = r.createdAt || 0; });
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (ca[a.id] || 0) - (ca[b.id] || 0); });
-    out.forEach(function (f, i) { f.order = i; delete f.createdAt; });
+    out.forEach(function (f, i) {
+      f.order = i;
+      f.createdAt = ca[f.id] || 0;
+    });
     return out;
   }
   /** 徽章墙与卡片用的完整状态（终身、跨计划） */
@@ -15270,6 +15599,113 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
   }
 
+  // ==================== 单枚成就纪念卡（3:4 社交海报） ====================
+  async function drawBadgeCard(canvas, item, themeId) {
+    if (!canvas || !item) return null;
+    var theme = Recap.normTheme(themeId);
+    var P = paletteOf(theme);
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    var warm = item.kind === 'surprise' || item.kind === 'challenge';
+    var acc = warm ? P.rust : P.mintBright;
+    var accSoft = warm ? P.rustSoft : P.mintSoft;
+    var accInk = warm ? P.rust : P.mint;
+
+    drawBackdrop(ctx, P, W / 2, 470);
+
+    // 顶部眉标与日期
+    var tagText = item.tag || (item.kind === 'surprise' ? '意外惊喜' : item.kind === 'cycle' ? '周期通关' : '成就纪念');
+    drawPill(ctx, tagText, PAD, 88, { size: 22, bg: accSoft, color: accInk, px: 20, h: 42 });
+    var dateStr = item.date ? String(item.date).replace(/-/g, '.') : '';
+    if (dateStr) {
+      drawText(ctx, dateStr, W - PAD, 98, 24, P.muted, 600, 'right');
+    }
+
+    // 中央纪念徽章圆环与柔和底光
+    var cx = W / 2, cy = 470;
+    if (ctx.createRadialGradient) {
+      var rad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 240);
+      rad.addColorStop(0, warm ? (P.isDark ? 'rgba(240,122,72,0.22)' : 'rgba(216,78,29,0.16)') : P.mintGlow);
+      rad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 152, 0, Math.PI * 2);
+    ctx.fillStyle = P.card;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 134, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = P.border;
+    ctx.stroke();
+
+    ctx.save();
+    setFont(ctx, 132, 600);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = P.ink;
+    ctx.fillText(String(item.e || '🏅'), cx, cy + 8);
+    ctx.restore();
+
+    // 标题与说明
+    setFont(ctx, 62, 700);
+    var titleLines = wrapLines(ctx, String(item.title || '成就达成'), W - PAD * 2 - 40, 2);
+    var ty = 678;
+    titleLines.forEach(function (ln) {
+      drawText(ctx, ln, cx, ty, 62, P.ink, 700, 'center');
+      ty += 78;
+    });
+
+    var descText = String(item.desc || '');
+    if (descText) {
+      setFont(ctx, 28, 500);
+      var descLines = wrapLines(ctx, descText, W - PAD * 2 - 80, 3);
+      var dy = ty + 18;
+      descLines.forEach(function (ln) {
+        drawText(ctx, ln, cx, dy, 28, P.sub, 500, 'center');
+        dy += 42;
+      });
+    }
+
+    // 底部真实纪录事实卡
+    var cardY = 980, cardH = 228;
+    fillRound(ctx, PAD, cardY, W - PAD * 2, cardH, 32, P.card, P.border, 2);
+    drawPill(ctx, '真实纪录', PAD + 36, cardY + 34, { size: 20, bg: accSoft, color: accInk, px: 16, h: 36 });
+    if (item.seq) {
+      drawText(ctx, '终身第 #' + item.seq + ' 练达成', W - PAD - 36, cardY + 42, 22, P.muted, 600, 'right');
+    }
+    var factText = String(item.fact || (dateStr ? ('于 ' + dateStr + ' 点亮这枚纪念') : '每一步真实记录都算数'));
+    setFont(ctx, 34, 700);
+    var factLines = wrapLines(ctx, factText, W - PAD * 2 - 72, 2);
+    var fy = cardY + 104;
+    factLines.forEach(function (ln) {
+      drawText(ctx, ln, PAD + 36, fy, 34, P.ink, 700, 'left');
+      fy += 46;
+    });
+
+    // 底部署名（仅展示用户自己填写的名片，不印产品名）
+    var prof = item.profile || {};
+    var sigParts = [];
+    if (prof.name) sigParts.push(prof.name);
+    if (prof.handle) sigParts.push(prof.handle);
+    if (sigParts.length) {
+      drawText(ctx, sigParts.join(' · '), cx, H - 108, 24, P.muted, 500, 'center');
+    } else if (prof.signature) {
+      drawText(ctx, prof.signature, cx, H - 108, 24, P.muted, 500, 'center');
+    }
+
+    return { w: W, h: H, kind: 'badge', theme: theme };
+  }
+
   // ==================== 统一绘图入口 ====================
   async function drawRecapCard(canvas, recap, pageId, themeId) {
     if (!canvas || !recap) return null;
@@ -15370,6 +15806,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     PALETTES: PALETTES,
     paletteOf: paletteOf,
     drawRecapCard: drawRecapCard,
+    drawBadgeCard: drawBadgeCard,
     anatomySvg: anatomySvg,
     sparklineSvg: sparklineSvg
   };
@@ -15400,6 +15837,28 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var LISTEN_GAP_MS = 800;
   var SLEEP_MS = 5 * 60 * 1000;
   var SLEEP_NIGHT_MS = 60 * 1000;
+  var GROWTH_STAGES = [1, 3, 7, 14, 30, 60, 100, 150, 200, 365];
+
+  function growthStage(totalSessions) {
+    var n = Math.max(0, Math.floor(Number(totalSessions) || 0));
+    var stage = 0, milestone = 0;
+    for (var i = 0; i < GROWTH_STAGES.length; i++) {
+      if (n >= GROWTH_STAGES[i]) { stage = i + 1; milestone = GROWTH_STAGES[i]; }
+    }
+    var tier = n >= 100 ? 3 : n >= 30 ? 2 : n >= 7 ? 1 : 0;
+    return { count: n, stage: stage, milestone: milestone, isMilestone: GROWTH_STAGES.indexOf(n) >= 0, tier: tier };
+  }
+  function didLevelUp(prevCount, nextCount) {
+    var a = Math.max(0, Math.floor(Number(prevCount) || 0));
+    var b = Math.max(0, Math.floor(Number(nextCount) || 0));
+    if (b <= a) return 0;
+    var hit = 0;
+    for (var i = 0; i < GROWTH_STAGES.length; i++) {
+      var m = GROWTH_STAGES[i];
+      if (a < m && b >= m) hit = m;
+    }
+    return hit;
+  }
   var BASEP = { W: 116, H: 190, square: 0, pinch: 0, arm: 0, lean: 0, bulge: 0, wave: 0.06, flare: 1, eyeOpen: 1, eyeArc: 0, eyeR: 1, lookX: 0, lookY: 0, eyeGap: 1, eyeY: 0.66, smile: 1, mouthW: 1, mouthO: 0, mouthVis: 1, waves: 0, dots: 0, lines: 0, sparkle: 0, glow: 0, burst: 0, zzz: 0, shadow: 0 };
   var POSE = {
     idle: {},
@@ -15483,6 +15942,23 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var gap = 36 * p.eyeGap * (0.55 + 0.45 * p.W / 116);
     var r = 11.6 * p.eyeR, lx = p.lookX * 9, out = '';
     var sp = clamp01(p.sparkle);
+    var gt = Math.max(0, Math.min(3, Math.floor(Number(f.growthTier) || 0)));
+    if (gt >= 1 && size !== 'S') {
+      var haloR = gt >= 3 ? 116 : gt >= 2 ? 104 : 92;
+      var haloOp = gt >= 3 ? 0.24 : gt >= 2 ? 0.19 : 0.14;
+      var haloPulse = stat ? 1 : (1 + 0.025 * S(TAU * t / 4.2));
+      out += '<ellipse cx="' + CX + '" cy="' + n1(BASE - p.H * 0.44) + '" rx="' + n1(haloR * haloPulse) + '" ry="' + n1(haloR * 0.88 * haloPulse) + '" fill="' + (gt >= 3 ? C.glow : C.body) + '" opacity="' + haloOp.toFixed(3) + '"/>';
+      if (gt >= 2) {
+        var ptsG = gt >= 3
+          ? [[-1.08, 0.86, 6.2, C.yellow], [1.1, 0.78, 5.5, C.acc], [0.88, 1.08, 4.6, C.yellow]]
+          : [[-1.04, 0.84, 5.4, C.yellow], [1.06, 0.76, 4.8, C.acc]];
+        ptsG.forEach(function (q, idx) {
+          var dyG = stat ? 0 : 4 * S(TAU * t / 3.8 + idx * 1.7);
+          var opG = stat ? 0.48 : (0.34 + 0.22 * (0.5 + 0.5 * S(TAU * t / 3.2 + idx * 1.4)));
+          out += '<g opacity="' + opG.toFixed(3) + '">' + star(CX + q[0] * 114, BASE - q[1] * 184 + dyG, q[2], q[3], stat ? 0 : 8 * S(TAU * t / 4.6 + idx)) + '</g>';
+        });
+      }
+    }
     if (sp > 0.01) {
       [[-1.05, 0.92, 11, C.yellow], [1.02, 1.0, 13, C.acc], [-1.3, 0.55, 8, C.acc], [1.28, 0.5, 9, C.yellow], [0.6, 1.12, 7, C.yellow]].forEach(function (q, i) {
         var e = 1;
@@ -15549,6 +16025,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var f = computeFrame(st, t, base, !!opt.frozen, !!opt.soft);
     f.size = opt.size || 'M';
     f.soft = !!opt.soft;
+    f.growthTier = opt.growthTier || 0;
     return buildSVG(f);
   }
   function staticInner(state, size) {
@@ -15867,6 +16344,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   return {
     ALLOWED: ALLOWED, ONCE_MS: ONCE_MS, PREVIEW_LOOP_MS: PREVIEW_LOOP_MS, PREVIEW_THROTTLE_MS: PREVIEW_THROTTLE_MS,
     AUTO_MIN_MS: AUTO_MIN_MS, AUTO_MAX_MS: AUTO_MAX_MS, AUTO_PLAY_MS: AUTO_PLAY_MS, COOLDOWN_MS: COOLDOWN_MS, QUEUE_MS: QUEUE_MS,
+    GROWTH_STAGES: GROWTH_STAGES, growthStage: growthStage, didLevelUp: didLevelUp,
     createMachine: createMachine, frameInner: frameInner, staticInner: staticInner, staticDocument: staticDocument, airLift: airLift,
     targetOf: targetOf, isNight: isNight, defaultShanghai: defaultShanghai, KEYS: KEYS
   };
@@ -16428,6 +16906,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       { id: 'csp2', text: '收获彩蛋纪念：{surpriseTitle}' },
       { id: 'csp3', text: '藏在记录里的惊喜——「{surpriseTitle}」' }
     ],
+    celGrowth: [
+      { id: 'cgr1', text: '第 {n} 练到了，不知不觉陪你走了这么远' },
+      { id: 'cgr2', text: '刚好第 {n} 次训练，今天值得悄悄记住' },
+      { id: 'cgr3', text: '跨过第 {n} 练节点，状态越来越稳了' }
+    ],
     celBadge: [
       { id: 'cb1', text: '解锁「{badgeTitle}」！' },
       { id: 'cb2', text: '新里程碑达成：{badgeTitle}' },
@@ -16696,6 +17179,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (nb && nb.title) {
       var rB = choose(picker, 'celBadge', recId + '|badge|' + nb.id, POOLS.celBadge, { badgeTitle: nb.title });
       return { headline: rB.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rB.bucket, id: rB.id };
+    }
+
+    var gm = Number(ctx.growthMilestone) || 0;
+    if (gm > 0) {
+      var rG = choose(picker, 'celGrowth', recId + '|growth|' + gm, POOLS.celGrowth, { n: gm });
+      return { headline: rG.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rG.bucket, id: rG.id };
     }
 
     var pr = hl && hl.prs && hl.prs[0];
@@ -17204,7 +17693,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var KEY = 'training_companion_v1';
   var host = null, svg = null, raf = 0, running = false, last = 0, watch = null;
   var reduce = false;
-  var viewSize = 'M', viewScene = 'home', urgentWake = false, briefComfortTimer = 0;
+  var viewSize = 'M', viewScene = 'home', viewGrowth = 0, urgentWake = false, briefComfortTimer = 0;
   var comebackShown = {};
   function pref() {
     try { return JSON.parse(localStorage.getItem(KEY)) || { motion: true, comfort: true }; }
@@ -17235,7 +17724,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var soft = !!(snap.auto && !snap.preview);
     if (frozen || snap.frozen) {
       pose = target;
-      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: viewSize });
+      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: viewSize, growthTier: viewGrowth });
       paintShadow(true);
       return;
     }
@@ -17246,7 +17735,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       pose[k] += vel[k] * dt;
     });
     tState += dt;
-    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: viewSize, soft: soft });
+    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: viewSize, soft: soft, growthTier: viewGrowth });
     paintShadow(false, soft);
   }
   function paintShadow(frozen, soft) {
@@ -17301,6 +17790,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var sz = ds.compSize;
     viewSize = (sz === 'S' || sz === 'M' || sz === 'L') ? sz : 'M';
     viewScene = ds.compScene || 'home';
+    viewGrowth = Math.max(0, Math.min(3, parseInt(ds.compGrowth, 10) || 0));
     var mood = ds.compMood || 'idle';
     var evId = ds.compEvent || '';
     urgentWake = viewScene === 'rest' && mood === 'listen';
@@ -19172,9 +19662,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<input class="' + cls + '" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '" placeholder="' + ph + '" aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
   }
+  function companionGrowthTier(db) {
+    if (!window.CompanionCore || !CompanionCore.growthStage) return 0;
+    try {
+      var cnt = Share && Share.allFacts ? Share.allFacts(db || load()).length : ((db || load()).records || []).length;
+      return CompanionCore.growthStage(cnt).tier || 0;
+    } catch (e) { return 0; }
+  }
   function renderTrainHold(cur) {
     var paused = cur.status === 'paused';
-    var body = '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
+    var gTier = companionGrowthTier();
+    var body = '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-growth="' + gTier + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
       '<p class="guide-title">' + (paused ? '这套计划先停着。' : '这套计划已经结束。') + '</p></header>' +
       '<section class="training-block"><div class="card hold-card"><div class="st-pill ' + (paused ? 'st-paused' : 'st-ended') + '">' + (paused ? '已暂停' : '已结束') + '</div>' +
       '<div class="hold-t">' + esc(cur.name) + '</div>' +
@@ -19229,8 +19727,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var ready = vm.total > 0 && vm.filled === vm.total;
     var homeCue = homeCoachPrompt(db0, vm, it, started, ready);
     var homeEv = homeCue.mood === 'comfort' ? ('comeback:' + (t.date || shDate())) : '';
+    var gTier = companionGrowthTier(db0);
     h += '<div class="qm-stage"><div class="qm-pad qm-pad-top" aria-hidden="true"></div>';
-    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-size="M" data-comp-scene="home" data-comp-mood="' + homeCue.mood + '" data-comp-event="' + esc(homeEv) + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
+    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-size="M" data-comp-scene="home" data-comp-mood="' + homeCue.mood + '" data-comp-event="' + esc(homeEv) + '" data-comp-growth="' + gTier + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
     h += '<p class="guide-title" aria-live="polite">' + esc(homeCue.text) + '</p></header>';
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
@@ -19654,6 +20153,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (t._saving) return false;
     t._saving = true;
     var db = load();
+    var prevLifeCount = Share && Share.allFacts ? Share.allFacts(db).length : (db.records || []).length;
     var bw = t.bw ? Number(t.bw) : null;
     // 新建训练严格按用户实际完成保存时的当天日期落库，避免页面隔夜保活或跨天草稿把旧日期写进记录
     var sessionDate = GZ.today();
@@ -19679,6 +20179,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var backfill = sessionDate !== shDate();
     resetAfterSave(doneDay);
     t.result = buildFinish(db, rec);
+    var nextLifeCount = Share && Share.allFacts ? Share.allFacts(db).length : (db.records || []).length;
+    var growthMilestone = window.CompanionCore && CompanionCore.didLevelUp ? CompanionCore.didLevelUp(prevLifeCount, nextLifeCount) : 0;
     if (navigator.vibrate) navigator.vibrate(20);
     if (SL.shouldCelebrate({ persisted: true, backfill: backfill }) && !motionReduce()) {
       var rHl = t.result && t.result.recap && t.result.recap.highlights ? t.result.recap.highlights : {};
@@ -19686,10 +20188,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         recordId: rec && rec.id,
         result: t.result,
         challengeDone: rHl.challengeDone || null,
-        newSurprises: rHl.newSurprises || []
+        newSurprises: rHl.newSurprises || [],
+        growthMilestone: growthMilestone
       }) : { headline: '这一练稳稳拿下！', subline: '已记在本机', levelUp: false, mood: 'happy' };
       companionBus('complete', { persisted: true, eventId: rec && rec.id ? ('session:' + rec.id) : '', redo: false, backfill: false, levelUp: !!celCue.levelUp });
-      t.celebrate = { line: celCue.headline, subline: celCue.subline || '已记在本机', levelUp: !!celCue.levelUp };
+      t.celebrate = { line: celCue.headline, subline: celCue.subline || '已记在本机', levelUp: !!celCue.levelUp, growthTier: companionGrowthTier(db) };
     } else {
       t.celebrate = null;
       t._finishIn = true;
@@ -19739,7 +20242,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       particles = '<span class="celebrate-particles" aria-hidden="true">' + pts.map(function (p) { return '<i style="--dx:' + p[0] + 'px;--dy:' + p[1] + 'px;--d:' + p[2] + 'ms"></i>'; }).join('') + '</span>';
     }
     return '<div class="finish-celebrate" data-act="celskip" role="button" tabindex="0" aria-label="继续查看本次训练总结">' + particles +
-      '<div class="pedestal"><div class="seven-frame"><div class="companion-slot" id="companionSlot" data-comp-size="L" data-comp-scene="celebrate" data-comp-mood="' + mood + '" aria-hidden="true"></div></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
+      '<div class="pedestal"><div class="seven-frame"><div class="companion-slot" id="companionSlot" data-comp-size="L" data-comp-scene="celebrate" data-comp-mood="' + mood + '" data-comp-growth="' + (cel.growthTier || 0) + '" aria-hidden="true"></div></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
       '<p class="celebrate-headline">' + esc(headline) + '</p>' +
       '<p class="celebrate-line">' + esc(subline) + '</p>' +
       '<p class="celebrate-skip">轻点继续</p></div>';
@@ -21284,7 +21787,21 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       return true;
     }
     if (act === 'wallopen') { closeSheets(); r.wall = true; r._subIn = true; return true; }
-    if (act === 'wallclose') { r.wall = false; return true; }
+    if (act === 'wallclose') { r.wall = false; r.badgeCard = null; return true; }
+    if (act === 'bcardopen') {
+      var dbB = load();
+      var itemB = findBadgeCardItem(dbB, ds.kind, ds.id);
+      if (!itemB) return false;
+      r.badgeCard = { kind: ds.kind || 'badge', id: ds.id, item: itemB, theme: loadShareTheme(), image: null, blob: null };
+      return true;
+    }
+    if (act === 'bcardclose') { r.badgeCard = null; return true; }
+    if (act === 'bcardtheme') {
+      if (r.badgeCard) { r.badgeCard.theme = saveShareTheme(ds.theme); }
+      return true;
+    }
+    if (act === 'bcardexport') { exportBadgeCard(false); return false; }
+    if (act === 'bcardsystem') { exportBadgeCard(true); return false; }
     if (act === 'goalopen') {
       if (!Goals) return false;
       var dbG = load(), ltG = Goals.collectLifetime(dbG);
@@ -21531,6 +22048,26 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var v = p.v, t = p.t;
     return (Number.isInteger(v) ? v : v.toFixed(v < 10 ? 2 : 1).replace(/\.?0+$/, '')) + ' / ' + t.toLocaleString('zh-CN') + ' ' + p.u;
   }
+  function findBadgeCardItem(rootDb, kind, id) {
+    var prof = Share && Share.profile ? Share.profile(rootDb && rootDb.params && rootDb.params.shareProfile) : {};
+    if (kind === 'surprise' && Goals) {
+      var surp = Goals.computeSurprises(rootDb);
+      var sp = surp.list.filter(function (x) { return x.id === id; })[0];
+      if (!sp) return null;
+      return { kind: 'surprise', tag: '意外惊喜', e: sp.e, title: sp.title, desc: sp.desc, date: sp.date, seq: sp.seq || 0, fact: sp.fact || sp.desc, profile: prof };
+    }
+    if (kind === 'cycle' && Goals) {
+      var cyc = Goals.computeCycleStamps(rootDb);
+      var cs = cyc.stamps.filter(function (x) { return x.id === id; })[0];
+      if (!cs) return null;
+      return { kind: 'cycle', tag: '周期通关', e: cs.e, title: cs.title, desc: cs.desc, date: cs.endDate, seq: 0, fact: cs.startDate + ' → ' + cs.endDate + ' · ' + cs.desc, profile: prof };
+    }
+    var st = Share.badgeState(rootDb);
+    var d = st.byId && st.byId[id];
+    var e = st.earned && st.earned[id];
+    if (!d || !e) return null;
+    return { kind: 'badge', tag: '成就纪念', e: d.e, title: d.title, desc: d.desc, date: e.date, seq: e.seq || 0, fact: e.fact || d.desc, profile: prof };
+  }
   function renderBadgeWall() {
     var rootDb = load();
     var st = Share.badgeState(rootDb);
@@ -21540,20 +22077,40 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var totalLit = (st.earnedCount || 0) + (surp.count || 0) + (cyc.count || 0);
     var enter = S.review._subIn ? ' qm-enter' : '';
     S.review._subIn = false;
-    var WALL_ORDER = ['count', 'progress', 'strength', 'volume', 'session', 'streak'];
-    var surpBlock = surp.list && surp.list.length
-      ? '<div class="wall-g"><div class="wall-gt">意外惊喜<span class="wall-gc num">已触发 ' + surp.count + ' 枚</span></div><div class="wall-grid">' +
-        surp.list.map(function (s) {
-          var sub = s.date ? s.date.slice(5).replace('-', '月') + '日' : '已点亮';
-          return '<div class="wall-b on wall-surp"><span class="wall-e" aria-hidden="true">' + esc(s.e) + '</span><b>' + esc(s.title) + '</b><i>' + esc(sub) + '</i><span class="wall-d">' + esc(s.desc) + '</span></div>';
+
+    // 1) 已点亮的荣誉与隐藏惊喜（按达成日期倒序，点按任意一枚可导出 3:4 单卡纪念海报）
+    var litCards = [];
+    Object.keys(st.earned || {}).forEach(function (id) {
+      var d = st.byId[id], e = st.earned[id];
+      if (!d || !e) return;
+      litCards.push({ kind: 'badge', id: d.id, e: d.e, title: d.title, desc: e.fact || d.desc, date: e.date || '', seq: e.seq || 0, count: e.count || 1, warm: d.group === 'bw_strength' || d.group === 'club' });
+    });
+    (surp.list || []).forEach(function (s) {
+      litCards.push({ kind: 'surprise', id: s.id, e: s.e, title: s.title, desc: s.desc, date: s.date || '', seq: s.seq || 0, count: 1, warm: true, badgeTag: '惊喜' });
+    });
+    litCards.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.seq || 0) - (a.seq || 0);
+    });
+
+    var litBlock = litCards.length
+      ? '<div class="wall-g"><div class="wall-gt">已点亮的荣誉' + (surp.count > 0 ? '与惊喜' : '') + '<span class="wall-gc">点按生成纪念卡</span></div><div class="wall-grid">' +
+        litCards.map(function (c) {
+          var sub = c.date ? c.date.slice(5).replace('-', '月') + '日' + (c.count > 1 ? ' · ×' + c.count : '') : '已点亮';
+          return '<button type="button" class="wall-b on is-tap' + (c.warm ? ' wall-surp' : '') + '" data-act="bcardopen" data-kind="' + esc(c.kind) + '" data-id="' + esc(c.id) + '">' +
+            '<span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span>' +
+            '<b>' + esc(c.title) + '</b><i>' + esc(c.badgeTag ? (c.badgeTag + ' · ' + sub) : sub) + '</i>' +
+            '<span class="wall-d">' + esc(c.desc) + '</span></button>';
         }).join('') + '</div></div>'
-      : '';
+      : '<div class="wall-g"><div class="wall-lit-empty">完成第一次训练后，这里会慢慢亮起你的荣誉、周期通关印章与意外惊喜。</div></div>';
+
     var cycleBlock = cyc.stamps && cyc.stamps.length
-      ? '<div class="wall-g"><div class="wall-gt">周期通关<span class="wall-gc num">' + cyc.count + ' 轮</span></div><div class="wall-cycles">' +
+      ? '<div class="wall-g"><div class="wall-gt">周期通关印章<span class="wall-gc num">' + cyc.count + ' 轮</span></div><div class="wall-cycles">' +
         cyc.stamps.slice().reverse().map(function (c) {
-          return '<div class="wall-cyc"><span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span><div class="wall-cyc-b"><b>' + esc(c.title) + '</b><i>' + esc(c.startDate + ' → ' + c.endDate) + '</i><span>' + esc(c.desc) + '</span></div></div>';
+          return '<button type="button" class="wall-cyc is-tap" data-act="bcardopen" data-kind="cycle" data-id="' + esc(c.id) + '"><span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span><div class="wall-cyc-b"><b>' + esc(c.title) + '</b><i>' + esc(c.startDate + ' → ' + c.endDate) + '</i><span>' + esc(c.desc) + '</span></div></button>';
         }).join('') + '</div></div>'
       : '';
+
     var nearItems = (st.nextGoals || []).filter(function (g) {
       var p = st.prog[g.id];
       return p && p.pct >= 0.5;
@@ -21563,25 +22120,97 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       return '<div class="wall-n"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><div class="wall-nt"><b>' + esc(d.title) + '</b><i>' + esc(fmtProg(p)) + '</i><span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span></div><span class="wall-pct num">' + Math.round(p.pct * 100) + '%</span></div>';
     }).join('');
     var nearBlock = near ? '<div class="wall-g"><div class="wall-gt">顺路快点亮</div><div class="wall-near">' + near + '</div></div>' : '';
+
+    // 2) 挑战图鉴（分阶揭示：每个系列只展示下一档未解锁挑战，藏起遥远高档与全部未触发隐藏惊喜）
+    var WALL_ORDER = ['bw_strength', 'club', 'cycle', 'strength', 'volume', 'session', 'cardio', 'bodyweight', 'progress', 'count', 'streak'];
+    var nextByGroup = {};
+    (st.visibleNext || []).forEach(function (d) {
+      (nextByGroup[d.group] = nextByGroup[d.group] || []).push(d);
+    });
     var body = Badges.GROUPS.slice().sort(function (a, b) { return WALL_ORDER.indexOf(a.id) - WALL_ORDER.indexOf(b.id); }).map(function (g) {
-      var items = st.defs.filter(function (d) { return d.group === g.id; });
+      var items = nextByGroup[g.id] || [];
       if (!items.length) return '';
-      var got = items.filter(function (d) { return st.earned[d.id]; }).length;
-      return '<div class="wall-g"><div class="wall-gt">' + esc(g.name) + (got > 0 ? '<span class="wall-gc num">已点亮 ' + got + '</span>' : '') + '</div><div class="wall-grid">' + items.map(function (d) {
-        var e = st.earned[d.id], on = !!e, p = st.prog[d.id];
-        var sub = on ? e.date.slice(5).replace('-', '月') + '日' + (e.count > 1 ? ' · ×' + e.count : '') : (p ? fmtProg(p) : '待点亮');
-        var bar = !on && p && p.pct > 0 ? '<span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span>' : '';
-        return '<div class="wall-b' + (on ? ' on' : '') + '"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><b>' + esc(d.title) + '</b><i>' + esc(sub) + '</i>' + bar + '<span class="wall-d">' + esc(d.desc) + '</span></div>';
+      var got = st.defs.filter(function (d) { return d.group === g.id && st.earned[d.id]; }).length;
+      return '<div class="wall-g"><div class="wall-gt">' + esc(g.name) + (got > 0 ? '<span class="wall-gc num">已点亮 ' + got + '</span>' : '<span class="wall-gc">下一档挑战</span>') + '</div><div class="wall-grid">' + items.map(function (d) {
+        var p = st.prog[d.id];
+        var sub = p && p.v > 0 ? fmtProg(p) : '等待点亮';
+        var bar = p && p.pct > 0 ? '<span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span>' : '';
+        return '<div class="wall-b"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><b>' + esc(d.title) + '</b><i>' + esc(sub) + '</i>' + bar + '<span class="wall-d">' + esc(d.desc) + '</span></div>';
       }).join('') + '</div></div>';
     }).join('');
+
     return '<div class="subpage wall-page' + enter + '">' +
       subpageTop('wallclose', '趋势', '返回趋势') +
       '<div class="sub-scroll">' +
-      '<p class="sub-kicker">已点亮 <b class="num">' + totalLit + '</b> 枚成就 · 没有截止日期，只记高光时刻</p>' +
-      '<h1 class="sub-title">成就与惊喜</h1>' +
-      surpBlock + cycleBlock + nearBlock + body +
-      '<p class="ss-hint">' + GZ.tierLabel(GZ.progressionOf(rootDb).id, 'T1') + '重量按工作重量统计，需完成目标（加重或保持）才算。</p>' +
+      '<p class="sub-kicker">已点亮 <b class="num">' + totalLit + '</b> 枚成就' + (surp.count > 0 ? (' · 含 ' + surp.count + ' 枚意外惊喜') : '') + '</p>' +
+      '<h1 class="sub-title">成就陈列馆</h1>' +
+      litBlock + cycleBlock + nearBlock + body +
+      '<p class="ss-hint">图鉴按系列只展示下一档挑战；所有进度只记历史最高纪录，绝不倒退。隐藏惊喜只会在真实触发时意外揭晓。</p>' +
       '</div></div>';
+  }
+  function renderBadgeCardModal() {
+    var bc = S.review.badgeCard;
+    if (!bc || !bc.item) return '';
+    var curTh = Recap.normTheme(bc.theme || loadShareTheme());
+    var themes = Recap.THEMES.map(function (th) {
+      var on = curTh === th.id;
+      return '<button type="button" class="share-theme-btn' + (on ? ' on' : '') + '" data-act="bcardtheme" data-theme="' + th.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + th.label + '</button>';
+    }).join('');
+    return '<div class="mask share-mask" data-act="bcardclose"><div class="sheet share-sheet bcard-sheet" data-stop="1" role="dialog" aria-modal="true" aria-label="成就纪念卡">' +
+      '<div class="share-head">' +
+        '<div class="share-nav">' +
+          '<button type="button" class="share-back" data-act="bcardclose" aria-label="关闭纪念卡">‹</button>' +
+          '<span class="share-title">成就纪念卡</span>' +
+          '<div class="share-theme-seg" role="radiogroup" aria-label="卡片主题">' + themes + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="share-stage"><div id="badgeCardArtwork" class="share-art" aria-label="成就纪念卡预览"><div class="share-art-placeholder"><span class="share-loading">正在生成纪念卡…</span></div></div></div>' +
+      '<div class="share-foot">' +
+        '<div class="share-actions">' +
+          '<button type="button" class="share-save" data-act="bcardexport" disabled>保存纪念卡</button>' +
+          '<button type="button" class="share-main" data-act="bcardsystem" disabled>系统分享</button>' +
+        '</div>' +
+      '</div>' +
+    '</div></div>';
+  }
+  async function paintBadgeCardPreview() {
+    var bc = S.review.badgeCard, box = document.getElementById('badgeCardArtwork');
+    if (!bc || !bc.item || !box || !RecapCards || !RecapCards.drawBadgeCard) return;
+    bc.image = null; bc.blob = null;
+    var gen = (bc.generation || 0) + 1; bc.generation = gen;
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      var canvas = document.createElement('canvas');
+      await RecapCards.drawBadgeCard(canvas, bc.item, Recap.normTheme(bc.theme || loadShareTheme()));
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+      if (S.review.badgeCard !== bc || bc.generation !== gen || !box.isConnected) return;
+      if (!blob) throw new Error('导出失败');
+      bc.blob = blob; bc.image = canvas.toDataURL('image/png');
+      box.innerHTML = '';
+      var img = new Image(); img.src = bc.image; img.alt = '成就纪念卡 · ' + bc.item.title;
+      box.appendChild(img);
+      document.querySelectorAll('[data-act="bcardexport"],[data-act="bcardsystem"]').forEach(function (b) { b.disabled = false; });
+    } catch (e) { if (box.isConnected) box.textContent = '纪念卡生成失败，请关闭后重试。'; }
+  }
+  async function exportBadgeCard(useSystem) {
+    var bc = S.review.badgeCard;
+    if (!bc || !bc.blob) return;
+    var fname = '成就纪念_' + String((bc.item && bc.item.title) || 'badge').replace(/[^\u4e00-\u9fa5A-Za-z0-9_-]/g, '') + '.png';
+    if (useSystem && navigator.share && window.File) {
+      try {
+        var file = new File([bc.blob], fname, { type: 'image/png' });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: bc.item.title });
+          return;
+        }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(bc.blob);
+    a.download = fname;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('已保存纪念卡');
   }
   function renderGoalSheet() {
     var gs = S.review.goalSheet;
@@ -22079,6 +22708,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     S.stats.ex = null;
     S.review.wall = false;
     S.review.share = null;
+    S.review.badgeCard = null;
     S.review.goalSheet = null;
     S.review.returnTo = null;
   }
@@ -22473,7 +23103,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     paintLitFeedback();
   }
   kickMotion._n = 0;
-  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, goalopen: 1, goalclose: 1, goalpick: 1, goalmode: 1, goalex: 1, goaltgt: 1, goalcustom: 1, goalclear: 1 };
+  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, bcardopen: 1, bcardclose: 1, bcardtheme: 1, bcardexport: 1, bcardsystem: 1, goalopen: 1, goalclose: 1, goalpick: 1, goalmode: 1, goalex: 1, goaltgt: 1, goalcustom: 1, goalclear: 1 };
   var EDIT_ACT = { editcancel: 1, editsave: 1, eddate: 1, edbw: 1, eddeload: 1, ednote: 1, edskip: 1, edw: 1, edwstep: 1, edwreset: 1, edamrap: 1, edstep: 1, eddone: 1, edreps: 1, edmiss: 1, ed5rm: 1, edset: 1, edsetstep: 1 };
   var EDIT_LIVE_INPUT = { edbw: 1, ednote: 1, edw: 1, edamrap: 1, edreps: 1, ed5rm: 1, edset: 1 };
   function isSubpage() {
@@ -22573,7 +23203,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log) && !finishing && !subpage);
       appEl.classList.toggle('on-finish', trainHome && finishing);
       appEl.classList.toggle('on-subpage', subpage);
-      appEl.classList.toggle('on-share', !!(S.review && S.review.share));
+      appEl.classList.toggle('on-share', !!(S.review && (S.review.share || S.review.badgeCard)));
     }
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');
@@ -22594,10 +23224,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : toolsBrowse ? '计划详情' : title;
     var bigTitle = S.tab === 'train' || S.tab === 'plan' || S.tab === 'settings' || isLib || toolsBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
     var shareHtml = S.review.share ? renderShareModal() : '';
+    var badgeCardHtml = S.review.badgeCard ? renderBadgeCardModal() : '';
     var goalSheetHtml = S.review.goalSheet ? renderGoalSheet() : '';
     var shellCls = (PGCLS[S.tab] || ('pg-' + S.tab)) + (trainHome ? ' muse' : '');
     var contentHtml = editing ? renderRecordEditPage() : RENDER[S.tab]();
-    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + contentHtml + '</div>' + shareHtml + goalSheetHtml + '</div>';
+    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + contentHtml + '</div>' + shareHtml + badgeCardHtml + goalSheetHtml + '</div>';
     if (!_ghostDone) {
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
@@ -22629,6 +23260,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     else if (S.tab === 'stats' && S.data.seg === 0 && !S.review.wall) requestAnimationFrame(startChartMotion);
     else cleanupChartReveal(true);
     if (S.review.share) paintSharePreview();
+    if (S.review.badgeCard) paintBadgeCardPreview();
     if (trainHome && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
     if (S.train && S.train.celebrate && !S.train._celTimer) {

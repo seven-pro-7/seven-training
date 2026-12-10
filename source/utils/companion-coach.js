@@ -330,6 +330,11 @@
       { id: 'csp2', text: '收获彩蛋纪念：{surpriseTitle}' },
       { id: 'csp3', text: '藏在记录里的惊喜——「{surpriseTitle}」' }
     ],
+    celGrowth: [
+      { id: 'cgr1', text: '第 {n} 练到了，不知不觉陪你走了这么远' },
+      { id: 'cgr2', text: '刚好第 {n} 次训练，今天值得悄悄记住' },
+      { id: 'cgr3', text: '跨过第 {n} 练节点，状态越来越稳了' }
+    ],
     celBadge: [
       { id: 'cb1', text: '解锁「{badgeTitle}」！' },
       { id: 'cb2', text: '新里程碑达成：{badgeTitle}' },
@@ -598,6 +603,12 @@
     if (nb && nb.title) {
       var rB = choose(picker, 'celBadge', recId + '|badge|' + nb.id, POOLS.celBadge, { badgeTitle: nb.title });
       return { headline: rB.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rB.bucket, id: rB.id };
+    }
+
+    var gm = Number(ctx.growthMilestone) || 0;
+    if (gm > 0) {
+      var rG = choose(picker, 'celGrowth', recId + '|growth|' + gm, POOLS.celGrowth, { n: gm });
+      return { headline: rG.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rG.bucket, id: rG.id };
     }
 
     var pr = hl && hl.prs && hl.prs[0];

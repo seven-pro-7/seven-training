@@ -627,10 +627,18 @@
   background: linear-gradient(150deg, #FFF9F4 0%, #FFFFFF 100%);
   border-color: rgba(196, 92, 40, 0.2);
 }
+.app .wall-b.is-tap {
+  width: 100%; text-align: left; cursor: pointer; font-family: inherit;
+}
+.app .wall-b.is-tap:active, .app .wall-cyc.is-tap:active { transform: scale(0.98); }
+.app .wall-lit-empty {
+  padding: 18px 16px; border-radius: 18px; background: rgba(255,255,255,0.72);
+  border: 1px dashed rgba(30, 50, 35, 0.14); color: var(--label2); font-size: 13px; line-height: 1.5;
+}
 .app .wall-cycles { display: flex; flex-direction: column; gap: 8px; }
 .app .wall-cyc {
-  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px;
-  border-radius: 18px; background: #fff; border: 1px solid rgba(46, 107, 69, 0.16);
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; width: 100%; text-align: left;
+  border-radius: 18px; background: #fff; border: 1px solid rgba(46, 107, 69, 0.16); font-family: inherit;
 }
 .app .wall-cyc .wall-e { font-size: 24px; line-height: 1.1; }
 .app .wall-cyc-b { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }

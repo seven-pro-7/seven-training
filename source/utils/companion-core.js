@@ -23,6 +23,28 @@
   var LISTEN_GAP_MS = 800;
   var SLEEP_MS = 5 * 60 * 1000;
   var SLEEP_NIGHT_MS = 60 * 1000;
+  var GROWTH_STAGES = [1, 3, 7, 14, 30, 60, 100, 150, 200, 365];
+
+  function growthStage(totalSessions) {
+    var n = Math.max(0, Math.floor(Number(totalSessions) || 0));
+    var stage = 0, milestone = 0;
+    for (var i = 0; i < GROWTH_STAGES.length; i++) {
+      if (n >= GROWTH_STAGES[i]) { stage = i + 1; milestone = GROWTH_STAGES[i]; }
+    }
+    var tier = n >= 100 ? 3 : n >= 30 ? 2 : n >= 7 ? 1 : 0;
+    return { count: n, stage: stage, milestone: milestone, isMilestone: GROWTH_STAGES.indexOf(n) >= 0, tier: tier };
+  }
+  function didLevelUp(prevCount, nextCount) {
+    var a = Math.max(0, Math.floor(Number(prevCount) || 0));
+    var b = Math.max(0, Math.floor(Number(nextCount) || 0));
+    if (b <= a) return 0;
+    var hit = 0;
+    for (var i = 0; i < GROWTH_STAGES.length; i++) {
+      var m = GROWTH_STAGES[i];
+      if (a < m && b >= m) hit = m;
+    }
+    return hit;
+  }
   var BASEP = { W: 116, H: 190, square: 0, pinch: 0, arm: 0, lean: 0, bulge: 0, wave: 0.06, flare: 1, eyeOpen: 1, eyeArc: 0, eyeR: 1, lookX: 0, lookY: 0, eyeGap: 1, eyeY: 0.66, smile: 1, mouthW: 1, mouthO: 0, mouthVis: 1, waves: 0, dots: 0, lines: 0, sparkle: 0, glow: 0, burst: 0, zzz: 0, shadow: 0 };
   var POSE = {
     idle: {},
@@ -106,6 +128,23 @@
     var gap = 36 * p.eyeGap * (0.55 + 0.45 * p.W / 116);
     var r = 11.6 * p.eyeR, lx = p.lookX * 9, out = '';
     var sp = clamp01(p.sparkle);
+    var gt = Math.max(0, Math.min(3, Math.floor(Number(f.growthTier) || 0)));
+    if (gt >= 1 && size !== 'S') {
+      var haloR = gt >= 3 ? 116 : gt >= 2 ? 104 : 92;
+      var haloOp = gt >= 3 ? 0.24 : gt >= 2 ? 0.19 : 0.14;
+      var haloPulse = stat ? 1 : (1 + 0.025 * S(TAU * t / 4.2));
+      out += '<ellipse cx="' + CX + '" cy="' + n1(BASE - p.H * 0.44) + '" rx="' + n1(haloR * haloPulse) + '" ry="' + n1(haloR * 0.88 * haloPulse) + '" fill="' + (gt >= 3 ? C.glow : C.body) + '" opacity="' + haloOp.toFixed(3) + '"/>';
+      if (gt >= 2) {
+        var ptsG = gt >= 3
+          ? [[-1.08, 0.86, 6.2, C.yellow], [1.1, 0.78, 5.5, C.acc], [0.88, 1.08, 4.6, C.yellow]]
+          : [[-1.04, 0.84, 5.4, C.yellow], [1.06, 0.76, 4.8, C.acc]];
+        ptsG.forEach(function (q, idx) {
+          var dyG = stat ? 0 : 4 * S(TAU * t / 3.8 + idx * 1.7);
+          var opG = stat ? 0.48 : (0.34 + 0.22 * (0.5 + 0.5 * S(TAU * t / 3.2 + idx * 1.4)));
+          out += '<g opacity="' + opG.toFixed(3) + '">' + star(CX + q[0] * 114, BASE - q[1] * 184 + dyG, q[2], q[3], stat ? 0 : 8 * S(TAU * t / 4.6 + idx)) + '</g>';
+        });
+      }
+    }
     if (sp > 0.01) {
       [[-1.05, 0.92, 11, C.yellow], [1.02, 1.0, 13, C.acc], [-1.3, 0.55, 8, C.acc], [1.28, 0.5, 9, C.yellow], [0.6, 1.12, 7, C.yellow]].forEach(function (q, i) {
         var e = 1;
@@ -172,6 +211,7 @@
     var f = computeFrame(st, t, base, !!opt.frozen, !!opt.soft);
     f.size = opt.size || 'M';
     f.soft = !!opt.soft;
+    f.growthTier = opt.growthTier || 0;
     return buildSVG(f);
   }
   function staticInner(state, size) {
@@ -490,6 +530,7 @@
   return {
     ALLOWED: ALLOWED, ONCE_MS: ONCE_MS, PREVIEW_LOOP_MS: PREVIEW_LOOP_MS, PREVIEW_THROTTLE_MS: PREVIEW_THROTTLE_MS,
     AUTO_MIN_MS: AUTO_MIN_MS, AUTO_MAX_MS: AUTO_MAX_MS, AUTO_PLAY_MS: AUTO_PLAY_MS, COOLDOWN_MS: COOLDOWN_MS, QUEUE_MS: QUEUE_MS,
+    GROWTH_STAGES: GROWTH_STAGES, growthStage: growthStage, didLevelUp: didLevelUp,
     createMachine: createMachine, frameInner: frameInner, staticInner: staticInner, staticDocument: staticDocument, airLift: airLift,
     targetOf: targetOf, isNight: isNight, defaultShanghai: defaultShanghai, KEYS: KEYS
   };

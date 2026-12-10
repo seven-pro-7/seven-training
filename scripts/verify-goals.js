@@ -16,10 +16,13 @@ var path = require('path');
 
 var ROOT = path.resolve(__dirname, '..');
 var GZ = require(path.join(ROOT, 'source/utils/engine.js'));
+var Badges = require(path.join(ROOT, 'source/utils/badges.js'));
+var Share = require(path.join(ROOT, 'source/utils/share.js'));
 var Goals = require(path.join(ROOT, 'source/utils/goals.js'));
 var Recap = require(path.join(ROOT, 'source/utils/recap.js'));
 var RecapCards = require(path.join(ROOT, 'source/utils/recap-cards.js'));
 var Coach = require(path.join(ROOT, 'source/utils/companion-coach.js'));
+var CompanionCore = require(path.join(ROOT, 'source/utils/companion-core.js'));
 
 function ok(msg) { console.log('ok  ' + msg); }
 
@@ -70,11 +73,13 @@ function makePassEntries(db, dayId, overrides) {
     } else if (it.inputType === 'reps') {
       var r = ov && ov.v != null ? ov.v : 25;
       entries[it.slotId] = { v: r, w: w };
-    } else if (it.inputType === 'dual') {
-      var rep = ov && ov.v != null ? ov.v : 10;
+    } else if (it.inputType === 'sets' || it.inputType === 'dual') {
+      var rep = ov && ov.v != null ? ov.v : 12;
       var sArr = [];
       for (var m = 0; m < sets; m++) sArr.push(rep);
       entries[it.slotId] = { v: rep, sets: sArr, w: w };
+    } else if (it.inputType === 'wave') {
+      entries[it.slotId] = { v: ov && ov.v != null ? ov.v : 5, w: w };
     } else {
       entries[it.slotId] = { v: true, w: w };
     }
@@ -338,8 +343,136 @@ async function testCycleAndRecap() {
   ok('Web 构建产物与小程序一期界面契约检查通过');
 })();
 
-testCycleAndRecap().then(function () {
-  console.log('\nall goals phase-1 checks passed');
+// 8. 二期：成就陈列馆重构（兼容既有 54 ID + 相对体重/三项总和/周期/有氧/自重 + 分阶揭示 + 单卡海报）
+async function testPhase2BadgesAndPoster() {
+  var allDefs = Badges.defs({});
+  var idMap = {};
+  allDefs.forEach(function (d) { idMap[d.id] = d; });
+
+  // 既有 54 枚徽章 ID 100% 完整保留
+  var legacyIds = [
+    'count-1', 'count-5', 'count-10', 'count-25', 'count-50', 'count-75', 'count-100', 'count-150', 'count-200', 'count-300',
+    'adds-10', 'adds-25', 'adds-50', 'adds-100', 'adds-200', 'adds-300',
+    'vol-5000', 'vol-12000', 'vol-25000', 'vol-41000', 'vol-75000', 'vol-150000', 'vol-280000', 'vol-500000', 'vol-1000000', 'vol-7300000',
+    'sess-3000', 'sess-5000', 'sess-8000', 'sess-10000', 'sess-15000',
+    'lift-squat-80', 'lift-squat-100', 'lift-squat-120', 'lift-squat-140', 'lift-squat-160',
+    'lift-bench-60', 'lift-bench-80', 'lift-bench-100', 'lift-bench-120',
+    'lift-deadlift-100', 'lift-deadlift-120', 'lift-deadlift-140', 'lift-deadlift-160', 'lift-deadlift-180', 'lift-deadlift-200',
+    'lift-ohp-30', 'lift-ohp-40', 'lift-ohp-50', 'lift-ohp-60', 'lift-ohp-70',
+    'month-8', 'month-12', 'month-16'
+  ];
+  assert.strictEqual(legacyIds.length, 54);
+  legacyIds.forEach(function (id) {
+    assert.ok(idMap[id], '既有徽章 ID 必须保留：' + id);
+  });
+
+  // 模拟跨计划训练：体重 70 kg，深蹲 105 kg (1.5×BW) + 卧推 70 kg (1.0×BW) + 硬拉 140 kg (2.0×BW) -> 三项总和 315 kg（club-200 & club-300）
+  // 再叠加有氧计划 70 分钟（cardio-60）与自重动作累计 >= 100 次（bwreps-100）
+  var db = GZ.normalize(GZ.defaults());
+  db.params.bodyWeight = 70;
+  GZ.saveRecord(db, { date: '2026-06-01', day: 'A1', bw: 70, entries: makePassEntries(db, 'A1', { A1_1: { w: 105, v: 5 } }), createdAt: Date.parse('2026-06-01T10:00:00Z') });
+  GZ.saveRecord(db, { date: '2026-06-03', day: 'A2', bw: 70, entries: makePassEntries(db, 'A2', { A2_1: { w: 70, v: 5 } }), createdAt: Date.parse('2026-06-03T10:00:00Z') });
+  GZ.saveRecord(db, { date: '2026-06-05', day: 'B2', bw: 70, entries: makePassEntries(db, 'B2', { B2_1: { w: 140, v: 5 } }), createdAt: Date.parse('2026-06-05T10:00:00Z') });
+
+  // 切入有氧计划记 2 次 35 分钟 -> 70 分钟解锁 cardio-60
+  GZ.startProgram(db, GZ.templateDef(db, 'liss3'));
+  var cDay0 = db.days[0].id;
+  var cDay1 = db.days[1].id;
+  GZ.saveRecord(db, { date: '2026-06-07', day: cDay0, entries: makePassEntries(db, cDay0, { [db.days[0].slots[0].id]: { mins: 35 } }), createdAt: Date.parse('2026-06-07T10:00:00Z') });
+  GZ.saveRecord(db, { date: '2026-06-09', day: cDay1, entries: makePassEntries(db, cDay1, { [db.days[1].slots[0].id]: { mins: 35 } }), createdAt: Date.parse('2026-06-09T10:00:00Z') });
+
+  // 切入 5/3/1 计划练含自重动作的 F1/F2/F4（悬垂举腿/卷腹/引体向上）-> 累计自重发力 >= 100 次解锁 bwreps-100
+  GZ.startProgram(db, GZ.templateDef(db, '531'));
+  GZ.saveRecord(db, { date: '2026-06-11', day: 'F1', entries: makePassEntries(db, 'F1', { F1A2: { v: 15 } }), createdAt: Date.parse('2026-06-11T10:00:00Z') });
+  GZ.saveRecord(db, { date: '2026-06-13', day: 'F2', entries: makePassEntries(db, 'F2', { F2A2: { v: 20 } }), createdAt: Date.parse('2026-06-13T10:00:00Z') });
+  GZ.saveRecord(db, { date: '2026-06-15', day: 'F4', entries: makePassEntries(db, 'F4', { F4A1: { v: 15 } }), createdAt: Date.parse('2026-06-15T10:00:00Z') });
+
+  var st = Share.badgeState(db);
+  assert.ok(st.earned['bw-squat-1.5'], '深蹲 105 kg @ 70 kg 体重解锁 1.5× BW');
+  assert.ok(st.earned['bw-bench-1'], '卧推 70 kg @ 70 kg 体重解锁 1.0× BW');
+  assert.ok(st.earned['bw-deadlift-2'], '硬拉 140 kg @ 70 kg 体重解锁 2.0× BW');
+  assert.ok(st.earned['club-200'] && st.earned['club-300'] && !st.earned['club-400'], '三项合计 315 kg 精确解锁 200/300 俱乐部且未误解锁 400');
+  assert.ok(st.earned['cardio-60'], '跨计划累计有氧 70 分钟解锁 cardio-60');
+  assert.ok(st.earned['bwreps-100'], '跨计划累计自重发力解锁 bwreps-100');
+  assert.ok(st.earned['bw-squat-1.5'].fact && st.earned['bw-squat-1.5'].fact.indexOf('105') >= 0, '已解锁成就记录真实事实 fact');
+
+  // 分阶揭示：visibleNext 每个系列只出现 1 枚，且不包含已解锁项或任何隐藏惊喜
+  var seriesSeen = {};
+  st.visibleNext.forEach(function (d) {
+    assert.ok(!st.earned[d.id], 'visibleNext 不含已解锁成就');
+    assert.ok(!/^surp-/.test(d.id), 'visibleNext 绝不剧透隐藏惊喜');
+    assert.ok(!seriesSeen[d.series], '每个系列只展示下一档未解锁挑战：' + d.series);
+    seriesSeen[d.series] = true;
+  });
+
+  // 单枚成就纪念卡绘制（明暗双主题，1080×1440，含真实事实，零产品名泄露）
+  var cDark = makeMockCanvas();
+  var badgeMeta = {
+    kind: 'badge', tag: '成就纪念', e: '🦵', title: '深蹲 1.5× 体重',
+    desc: '深蹲工作重量达到 1.5× 体重并完成目标', date: '2026-06-01', seq: 1,
+    fact: st.earned['bw-squat-1.5'].fact, profile: { name: '测试训练者' }
+  };
+  var resDark = await RecapCards.drawBadgeCard(cDark, badgeMeta, 'dark');
+  assert.strictEqual(resDark.w, 1080);
+  assert.strictEqual(resDark.h, 1440);
+  var txtDark = cDark._texts.join(' ');
+  assert.ok(txtDark.indexOf('深蹲 1.5× 体重') >= 0 && txtDark.indexOf('105') >= 0, '暗色单卡绘制标题与真实纪录');
+  assert.strictEqual(txtDark.indexOf('训练手记'), -1, '单卡不印产品名称');
+
+  var cLight = makeMockCanvas();
+  var resLight = await RecapCards.drawBadgeCard(cLight, badgeMeta, 'light');
+  assert.strictEqual(resLight.theme, 'light');
+
+  ok('二期成就陈列馆（54 枚兼容 + 相对体重/三项/周期/有氧/自重 + 分阶揭示 + 单卡海报）通过');
+}
+
+// 9. 二期：伙伴静默跨阶成长（1-365 练 levelUp、克制视觉纪念与减弱动态回退）
+function testPhase2CompanionGrowth() {
+  assert.deepStrictEqual(CompanionCore.GROWTH_STAGES, [1, 3, 7, 14, 30, 60, 100, 150, 200, 365]);
+  assert.strictEqual(CompanionCore.didLevelUp(0, 1), 1);
+  assert.strictEqual(CompanionCore.didLevelUp(1, 2), 0);
+  assert.strictEqual(CompanionCore.didLevelUp(6, 7), 7);
+  assert.strictEqual(CompanionCore.didLevelUp(29, 30), 30);
+  assert.strictEqual(CompanionCore.didLevelUp(99, 100), 100);
+  assert.strictEqual(CompanionCore.didLevelUp(364, 365), 365);
+  assert.strictEqual(CompanionCore.didLevelUp(30, 29), 0, '删除记录导致次数减少绝不触发升级');
+
+  assert.strictEqual(CompanionCore.growthStage(0).tier, 0);
+  assert.strictEqual(CompanionCore.growthStage(7).tier, 1);
+  assert.strictEqual(CompanionCore.growthStage(30).tier, 2);
+  assert.strictEqual(CompanionCore.growthStage(100).tier, 3);
+
+  // 克制视觉纪念：tier 0 无星芒底光；tier 2 在 M 档有柔和底光与星芒；S 档保持干净不渲染；静止/减弱动态同样可稳定渲染且无文字
+  var svg0 = CompanionCore.frameInner('idle', 0, null, { frozen: true, size: 'M', growthTier: 0 });
+  var svg2 = CompanionCore.frameInner('idle', 0, null, { frozen: true, size: 'M', growthTier: 2 });
+  var svgS = CompanionCore.frameInner('idle', 0, null, { frozen: true, size: 'S', growthTier: 3 });
+  assert.ok(svg2.length > svg0.length, 'tier 2 在 M 档渲染柔和底光与轻量星芒');
+  assert.strictEqual(svg2.indexOf('<text'), -1, '视觉纪念不含任何等级文字行');
+  assert.strictEqual(svgS.indexOf('opacity="0.240"'), -1, 'S 档不渲染背景纪念底光');
+
+  // Coach.celebrateLine 在跨阶时输出 surprise + levelUp: true，状态机按 eventId 去重只播一次
+  var celG = Coach.celebrateLine({ recordId: 'r-g30', result: { adds: 0 }, growthMilestone: 30 });
+  assert.strictEqual(celG.levelUp, true);
+  assert.strictEqual(celG.mood, 'surprise');
+  assert.ok(celG.headline.indexOf('30') >= 0);
+
+  var t = 0, bag = {};
+  var m = CompanionCore.createMachine({
+    now: function () { return t; },
+    store: { get: function () { return bag; }, set: function (v) { bag = v; } }
+  });
+  var first = m.dispatch('complete', { persisted: true, eventId: 'session:r-g30', levelUp: celG.levelUp });
+  assert.strictEqual(first.state, 'surprise');
+  m.dispatch('activity');
+  var second = m.dispatch('complete', { persisted: true, eventId: 'session:r-g30', levelUp: celG.levelUp });
+  assert.strictEqual(second.reason, 'dedupe', '跨阶庆祝按 eventId 严格去重，不重复播放');
+
+  ok('二期伙伴静默跨阶（1-365 练 levelUp 去重 + 视觉纪念分层 + 教练文案）通过');
+}
+
+testPhase2CompanionGrowth();
+Promise.all([testCycleAndRecap(), testPhase2BadgesAndPoster()]).then(function () {
+  console.log('\nall goals phase-1 + phase-2 checks passed');
 }).catch(function (err) {
   console.error(err);
   process.exit(1);

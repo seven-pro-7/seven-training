@@ -9,7 +9,7 @@
   var KEY = 'training_companion_v1';
   var host = null, svg = null, raf = 0, running = false, last = 0, watch = null;
   var reduce = false;
-  var viewSize = 'M', viewScene = 'home', urgentWake = false, briefComfortTimer = 0;
+  var viewSize = 'M', viewScene = 'home', viewGrowth = 0, urgentWake = false, briefComfortTimer = 0;
   var comebackShown = {};
   function pref() {
     try { return JSON.parse(localStorage.getItem(KEY)) || { motion: true, comfort: true }; }
@@ -40,7 +40,7 @@
     var soft = !!(snap.auto && !snap.preview);
     if (frozen || snap.frozen) {
       pose = target;
-      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: viewSize });
+      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: viewSize, growthTier: viewGrowth });
       paintShadow(true);
       return;
     }
@@ -51,7 +51,7 @@
       pose[k] += vel[k] * dt;
     });
     tState += dt;
-    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: viewSize, soft: soft });
+    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: viewSize, soft: soft, growthTier: viewGrowth });
     paintShadow(false, soft);
   }
   function paintShadow(frozen, soft) {
@@ -106,6 +106,7 @@
     var sz = ds.compSize;
     viewSize = (sz === 'S' || sz === 'M' || sz === 'L') ? sz : 'M';
     viewScene = ds.compScene || 'home';
+    viewGrowth = Math.max(0, Math.min(3, parseInt(ds.compGrowth, 10) || 0));
     var mood = ds.compMood || 'idle';
     var evId = ds.compEvent || '';
     urgentWake = viewScene === 'rest' && mood === 'listen';
