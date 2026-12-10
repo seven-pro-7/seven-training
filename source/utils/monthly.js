@@ -204,7 +204,7 @@
     var sub = '出勤 ' + data.n + ' 次 · ' + data.days + ' 天 · ' + (data.activeWeeks || 0) + ' 周' +
       (data.volDelta !== null && data.volDelta !== undefined ? ' · 较上月 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%' : '');
     var spec = {
-      brand: '训练手记',
+      brand: '',
       meta: metaParts.join(' · '),
       title: data.title + ' · 训练月报',
       heroLabel: '本月容量',

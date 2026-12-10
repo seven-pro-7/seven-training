@@ -167,8 +167,34 @@
   white-space: nowrap;
 }
 
+.app .share-theme-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #F3F3F4;
+  flex-shrink: 0;
+}
+.app .share-theme-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6B7280;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.app .share-theme-btn.on {
+  background: #141414;
+  color: #FFFFFF;
+}
+
 .app .share-style-sec {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
 }
 .app .share-style-sec .share-sec-label {
   margin-bottom: 6px;
@@ -180,12 +206,12 @@
 }
 .app .share-style-btn {
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 12px;
   border: 1px solid #E8E8EE;
   background: #FFFFFF;
   color: #6B7280;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
   display: inline-flex;
@@ -209,9 +235,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px 20px;
+  padding: 16px 20px;
   overflow: hidden;
-  background: #F8F8F8;
+  background: #F4F5F7;
 }
 .app .share-art {
   width: 100%;
@@ -225,6 +251,7 @@
   box-shadow: none;
   border-radius: 0;
   overflow: visible;
+  touch-action: pan-y;
 }
 .app .share-art img {
   display: block;
@@ -235,8 +262,8 @@
   aspect-ratio: 3 / 4;
   object-fit: contain;
   border-radius: 16px;
-  background: #F8F8F8;
-  box-shadow: 0 12px 32px rgba(20, 20, 20, 0.10), 0 1px 2px rgba(20, 20, 20, 0.05);
+  background: #0E1113;
+  box-shadow: 0 14px 36px rgba(14, 17, 19, 0.16), 0 1px 2px rgba(20, 20, 20, 0.08);
 }
 .app .share-art-placeholder {
   aspect-ratio: 3 / 4;
@@ -263,10 +290,10 @@
   display: none;
 }
 
-/* 底栏贴底：保存图片（次）+ 分享（主，薄荷 #5BB887 + 墨字 #141414） */
+/* 底栏贴底：套图保存+配文行 + 单张保存/系统分享（薄荷 #5BB887 + 墨字 #141414） */
 .app .share-foot {
   flex: 0 0 auto;
-  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+  padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
   background: #FFFFFF;
   border-top: 1px solid #E8E8EE;
   border-radius: 20px 20px 0 0;
@@ -276,16 +303,39 @@
   height: 4px;
   border-radius: 999px;
   background: #E8E8EE;
-  margin: 0 auto 10px;
+  margin: 0 auto 8px;
 }
+.app .share-util-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.app .share-util-btn {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #E8E8EE;
+  border-radius: 12px;
+  background: #FAFAFB;
+  color: #141414;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.app .share-util-btn:active:not(:disabled) { transform: scale(0.98); }
+.app .share-util-btn:disabled { opacity: 0.45; }
 .app .share-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 .app .share-actions button {
   min-width: 0;
-  min-height: 48px;
+  min-height: 46px;
   padding: 0 12px;
   border: 0;
   border-radius: 14px;
@@ -309,13 +359,16 @@
 
 /* 紧凑视口（如 320×568）：稍微压缩顶栏间距，保证预览仍有充裕空间与 >= 16px 边距 */
 @media (max-height: 620px) {
-  .app .share-head { padding: 4px 14px 2px; }
-  .app .share-kind-row { margin: 0 0 4px; }
-  .app .share-size-row { margin: 0 0 6px; }
-  .app .share-style-sec .share-sec-label { margin-bottom: 4px; }
-  .app .share-stage { padding: 16px 16px; }
-  .app .share-foot { padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); }
-  .app .share-foot-grabber { margin-bottom: 8px; }
+  .app .share-head { padding: 4px 12px 2px; }
+  .app .share-kind-row { margin: 0 0 4px; gap: 4px; }
+  .app .share-kind-btn { padding: 0 8px; font-size: 12px; }
+  .app .share-theme-btn { padding: 0 8px; font-size: 11px; }
+  .app .share-style-sec { margin: 0 0 4px; }
+  .app .share-stage { padding: 12px 14px; }
+  .app .share-foot { padding: 6px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .app .share-foot-grabber { margin-bottom: 6px; }
+  .app .share-util-row { margin-bottom: 6px; }
+  .app .share-actions button { min-height: 44px; font-size: 14px; }
 }
 
 .app .ss-sec { margin: 10px 0; padding: 14px; border-radius: 20px; background: rgba(255,255,255,0.78); }

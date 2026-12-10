@@ -1,7 +1,7 @@
 const store = require('../../utils/store.js');
-const Share = require('../../utils/share.js');
 const Monthly = require('../../utils/monthly.js');
-const Weekly = require('../../utils/weekly.js');
+const Recap = require('../../utils/recap.js');
+const RecapCards = require('../../utils/recap-cards.js');
 const GZ = require('../../utils/engine.js');
 
 Component({
@@ -13,10 +13,12 @@ Component({
     ym: { type: String, value: '' }
   },
   data: {
-    title: '分享这次训练',
+    title: '小红书训练战报',
     activeKind: 'day',
-    style: 'monolith',
-    styles: Share.STYLES,
+    page: Recap.DEFAULT_PAGE,
+    pages: Recap.PAGES,
+    theme: Recap.DEFAULT_THEME,
+    themes: Recap.THEMES,
     hasData: true,
     emptyText: '',
     periods: [],
@@ -51,7 +53,8 @@ Component({
       this._recordId = this.properties.recordId || '';
       this._week = this.properties.week || null;
       this._ym = this.properties.ym || null;
-      this._style = store.loadShareStyle();
+      this._page = Recap.DEFAULT_PAGE;
+      this._theme = store.loadShareTheme();
       this.rebuild();
     }
   },
@@ -73,11 +76,37 @@ Component({
       this._kind = k;
       this.rebuild();
     },
-    onStyle(e) {
-      const s = Share.normStyle(e.currentTarget.dataset.style);
-      if (s === this._style) return;
-      this._style = store.saveShareStyle(s);
-      this.setData({ style: this._style, ready: false }, () => this.paint());
+    onTheme(e) {
+      const th = Recap.normTheme(e.currentTarget.dataset.theme);
+      if (th === this._theme) return;
+      this._theme = store.saveShareTheme(th);
+      this.setData({ theme: this._theme, ready: false }, () => this.paint());
+    },
+    onPage(e) {
+      const pg = Recap.normPage(e.currentTarget.dataset.page);
+      if (pg === this._page) return;
+      this._page = pg;
+      this.setData({ page: this._page, ready: false }, () => this.paint());
+    },
+    onTouchStart(e) {
+      if (e.touches && e.touches[0]) {
+        this._sx = e.touches[0].clientX;
+        this._sy = e.touches[0].clientY;
+      }
+    },
+    onTouchEnd(e) {
+      if (!e.changedTouches || !e.changedTouches[0] || this._sx == null) return;
+      const dx = e.changedTouches[0].clientX - this._sx;
+      const dy = e.changedTouches[0].clientY - this._sy;
+      this._sx = null;
+      if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
+      const order = Recap.PAGES.map((p) => p.id);
+      const cur = order.indexOf(Recap.normPage(this._page));
+      const nxt = dx < 0 ? Math.min(order.length - 1, cur + 1) : Math.max(0, cur - 1);
+      if (nxt !== cur) {
+        this._page = order[nxt];
+        this.setData({ page: this._page, ready: false }, () => this.paint());
+      }
     },
     onPeriod(e) {
       const i = Number(e.detail.value);
@@ -90,18 +119,20 @@ Component({
       if (!this.properties.show) return;
       const db = store.load();
       const kind = this._kind || 'day';
-      const style = Share.normStyle(this._style || store.loadShareStyle());
-      this._style = style;
+      const page = Recap.normPage(this._page);
+      const theme = Recap.normTheme(this._theme || store.loadShareTheme());
+      this._page = page;
+      this._theme = theme;
       let data = null;
-      if (kind === 'week') data = Weekly.build(db, this._week, {});
-      else if (kind === 'month') data = Monthly.build(db, this._ym, {});
-      else data = Share.build(db, this._recordId, {});
-      const title = kind === 'week' ? '分享本周训练' : kind === 'month' ? '分享本月训练' : '分享这次训练';
+      if (kind === 'week') data = Recap.buildWeekRecap(db, this._week, {});
+      else if (kind === 'month') data = Recap.buildMonthRecap(db, this._ym, {});
+      else data = Recap.buildSessionRecap(db, this._recordId, {});
+      const title = kind === 'week' ? '分享本周训练' : kind === 'month' ? '分享本月训练' : '小红书训练战报';
       const emptyText = kind === 'month' ? '还没有可生成月报的训练' : kind === 'week' ? '还没有可生成周报的训练' : '这次没有可分享的训练';
       if (!data) {
         this._payload = null;
         this._canvas = null;
-        this.setData({ title, activeKind: kind, style, hasData: false, emptyText, periods: [], ready: false });
+        this.setData({ title, activeKind: kind, page, theme, hasData: false, emptyText, periods: [], ready: false });
         return;
       }
       if (kind === 'day' && data.recordId) this._recordId = data.recordId;
@@ -122,7 +153,7 @@ Component({
       this._keys = keys;
       this._payload = data;
       this.setData({
-        title, activeKind: kind, style, hasData: true, emptyText: '',
+        title, activeKind: kind, page, theme, hasData: true, emptyText: '',
         periods, periodIndex, periodLabel, ready: false
       }, () => this.paint());
     },
@@ -137,18 +168,61 @@ Component({
         const node = res && res[1] && res[1].node;
         if (!node) return;
         const availW = Math.max(120, ((stage && stage.width) || 320) - 36);
-        const availH = Math.max(160, ((stage && stage.height) || 400) - 32);
+        const availH = Math.max(160, ((stage && stage.height) || 400) - 28);
         const artW = Math.floor(Math.min(availW, availH * 0.75));
         const artH = Math.floor(artW * 4 / 3);
-        const drawer = this._kind === 'month' ? Monthly.draw : this._kind === 'week' ? Weekly.draw : Share.draw;
         this._canvas = node;
-        drawer(node, data, this._style || 'monolith').then(() => {
+        RecapCards.drawRecapCard(node, data, this._page || Recap.DEFAULT_PAGE, this._theme || Recap.DEFAULT_THEME).then(() => {
           this.setData({ artW, artH, ready: true });
         }).catch(() => {});
       });
     },
+    onCopy() {
+      const data = this._payload;
+      if (!data || !data.captions) return;
+      wx.setClipboardData({
+        data: data.captions.concise,
+        success: () => wx.showToast({ title: '小红书配文已复制', icon: 'none' })
+      });
+    },
     onSave() { this.export(false); },
     onShare() { this.export(true); },
+    onSaveAll() {
+      const canvas = this._canvas;
+      const data = this._payload;
+      if (!canvas || !data || !this.data.ready) { wx.showToast({ title: '图片正在生成', icon: 'none' }); return; }
+      const pages = Recap.PAGES.map((p) => p.id);
+      const theme = this._theme || Recap.DEFAULT_THEME;
+      const curPage = this._page || Recap.DEFAULT_PAGE;
+      const saveOne = (idx) => {
+        if (idx >= pages.length) {
+          RecapCards.drawRecapCard(canvas, data, curPage, theme).then(() => {
+            wx.showToast({ title: '已保存全套 3 张', icon: 'none' });
+          });
+          return;
+        }
+        RecapCards.drawRecapCard(canvas, data, pages[idx], theme).then(() => {
+          wx.canvasToTempFilePath({
+            canvas, width: 1080, height: 1440, destWidth: 1080, destHeight: 1440,
+            success: (r) => {
+              wx.saveImageToPhotosAlbum({
+                filePath: r.tempFilePath,
+                success: () => saveOne(idx + 1),
+                fail: () => {
+                  RecapCards.drawRecapCard(canvas, data, curPage, theme);
+                  wx.showToast({ title: '保存失败，请检查相册权限', icon: 'none' });
+                }
+              });
+            },
+            fail: () => {
+              RecapCards.drawRecapCard(canvas, data, curPage, theme);
+              wx.showToast({ title: '导出失败', icon: 'none' });
+            }
+          });
+        });
+      };
+      saveOne(0);
+    },
     export(system) {
       const canvas = this._canvas;
       if (!canvas || !this.data.ready) { wx.showToast({ title: '图片正在生成', icon: 'none' }); return; }
@@ -165,7 +239,7 @@ Component({
           }
           wx.saveImageToPhotosAlbum({
             filePath: r.tempFilePath,
-            success: () => wx.showToast({ title: '已保存', icon: 'none' }),
+            success: () => wx.showToast({ title: '已保存当前张', icon: 'none' }),
             fail: () => wx.showToast({ title: '保存失败', icon: 'none' })
           });
         },

@@ -353,18 +353,23 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .share-size-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 8px; }
 .share-sec-label { font-size: 13px; font-weight: 500; color: #6B7280; }
 .share-size-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 10px; border-radius: 499.5px; background: #F3F3F4; color: #141414; font-size: 13px; font-weight: 600; }
-.share-style-sec { margin-bottom: 4px; }
-.share-style-sec .share-sec-label { margin-bottom: 6px; }
+.share-theme-seg { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 499.5px; background: #F3F3F4; flex-shrink: 0; }
+.share-theme-btn { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 499.5px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #6B7280; }
+.share-theme-btn.on { background: #141414; color: #FFFFFF; }
+.share-style-sec { margin-bottom: 6px; }
 .share-styles { display: flex; gap: 8px; }
 .share-style-btn { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid #E8E8EE; background: #FFFFFF; color: #6B7280; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .share-style-btn.on { background: #F3F3F4; border: 1.5px solid #141414; color: #141414; font-weight: 700; }
-.share-stage { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; padding: 16px 18px; box-sizing: border-box; background: #F8F8F8; }
-.share-art-canvas { display: block; border-radius: 14px; background: #F8F8F8; box-shadow: 0 10px 28px rgba(20,20,20,0.10); }
+.share-stage { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; padding: 14px 18px; box-sizing: border-box; background: #F4F5F7; }
+.share-art-canvas { display: block; border-radius: 14px; background: #0E1113; box-shadow: 0 12px 32px rgba(14,17,19,0.16); }
 .share-empty { font-size: 13px; color: #6B7280; text-align: center; padding: 20px; }
-.share-foot { flex: 0 0 auto; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: #FFFFFF; border-top: 1px solid #E8E8EE; border-radius: 20px 20px 0 0; }
-.share-foot-grabber { width: 36px; height: 4px; border-radius: 499.5px; background: #E8E8EE; margin: 0 auto 10px; }
-.share-actions { display: flex; gap: 10px; }
-.share-btn { flex: 1; min-height: 48px; border-radius: 14px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.share-foot { flex: 0 0 auto; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); background: #FFFFFF; border-top: 1px solid #E8E8EE; border-radius: 20px 20px 0 0; }
+.share-foot-grabber { width: 36px; height: 4px; border-radius: 499.5px; background: #E8E8EE; margin: 0 auto 8px; }
+.share-util-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.share-util-btn { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid #E8E8EE; background: #FAFAFB; color: #141414; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.share-util-btn.off { opacity: 0.45; }
+.share-actions { display: flex; gap: 8px; }
+.share-btn { flex: 1; min-height: 46px; border-radius: 14px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .share-save { background: #F3F3F4; color: #141414; }
 .share-main { background: #5BB887; color: #141414; font-weight: 700; }
 .share-btn.off { opacity: 0.45; }
@@ -631,21 +636,61 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .sp .lab { position: absolute; left: 0; right: 0; top: 34px; font-size: 11px; line-height: 14px; text-align: center; color: #6B7280; }
 .pg-train .path-cap { text-align: left; }
 .pg-train .save-fail-note { margin: 0 0 10px; text-align: center; font-size: 13px; line-height: 1.45; color: #6B7280; }
-.pg-train .finish-screen { position: fixed; inset: 0; z-index: 80; overflow-y: auto; background: #F8F8F8; color: #141414; padding: 28px 24px calc(20px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.pg-train .finish-screen { position: fixed; inset: 0; z-index: 80; overflow-y: auto; background: #F8F8F8; color: #141414; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.pg-train .fin-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.pg-train .fin-plan-pill { padding: 5px 11px; border-radius: 999px; background: #141414; color: #F5F7F8; font-size: 13px; font-weight: 700; }
+.pg-train .fin-week-pill { padding: 5px 10px; border-radius: 999px; background: rgba(91,184,135,0.14); color: #24784C; font-size: 13px; font-weight: 700; }
 .pg-train .finish-ctx { display: block; font-size: 13px; color: #6B7280; }
-.pg-train .finish-title { display: block; margin-top: 8px; font-size: 22px; font-weight: 700; }
-.pg-train .finish-k { display: block; margin-top: 22px; font-size: 13px; color: #6B7280; }
-.pg-train .finish-vol { font-size: 56px; font-weight: 700; letter-spacing: -0.04em; }
-.pg-train .finish-vol .unit { font-size: 15px; font-weight: 500; color: #6B7280; }
+.pg-train .finish-title { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; }
+.pg-train .fin-hero { margin-top: 12px; padding: 18px; border-radius: 22px; background: #121619; color: #F5F7F8; }
+.pg-train .fin-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pg-train .fin-pill { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.pg-train .fin-pill.is-rust { background: rgba(255,122,69,0.18); color: #FF7A45; }
+.pg-train .fin-pill.is-mint { background: rgba(91,184,135,0.18); color: #6EE7A8; }
+.pg-train .fin-pill.is-muted { background: rgba(255,255,255,0.08); color: #B8C2CC; }
+.pg-train .fin-hl-head { display: block; font-size: 22px; font-weight: 700; color: #F5F7F8; }
+.pg-train .fin-hl-sub { display: block; margin-top: 4px; font-size: 13px; color: #9AA6B2; }
+.pg-train .finish-k { display: block; margin-top: 14px; font-size: 13px; color: #8A97A4; }
+.pg-train .finish-vol { font-size: 48px; font-weight: 700; letter-spacing: -0.04em; color: #FFFFFF; }
+.pg-train .finish-vol .unit { font-size: 15px; font-weight: 500; color: #8A97A4; }
+.pg-train .fin-kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pg-train .fin-kpi { padding: 5px 10px; border-radius: 10px; background: rgba(255,255,255,0.08); color: #C2CCD4; font-size: 13px; font-weight: 600; }
+.pg-train .fin-kpi.is-rust { color: #FF7A45; }
+.pg-train .fin-viz-card { margin-top: 12px; padding: 14px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E8EE; }
+.pg-train .fin-viz-h { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #141414; margin-bottom: 8px; }
+.pg-train .fin-viz-s { font-size: 13px; color: #2B8E5B; }
+.pg-train .fin-viz-badge { padding: 2px 8px; border-radius: 999px; background: #F3F3F4; color: #6B7280; font-size: 11px; }
+.pg-train .fin-m-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.pg-train .fin-m-name { width: 64px; font-size: 13px; font-weight: 600; color: #374151; }
+.pg-train .fin-m-bar { flex: 1; height: 8px; border-radius: 999px; background: #E8ECEA; overflow: hidden; }
+.pg-train .fin-m-fill { height: 100%; border-radius: 999px; background: #5BB887; }
+.pg-train .fin-m-num { width: 38px; text-align: right; font-size: 13px; font-weight: 700; color: #141414; }
+.pg-train .fin-lead-box { margin-top: 12px; padding-top: 10px; border-top: 0.5px solid #E8E8EE; }
+.pg-train .fin-lead-row { display: flex; align-items: baseline; justify-content: space-between; }
+.pg-train .fin-cv-w { font-size: 22px; font-weight: 700; color: #141414; }
+.pg-train .fin-cv-hint { font-size: 13px; font-weight: 600; color: #2B8E5B; }
+.pg-train .fin-cv-hint.is-rust { color: #E06A3C; }
+.pg-train .fin-goal { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E8E8EE; }
+.pg-train .fin-goal.is-unlocked { background: #EEF8F2; border-color: rgba(91,184,135,0.45); }
+.pg-train .fin-goal-top { display: flex; align-items: center; justify-content: space-between; }
+.pg-train .fin-goal-k { font-size: 13px; font-weight: 700; color: #141414; }
+.pg-train .fin-goal-pct { font-size: 13px; font-weight: 700; color: #2B8E5B; }
+.pg-train .fin-goal-t { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; }
+.pg-train .fin-goal-track { height: 7px; border-radius: 999px; background: #E8ECEA; overflow: hidden; margin: 8px 0 6px; }
+.pg-train .fin-goal-fill { height: 100%; border-radius: 999px; background: #5BB887; }
+.pg-train .fin-goal-s { display: block; font-size: 13px; color: #6B7280; }
+.pg-train .fin-list-card { margin-top: 12px; padding: 12px 14px 4px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E8EE; }
+.pg-train .fin-list-h { display: block; font-size: 13px; font-weight: 700; color: #6B7280; margin-bottom: 6px; }
 .pg-train .finish-adds { margin-top: 8px; font-size: 15px; font-weight: 600; }
 .pg-train .finish-adds .rust { color: #E06A3C; }
-.pg-train .finish-row { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 0.5px solid rgba(20,20,20,.08); }
-.pg-train .finish-name { display: block; font-size: 17px; font-weight: 700; }
-.pg-train .finish-sub { display: block; margin-top: 3px; font-size: 13px; color: #6B7280; }
+.pg-train .finish-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 0.5px solid rgba(20,20,20,.08); }
+.pg-train .finish-name { display: block; font-size: 15px; font-weight: 700; }
+.pg-train .finish-sub { display: block; margin-top: 2px; font-size: 13px; color: #6B7280; }
 .pg-train .finish-side { text-align: right; }
-.pg-train .finish-add { display: block; font-size: 13px; font-weight: 700; color: #E06A3C; }
-.pg-train .finish-next-l { display: block; font-size: 13px; color: #6B7280; }
-.pg-train .finish-next-w { display: block; font-size: 22px; font-weight: 700; }
+.pg-train .finish-add { display: block; font-size: 11px; font-weight: 700; color: #E06A3C; }
+.pg-train .finish-next-l { display: block; font-size: 11px; color: #6B7280; }
+.pg-train .finish-next-w { display: block; font-size: 17px; font-weight: 700; }
+.pg-train .finish-screen .home-cta { margin-top: 14px; background: #5BB887; color: #141414; font-weight: 700; }
 .pg-train .finish-links { display: flex; justify-content: center; gap: 28px; min-height: 44px; align-items: center; color: #141414; font-size: 15px; }
 .pg-train .close-confirm .home-cta { background: #5BB887; color: #141414; }
 .pg-train .set-log { background: #fff; border-radius: 20px; padding: 6px 16px; margin: 8px 0 12px; }
@@ -1141,8 +1186,34 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   white-space: nowrap;
 }
 
+.app .share-theme-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #F3F3F4;
+  flex-shrink: 0;
+}
+.app .share-theme-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6B7280;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.app .share-theme-btn.on {
+  background: #141414;
+  color: #FFFFFF;
+}
+
 .app .share-style-sec {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
 }
 .app .share-style-sec .share-sec-label {
   margin-bottom: 6px;
@@ -1154,7 +1225,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app .share-style-btn {
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 12px;
   border: 1px solid #E8E8EE;
   background: #FFFFFF;
@@ -1183,9 +1254,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px 20px;
+  padding: 16px 20px;
   overflow: hidden;
-  background: #F8F8F8;
+  background: #F4F5F7;
 }
 .app .share-art {
   width: 100%;
@@ -1199,6 +1270,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   box-shadow: none;
   border-radius: 0;
   overflow: visible;
+  touch-action: pan-y;
 }
 .app .share-art img {
   display: block;
@@ -1209,8 +1281,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   aspect-ratio: 3 / 4;
   object-fit: contain;
   border-radius: 16px;
-  background: #F8F8F8;
-  box-shadow: 0 12px 32px rgba(20, 20, 20, 0.10), 0 1px 2px rgba(20, 20, 20, 0.05);
+  background: #0E1113;
+  box-shadow: 0 14px 36px rgba(14, 17, 19, 0.16), 0 1px 2px rgba(20, 20, 20, 0.08);
 }
 .app .share-art-placeholder {
   aspect-ratio: 3 / 4;
@@ -1237,10 +1309,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   display: none;
 }
 
-/* 底栏贴底：保存图片（次）+ 分享（主，薄荷 #5BB887 + 墨字 #141414） */
+/* 底栏贴底：套图保存+配文行 + 单张保存/系统分享（薄荷 #5BB887 + 墨字 #141414） */
 .app .share-foot {
   flex: 0 0 auto;
-  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+  padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
   background: #FFFFFF;
   border-top: 1px solid #E8E8EE;
   border-radius: 20px 20px 0 0;
@@ -1250,16 +1322,39 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   height: 4px;
   border-radius: 999px;
   background: #E8E8EE;
-  margin: 0 auto 10px;
+  margin: 0 auto 8px;
 }
+.app .share-util-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.app .share-util-btn {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #E8E8EE;
+  border-radius: 12px;
+  background: #FAFAFB;
+  color: #141414;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.app .share-util-btn:active:not(:disabled) { transform: scale(0.98); }
+.app .share-util-btn:disabled { opacity: 0.45; }
 .app .share-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 .app .share-actions button {
   min-width: 0;
-  min-height: 48px;
+  min-height: 46px;
   padding: 0 12px;
   border: 0;
   border-radius: 14px;
@@ -1283,13 +1378,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
 /* 紧凑视口（如 320×568）：稍微压缩顶栏间距，保证预览仍有充裕空间与 >= 16px 边距 */
 @media (max-height: 620px) {
-  .app .share-head { padding: 4px 14px 2px; }
-  .app .share-kind-row { margin: 0 0 4px; }
-  .app .share-size-row { margin: 0 0 6px; }
-  .app .share-style-sec .share-sec-label { margin-bottom: 4px; }
-  .app .share-stage { padding: 16px 16px; }
-  .app .share-foot { padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); }
-  .app .share-foot-grabber { margin-bottom: 8px; }
+  .app .share-head { padding: 4px 12px 2px; }
+  .app .share-kind-row { margin: 0 0 4px; gap: 4px; }
+  .app .share-kind-btn { padding: 0 8px; font-size: 13px; }
+  .app .share-theme-btn { padding: 0 8px; font-size: 11px; }
+  .app .share-style-sec { margin: 0 0 4px; }
+  .app .share-stage { padding: 12px 14px; }
+  .app .share-foot { padding: 6px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .app .share-foot-grabber { margin-bottom: 6px; }
+  .app .share-util-row { margin-bottom: 6px; }
+  .app .share-actions button { min-height: 44px; font-size: 15px; }
 }
 
 .app .ss-sec { margin: 10px 0; padding: 14px; border-radius: 20px; background: rgba(255,255,255,0.78); }
@@ -2510,27 +2608,73 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-train .save-fail-note { margin: 0 0 10px; text-align: center; font-size: 13px; line-height: 1.45; color: #6B7280; }
 .app.on-finish .tabbar { display: none; }
 .app.on-finish .finish-screen, .app.on-finish .finish-celebrate { flex: 1; min-height: 100%; box-sizing: border-box; background: #F8F8F8; color: #141414; }
-.app.on-finish .finish-screen { display: flex; flex-direction: column; padding: 28px 24px calc(20px + env(safe-area-inset-bottom)); }
+.app.on-finish .finish-screen { display: flex; flex-direction: column; padding: 18px 18px 0; gap: 12px; }
+.app.on-finish .finish-screen > * { flex-shrink: 0; }
 .app.on-finish .finish-screen.is-in { animation: qm-fade-in 240ms ease; }
+.app.on-finish .fin-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app.on-finish .fin-plan-pill { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px; background: #141414; color: #F5F7F8; font-size: 12px; font-weight: 700; letter-spacing: -0.01em; }
+.app.on-finish .fin-week-pill { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: rgba(91,184,135,0.14); color: #24784C; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .app.on-finish .finish-ctx { margin: 0; font-size: 12px; line-height: 1.4; color: #6B7280; }
-.app.on-finish .finish-title { margin: 8px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.25; }
-.app.on-finish .finish-k { margin: 22px 0 0; font-size: 13px; color: #6B7280; }
-.app.on-finish .finish-vol { margin: 2px 0 0; font-size: 56px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; }
-.app.on-finish .finish-vol small, .app.on-finish .finish-next-w small { font-size: 14px; font-weight: 500; color: #6B7280; margin-left: 2px; }
-.app.on-finish .finish-adds { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: #141414; }
-.app.on-finish .finish-adds em { font-style: normal; color: #E06A3C; }
-.app.on-finish .finish-list { margin-top: 18px; }
-.app.on-finish .finish-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 0.5px solid rgba(20,20,20,.08); }
-.app.on-finish .finish-name { font-size: 16px; font-weight: 700; }
-.app.on-finish .finish-sub { margin-top: 3px; font-size: 13px; color: #6B7280; }
+.app.on-finish .finish-title { margin: -6px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
+.app.on-finish .fin-hero { position: relative; flex-shrink: 0; padding: 16px 18px; border-radius: 22px; background: radial-gradient(circle at 86% 14%, rgba(91,184,135,0.22), transparent 56%), #121619; color: #F5F7F8; box-shadow: 0 12px 28px rgba(14,17,19,0.16); overflow: hidden; }
+.app.on-finish .fin-hero::before { content: ''; position: absolute; left: 18px; top: 0; width: 68px; height: 3px; border-radius: 2px; background: #6EE7A8; }
+.app.on-finish .fin-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.app.on-finish .fin-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.app.on-finish .fin-pill.is-rust { background: rgba(255,122,69,0.18); color: #FF7A45; }
+.app.on-finish .fin-pill.is-mint { background: rgba(91,184,135,0.18); color: #6EE7A8; }
+.app.on-finish .fin-pill.is-muted { background: rgba(255,255,255,0.08); color: #B8C2CC; }
+.app.on-finish .fin-hl-head { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: #F5F7F8; line-height: 1.28; }
+.app.on-finish .fin-hl-sub { margin-top: 3px; font-size: 12px; color: #9AA6B2; line-height: 1.4; }
+.app.on-finish .finish-k { margin: 14px 0 0; font-size: 12px; font-weight: 600; color: #8A97A4; }
+.app.on-finish .finish-vol { margin: 2px 0 0; font-size: 48px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.04; color: #FFFFFF; }
+.app.on-finish .finish-vol small { font-size: 15px; font-weight: 600; color: #8A97A4; margin-left: 3px; }
+.app.on-finish .finish-next-w small { font-size: 13px; font-weight: 500; color: #6B7280; margin-left: 2px; }
+.app.on-finish .fin-kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.app.on-finish .fin-kpi { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 10px; background: rgba(255,255,255,0.07); color: #C2CCD4; font-size: 12px; font-weight: 500; }
+.app.on-finish .fin-kpi b { color: #F5F7F8; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app.on-finish .fin-kpi.is-rust b { color: #FF7A45; }
+.app.on-finish .finish-adds { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: #F5F7F8; }
+.app.on-finish .finish-adds em { font-style: normal; color: #FF7A45; }
+.app.on-finish .fin-viz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.app.on-finish .fin-viz-card { background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; min-width: 0; }
+.app.on-finish .fin-viz-h { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; color: #141414; }
+.app.on-finish .fin-viz-s { font-size: 11px; font-weight: 600; color: #2B8E5B; font-variant-numeric: tabular-nums; }
+.app.on-finish .fin-viz-badge { padding: 2px 7px; border-radius: 999px; background: #F3F3F4; color: #6B7280; font-size: 10px; font-weight: 700; }
+.app.on-finish .fin-ana-wrap { display: flex; justify-content: center; margin: 8px 0 6px; }
+.app.on-finish .fin-ana-svg { width: 100%; max-width: 136px; height: auto; display: block; }
+.app.on-finish .fin-m-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.app.on-finish .fin-m-chip { padding: 3px 7px; border-radius: 8px; background: #F3F3F4; color: #374151; font-size: 11px; font-weight: 500; }
+.app.on-finish .fin-m-chip.hi { background: rgba(91,184,135,0.16); color: #1F6F45; }
+.app.on-finish .fin-m-chip b { font-weight: 700; }
+.app.on-finish .fin-m-empty { font-size: 11px; color: #6B7280; }
+.app.on-finish .fin-cv-name { margin-top: 8px; font-size: 14px; font-weight: 700; color: #141414; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.on-finish .fin-cv-w { margin-top: 2px; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; color: #141414; line-height: 1.1; }
+.app.on-finish .fin-cv-w small { font-size: 12px; font-weight: 500; color: #6B7280; }
+.app.on-finish .fin-cv-hint { margin-top: 3px; font-size: 11px; font-weight: 600; color: #2B8E5B; }
+.app.on-finish .fin-cv-hint.is-rust { color: #E06A3C; }
+.app.on-finish .fin-spark-svg { width: 100%; height: 60px; margin-top: auto; display: block; }
+.app.on-finish .fin-goal { background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 16px; padding: 12px 14px; }
+.app.on-finish .fin-goal.is-unlocked { background: linear-gradient(135deg, rgba(91,184,135,0.14), #FFFFFF 70%); border-color: rgba(91,184,135,0.4); }
+.app.on-finish .fin-goal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app.on-finish .fin-goal-k { font-size: 12px; font-weight: 700; color: #141414; }
+.app.on-finish .fin-goal-pct { font-size: 13px; font-weight: 700; color: #2B8E5B; }
+.app.on-finish .fin-goal-t { margin-top: 4px; font-size: 16px; font-weight: 700; color: #141414; }
+.app.on-finish .fin-goal-track { height: 7px; border-radius: 999px; background: #E8ECEA; overflow: hidden; margin: 8px 0 6px; }
+.app.on-finish .fin-goal-track span { display: block; height: 100%; border-radius: 999px; background: #5BB887; }
+.app.on-finish .fin-goal-s { font-size: 12px; color: #6B7280; line-height: 1.4; }
+.app.on-finish .fin-list-card { margin-top: 0; background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 18px; padding: 12px 14px 4px; }
+.app.on-finish .fin-list-h { font-size: 12px; font-weight: 700; color: #6B7280; margin-bottom: 6px; }
+.app.on-finish .finish-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 0.5px solid rgba(20,20,20,.08); }
+.app.on-finish .finish-name { font-size: 15px; font-weight: 700; }
+.app.on-finish .finish-sub { margin-top: 2px; font-size: 12px; color: #6B7280; }
 .app.on-finish .finish-side { text-align: right; flex-shrink: 0; }
-.app.on-finish .finish-add { font-size: 12px; font-weight: 700; color: #E06A3C; }
-.app.on-finish .finish-next-l { font-size: 12px; color: #6B7280; }
-.app.on-finish .finish-next-w { font-size: 20px; font-weight: 700; letter-spacing: -0.03em; }
-.app.on-finish .finish-actions { margin-top: auto; padding-top: 28px; }
-.app.on-finish .finish-actions .home-cta { display: block; width: 100%; height: 54px; border: 0; border-radius: 27px; background: #5BB887; color: #141414; font-size: 17px; font-weight: 700; }
-.app.on-finish .finish-links { display: flex; justify-content: center; gap: 28px; }
-.app.on-finish .finish-links button { min-height: 44px; border: 0; background: transparent; color: #141414; font: inherit; font-size: 15px; }
+.app.on-finish .finish-add { font-size: 11px; font-weight: 700; color: #E06A3C; }
+.app.on-finish .finish-next-l { font-size: 11px; color: #6B7280; }
+.app.on-finish .finish-next-w { font-size: 18px; font-weight: 700; letter-spacing: -0.03em; }
+.app.on-finish .finish-actions { position: sticky; bottom: 0; z-index: 5; margin: auto -18px 0; padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(248,248,248,0), rgba(248,248,248,0.94) 18%, #F8F8F8 36%); }
+.app.on-finish .finish-actions .home-cta { display: block; width: 100%; height: 52px; border: 0; border-radius: 26px; background: #5BB887; color: #141414; font-size: 16px; font-weight: 700; box-shadow: 0 6px 18px rgba(91,184,135,0.30); }
+.app.on-finish .finish-links { display: flex; justify-content: center; gap: 28px; margin-top: 4px; }
+.app.on-finish .finish-links button { min-height: 44px; border: 0; background: transparent; color: #141414; font: inherit; font-size: 15px; font-weight: 500; }
 .app.on-finish .finish-celebrate { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
 .app.on-finish .celebrate-line { margin: 12px 0 0; font-size: 15px; color: #6B7280; }
 @media (prefers-reduced-motion: reduce) {
@@ -11373,7 +11517,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function v2DrawHeader(ctx, spec) {
     var T = V2_TOKENS;
-    v2Text(ctx, spec.brand || '训练手记', T.PAD, 72, 28, T.ink, 700);
+    var hasBrand = !!(spec.brand && String(spec.brand).trim());
+    if (hasBrand) {
+      v2Text(ctx, spec.brand, T.PAD, 72, 28, T.ink, 700);
+    }
     if (spec.isSample) {
       v2Font(ctx, 20, 500);
       var sw = Math.ceil(ctx.measureText('示例').width) + 28;
@@ -11384,10 +11531,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
     if (spec.meta) {
       v2Font(ctx, 24, 400);
-      v2Text(ctx, ellipsis(ctx, spec.meta, T.INW), T.PAD, 114, 24, T.muted, 400);
+      v2Text(ctx, ellipsis(ctx, spec.meta, T.INW), T.PAD, hasBrand ? 114 : 80, 24, T.muted, 400);
     }
     v2Font(ctx, 48, 700);
-    v2Text(ctx, ellipsis(ctx, spec.title || '', T.INW), T.PAD, 180, 48, T.ink, 700);
+    v2Text(ctx, ellipsis(ctx, spec.title || '', T.INW), T.PAD, hasBrand ? 180 : 136, 48, T.ink, 700);
   }
   function v2DrawFooter(ctx, funLine, withDivider) {
     var T = V2_TOKENS;
@@ -11808,7 +11955,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       };
     });
     var spec = {
-      brand: '训练手记',
+      brand: '',
       meta: metaParts.join(' · '),
       title: data.day + (data.dayName ? ' · ' + data.dayName : ''),
       heroLabel: '本次容量',
@@ -12037,7 +12184,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var sub = '出勤 ' + data.n + ' 次 · ' + data.days + ' 天 · ' + (data.activeWeeks || 0) + ' 周' +
       (data.volDelta !== null && data.volDelta !== undefined ? ' · 较上月 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%' : '');
     var spec = {
-      brand: '训练手记',
+      brand: '',
       meta: metaParts.join(' · '),
       title: data.title + ' · 训练月报',
       heroLabel: '本月容量',
@@ -12195,7 +12342,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var sub = '完成 ' + data.sessions + '/' + data.total + ' 次训练 · ' + (data.sets || 0) + ' 组' +
       (data.volDelta !== null && data.volDelta !== undefined ? ' · 较上周 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%' : '');
     var spec = {
-      brand: '训练手记',
+      brand: '',
       meta: metaParts.join(' · '),
       title: data.weekText + ' · 训练周报',
       heroLabel: '本周容量',
@@ -12214,6 +12361,1918 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
 
   return { weeks: weeksOf, build: build, draw: draw };
+});
+</script>
+<script>/* 战报洞察与可视化数据层：纯计算，不读写存储、不联网，供 Web 与小程序共用。
+ * 所有突破、对比、部位热力、力量爬坡曲线与周期出勤矩阵均来自真实引擎回放，不编造任何指标。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./engine'), require('./badges'), require('./share'), require('./weekly'), require('./monthly'));
+  } else {
+    root.GZRecap = factory(root.GZ, root.GZBadges, root.GZShare, root.GZWeekly, root.GZMonthly);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (GZ, Badges, Share, Weekly, Monthly) {
+  'use strict';
+
+  var THEMES = [
+    { id: 'dark', label: '曜黑' },
+    { id: 'light', label: '纸白' }
+  ];
+  var DEFAULT_THEME = 'dark';
+
+  var PAGES = [
+    { id: 'cover', short: 'P1 封面', label: '突破封面' },
+    { id: 'body', short: 'P2 部位负荷', label: '部位热力与负荷' },
+    { id: 'cycle', short: 'P3 周期走势', label: '计划周期与走势' }
+  ];
+  var DEFAULT_PAGE = 'cover';
+
+  var MUSCLE_REGIONS = [
+    { id: 'quads', label: '股四头', view: 'front', parts: ['下肢·蹲', '下肢·单腿', '下肢·伸膝'] },
+    { id: 'glutes_ham', label: '臀与后链', view: 'back', parts: ['下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·髋外展', '下背·伸髋'] },
+    { id: 'calves', label: '小腿', view: 'both', parts: ['下肢·踝'] },
+    { id: 'chest', label: '胸', view: 'front', parts: ['上肢·水平推', '上肢·水平内收'] },
+    { id: 'back', label: '背', view: 'back', parts: ['上肢·水平拉', '上肢·垂直拉', '肩·斜方'] },
+    { id: 'shoulders', label: '肩', view: 'both', parts: ['上肢·垂直推', '肩·中束', '肩·后束'] },
+    { id: 'arms', label: '手臂', view: 'both', parts: ['上肢·屈肘', '上肢·伸肘'] },
+    { id: 'core', label: '核心', view: 'front', parts: ['核心·屈曲', '核心·屈髋', '核心'] }
+  ];
+
+  function normTheme(id) {
+    return id === 'light' ? 'light' : DEFAULT_THEME;
+  }
+  function normPage(id) {
+    for (var i = 0; i < PAGES.length; i++) if (PAGES[i].id === id) return id;
+    return DEFAULT_PAGE;
+  }
+  function r1(n) { return Math.round((Number(n) || 0) * 10) / 10; }
+  function r0(n) { return Math.round(Number(n) || 0); }
+  function comma(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
+  function fmtW(w) { return GZ && GZ.fmtW ? GZ.fmtW(w) : String(r1(w)); }
+  function nextWeightOf(it) {
+    if (!it) return null;
+    var raw = it.barNext != null ? it.barNext : (it.nextWeight != null ? it.nextWeight : (it.next && it.next.weight));
+    return Number(raw) > 0 ? Number(raw) : null;
+  }
+
+  function regionOfPart(part) {
+    if (!part) return null;
+    for (var i = 0; i < MUSCLE_REGIONS.length; i++) {
+      if (MUSCLE_REGIONS[i].parts.indexOf(part) >= 0) return MUSCLE_REGIONS[i].id;
+    }
+    if (part.indexOf('下肢') === 0) return 'quads';
+    if (part.indexOf('肩') === 0) return 'shoulders';
+    if (part.indexOf('核心') === 0) return 'core';
+    if (part.indexOf('背') >= 0) return 'back';
+    if (part.indexOf('胸') >= 0) return 'chest';
+    return null;
+  }
+
+  function partOfExercise(db, name) {
+    if (!name) return '';
+    var found = GZ && GZ.libFindIn ? GZ.libFindIn(db, name) : null;
+    if (found && found.part) return found.part;
+    if (GZ && Array.isArray(GZ.LIB)) {
+      for (var i = 0; i < GZ.LIB.length; i++) {
+        if (GZ.LIB[i].name === name) return GZ.LIB[i].part || '';
+      }
+    }
+    return '';
+  }
+
+  function isValidItem(s, it) {
+    if (!it || it.judgment === '跳过') return false;
+    var e = (s.rec && s.rec.entries) ? s.rec.entries[it.slotId] : null;
+    return Share.H.hasEntry(e, s.rec && s.rec.deload);
+  }
+
+  function validPlanSessions(rp) {
+    var out = [];
+    ((rp && rp.sessions) || []).forEach(function (s, idx) {
+      var valid = (s.items || []).some(function (it) { return isValidItem(s, it); });
+      if (!valid) return;
+      out.push({ sess: s, idx: idx, vol: Share.sessionVolume(s) });
+    });
+    return out;
+  }
+
+  function aggregateMuscles(db, sessionList) {
+    var map = {};
+    MUSCLE_REGIONS.forEach(function (m) {
+      map[m.id] = { id: m.id, label: m.label, view: m.view, sets: 0, volume: 0, exercises: [], level: 0, share: 0 };
+    });
+    var totalSets = 0;
+    var cardioMins = 0;
+    (sessionList || []).forEach(function (s) {
+      (s.items || []).forEach(function (it) {
+        if (!isValidItem(s, it)) return;
+        if (it.inputMode === 'cardio') {
+          cardioMins += Number(it.input) || 0;
+          return;
+        }
+        var part = partOfExercise(db, it.name);
+        var rid = regionOfPart(part);
+        var sets = Number(it.deload ? it.dSets : it.sets) || 0;
+        var vol = Number(it.volume) || 0;
+        if (!rid || sets <= 0) return;
+        var bucket = map[rid];
+        bucket.sets += sets;
+        bucket.volume += vol;
+        if (bucket.exercises.indexOf(it.name) < 0) bucket.exercises.push(it.name);
+        totalSets += sets;
+      });
+    });
+
+    var maxSets = 0;
+    var list = MUSCLE_REGIONS.map(function (m) {
+      var b = map[m.id];
+      b.volume = r0(b.volume);
+      if (b.sets > maxSets) maxSets = b.sets;
+      return b;
+    });
+
+    list.forEach(function (b) {
+      b.share = totalSets > 0 ? Math.round(b.sets / totalSets * 100) : 0;
+      if (b.sets <= 0) b.level = 0;
+      else if (maxSets > 0 && b.sets >= Math.max(4, Math.ceil(maxSets * 0.72))) b.level = 3;
+      else if (b.sets >= 3 || (maxSets > 0 && b.sets >= maxSets * 0.4)) b.level = 2;
+      else b.level = 1;
+    });
+
+    var ranked = list.filter(function (b) { return b.sets > 0; }).sort(function (a, b) {
+      return b.sets - a.sets || b.volume - a.volume;
+    });
+    var byId = {};
+    list.forEach(function (b) { byId[b.id] = b; });
+
+    return {
+      regions: list,
+      byId: byId,
+      ranked: ranked,
+      totalSets: totalSets,
+      activeCount: ranked.length,
+      cardioMins: r0(cardioMins)
+    };
+  }
+
+  function planIdentity(db) {
+    var prog = GZ.activeProgram ? GZ.activeProgram(db) : null;
+    var progDef = GZ.progressionOf ? GZ.progressionOf(db) : { id: 'gzclp', name: 'GZCLP' };
+    var days = db.days || [];
+    var name = (prog && prog.name) || progDef.name || '训练计划';
+    var isGzclp = progDef.id === 'gzclp';
+    var splitLabel = days.length ? (days.length + ' 天分化') : '';
+    var badge = progDef.name || (isGzclp ? 'GZCLP' : '周期计划');
+    return {
+      programId: prog ? prog.id : '',
+      name: name,
+      progId: progDef.id || 'gzclp',
+      progName: badge,
+      isGzclp: isGzclp,
+      daysPerWeek: days.length,
+      splitLabel: splitLabel,
+      fullLabel: name + (splitLabel && name.indexOf('天') < 0 ? ' · ' + splitLabel : '')
+    };
+  }
+
+  function buildCycleMatrix(db, rp, highlightRecordId, focusWeek) {
+    var days = db.days || [];
+    var sessions = (rp && rp.sessions) || [];
+    var maxWeek = focusWeek || 1;
+    sessions.forEach(function (s) { if (s.week > maxWeek) maxWeek = s.week; });
+    var totalWeeks = Math.max(maxWeek, Number(db.params && db.params.weeksPerCycle) || 4);
+    var endW = Math.min(totalWeeks, Math.max(maxWeek, 4));
+    var startW = Math.max(1, endW - 5);
+    var recNext = GZ.recommend ? GZ.recommend(db, rp) : null;
+
+    var byKey = {};
+    sessions.forEach(function (s) {
+      var valid = (s.items || []).some(function (it) { return isValidItem(s, it); });
+      if (!valid) return;
+      var key = s.week + '|' + s.rec.day;
+      var prev = byKey[key];
+      byKey[key] = {
+        week: s.week,
+        day: s.rec.day,
+        recordId: s.rec.id,
+        date: s.rec.date,
+        deload: !!s.rec.deload,
+        isToday: !!(highlightRecordId && s.rec.id === highlightRecordId) || !!(prev && prev.isToday)
+      };
+    });
+
+    var rows = [];
+    for (var w = startW; w <= endW; w++) {
+      var cells = days.map(function (d) {
+        var hit = byKey[w + '|' + d.id];
+        if (hit) {
+          return {
+            day: d.id,
+            status: hit.isToday ? 'today' : (hit.deload ? 'deload' : 'done'),
+            date: hit.date
+          };
+        }
+        var isNext = recNext && recNext.week === w && recNext.day === d.id;
+        return {
+          day: d.id,
+          status: isNext ? 'next' : 'empty',
+          date: ''
+        };
+      });
+      rows.push({
+        week: w,
+        label: 'W' + w,
+        deload: GZ.isDeloadWeek ? GZ.isDeloadWeek(w, db.params) : false,
+        cells: cells
+      });
+    }
+
+    var focusDone = 0;
+    if (focusWeek) {
+      days.forEach(function (d) { if (byKey[focusWeek + '|' + d.id]) focusDone++; });
+    }
+
+    return {
+      dayIds: days.map(function (d) { return d.id; }),
+      startWeek: startW,
+      endWeek: endW,
+      focusWeek: focusWeek || maxWeek,
+      weekDone: focusDone,
+      weekTotal: days.length,
+      rows: rows
+    };
+  }
+
+  function buildExerciseCurves(db, rp, targetSess, maxCurves) {
+    maxCurves = maxCurves || 2;
+    var sessions = (rp && rp.sessions) || [];
+    var targetIdx = sessions.indexOf(targetSess);
+    if (targetIdx < 0) targetIdx = sessions.length - 1;
+    var progId = GZ.progressionOf ? GZ.progressionOf(db).id : 'gzclp';
+
+    var candidates = (targetSess.items || []).filter(function (it) {
+      return isValidItem(targetSess, it) && it.inputMode !== 'cardio' && Number(it.weight) > 0;
+    });
+    candidates.sort(function (a, b) {
+      var rankA = a.tier === 'T1' ? 0 : a.tier === 'T2' ? 1 : 2;
+      var rankB = b.tier === 'T1' ? 0 : b.tier === 'T2' ? 1 : 2;
+      if (rankA !== rankB) return rankA - rankB;
+      if ((a.judgment === '加重') !== (b.judgment === '加重')) return a.judgment === '加重' ? -1 : 1;
+      return (Number(b.volume) || 0) - (Number(a.volume) || 0);
+    });
+
+    var picked = [];
+    var seenNames = {};
+    for (var ci = 0; ci < candidates.length && picked.length < maxCurves; ci++) {
+      var cand = candidates[ci];
+      if (seenNames[cand.name]) continue;
+      seenNames[cand.name] = 1;
+      var pts = [];
+      for (var si = 0; si <= targetIdx; si++) {
+        var s = sessions[si];
+        (s.items || []).forEach(function (it) {
+          if (!isValidItem(s, it) || it.inputMode === 'cardio') return;
+          var same = (it.slotId === cand.slotId && it.name === cand.name);
+          if (!same || !(Number(it.weight) > 0)) return;
+          pts.push({
+            week: s.week,
+            date: s.rec.date,
+            shortDate: Share.shortDate(s.rec.date),
+            weight: Number(it.weight),
+            e1rm: it.e1rm ? r1(it.e1rm) : null,
+            added: it.judgment === '加重',
+            isToday: si === targetIdx && it.slotId === cand.slotId
+          });
+        });
+      }
+      if (!pts.length) continue;
+      if (pts.length > 8) pts = pts.slice(pts.length - 8);
+      var firstW = pts[0].weight;
+      var curW = Number(cand.weight);
+      var nextW = nextWeightOf(cand);
+      var deltaFromStart = r1(curW - firstW);
+      var deltaToNext = nextW !== null ? r1(nextW - curW) : 0;
+      picked.push({
+        name: cand.name,
+        slotId: cand.slotId,
+        badge: cand.badge || (GZ.tierLabel ? GZ.tierLabel(progId, cand.tier || 'T1') : '主项'),
+        unit: 'kg',
+        currentWeight: curW,
+        startWeight: firstW,
+        nextWeight: nextW,
+        deltaFromStart: deltaFromStart,
+        deltaToNext: deltaToNext,
+        added: cand.judgment === '加重',
+        e1rm: cand.e1rm ? r1(cand.e1rm) : null,
+        points: pts
+      });
+    }
+    return picked;
+  }
+
+  function buildWeeklyCurves(db, rp, sessionsInScope, maxCurves) {
+    maxCurves = maxCurves || 2;
+    var sessions = (rp && rp.sessions) || [];
+    var progId = GZ.progressionOf ? GZ.progressionOf(db).id : 'gzclp';
+    var nameMap = {};
+    (sessionsInScope || []).forEach(function (s) {
+      (s.items || []).forEach(function (it) {
+        if (!isValidItem(s, it) || it.inputMode === 'cardio' || !(Number(it.weight) > 0)) return;
+        var prev = nameMap[it.name];
+        if (!prev || (it.tier === 'T1' && prev.tier !== 'T1') || (it.tier === prev.tier && Number(it.weight) > prev.weight)) {
+          nameMap[it.name] = { name: it.name, slotId: it.slotId, tier: it.tier, badge: it.badge || (GZ.tierLabel ? GZ.tierLabel(progId, it.tier || 'T1') : '主项'), weight: Number(it.weight), nextW: nextWeightOf(it), added: it.judgment === '加重' };
+        }
+      });
+    });
+    var list = Object.keys(nameMap).map(function (k) { return nameMap[k]; }).sort(function (a, b) {
+      var ra = a.tier === 'T1' ? 0 : a.tier === 'T2' ? 1 : 2;
+      var rb = b.tier === 'T1' ? 0 : b.tier === 'T2' ? 1 : 2;
+      return ra - rb || b.weight - a.weight;
+    }).slice(0, maxCurves);
+
+    var scopeIds = {};
+    (sessionsInScope || []).forEach(function (s) { scopeIds[s.rec.id] = 1; });
+
+    return list.map(function (cand) {
+      var pts = [];
+      sessions.forEach(function (s) {
+        (s.items || []).forEach(function (it) {
+          if (!isValidItem(s, it) || it.name !== cand.name || (cand.slotId && it.slotId !== cand.slotId) || !(Number(it.weight) > 0)) return;
+          pts.push({
+            week: s.week,
+            date: s.rec.date,
+            shortDate: Share.shortDate(s.rec.date),
+            weight: Number(it.weight),
+            e1rm: it.e1rm ? r1(it.e1rm) : null,
+            added: it.judgment === '加重',
+            isToday: !!scopeIds[s.rec.id]
+          });
+        });
+      });
+      if (pts.length > 8) pts = pts.slice(pts.length - 8);
+      var firstW = pts.length ? pts[0].weight : cand.weight;
+      var curW = pts.length ? pts[pts.length - 1].weight : cand.weight;
+      return {
+        name: cand.name,
+        badge: cand.badge,
+        unit: 'kg',
+        currentWeight: curW,
+        startWeight: firstW,
+        nextWeight: cand.nextW,
+        deltaFromStart: r1(curW - firstW),
+        deltaToNext: cand.nextW ? r1(cand.nextW - curW) : 0,
+        added: cand.added,
+        points: pts
+      };
+    });
+  }
+
+  function computeHighlights(db, rp, validList, pos, dayData, badges, curves) {
+    var entry = validList[pos];
+    var sess = entry.sess;
+    var vol = entry.vol;
+    var priorList = validList.slice(0, pos);
+    var highlights = [];
+
+    // 1. 真实 PR 检测（仅限此前至少有 1 次同动作或同计划历史记录时触发）
+    var priorExMaxW = {};
+    var priorExMaxE1 = {};
+    var priorMaxVol = 0;
+    var lastSameDay = null;
+    priorList.forEach(function (p) {
+      if (p.vol > priorMaxVol) priorMaxVol = p.vol;
+      if (p.sess.rec.day === sess.rec.day) lastSameDay = p;
+      (p.sess.items || []).forEach(function (it) {
+        if (!isValidItem(p.sess, it) || it.deload || it.inputMode === 'cardio') return;
+        var w = Number(it.weight) || 0;
+        if (w > 0 && (!priorExMaxW[it.name] || w > priorExMaxW[it.name])) priorExMaxW[it.name] = w;
+        if (it.e1rm && (!priorExMaxE1[it.name] || it.e1rm > priorExMaxE1[it.name])) priorExMaxE1[it.name] = it.e1rm;
+      });
+    });
+
+    var prs = [];
+    if (!sess.rec.deload) {
+      (sess.items || []).forEach(function (it) {
+        if (!isValidItem(sess, it) || it.inputMode === 'cardio') return;
+        var w = Number(it.weight) || 0;
+        if (w > 0 && priorExMaxW[it.name] && w > priorExMaxW[it.name]) {
+          prs.push({
+            kind: 'pr',
+            metric: 'weight',
+            name: it.name,
+            prev: priorExMaxW[it.name],
+            now: w,
+            delta: r1(w - priorExMaxW[it.name]),
+            tag: '新纪录',
+            headline: it.name + ' ' + fmtW(w) + ' kg',
+            detail: '刷新本计划最高工作重量（+' + fmtW(r1(w - priorExMaxW[it.name])) + ' kg）'
+          });
+        } else if (it.e1rm && priorExMaxE1[it.name] && it.e1rm > priorExMaxE1[it.name] + 0.4) {
+          prs.push({
+            kind: 'pr',
+            metric: 'e1rm',
+            name: it.name,
+            prev: r1(priorExMaxE1[it.name]),
+            now: r1(it.e1rm),
+            delta: r1(it.e1rm - priorExMaxE1[it.name]),
+            tag: '新纪录',
+            headline: it.name + ' 估算1RM ' + fmtW(r1(it.e1rm)) + ' kg',
+            detail: '刷新本计划最高估算 1RM（+' + fmtW(r1(it.e1rm - priorExMaxE1[it.name])) + ' kg）'
+          });
+        }
+      });
+    }
+    if (prs.length) {
+      highlights.push(prs[0]);
+    } else if (priorList.length >= 1 && priorMaxVol > 0 && vol > priorMaxVol) {
+      highlights.push({
+        kind: 'pr',
+        metric: 'volume',
+        tag: '新纪录',
+        headline: '单次容量新高 ' + comma(vol) + ' kg',
+        detail: '超过此前最高单次 ' + comma(priorMaxVol) + ' kg（+' + comma(vol - priorMaxVol) + ' kg）'
+      });
+    }
+
+    // 2. 同课次环比（较上一次同训练日）
+    var vsSameDay = null;
+    if (lastSameDay && lastSameDay.vol > 0 && vol > 0) {
+      var diff = r0(vol - lastSameDay.vol);
+      var pct = Math.round((vol - lastSameDay.vol) / lastSameDay.vol * 1000) / 10;
+      vsSameDay = {
+        prevVol: r0(lastSameDay.vol),
+        prevDate: Share.shortDate(lastSameDay.sess.rec.date),
+        diff: diff,
+        pct: pct,
+        up: diff >= 0,
+        text: (diff >= 0 ? '+' : '') + comma(diff) + ' kg（' + (pct >= 0 ? '+' : '') + pct + '%）',
+        shortText: '较上次 ' + sess.rec.day + ' ' + (pct >= 0 ? '+' : '') + pct + '%'
+      };
+      if (diff > 0) {
+        highlights.push({
+          kind: 'delta',
+          tag: '同课提升',
+          headline: '较上次 ' + sess.rec.day + ' +' + pct + '%',
+          detail: comma(lastSameDay.vol) + ' → ' + comma(vol) + ' kg（+' + comma(diff) + ' kg）'
+        });
+      }
+    }
+
+    // 3. 真实加重跃迁
+    var upgrades = [];
+    (sess.items || []).forEach(function (it) {
+      if (!isValidItem(sess, it) || it.judgment !== '加重') return;
+      var curW = Number(it.weight) || 0;
+      var nextW = nextWeightOf(it) || 0;
+      var step = nextW > curW ? r1(nextW - curW) : 0;
+      upgrades.push({
+        name: it.name,
+        curW: curW,
+        nextW: nextW,
+        step: step,
+        text: step > 0 ? (it.name + ' ' + fmtW(curW) + ' → ' + fmtW(nextW) + ' kg') : (it.name + ' 达标加重')
+      });
+    });
+    if (upgrades.length) {
+      highlights.push({
+        kind: 'upgrade',
+        tag: '加重',
+        count: upgrades.length,
+        headline: upgrades[0].text,
+        detail: upgrades.length > 1 ? ('本次共 ' + upgrades.length + ' 项动作达成加重条件') : '按计划规则判定，下次自动加重'
+      });
+    }
+
+    // 4. 当次新点亮里程碑
+    var newBadges = [];
+    if (badges && badges.bySession && badges.bySession[sess.rec.id]) {
+      newBadges = badges.bySession[sess.rec.id].map(function (id) {
+        var d = badges.byId[id];
+        return d ? { id: d.id, title: d.title, desc: d.desc, group: d.group } : null;
+      }).filter(Boolean);
+    }
+    if (newBadges.length) {
+      highlights.push({
+        kind: 'badge',
+        tag: '里程碑',
+        headline: '解锁「' + newBadges[0].title + '」',
+        detail: newBadges[0].desc || '本机真实记录累计达成'
+      });
+    }
+
+    // 5. 首次记录或平稳完成时的诚实兜底
+    if (!highlights.length) {
+      if (priorList.length === 0) {
+        highlights.push({
+          kind: 'baseline',
+          tag: '首记基准',
+          headline: '完成计划第 1 练',
+          detail: '本次重量与组次已存为起点基准，下次同课即可对比涨幅'
+        });
+      } else {
+        highlights.push({
+          kind: 'steady',
+          tag: '稳步推进',
+          headline: '完成 ' + sess.rec.day + (sess.dayName ? ' · ' + sess.dayName : ''),
+          detail: '累计 ' + (dayData ? dayData.sets : 0) + ' 组有效训练，按计划节奏落盘'
+        });
+      }
+    }
+
+    // 下一个最接近的未解锁里程碑（目标梯度拉动）
+    var nextGoal = null;
+    if (badges && Array.isArray(badges.nextGoals) && badges.nextGoals.length) {
+      var ng = badges.nextGoals[0];
+      var def = badges.byId && badges.byId[ng.id];
+      var pg = badges.prog && badges.prog[ng.id];
+      if (def && pg && pg.t > 0) {
+        var remain = Math.max(0, r1(pg.t - pg.v));
+        nextGoal = {
+          id: def.id,
+          title: def.title,
+          current: pg.v,
+          target: pg.t,
+          remain: remain,
+          unit: pg.u || '',
+          pct: Math.round(pg.pct * 100),
+          summary: '距离「' + def.title + '」还差 ' + remain + (pg.u || '') + '（' + Math.round(pg.pct * 100) + '%）'
+        };
+      }
+    }
+
+    return {
+      primary: highlights[0],
+      list: highlights.slice(0, 3),
+      prs: prs,
+      upgrades: upgrades,
+      vsSameDay: vsSameDay,
+      newBadges: newBadges,
+      nextGoal: nextGoal,
+      isFirstSession: priorList.length === 0
+    };
+  }
+
+  function buildCaptions(recap) {
+    var id = recap.identity;
+    var hl = recap.highlights;
+    var lines1 = [];
+    var titleLine = id.name + ' #' + recap.seq + '｜' + recap.title;
+    lines1.push(titleLine);
+    lines1.push('');
+    lines1.push('本次总容量 ' + comma(recap.volume) + ' kg（' + recap.sets + ' 组 · ' + recap.rows.length + ' 项动作）' + (hl.vsSameDay ? '，' + hl.vsSameDay.shortText : '') + '。');
+    if (hl.prs.length) {
+      lines1.push('今日突破：' + hl.prs.map(function (p) { return p.headline; }).slice(0, 2).join('、') + '。');
+    } else if (hl.upgrades.length) {
+      lines1.push('今日加重：' + hl.upgrades.map(function (u) { return u.text; }).slice(0, 3).join('；') + '。');
+    }
+    if (hl.newBadges.length) {
+      lines1.push('达成里程碑：' + hl.newBadges[0].title + '。');
+    }
+    if (recap.muscles.ranked.length) {
+      lines1.push('主要刺激：' + recap.muscles.ranked.slice(0, 3).map(function (m) { return m.label + ' ' + m.sets + ' 组'; }).join(' · ') + '。');
+    }
+    lines1.push('');
+    lines1.push(recap.honestFun);
+    var tags = ['#力量训练', '#训练打卡', '#健身记录', '#' + id.progName.replace(/\s+/g, '')];
+    lines1.push(tags.join(' '));
+
+    var lines2 = [
+      titleLine + '（' + recap.weekText + '）',
+      '',
+      '【今日课表与推进】'
+    ];
+    recap.rows.forEach(function (r) {
+      var tail = r.added ? ' [加重' + (r.nextWeight ? '→' + fmtW(r.nextWeight) + 'kg' : '') + ']' : '';
+      lines2.push('· ' + r.name + '：' + r.metaLine + '（' + comma(r.volume) + ' kg）' + tail);
+    });
+    lines2.push('');
+    lines2.push('【周期进度】累计第 ' + recap.seq + ' 练，' + recap.weekText + '已完成 ' + recap.matrix.weekDone + '/' + recap.matrix.weekTotal + ' 练。');
+    lines2.push(recap.honestFun);
+    lines2.push(tags.concat(['#训练计划']).join(' '));
+
+    return {
+      concise: lines1.join('\n'),
+      detailed: lines2.join('\n')
+    };
+  }
+
+  function buildSessionRecap(db, recordId, opts) {
+    opts = opts || {};
+    var rp = GZ.replay(db);
+    var validList = validPlanSessions(rp);
+    if (!validList.length) return null;
+
+    var pos = validList.length - 1;
+    if (recordId) {
+      for (var i = 0; i < validList.length; i++) {
+        if (validList[i].sess.rec.id === recordId) { pos = i; break; }
+      }
+    }
+    var target = validList[pos];
+    var sess = target.sess;
+    var dayData = Share.build(db, sess.rec.id, opts);
+    if (!dayData) return null;
+
+    var identity = planIdentity(db);
+    var badges = Share.badgeState(db);
+    var muscles = aggregateMuscles(db, [sess]);
+    var curves = buildExerciseCurves(db, rp, sess, 2);
+    var matrix = buildCycleMatrix(db, rp, sess.rec.id, sess.week);
+    var highlights = computeHighlights(db, rp, validList, pos, dayData, badges, curves);
+
+    // 累计统计（截至本次）
+    var cumVol = 0, cumAdds = 0;
+    for (var k = 0; k <= pos; k++) {
+      cumVol += validList[k].vol;
+      (validList[k].sess.items || []).forEach(function (it) {
+        if (isValidItem(validList[k].sess, it) && it.judgment === '加重') cumAdds++;
+      });
+    }
+
+    var rows = (dayData.rows || []).map(function (r) {
+      var orig = null;
+      (sess.items || []).forEach(function (it) { if (it.name === r.name && !orig) orig = it; });
+      var nextW = nextWeightOf(orig);
+      return {
+        name: r.name,
+        badge: r.badge || '',
+        metaLine: r.metaLine || '',
+        shortMeta: r.shortMeta || '',
+        volume: r0(r.volume),
+        sets: (r.setReps && r.setReps.length) ? r.setReps.length : (orig ? Number(orig.deload ? orig.dSets : orig.sets) || 0 : 0),
+        setVols: Array.isArray(r.setVols) && r.setVols.length ? r.setVols : [r0(r.volume)],
+        added: !!r.added,
+        nextWeight: nextW,
+        part: partOfExercise(db, r.name),
+        region: regionOfPart(partOfExercise(db, r.name))
+      };
+    });
+
+    var recap = {
+      kind: 'day',
+      recordId: sess.rec.id,
+      seq: pos + 1,
+      totalSessions: validList.length,
+      date: sess.rec.date,
+      shortDate: Share.shortDate(sess.rec.date),
+      week: sess.week,
+      weekText: dayData.weekText,
+      day: sess.rec.day,
+      dayName: sess.dayName || '',
+      title: sess.rec.day + (sess.dayName ? ' · ' + sess.dayName : ''),
+      deload: !!sess.rec.deload,
+      identity: identity,
+      profile: dayData.profile,
+      volume: r0(dayData.volume),
+      sets: Number(dayData.sets) || 0,
+      reps: Number(dayData.reps) || 0,
+      adds: Number(dayData.adds) || 0,
+      cumVolume: r0(cumVol),
+      cumAdds: cumAdds,
+      honestFun: dayData.honestFun || Share.honestVolumeFun(dayData.volume),
+      rows: rows,
+      muscles: muscles,
+      curves: curves,
+      matrix: matrix,
+      highlights: highlights
+    };
+    recap.captions = buildCaptions(recap);
+    return recap;
+  }
+
+  function buildWeekRecap(db, week, opts) {
+    var wk = Weekly.build(db, week, opts || {});
+    if (!wk) return null;
+    var rp = GZ.replay(db);
+    var cur = rp.sessions.filter(function (s) { return s.week === wk.week; });
+    var validList = validPlanSessions(rp);
+    var identity = planIdentity(db);
+    var muscles = aggregateMuscles(db, cur);
+    var curves = buildWeeklyCurves(db, rp, cur, 2);
+    var matrix = buildCycleMatrix(db, rp, cur.length ? cur[cur.length - 1].rec.id : '', wk.week);
+    var vsPrev = wk.volDelta !== null ? {
+      pct: wk.volDelta,
+      up: wk.volDelta >= 0,
+      shortText: '较上周 ' + (wk.volDelta >= 0 ? '+' : '') + wk.volDelta + '%'
+    } : null;
+
+    var primaryHl = vsPrev && vsPrev.up
+      ? { kind: 'delta', tag: '周度提升', headline: '本周较上周 +' + vsPrev.pct + '%', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，累计 ' + comma(wk.volume) + ' kg' }
+      : wk.adds > 0
+        ? { kind: 'upgrade', tag: '加重', headline: '本周 ' + wk.adds + ' 项达成加重', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，共 ' + wk.sets + ' 组' }
+        : { kind: 'steady', tag: '周度完成', headline: wk.weekText + ' · ' + wk.sessions + '/' + wk.total + ' 练', detail: '累计容量 ' + comma(wk.volume) + ' kg，按周期推进' };
+
+    var rows = (wk.sessionRows || []).map(function (s) {
+      return {
+        name: s.day + (s.dayName ? ' · ' + s.dayName : ''),
+        metaLine: s.shortDate + ' · ' + s.itemsCount + ' 项 · ' + s.sets + ' 组',
+        shortMeta: s.shortDate + ' · ' + s.sets + ' 组',
+        volume: r0(s.volume),
+        sets: s.sets,
+        setVols: (s.exBars || []).map(function (b) { return Number(b.volume) || 0; }),
+        added: s.adds > 0,
+        nextWeight: null
+      };
+    });
+
+    var recap = {
+      kind: 'week',
+      week: wk.week,
+      weeks: wk.weeks,
+      seq: wk.week,
+      seqPrefix: 'W',
+      totalSessions: validList.length,
+      shortDate: wk.range || wk.weekText,
+      weekText: wk.weekText,
+      title: wk.weekText + ' · 训练周报',
+      identity: identity,
+      profile: wk.profile,
+      volume: r0(wk.volume),
+      sets: wk.sets,
+      reps: wk.reps,
+      adds: wk.adds,
+      cumVolume: r0(wk.volume),
+      cumAdds: wk.adds,
+      honestFun: wk.honestFun || Share.honestVolumeFun(wk.volume),
+      rows: rows,
+      muscles: muscles,
+      curves: curves,
+      matrix: matrix,
+      highlights: {
+        primary: primaryHl,
+        list: [primaryHl],
+        prs: [],
+        upgrades: [],
+        vsSameDay: vsPrev,
+        newBadges: [],
+        nextGoal: null,
+        isFirstSession: false
+      },
+      raw: wk
+    };
+    recap.captions = {
+      concise: identity.name + ' · ' + wk.weekText + '周报\n完成 ' + wk.sessions + '/' + wk.total + ' 练，累计容量 ' + comma(wk.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (wk.adds ? '，加重 ' + wk.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #周度复盘 #' + identity.progName.replace(/\s+/g, ''),
+      detailed: wk.caption || ''
+    };
+    return recap;
+  }
+
+  function buildMonthRecap(db, ym, opts) {
+    var mo = Monthly.build(db, ym, opts || {});
+    if (!mo) return null;
+    var rp = GZ.replay(db);
+    var cur = rp.sessions.filter(function (s) { return s.rec && s.rec.date && s.rec.date.slice(0, 7) === mo.ym; });
+    var validList = validPlanSessions(rp);
+    var identity = planIdentity(db);
+    var muscles = aggregateMuscles(db, cur);
+    var curves = buildWeeklyCurves(db, rp, cur, 2);
+    var lastWeek = cur.length ? cur[cur.length - 1].week : 1;
+    var matrix = buildCycleMatrix(db, rp, cur.length ? cur[cur.length - 1].rec.id : '', lastWeek);
+    var vsPrev = mo.volDelta !== null ? {
+      pct: mo.volDelta,
+      up: mo.volDelta >= 0,
+      shortText: '较上月 ' + (mo.volDelta >= 0 ? '+' : '') + mo.volDelta + '%'
+    } : null;
+
+    var primaryHl = vsPrev && vsPrev.up
+      ? { kind: 'delta', tag: '月度提升', headline: '本月较上月 +' + vsPrev.pct + '%', detail: '出勤 ' + mo.sessions + ' 练 / ' + mo.days + ' 天，累计 ' + comma(mo.volume) + ' kg' }
+      : mo.adds > 0
+        ? { kind: 'upgrade', tag: '加重', headline: '本月累计加重 ' + mo.adds + ' 项', detail: '出勤 ' + mo.sessions + ' 练 / ' + mo.days + ' 天，共 ' + mo.sets + ' 组' }
+        : { kind: 'steady', tag: '月度完成', headline: mo.ymText + ' · 出勤 ' + mo.sessions + ' 练', detail: '累计容量 ' + comma(mo.volume) + ' kg' };
+
+    var rows = [];
+    if (mo.sessions <= 6) {
+      cur.forEach(function (s) {
+        var sv = Share.sessionVolume(s), ss = 0, sa = 0;
+        var bars = [];
+        s.items.forEach(function (it) {
+          if (!isValidItem(s, it)) return;
+          ss += Number(it.deload ? it.dSets : it.sets) || 0;
+          if (it.judgment === '加重') sa++;
+          bars.push(Number(it.volume) || 0);
+        });
+        rows.push({
+          name: s.rec.day + (s.dayName ? ' · ' + s.dayName : ''),
+          metaLine: Share.shortDate(s.rec.date) + ' · ' + ss + ' 组',
+          shortMeta: Share.shortDate(s.rec.date),
+          volume: r0(sv),
+          sets: ss,
+          setVols: bars.length ? bars : [r0(sv)],
+          added: sa > 0,
+          nextWeight: null
+        });
+      });
+    } else {
+      var byW = {};
+      cur.forEach(function (s) {
+        var b = byW[s.week] || { week: s.week, n: 0, vol: 0, sets: 0, adds: 0, bars: [] };
+        var sv = Share.sessionVolume(s);
+        b.n++; b.vol += sv; b.bars.push(r0(sv));
+        s.items.forEach(function (it) {
+          if (!isValidItem(s, it)) return;
+          b.sets += Number(it.deload ? it.dSets : it.sets) || 0;
+          if (it.judgment === '加重') b.adds++;
+        });
+        byW[s.week] = b;
+      });
+      Object.keys(byW).map(Number).sort(function (a, b) { return a - b; }).forEach(function (w) {
+        var b = byW[w];
+        rows.push({
+          name: GZ.weekText(w, db.params),
+          metaLine: b.n + ' 练 · ' + b.sets + ' 组',
+          shortMeta: b.n + ' 练',
+          volume: r0(b.vol),
+          sets: b.sets,
+          setVols: b.bars,
+          added: b.adds > 0,
+          nextWeight: null
+        });
+      });
+    }
+
+    var recap = {
+      kind: 'month',
+      ym: mo.ym,
+      months: mo.months,
+      seq: mo.sessions,
+      seqPrefix: '×',
+      totalSessions: validList.length,
+      shortDate: mo.ymText,
+      weekText: mo.ymText,
+      title: mo.ymText + ' · 训练月报',
+      identity: identity,
+      profile: mo.profile,
+      volume: r0(mo.volume),
+      sets: mo.sets,
+      reps: mo.reps,
+      adds: mo.adds,
+      cumVolume: r0(mo.volume),
+      cumAdds: mo.adds,
+      honestFun: mo.honestFun || Share.honestVolumeFun(mo.volume),
+      rows: rows,
+      muscles: muscles,
+      curves: curves,
+      matrix: matrix,
+      highlights: {
+        primary: primaryHl,
+        list: [primaryHl],
+        prs: [],
+        upgrades: [],
+        vsSameDay: vsPrev,
+        newBadges: (mo.milestones || []).slice(0, 2),
+        nextGoal: null,
+        isFirstSession: false
+      },
+      raw: mo
+    };
+    recap.captions = {
+      concise: identity.name + ' · ' + mo.ymText + '月报\n出勤 ' + mo.sessions + ' 练 / ' + mo.days + ' 天，累计容量 ' + comma(mo.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (mo.adds ? '，加重 ' + mo.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #月度复盘 #' + identity.progName.replace(/\s+/g, ''),
+      detailed: mo.caption || ''
+    };
+    return recap;
+  }
+
+  return {
+    THEMES: THEMES,
+    DEFAULT_THEME: DEFAULT_THEME,
+    PAGES: PAGES,
+    DEFAULT_PAGE: DEFAULT_PAGE,
+    MUSCLE_REGIONS: MUSCLE_REGIONS,
+    normTheme: normTheme,
+    normPage: normPage,
+    regionOfPart: regionOfPart,
+    aggregateMuscles: aggregateMuscles,
+    buildSessionRecap: buildSessionRecap,
+    buildWeekRecap: buildWeekRecap,
+    buildMonthRecap: buildMonthRecap
+  };
+});
+</script>
+<script>/* 小红书 3:4（1080×1440）三图战报矢量渲染引擎（曜黑 / 纸白双主题）
+ * 供 Web Canvas 2D 与小程序 Canvas 2D 共用；纯矢量绘图，零外部图片依赖。
+ * 额外导出 anatomySvg / sparklineSvg 供 Web 完成页即时微可视化使用。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./recap'), require('./engine'));
+  } else {
+    root.GZRecapCards = factory(root.GZRecap, root.GZ);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Recap, GZ) {
+  'use strict';
+
+  var W = 1080, H = 1440, PAD = 64, INW = W - PAD * 2;
+  var FONT_STACK = 'Inter, "Noto Sans SC", "PingFang SC", "Helvetica Neue", system-ui, -apple-system, sans-serif';
+
+  var PALETTES = {
+    dark: {
+      id: 'dark',
+      bg: '#0E1113',
+      bgGlow: 'rgba(91,184,135,0.13)',
+      gridDot: 'rgba(255,255,255,0.045)',
+      card: '#161B1F',
+      cardAlt: '#1D2429',
+      border: '#263037',
+      borderStrong: '#384650',
+      ink: '#F5F7F8',
+      ink2: '#C2CCD4',
+      muted: '#7F8C98',
+      mint: '#5BB887',
+      mintBright: '#6EE7A8',
+      mintMid: '#3C8E64',
+      mintDim: '#214534',
+      mintTint: 'rgba(91,184,135,0.15)',
+      mintGlow: 'rgba(110,231,168,0.28)',
+      rust: '#FF7A45',
+      rustTint: 'rgba(255,122,69,0.16)',
+      bodyBase: '#1F262C',
+      bodyStroke: '#38444E',
+      barTrack: '#222A30',
+      chartFillTop: 'rgba(110,231,168,0.26)',
+      chartFillBot: 'rgba(110,231,168,0.01)',
+      badgeInk: '#0E1113'
+    },
+    light: {
+      id: 'light',
+      bg: '#F7F7F5',
+      bgGlow: 'rgba(91,184,135,0.09)',
+      gridDot: 'rgba(20,20,20,0.045)',
+      card: '#FFFFFF',
+      cardAlt: '#F2F4F3',
+      border: '#E4E7E9',
+      borderStrong: '#C8CFD4',
+      ink: '#141414',
+      ink2: '#374151',
+      muted: '#6B7280',
+      mint: '#43A974',
+      mintBright: '#2B8E5B',
+      mintMid: '#79CFA2',
+      mintDim: '#C5EBD7',
+      mintTint: 'rgba(67,169,116,0.12)',
+      mintGlow: 'rgba(67,169,116,0.22)',
+      rust: '#E06A3C',
+      rustTint: 'rgba(224,106,60,0.12)',
+      bodyBase: '#E5E9E7',
+      bodyStroke: '#C6CFCA',
+      barTrack: '#E8ECEA',
+      chartFillTop: 'rgba(67,169,116,0.22)',
+      chartFillBot: 'rgba(67,169,116,0.01)',
+      badgeInk: '#FFFFFF'
+    }
+  };
+
+  function paletteOf(theme) {
+    return PALETTES[theme === 'light' ? 'light' : 'dark'];
+  }
+  function comma(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
+  function fmtW(w) { return GZ && GZ.fmtW ? GZ.fmtW(w) : String(Math.round((Number(w) || 0) * 10) / 10); }
+
+  function setFont(ctx, size, weight) {
+    ctx.font = (weight || 400) + ' ' + size + 'px ' + FONT_STACK;
+  }
+  function drawText(ctx, str, x, y, size, color, weight, align) {
+    setFont(ctx, size, weight);
+    ctx.fillStyle = color;
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(String(str == null ? '' : str), x, y);
+    ctx.textAlign = 'left';
+  }
+  function ellipsis(ctx, str, maxW) {
+    str = String(str || '');
+    if (ctx.measureText(str).width <= maxW) return str;
+    var out = '';
+    var chars = Array.from(str);
+    for (var i = 0; i < chars.length; i++) {
+      if (ctx.measureText(out + chars[i] + '…').width > maxW) break;
+      out += chars[i];
+    }
+    return out + '…';
+  }
+  function wrapLines(ctx, str, maxW, maxLines) {
+    var chars = Array.from(String(str || ''));
+    var lines = [], cur = '';
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i];
+      if (ch === '\n') { lines.push(cur); cur = ''; continue; }
+      if (ctx.measureText(cur + ch).width > maxW && cur) {
+        lines.push(cur); cur = ch;
+      } else cur += ch;
+    }
+    if (cur) lines.push(cur);
+    if (maxLines && lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = ellipsis(ctx, lines[maxLines - 1], maxW);
+    }
+    return lines;
+  }
+  function roundPath(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function fillRound(ctx, x, y, w, h, r, fill, stroke, lineW) {
+    roundPath(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineW || 1.5; ctx.stroke(); }
+  }
+  function drawPill(ctx, text, x, y, opts) {
+    opts = opts || {};
+    var size = opts.size || 20;
+    var weight = opts.weight || 600;
+    var px = opts.px || 16;
+    var h = opts.h || (size + 16);
+    setFont(ctx, size, weight);
+    var tw = Math.ceil(ctx.measureText(text).width);
+    var pw = tw + px * 2;
+    fillRound(ctx, x, y, pw, h, h / 2, opts.bg, opts.border, opts.border ? 1.5 : 0);
+    drawText(ctx, text, x + px, y + Math.round((h - size) / 2) - 1, size, opts.color, weight);
+    return pw;
+  }
+
+  function heatColor(level, P) {
+    if (level >= 3) return P.mintBright;
+    if (level === 2) return P.mint;
+    if (level === 1) return P.mintDim;
+    return P.bodyBase;
+  }
+
+  // ==================== 通用背景与页眉页脚 ====================
+  function drawBackdrop(ctx, P, glowX, glowY) {
+    ctx.fillStyle = P.bg;
+    ctx.fillRect(0, 0, W, H);
+    if (ctx.createRadialGradient) {
+      var grd = ctx.createRadialGradient(glowX || W * 0.72, glowY || 360, 40, glowX || W * 0.72, glowY || 360, 620);
+      grd.addColorStop(0, P.bgGlow);
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, W, H);
+    }
+    // 微妙工程点阵质感（仅在顶半部与边角若隐若现，增加精密运动仪表氛围）
+    ctx.fillStyle = P.gridDot;
+    for (var gx = 36; gx < W; gx += 44) {
+      for (var gy = 36; gy < 420; gy += 44) {
+        ctx.fillRect(gx, gy, 2.5, 2.5);
+      }
+    }
+  }
+
+  function drawHeader(ctx, P, recap, pageIdx, pageSub) {
+    var planName = (recap.identity && recap.identity.name) ? recap.identity.name : '训练计划';
+    var progName = (recap.identity && recap.identity.progName) ? recap.identity.progName : '';
+    var pw = drawPill(ctx, planName, PAD, 50, {
+      size: 20, weight: 700, px: 16, h: 36, bg: P.mintTint, color: P.mintBright
+    });
+    if (progName && progName !== planName) {
+      drawText(ctx, progName, PAD + pw + 14, 58, 20, P.muted, 600);
+    }
+    // 右上角页码与日期
+    var rightText = 'P' + pageIdx + '/3' + (pageSub ? ' · ' + pageSub : '');
+    drawText(ctx, rightText, W - PAD, 58, 22, P.muted, 600, 'right');
+    // 细分隔线
+    ctx.fillStyle = P.border;
+    ctx.fillRect(PAD, 108, INW, 1.5);
+  }
+
+  function drawFooter(ctx, P, leftText, rightText) {
+    ctx.fillStyle = P.border;
+    ctx.fillRect(PAD, 1304, INW, 1.5);
+    setFont(ctx, 22, 400);
+    var maxLeft = rightText ? INW - 260 : INW;
+    var lines = wrapLines(ctx, leftText || '', maxLeft, 2);
+    lines.forEach(function (ln, i) {
+      drawText(ctx, ln, PAD, 1330 + i * 32, 22, P.muted, 400);
+    });
+    if (rightText) {
+      drawText(ctx, rightText, W - PAD, 1332, 21, P.mint, 600, 'right');
+    }
+  }
+
+  // ==================== 矢量前后双视角人体肌群热力图 ====================
+  // 所有坐标定义在 200x340 标准化画布中，支持任意缩放与平移
+  function buildAnatomyShapes() {
+    return {
+      front: {
+        // 轮廓骨架（头、颈、躯干、四肢底色）
+        head: { cx: 100, cy: 26, rx: 16, ry: 20 },
+        neck: [[92, 44], [108, 44], [111, 58], [89, 58]],
+        torsoBase: [[64, 62], [136, 62], [126, 158], [74, 158]],
+        pelvis: [[74, 156], [126, 156], [130, 184], [100, 194], [70, 184]],
+        // 肌肉分区（带 region 键）
+        muscles: [
+          // 肩（左右前中束）
+          { r: 'shoulders', pts: [[64, 62], [46, 72], [44, 96], [62, 92], [69, 76]] },
+          { r: 'shoulders', pts: [[136, 62], [154, 72], [156, 96], [138, 92], [131, 76]] },
+          // 胸（左右胸大肌）
+          { r: 'chest', pts: [[70, 66], [98, 68], [98, 102], [68, 99], [65, 82]] },
+          { r: 'chest', pts: [[130, 66], [102, 68], [102, 102], [132, 99], [135, 82]] },
+          // 核心（腹直肌 + 腹斜肌）
+          { r: 'core', pts: [[78, 106], [122, 106], [119, 156], [81, 156]] },
+          // 手臂（左右上臂 + 前臂）
+          { r: 'arms', pts: [[44, 98], [60, 95], [56, 142], [40, 138]] },
+          { r: 'arms', pts: [[156, 98], [140, 95], [144, 142], [160, 138]] },
+          { r: 'arms', pts: [[40, 144], [55, 147], [46, 194], [33, 190]] },
+          { r: 'arms', pts: [[160, 144], [145, 147], [154, 194], [167, 190]] },
+          // 股四头（左右大腿前侧）
+          { r: 'quads', pts: [[71, 184], [97, 194], [94, 260], [72, 258], [66, 218]] },
+          { r: 'quads', pts: [[129, 184], [103, 194], [106, 260], [128, 258], [134, 218]] },
+          // 小腿前侧（关联小腿区域）
+          { r: 'calves', pts: [[73, 266], [92, 266], [88, 326], [76, 326]] },
+          { r: 'calves', pts: [[127, 266], [108, 266], [112, 326], [124, 326]] }
+        ]
+      },
+      back: {
+        head: { cx: 100, cy: 26, rx: 16, ry: 20 },
+        neck: [[92, 44], [108, 44], [111, 58], [89, 58]],
+        torsoBase: [[64, 62], [136, 62], [126, 158], [74, 158]],
+        pelvis: [[74, 156], [126, 156], [130, 184], [100, 194], [70, 184]],
+        muscles: [
+          // 肩后束
+          { r: 'shoulders', pts: [[64, 62], [46, 72], [44, 96], [62, 92], [69, 76]] },
+          { r: 'shoulders', pts: [[136, 62], [154, 72], [156, 96], [138, 92], [131, 76]] },
+          // 背（斜方肌 + 背阔肌左右）
+          { r: 'back', pts: [[84, 56], [116, 56], [131, 76], [100, 108], [69, 76]] },
+          { r: 'back', pts: [[66, 86], [98, 110], [96, 152], [75, 146], [67, 116]] },
+          { r: 'back', pts: [[134, 86], [102, 110], [104, 152], [125, 146], [133, 116]] },
+          // 手臂（三头 + 后臂）
+          { r: 'arms', pts: [[44, 98], [60, 95], [56, 142], [40, 138]] },
+          { r: 'arms', pts: [[156, 98], [140, 95], [144, 142], [160, 138]] },
+          { r: 'arms', pts: [[40, 144], [55, 147], [46, 194], [33, 190]] },
+          { r: 'arms', pts: [[160, 144], [145, 147], [154, 194], [167, 190]] },
+          // 臀与后链（臀大肌 + 腘绳肌）
+          { r: 'glutes_ham', pts: [[72, 156], [99, 158], [98, 196], [70, 190]] },
+          { r: 'glutes_ham', pts: [[128, 156], [101, 158], [102, 196], [130, 190]] },
+          { r: 'glutes_ham', pts: [[71, 200], [96, 202], [93, 259], [73, 258]] },
+          { r: 'glutes_ham', pts: [[129, 200], [104, 202], [107, 259], [127, 258]] },
+          // 小腿（腓肠肌）
+          { r: 'calves', pts: [[73, 266], [92, 266], [94, 294], [87, 326], [76, 326], [70, 294]] },
+          { r: 'calves', pts: [[127, 266], [108, 266], [106, 294], [113, 326], [124, 326], [130, 294]] }
+        ]
+      }
+    };
+  }
+  var ANATOMY = buildAnatomyShapes();
+
+  function drawPolySmooth(ctx, pts, ox, oy, sx, sy) {
+    if (!pts || pts.length < 3) return;
+    ctx.beginPath();
+    var n = pts.length;
+    for (var i = 0; i < n; i++) {
+      var prev = pts[(i - 1 + n) % n];
+      var cur = pts[i];
+      var next = pts[(i + 1) % n];
+      var x0 = ox + (prev[0] + cur[0]) / 2 * sx;
+      var y0 = oy + (prev[1] + cur[1]) / 2 * sy;
+      var cx = ox + cur[0] * sx;
+      var cy = oy + cur[1] * sy;
+      var x1 = ox + (cur[0] + next[0]) / 2 * sx;
+      var y1 = oy + (cur[1] + next[1]) / 2 * sy;
+      if (i === 0) ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cx, cy, x1, y1);
+    }
+    ctx.closePath();
+  }
+
+  function drawFigureCanvas(ctx, sideKey, ox, oy, w, h, byId, P) {
+    var fig = ANATOMY[sideKey];
+    var sx = w / 200, sy = h / 340;
+    // 头
+    ctx.beginPath();
+    if (ctx.ellipse) {
+      ctx.ellipse(ox + fig.head.cx * sx, oy + fig.head.cy * sy, fig.head.rx * sx, fig.head.ry * sy, 0, 0, Math.PI * 2);
+    } else {
+      ctx.arc(ox + fig.head.cx * sx, oy + fig.head.cy * sy, fig.head.rx * sx, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = P.bodyBase;
+    ctx.fill();
+    ctx.strokeStyle = P.bodyStroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 颈部、躯干与骨盆底形
+    [fig.neck, fig.torsoBase, fig.pelvis].forEach(function (poly) {
+      drawPolySmooth(ctx, poly, ox, oy, sx, sy);
+      ctx.fillStyle = P.bodyBase;
+      ctx.fill();
+    });
+
+    // 各肌肉热力块
+    fig.muscles.forEach(function (m) {
+      var info = byId && byId[m.r];
+      var lv = info ? info.level : 0;
+      drawPolySmooth(ctx, m.pts, ox, oy, sx, sy);
+      ctx.fillStyle = heatColor(lv, P);
+      ctx.fill();
+      ctx.strokeStyle = lv >= 2 ? P.bg : P.bodyStroke;
+      ctx.lineWidth = lv >= 2 ? 2 : 1.2;
+      ctx.stroke();
+    });
+  }
+
+  // ==================== P1: 突破封面卡 ====================
+  function drawP1Cover(ctx, recap, P) {
+    drawBackdrop(ctx, P, W * 0.78, 320);
+    drawHeader(ctx, P, recap, 1, recap.shortDate || '');
+
+    var seqPrefix = recap.seqPrefix || '#';
+    var seqText = seqPrefix + recap.seq;
+    // 右侧巨型系列编号
+    drawText(ctx, seqText, W - PAD, 128, 108, P.id === 'dark' ? 'rgba(245,247,248,0.14)' : 'rgba(20,20,20,0.09)', 700, 'right');
+    var seqSub = recap.kind === 'day' ? ('本计划第 ' + recap.seq + ' 练') : (recap.kind === 'week' ? '周度训练复盘' : '月度出勤复盘');
+    drawText(ctx, seqSub, W - PAD, 240, 20, P.muted, 600, 'right');
+
+    // 左侧身份与课次标题
+    var kicker = recap.identity.name + ' · ' + recap.weekText + (recap.kind === 'day' && recap.matrix ? ' · 本周 ' + recap.matrix.weekDone + '/' + recap.matrix.weekTotal : '');
+    setFont(ctx, 23, 500);
+    drawText(ctx, ellipsis(ctx, kicker, INW - 220), PAD, 138, 23, P.mintBright, 600);
+    setFont(ctx, 50, 700);
+    drawText(ctx, ellipsis(ctx, recap.title, INW - 220), PAD, 180, 50, P.ink, 700);
+
+    // ===== Hero 突破仪表主卡 =====
+    var heroY = 286, heroH = 446;
+    fillRound(ctx, PAD, heroY, INW, heroH, 28, P.card, P.border, 1.5);
+    // 顶部细薄荷高光线
+    fillRound(ctx, PAD + 28, heroY, 140, 4, 2, P.mintBright);
+
+    var hl = recap.highlights && recap.highlights.primary ? recap.highlights.primary : { kind: 'steady', tag: '训练落盘', headline: recap.title, detail: '' };
+    var isRustTag = hl.kind === 'pr' || hl.kind === 'upgrade';
+    var tagW = drawPill(ctx, hl.tag || '今日高光', PAD + 32, heroY + 30, {
+      size: 20, weight: 700, px: 16, h: 38,
+      bg: isRustTag ? P.rustTint : P.mintTint,
+      color: isRustTag ? P.rust : P.mintBright
+    });
+    if (recap.highlights && recap.highlights.vsSameDay) {
+      var vs = recap.highlights.vsSameDay;
+      drawPill(ctx, vs.shortText, PAD + 32 + tagW + 12, heroY + 30, {
+        size: 19, weight: 600, px: 14, h: 38,
+        bg: vs.up ? P.mintTint : P.cardAlt,
+        color: vs.up ? P.mintBright : P.muted
+      });
+    }
+
+    setFont(ctx, 38, 700);
+    drawText(ctx, ellipsis(ctx, hl.headline || '', INW - 64), PAD + 32, heroY + 86, 38, P.ink, 700);
+    if (hl.detail) {
+      setFont(ctx, 22, 400);
+      drawText(ctx, ellipsis(ctx, hl.detail, INW - 64), PAD + 32, heroY + 136, 22, P.muted, 400);
+    }
+
+    // 巨型容量与右侧三联 KPI
+    var volY = heroY + 188;
+    var volLabel = recap.kind === 'week' ? '本周累计容量' : recap.kind === 'month' ? '本月累计容量' : '本次训练容量';
+    drawText(ctx, volLabel, PAD + 32, volY, 20, P.muted, 600);
+    var volStr = comma(recap.volume);
+    var volSz = 128;
+    setFont(ctx, volSz, 700);
+    while (volSz > 78 && ctx.measureText(volStr).width > 560) {
+      volSz -= 8;
+      setFont(ctx, volSz, 700);
+    }
+    drawText(ctx, volStr, PAD + 28, volY + 30, volSz, P.ink, 700);
+    var vw = ctx.measureText(volStr).width;
+    drawText(ctx, 'kg', PAD + 28 + vw + 14, volY + 30 + Math.round(volSz * 0.58), 36, P.muted, 700);
+
+    // 右侧竖排统计胶囊
+    var kpiX = W - PAD - 236, kpiW = 204;
+    var kpis = [
+      { k: '有效组数', v: recap.sets + ' 组', c: P.ink },
+      { k: '加重突破', v: recap.adds > 0 ? (recap.adds + ' 项') : '平稳推进', c: recap.adds > 0 ? P.rust : P.ink2 }
+    ];
+    kpis.forEach(function (kp, idx) {
+      var ky = volY + 16 + idx * 78;
+      fillRound(ctx, kpiX, ky, kpiW, 66, 16, P.cardAlt, P.border, 1);
+      drawText(ctx, kp.k, kpiX + 16, ky + 10, 17, P.muted, 500);
+      drawText(ctx, kp.v, kpiX + 16, ky + 32, 24, kp.c, 700);
+    });
+
+    // 底部容量结构分段条（展示各动作占比构成）
+    var segY = heroY + 372, segW = INW - 64, segH = 14;
+    fillRound(ctx, PAD + 32, segY, segW, segH, 7, P.barTrack);
+    var rows = (recap.rows || []).filter(function (r) { return Number(r.volume) > 0; });
+    var totalV = Number(recap.volume) || 0;
+    if (totalV > 0 && rows.length) {
+      var sx = PAD + 32;
+      var shades = [P.mintBright, P.mint, P.mintMid, P.mintDim, P.borderStrong];
+      rows.slice(0, 5).forEach(function (r, i) {
+        var rw = Math.max(8, Math.round(segW * (r.volume / totalV)) - 3);
+        if (sx + rw > PAD + 32 + segW) rw = PAD + 32 + segW - sx;
+        if (rw > 4) fillRound(ctx, sx, segY, rw, segH, 5, shades[i % shades.length]);
+        sx += rw + 3;
+      });
+    }
+    var segLabels = rows.slice(0, 3).map(function (r) {
+      var pct = totalV > 0 ? Math.round(r.volume / totalV * 100) : 0;
+      return r.name + ' ' + pct + '%';
+    }).join('  ·  ');
+    setFont(ctx, 19, 500);
+    drawText(ctx, ellipsis(ctx, segLabels, segW), PAD + 32, segY + 26, 19, P.muted, 500);
+
+    // ===== 中下部：双栏重点主项爬坡卡 =====
+    var midY = 760, midH = 264;
+    var curves = (recap.curves || []).slice(0, 2);
+    if (curves.length) {
+      var colW = curves.length === 1 ? INW : Math.floor((INW - 20) / 2);
+      curves.forEach(function (cv, idx) {
+        var cx = PAD + idx * (colW + 20);
+        fillRound(ctx, cx, midY, colW, midH, 24, P.card, P.border, 1.5);
+        var bText = cv.badge || '主项';
+        setFont(ctx, 16, 600);
+        var bW = Math.ceil(ctx.measureText(bText).width) + 24;
+        setFont(ctx, 25, 700);
+        drawText(ctx, ellipsis(ctx, cv.name, colW - 60 - bW), cx + 24, midY + 22, 25, P.ink, 700);
+        drawPill(ctx, bText, cx + colW - 24 - bW, midY + 20, {
+          size: 16, weight: 600, px: 12, h: 30, bg: P.cardAlt, color: P.muted
+        });
+        var wText = fmtW(cv.currentWeight) + ' kg';
+        drawText(ctx, wText, cx + 24, midY + 64, 42, P.ink, 700);
+        var nextHint = cv.added && cv.nextWeight && cv.nextWeight > cv.currentWeight
+          ? ('加重 → 下次 ' + fmtW(cv.nextWeight) + ' kg')
+          : (cv.deltaFromStart > 0 ? ('较起点 +' + fmtW(cv.deltaFromStart) + ' kg') : (cv.nextWeight ? '下次目标 ' + fmtW(cv.nextWeight) + ' kg' : '已记入本计划走势'));
+        drawText(ctx, nextHint, cx + 24, midY + 118, 19, cv.added ? P.rust : P.mintBright, 600);
+        drawMiniCurveCanvas(ctx, cv, cx + 24, midY + 154, colW - 48, 86, P);
+      });
+    } else {
+      // 无负重主项时展示前 3 部位刺激条
+      fillRound(ctx, PAD, midY, INW, midH, 24, P.card, P.border, 1.5);
+      drawText(ctx, '今日部位刺激分布', PAD + 28, midY + 24, 24, P.ink, 700);
+      (recap.muscles.ranked || []).slice(0, 3).forEach(function (m, i) {
+        var ry = midY + 76 + i * 56;
+        drawText(ctx, m.label, PAD + 28, ry, 22, P.ink, 600);
+        drawText(ctx, m.sets + ' 组 · ' + m.share + '%', W - PAD - 28, ry, 21, P.mintBright, 700, 'right');
+        fillRound(ctx, PAD + 148, ry + 8, INW - 360, 12, 6, P.barTrack);
+        fillRound(ctx, PAD + 148, ry + 8, Math.max(16, Math.round((INW - 360) * m.share / 100)), 12, 6, P.mint);
+      });
+    }
+
+    // ===== 底部高光条：新里程碑 / 下一目标 / 刺激摘要 =====
+    var botY = 1052, botH = 220;
+    fillRound(ctx, PAD, botY, INW, botH, 24, P.card, P.border, 1.5);
+    var newBadge = recap.highlights && recap.highlights.newBadges && recap.highlights.newBadges[0];
+    var nextGoal = recap.highlights && recap.highlights.nextGoal;
+    if (newBadge) {
+      drawPill(ctx, '新解锁里程碑', PAD + 28, botY + 26, { size: 19, weight: 700, px: 16, h: 36, bg: P.mintTint, color: P.mintBright });
+      drawText(ctx, newBadge.title, PAD + 28, botY + 80, 36, P.ink, 700);
+      setFont(ctx, 21, 400);
+      drawText(ctx, ellipsis(ctx, newBadge.desc || '由本机真实训练累计解锁', INW - 56), PAD + 28, botY + 134, 21, P.muted, 400);
+    } else if (nextGoal) {
+      drawText(ctx, '下一个里程碑进度', PAD + 28, botY + 26, 20, P.muted, 600);
+      drawText(ctx, nextGoal.pct + '%', W - PAD - 28, botY + 24, 28, P.mintBright, 700, 'right');
+      drawText(ctx, nextGoal.title, PAD + 28, botY + 66, 32, P.ink, 700);
+      fillRound(ctx, PAD + 28, botY + 122, INW - 56, 16, 8, P.barTrack);
+      fillRound(ctx, PAD + 28, botY + 122, Math.max(24, Math.round((INW - 56) * Math.min(100, nextGoal.pct) / 100)), 16, 8, P.mintBright);
+      drawText(ctx, nextGoal.summary, PAD + 28, botY + 156, 21, P.muted, 500);
+    } else {
+      var mHead = recap.kind === 'week' ? '本周肌群刺激焦点' : recap.kind === 'month' ? '本月肌群刺激焦点' : '今日肌群刺激焦点';
+      drawText(ctx, mHead, PAD + 28, botY + 26, 20, P.muted, 600);
+      drawText(ctx, recap.muscles.activeCount + ' 个部位 · 共 ' + recap.muscles.totalSets + ' 组', W - PAD - 28, botY + 26, 20, P.mintBright, 600, 'right');
+      var topM = (recap.muscles.ranked || []).slice(0, 4);
+      var px = PAD + 28;
+      topM.forEach(function (m) {
+        var pw = drawPill(ctx, m.label + ' ' + m.sets + '组', px, botY + 76, {
+          size: 22, weight: 700, px: 18, h: 46,
+          bg: m.level >= 3 ? P.mintTint : P.cardAlt,
+          color: m.level >= 3 ? P.mintBright : P.ink
+        });
+        px += pw + 12;
+      });
+      drawText(ctx, '累计完成 ' + recap.totalSessions + ' 练 · 累计容量 ' + comma(recap.cumVolume) + ' kg', PAD + 28, botY + 152, 21, P.muted, 500);
+    }
+
+    drawFooter(ctx, P, recap.honestFun, '右滑看部位热力 ›');
+  }
+
+  function drawMiniCurveCanvas(ctx, cv, x, y, w, h, P) {
+    var pts = (cv.points || []).slice();
+    if (!pts.length) return;
+    var vals = pts.map(function (p) { return p.weight; });
+    if (cv.nextWeight) vals.push(cv.nextWeight);
+    var minV = Math.min.apply(null, vals);
+    var maxV = Math.max.apply(null, vals);
+    var span = Math.max(2.5, maxV - minV);
+    minV = Math.max(0, minV - span * 0.25);
+    maxV = maxV + span * 0.2;
+    var totalN = pts.length + (cv.nextWeight ? 1 : 0);
+    var padX = 12, padY = 12;
+    var plotW = w - padX * 2, plotH = h - padY * 2;
+    function ptXY(idx, val) {
+      var tx = totalN <= 1 ? x + padX + plotW * 0.5 : x + padX + plotW * (idx / (totalN - 1));
+      var ty = y + padY + plotH * (1 - (val - minV) / Math.max(1, maxV - minV));
+      return [tx, ty];
+    }
+
+    // 柔和填充
+    if (pts.length >= 2) {
+      ctx.beginPath();
+      pts.forEach(function (p, i) {
+        var xy = ptXY(i, p.weight);
+        if (i === 0) ctx.moveTo(xy[0], xy[1]);
+        else ctx.lineTo(xy[0], xy[1]);
+      });
+      var lastXY = ptXY(pts.length - 1, pts[pts.length - 1].weight);
+      var firstXY = ptXY(0, pts[0].weight);
+      ctx.lineTo(lastXY[0], y + h);
+      ctx.lineTo(firstXY[0], y + h);
+      ctx.closePath();
+      if (ctx.createLinearGradient) {
+        var lg = ctx.createLinearGradient(0, y, 0, y + h);
+        lg.addColorStop(0, P.chartFillTop);
+        lg.addColorStop(1, P.chartFillBot);
+        ctx.fillStyle = lg;
+      } else ctx.fillStyle = P.mintTint;
+      ctx.fill();
+
+      // 实线
+      ctx.beginPath();
+      pts.forEach(function (p, i) {
+        var xy = ptXY(i, p.weight);
+        if (i === 0) ctx.moveTo(xy[0], xy[1]);
+        else ctx.lineTo(xy[0], xy[1]);
+      });
+      ctx.strokeStyle = P.mintBright;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
+
+    // 虚线预告下次
+    if (cv.nextWeight && pts.length) {
+      var a = ptXY(pts.length - 1, pts[pts.length - 1].weight);
+      var b = ptXY(pts.length, cv.nextWeight);
+      ctx.save();
+      if (ctx.setLineDash) ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.strokeStyle = cv.added ? P.rust : P.muted;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(b[0], b[1], 5, 0, Math.PI * 2);
+      ctx.fillStyle = P.card;
+      ctx.fill();
+      ctx.strokeStyle = cv.added ? P.rust : P.muted;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // 节点
+    pts.forEach(function (p, i) {
+      var xy = ptXY(i, p.weight);
+      if (p.isToday || i === pts.length - 1) {
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], 10, 0, Math.PI * 2);
+        ctx.fillStyle = P.mintGlow;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = P.mintBright;
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = P.mint;
+        ctx.fill();
+      }
+    });
+  }
+
+  // ==================== P2: 部位热力与负荷拆解卡 ====================
+  function drawP2Body(ctx, recap, P) {
+    drawBackdrop(ctx, P, W * 0.28, 360);
+    drawHeader(ctx, P, recap, 2, '部位热力与负荷');
+
+    drawText(ctx, recap.title, PAD, 128, 42, P.ink, 700);
+    drawText(ctx, '总有效 ' + recap.sets + ' 组 · ' + comma(recap.volume) + ' kg', W - PAD, 140, 23, P.mintBright, 700, 'right');
+
+    // ===== 上半部：人体前后双视角肌群热力图 + 右侧部位排行 =====
+    var anaY = 196, anaH = 446;
+    fillRound(ctx, PAD, anaY, INW, anaH, 28, P.card, P.border, 1.5);
+
+    // 左侧双人体剪影（正面 + 背面）
+    var figW = 200, figH = 340;
+    drawFigureCanvas(ctx, 'front', PAD + 34, anaY + 34, figW, figH, recap.muscles.byId, P);
+    drawFigureCanvas(ctx, 'back', PAD + 256, anaY + 34, figW, figH, recap.muscles.byId, P);
+    drawText(ctx, '正面 FRONT', PAD + 34 + figW / 2, anaY + 386, 18, P.muted, 600, 'center');
+    drawText(ctx, '背面 BACK', PAD + 256 + figW / 2, anaY + 386, 18, P.muted, 600, 'center');
+
+    // 中间竖分隔线
+    ctx.fillStyle = P.border;
+    ctx.fillRect(PAD + 492, anaY + 32, 1.5, anaH - 64);
+
+    // 右侧部位组数榜单
+    var rx = PAD + 522, rw = INW - 552;
+    drawText(ctx, '主要刺激部位', rx, anaY + 30, 22, P.ink, 700);
+    drawText(ctx, '按真实有效组数', rx + rw, anaY + 32, 18, P.muted, 500, 'right');
+
+    var ranked = (recap.muscles.ranked || []).slice(0, 5);
+    if (!ranked.length) {
+      drawText(ctx, '本次记录以有氧或未分类动作为主', rx, anaY + 110, 21, P.muted, 400);
+    } else {
+      var maxS = ranked[0].sets || 1;
+      ranked.forEach(function (m, idx) {
+        var my = anaY + 78 + idx * 62;
+        drawText(ctx, m.label, rx, my, 23, P.ink, 700);
+        drawText(ctx, m.sets + ' 组 · ' + m.share + '%', rx + rw, my + 2, 20, m.level >= 3 ? P.mintBright : P.ink2, 700, 'right');
+        fillRound(ctx, rx, my + 34, rw, 10, 5, P.barTrack);
+        var bw = Math.max(14, Math.round(rw * (m.sets / maxS)));
+        fillRound(ctx, rx, my + 34, bw, 10, 5, heatColor(m.level, P));
+      });
+    }
+
+    // 热力图例（右下角）
+    var legY = anaY + anaH - 46;
+    drawText(ctx, '热力', rx, legY, 17, P.muted, 500);
+    var levels = [
+      { lv: 0, t: '未练' }, { lv: 1, t: '低' }, { lv: 2, t: '中' }, { lv: 3, t: '高' }
+    ];
+    var lx = rx + 52;
+    levels.forEach(function (item) {
+      fillRound(ctx, lx, legY + 2, 16, 16, 4, heatColor(item.lv, P), item.lv === 0 ? P.bodyStroke : null, 1);
+      drawText(ctx, item.t, lx + 22, legY, 17, P.muted, 500);
+      lx += 74;
+    });
+
+    // ===== 下半部：动作课次明细 + 单组微型柱谱 =====
+    var listY = 668, listH = 610;
+    fillRound(ctx, PAD, listY, INW, listH, 28, P.card, P.border, 1.5);
+    var secT = recap.kind === 'day' ? '动作编排与单组负荷谱' : '各课次负荷与结构拆解';
+    drawText(ctx, secT, PAD + 28, listY + 26, 23, P.ink, 700);
+    drawText(ctx, '按实际顺序 · 柱高=单组容量', W - PAD - 28, listY + 29, 18, P.muted, 500, 'right');
+
+    var rows = (recap.rows || []).slice(0, 6);
+    var maxSetVol = 1;
+    rows.forEach(function (r) {
+      (r.setVols || []).forEach(function (v) { if (v > maxSetVol) maxSetVol = v; });
+    });
+    var pitch = rows.length ? Math.min(86, Math.floor((listH - 96) / rows.length)) : 86;
+    rows.forEach(function (r, idx) {
+      var ry = listY + 78 + idx * pitch;
+      if (idx > 0) {
+        ctx.fillStyle = P.border;
+        ctx.fillRect(PAD + 28, ry - 10, INW - 56, 1);
+      }
+      // 左侧动作名与组次
+      var nameMaxW = 360;
+      setFont(ctx, 25, 700);
+      var dispName = ellipsis(ctx, r.name, r.added ? nameMaxW - 64 : nameMaxW);
+      drawText(ctx, dispName, PAD + 28, ry + 4, 25, P.ink, 700);
+      if (r.added) {
+        var nw = ctx.measureText(dispName).width;
+        drawPill(ctx, '加重', PAD + 28 + nw + 10, ry + 3, {
+          size: 16, weight: 700, px: 10, h: 26, bg: P.rustTint, color: P.rust
+        });
+      }
+      setFont(ctx, 19, 400);
+      drawText(ctx, ellipsis(ctx, r.metaLine || '', 380), PAD + 28, ry + 38, 19, P.muted, 400);
+
+      // 中间单组柱谱
+      var bars = (r.setVols || []).slice(0, 8);
+      var sparkX = PAD + 432, sparkW = 228, sparkH = Math.min(46, pitch - 26);
+      var sparkBaseY = ry + 10 + sparkH;
+      if (bars.length) {
+        var gap = 5;
+        var bw = Math.min(24, Math.max(8, Math.floor((sparkW - gap * (bars.length - 1)) / bars.length)));
+        var totalBW = bars.length * bw + (bars.length - 1) * gap;
+        var bx0 = sparkX + Math.round((sparkW - totalBW) / 2);
+        bars.forEach(function (sv, bi) {
+          var ratio = maxSetVol > 0 ? sv / maxSetVol : 0;
+          var bh = Math.max(6, Math.round(sparkH * ratio));
+          var isPeak = ratio >= 0.8;
+          fillRound(ctx, bx0 + bi * (bw + gap), sparkBaseY - bh, bw, bh, 4, isPeak ? P.mintBright : (ratio >= 0.45 ? P.mint : P.mintDim));
+        });
+      }
+
+      // 右侧动作容量与下次重量
+      drawText(ctx, comma(r.volume) + ' kg', W - PAD - 28, ry + 4, 27, P.ink, 700, 'right');
+      var subR = r.nextWeight ? ('下次 ' + fmtW(r.nextWeight) + ' kg') : (r.sets ? (r.sets + ' 组') : '');
+      if (subR) drawText(ctx, subR, W - PAD - 28, ry + 38, 18, r.added ? P.rust : P.muted, 600, 'right');
+    });
+
+    drawFooter(ctx, P, '肌群热力按动作库解剖分类与真实有效组数着色，无主观估算。', '右滑看计划走势 ›');
+  }
+
+  // ==================== P3: 计划周期与力量走势卡 ====================
+  function drawP3Cycle(ctx, recap, P) {
+    drawBackdrop(ctx, P, W * 0.5, 860);
+    drawHeader(ctx, P, recap, 3, '计划周期与力量走势');
+
+    drawText(ctx, recap.identity.fullLabel, PAD, 128, 40, P.ink, 700);
+    drawText(ctx, '累计 ' + recap.totalSessions + ' 练', W - PAD, 138, 24, P.mintBright, 700, 'right');
+
+    // ===== 上半部：计划周期出勤点阵 =====
+    var matY = 194, matH = 426;
+    fillRound(ctx, PAD, matY, INW, matH, 28, P.card, P.border, 1.5);
+    var mat = recap.matrix || { dayIds: [], rows: [], weekDone: 0, weekTotal: 0 };
+    drawText(ctx, '周期出勤矩阵', PAD + 28, matY + 26, 23, P.ink, 700);
+    drawText(ctx, recap.weekText + ' · 本周完成 ' + mat.weekDone + '/' + Math.max(1, mat.weekTotal), W - PAD - 28, matY + 29, 19, P.muted, 600, 'right');
+
+    var cols = mat.dayIds.length || 4;
+    var rows = mat.rows || [];
+    var labelColW = 76;
+    var gridX = PAD + 28 + labelColW;
+    var gridW = INW - 56 - labelColW;
+    var cellGap = 10;
+    var cellW = Math.floor((gridW - cellGap * (cols - 1)) / cols);
+    var headerY = matY + 74;
+
+    // 列头（A1 B1 A2 B2 或各计划实际训练日）
+    mat.dayIds.forEach(function (did, ci) {
+      drawText(ctx, did, gridX + ci * (cellW + cellGap) + cellW / 2, headerY, 20, P.muted, 700, 'center');
+    });
+
+    var gridTop = headerY + 34;
+    var availGridH = 204;
+    var rowCount = Math.max(1, rows.length);
+    var rowGap = 10;
+    var cellH = Math.min(42, Math.floor((availGridH - rowGap * (rowCount - 1)) / rowCount));
+    var usedGridH = rowCount * cellH + (rowCount - 1) * rowGap;
+    gridTop += Math.max(0, Math.floor((availGridH - usedGridH) / 2));
+
+    rows.forEach(function (rw, ri) {
+      var ry = gridTop + ri * (cellH + rowGap);
+      drawText(ctx, rw.label, PAD + 28, ry + Math.round((cellH - 19) / 2), 19, rw.week === mat.focusWeek ? P.ink : P.muted, rw.week === mat.focusWeek ? 700 : 500);
+      rw.cells.forEach(function (cell, ci) {
+        var cx = gridX + ci * (cellW + cellGap);
+        if (cell.status === 'today') {
+          fillRound(ctx, cx, ry, cellW, cellH, 9, P.mintBright, P.ink, 2);
+          drawText(ctx, '本次', cx + cellW / 2, ry + Math.round((cellH - 16) / 2), 16, P.badgeInk, 700, 'center');
+        } else if (cell.status === 'done') {
+          fillRound(ctx, cx, ry, cellW, cellH, 9, P.mint);
+        } else if (cell.status === 'deload') {
+          fillRound(ctx, cx, ry, cellW, cellH, 9, P.mintDim, P.mint, 1.5);
+          drawText(ctx, '减载', cx + cellW / 2, ry + Math.round((cellH - 15) / 2), 15, P.mintBright, 600, 'center');
+        } else if (cell.status === 'next') {
+          fillRound(ctx, cx, ry, cellW, cellH, 9, P.cardAlt, P.mint, 1.5);
+          drawText(ctx, '下练', cx + cellW / 2, ry + Math.round((cellH - 15) / 2), 15, P.mint, 600, 'center');
+        } else {
+          fillRound(ctx, cx, ry, cellW, cellH, 9, P.cardAlt, P.border, 1);
+        }
+      });
+    });
+
+    // 底部 3 联计划累计 KPI
+    var sumY = matY + matH - 94;
+    var sumW = Math.floor((INW - 56 - 24) / 3);
+    var sumItems = [
+      { k: '截至本次累计容量', v: comma(recap.cumVolume) + ' kg', c: P.ink },
+      { k: '累计达成加重', v: recap.cumAdds + ' 次', c: recap.cumAdds > 0 ? P.rust : P.ink },
+      { k: '进阶规则', v: recap.identity.progName, c: P.mintBright }
+    ];
+    sumItems.forEach(function (it, idx) {
+      var sx = PAD + 28 + idx * (sumW + 12);
+      fillRound(ctx, sx, sumY, sumW, 70, 16, P.cardAlt, P.border, 1);
+      drawText(ctx, it.k, sx + 16, sumY + 11, 16, P.muted, 500);
+      setFont(ctx, 23, 700);
+      drawText(ctx, ellipsis(ctx, it.v, sumW - 32), sx + 16, sumY + 35, 23, it.c, 700);
+    });
+
+    // ===== 下半部：核心主项力量爬坡曲线 =====
+    var chartY = 646, chartH = 632;
+    fillRound(ctx, PAD, chartY, INW, chartH, 28, P.card, P.border, 1.5);
+    drawText(ctx, '主项力量爬坡走势', PAD + 28, chartY + 26, 23, P.ink, 700);
+    drawText(ctx, '实线=已记录工作重量 · 虚线=下次计划', W - PAD - 28, chartY + 29, 18, P.muted, 500, 'right');
+
+    var curves = (recap.curves || []).slice(0, 2);
+    if (!curves.length) {
+      drawText(ctx, '完成更多负重主项训练后，这里将自动呈现力量爬坡曲线。', PAD + 28, chartY + 120, 23, P.muted, 400);
+    } else {
+      var eachH = curves.length === 1 ? (chartH - 104) : Math.floor((chartH - 120) / 2);
+      curves.forEach(function (cv, idx) {
+        var cy = chartY + 76 + idx * (eachH + 18);
+        drawDetailedCurvePanel(ctx, cv, PAD + 28, cy, INW - 56, eachH, P);
+      });
+    }
+
+    drawFooter(ctx, P, '数据仅来源于本计划的真实训练记录，计划间彼此独立。', '3/3');
+  }
+
+  function drawDetailedCurvePanel(ctx, cv, x, y, w, h, P) {
+    fillRound(ctx, x, y, w, h, 20, P.cardAlt, P.border, 1);
+    drawText(ctx, cv.name, x + 22, y + 18, 25, P.ink, 700);
+    setFont(ctx, 25, 700);
+    var nw = Math.ceil(ctx.measureText(cv.name).width);
+    drawPill(ctx, cv.badge || '主项', x + 22 + nw + 12, y + 17, {
+      size: 16, weight: 600, px: 11, h: 28, bg: P.card, color: P.muted
+    });
+
+    var rightStr = cv.deltaFromStart > 0
+      ? ('较起点 +' + fmtW(cv.deltaFromStart) + ' kg')
+      : (cv.points.length <= 1 ? '首记基准 ' + fmtW(cv.currentWeight) + ' kg' : '当前 ' + fmtW(cv.currentWeight) + ' kg');
+    drawText(ctx, rightStr, x + w - 22, y + 20, 21, cv.deltaFromStart > 0 ? P.mintBright : P.ink2, 700, 'right');
+
+    var pts = cv.points || [];
+    var vals = pts.map(function (p) { return p.weight; });
+    if (cv.nextWeight) vals.push(cv.nextWeight);
+    var minV = Math.min.apply(null, vals);
+    var maxV = Math.max.apply(null, vals);
+    var span = Math.max(5, maxV - minV);
+    minV = Math.max(0, Math.floor((minV - span * 0.25) / 2.5) * 2.5);
+    maxV = Math.ceil((maxV + span * 0.25) / 2.5) * 2.5;
+
+    var plotX = x + 76, plotY = y + 66, plotW = w - 114, plotH = h - 110;
+    // 水平参考线（3 条）
+    for (var gi = 0; gi <= 2; gi++) {
+      var gy = plotY + plotH * (gi / 2);
+      var gv = Math.round((maxV - (maxV - minV) * (gi / 2)) * 10) / 10;
+      ctx.fillStyle = P.border;
+      ctx.fillRect(plotX, gy, plotW, 1);
+      drawText(ctx, fmtW(gv), plotX - 12, gy - 9, 17, P.muted, 500, 'right');
+    }
+
+    var totalN = pts.length + (cv.nextWeight ? 1 : 0);
+    function ptXY(idx, val) {
+      var tx = totalN <= 1 ? plotX + plotW * 0.5 : plotX + plotW * (idx / (totalN - 1));
+      var ty = plotY + plotH * (1 - (val - minV) / Math.max(1, maxV - minV));
+      return [tx, ty];
+    }
+
+    if (pts.length >= 2) {
+      ctx.beginPath();
+      pts.forEach(function (p, i) {
+        var xy = ptXY(i, p.weight);
+        if (i === 0) ctx.moveTo(xy[0], xy[1]);
+        else ctx.lineTo(xy[0], xy[1]);
+      });
+      var lxy = ptXY(pts.length - 1, pts[pts.length - 1].weight);
+      var fxy = ptXY(0, pts[0].weight);
+      ctx.lineTo(lxy[0], plotY + plotH);
+      ctx.lineTo(fxy[0], plotY + plotH);
+      ctx.closePath();
+      if (ctx.createLinearGradient) {
+        var lg = ctx.createLinearGradient(0, plotY, 0, plotY + plotH);
+        lg.addColorStop(0, P.chartFillTop);
+        lg.addColorStop(1, P.chartFillBot);
+        ctx.fillStyle = lg;
+      } else ctx.fillStyle = P.mintTint;
+      ctx.fill();
+
+      ctx.beginPath();
+      pts.forEach(function (p, i) {
+        var xy = ptXY(i, p.weight);
+        if (i === 0) ctx.moveTo(xy[0], xy[1]);
+        else ctx.lineTo(xy[0], xy[1]);
+      });
+      ctx.strokeStyle = P.mintBright;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    if (cv.nextWeight && pts.length) {
+      var a = ptXY(pts.length - 1, pts[pts.length - 1].weight);
+      var b = ptXY(pts.length, cv.nextWeight);
+      ctx.save();
+      if (ctx.setLineDash) ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.strokeStyle = cv.added ? P.rust : P.muted;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(b[0], b[1], 6, 0, Math.PI * 2);
+      ctx.fillStyle = P.cardAlt;
+      ctx.fill();
+      ctx.strokeStyle = cv.added ? P.rust : P.muted;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      drawText(ctx, fmtW(cv.nextWeight), b[0], b[1] - 26, 17, cv.added ? P.rust : P.muted, 700, 'center');
+      drawText(ctx, '下次', b[0], plotY + plotH + 10, 16, cv.added ? P.rust : P.muted, 600, 'center');
+    }
+
+    pts.forEach(function (p, i) {
+      var xy = ptXY(i, p.weight);
+      var isLast = p.isToday || i === pts.length - 1;
+      if (isLast) {
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], 13, 0, Math.PI * 2);
+        ctx.fillStyle = P.mintGlow;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = P.mintBright;
+        ctx.fill();
+        drawText(ctx, fmtW(p.weight) + 'kg', xy[0], xy[1] - 30, 18, P.ink, 700, 'center');
+      } else {
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = P.mint;
+        ctx.fill();
+      }
+      var showLabel = isLast || i === 0 || (pts.length <= 5) || (i % 2 === 0);
+      if (showLabel) {
+        drawText(ctx, 'W' + p.week, xy[0], plotY + plotH + 10, 16, isLast ? P.ink : P.muted, isLast ? 700 : 500, 'center');
+      }
+    });
+  }
+
+  // ==================== 统一绘图入口 ====================
+  async function drawRecapCard(canvas, recap, pageId, themeId) {
+    if (!canvas || !recap) return null;
+    var page = Recap.normPage(pageId);
+    var theme = Recap.normTheme(themeId);
+    var P = paletteOf(theme);
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    if (page === 'body') drawP2Body(ctx, recap, P);
+    else if (page === 'cycle') drawP3Cycle(ctx, recap, P);
+    else drawP1Cover(ctx, recap, P);
+    return { w: W, h: H, page: page, theme: theme };
+  }
+
+  // ==================== Web 完成页内联 SVG 生成器 ====================
+  function polyToSvgPath(pts) {
+    var n = pts.length;
+    var d = '';
+    for (var i = 0; i < n; i++) {
+      var prev = pts[(i - 1 + n) % n];
+      var cur = pts[i];
+      var next = pts[(i + 1) % n];
+      var x0 = ((prev[0] + cur[0]) / 2).toFixed(1);
+      var y0 = ((prev[1] + cur[1]) / 2).toFixed(1);
+      var x1 = ((cur[0] + next[0]) / 2).toFixed(1);
+      var y1 = ((cur[1] + next[1]) / 2).toFixed(1);
+      d += (i === 0 ? 'M' + x0 + ' ' + y0 : '') + ' Q' + cur[0] + ' ' + cur[1] + ' ' + x1 + ' ' + y1;
+    }
+    return d + ' Z';
+  }
+
+  function anatomySvg(muscles, themeId) {
+    var P = paletteOf(themeId || 'light');
+    var byId = (muscles && muscles.byId) || {};
+    function renderOne(sideKey, offsetX) {
+      var fig = ANATOMY[sideKey];
+      var s = '<g transform="translate(' + offsetX + ',0)">';
+      s += '<ellipse cx="' + fig.head.cx + '" cy="' + fig.head.cy + '" rx="' + fig.head.rx + '" ry="' + fig.head.ry + '" fill="' + P.bodyBase + '" stroke="' + P.bodyStroke + '" stroke-width="2"/>';
+      [fig.neck, fig.torsoBase, fig.pelvis].forEach(function (poly) {
+        s += '<path d="' + polyToSvgPath(poly) + '" fill="' + P.bodyBase + '"/>';
+      });
+      fig.muscles.forEach(function (m) {
+        var lv = (byId[m.r] && byId[m.r].level) || 0;
+        var fill = heatColor(lv, P);
+        var stroke = lv >= 2 ? P.card : P.bodyStroke;
+        s += '<path d="' + polyToSvgPath(m.pts) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (lv >= 2 ? 2.4 : 1.5) + '"/>';
+      });
+      s += '</g>';
+      return s;
+    }
+    return '<svg viewBox="0 0 416 340" class="fin-ana-svg" aria-hidden="true">' + renderOne('front', 0) + renderOne('back', 216) + '</svg>';
+  }
+
+  function sparklineSvg(cv, themeId) {
+    if (!cv || !cv.points || !cv.points.length) return '';
+    var P = paletteOf(themeId || 'light');
+    var pts = cv.points;
+    var vals = pts.map(function (p) { return p.weight; });
+    if (cv.nextWeight) vals.push(cv.nextWeight);
+    var minV = Math.min.apply(null, vals);
+    var maxV = Math.max.apply(null, vals);
+    var span = Math.max(2.5, maxV - minV);
+    minV = Math.max(0, minV - span * 0.25);
+    maxV = maxV + span * 0.25;
+    var W0 = 180, H0 = 66, px = 12, py = 10;
+    var totalN = pts.length + (cv.nextWeight ? 1 : 0);
+    function xy(i, v) {
+      var x = totalN <= 1 ? W0 / 2 : px + (W0 - px * 2) * (i / (totalN - 1));
+      var y = py + (H0 - py * 2) * (1 - (v - minV) / Math.max(1, maxV - minV));
+      return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+    }
+    var coords = pts.map(function (p, i) { return xy(i, p.weight); });
+    var lineD = coords.map(function (c, i) { return (i === 0 ? 'M' : 'L') + c[0] + ' ' + c[1]; }).join(' ');
+    var areaD = coords.length >= 2 ? (lineD + ' L' + coords[coords.length - 1][0] + ' ' + H0 + ' L' + coords[0][0] + ' ' + H0 + ' Z') : '';
+    var svg = '<svg viewBox="0 0 ' + W0 + ' ' + H0 + '" class="fin-spark-svg" aria-hidden="true">';
+    if (areaD) svg += '<path d="' + areaD + '" fill="' + P.mintTint + '"/>';
+    if (coords.length >= 2) svg += '<path d="' + lineD + '" fill="none" stroke="' + P.mint + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    if (cv.nextWeight && coords.length) {
+      var last = coords[coords.length - 1];
+      var nxt = xy(pts.length, cv.nextWeight);
+      var nc = cv.added ? P.rust : P.muted;
+      svg += '<line x1="' + last[0] + '" y1="' + last[1] + '" x2="' + nxt[0] + '" y2="' + nxt[1] + '" stroke="' + nc + '" stroke-width="2" stroke-dasharray="4 3"/>';
+      svg += '<circle cx="' + nxt[0] + '" cy="' + nxt[1] + '" r="3.5" fill="' + P.card + '" stroke="' + nc + '" stroke-width="2"/>';
+    }
+    coords.forEach(function (c, i) {
+      var isLast = i === coords.length - 1;
+      if (isLast) svg += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="7" fill="' + P.mintGlow + '"/><circle cx="' + c[0] + '" cy="' + c[1] + '" r="3.8" fill="' + P.mintBright + '"/>';
+      else svg += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.5" fill="' + P.mint + '"/>';
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  return {
+    W: W,
+    H: H,
+    PALETTES: PALETTES,
+    paletteOf: paletteOf,
+    drawRecapCard: drawRecapCard,
+    anatomySvg: anatomySvg,
+    sparklineSvg: sparklineSvg
+  };
 });
 </script>
 <script>/**
@@ -13514,8 +15573,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 <script>/* H5 版：复用 engine.js / chart.js，结构与类名与小程序 WXML 一一对应 */
 (function () {
   'use strict';
-  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Home = window.HomeCopy, SL = window.SetLog;
-  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1';
+  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, SL = window.SetLog;
+  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1', SHARE_THEME_KEY = 'training_share_theme_v1';
   [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
     try { if (localStorage.getItem(pair[0]) == null && localStorage.getItem(pair[1]) != null) localStorage.setItem(pair[0], localStorage.getItem(pair[1])); } catch (e) {}
   });
@@ -15671,6 +17730,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     model.context = Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day);
     model.logId = rec.id;
     model.day = s.rec.day;
+    model.recap = Recap ? Recap.buildSessionRecap(db, rec.id) : null;
     return model;
   }
   function resetAfterSave(doneDay, keepDraftDay) {
@@ -15772,6 +17832,78 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!r) return '';
     var enter = S.train._finishIn ? ' is-in' : '';
     S.train._finishIn = false;
+    var rc = r.recap || null;
+    var hl = rc && rc.highlights && rc.highlights.primary ? rc.highlights.primary : null;
+    var vs = rc && rc.highlights ? rc.highlights.vsSameDay : null;
+    var isRust = hl && (hl.kind === 'pr' || hl.kind === 'upgrade');
+
+    var topMeta = rc
+      ? '<div class="fin-top"><span class="fin-plan-pill">' + esc(rc.identity.name) + ' · #' + rc.seq + ' 练</span><span class="fin-week-pill">本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal) + '</span></div>'
+      : '';
+
+    var pills = '';
+    if (hl) {
+      pills += '<span class="fin-pill ' + (isRust ? 'is-rust' : 'is-mint') + '">' + esc(hl.tag || '今日高光') + '</span>';
+    }
+    if (vs) {
+      pills += '<span class="fin-pill ' + (vs.up ? 'is-mint' : 'is-muted') + '">' + esc(vs.shortText) + '</span>';
+    }
+    var hlHead = hl ? '<div class="fin-hl-head">' + esc(hl.headline) + '</div>' + (hl.detail ? '<div class="fin-hl-sub">' + esc(hl.detail) + '</div>' : '') : '';
+    var kpiRow = rc
+      ? '<div class="fin-kpis"><span class="fin-kpi">有效 <b>' + rc.sets + '</b> 组</span>' + (r.adds > 0 ? '<span class="fin-kpi is-rust">加重 <b>' + r.adds + '</b> 项</span>' : '<span class="fin-kpi">' + (r.rows ? r.rows.length : 0) + ' 项完成</span>') + '</div>'
+      : (r.adds > 0 ? '<p class="finish-adds"><em>加重</em> · ' + r.adds + ' 项</p>' : '');
+
+    var heroCard = '<div class="fin-hero">' +
+      (pills ? '<div class="fin-pills">' + pills + '</div>' : '') +
+      hlHead +
+      '<p class="finish-k">本次容量</p>' +
+      '<p class="finish-vol"><span class="num">' + kgComma(r.volume) + '</span> <small>kg</small></p>' +
+      kpiRow +
+    '</div>';
+
+    var vizBlock = '';
+    if (rc && RecapCards) {
+      var topM = (rc.muscles && rc.muscles.ranked ? rc.muscles.ranked : []).slice(0, 3);
+      var muscleChips = topM.length
+        ? topM.map(function (m) { return '<span class="fin-m-chip' + (m.level >= 3 ? ' hi' : '') + '">' + esc(m.label) + ' <b>' + m.sets + '组</b></span>'; }).join('')
+        : '<span class="fin-m-empty">本次以有氧/基础动作为主</span>';
+      var anaCard = '<div class="fin-viz-card"><div class="fin-viz-h"><span>肌群刺激热力</span><span class="fin-viz-s">' + (rc.muscles ? rc.muscles.totalSets : 0) + ' 组</span></div>' +
+        '<div class="fin-ana-wrap">' + RecapCards.anatomySvg(rc.muscles, 'light') + '</div>' +
+        '<div class="fin-m-chips">' + muscleChips + '</div></div>';
+
+      var lead = rc.curves && rc.curves[0] ? rc.curves[0] : null;
+      var curveCard = '';
+      if (lead) {
+        var cHint = lead.added && lead.nextWeight && lead.nextWeight > lead.currentWeight
+          ? '加重 → 下次 ' + GZ.fmtW(lead.nextWeight) + ' kg'
+          : (lead.deltaFromStart > 0 ? '较起点 +' + GZ.fmtW(lead.deltaFromStart) + ' kg' : (lead.nextWeight ? '下次 ' + GZ.fmtW(lead.nextWeight) + ' kg' : '起点基准'));
+        curveCard = '<div class="fin-viz-card"><div class="fin-viz-h"><span>主项走势</span><span class="fin-viz-badge">' + esc(lead.badge || '主项') + '</span></div>' +
+          '<div class="fin-cv-name">' + esc(lead.name) + '</div>' +
+          '<div class="fin-cv-w num">' + esc(GZ.fmtW(lead.currentWeight)) + ' <small>kg</small></div>' +
+          '<div class="fin-cv-hint' + (lead.added ? ' is-rust' : '') + '">' + esc(cHint) + '</div>' +
+          RecapCards.sparklineSvg(lead, 'light') + '</div>';
+      } else {
+        curveCard = '<div class="fin-viz-card"><div class="fin-viz-h"><span>计划节奏</span><span class="fin-viz-s">累计 #' + rc.seq + '</span></div>' +
+          '<div class="fin-cv-name">' + esc(rc.identity.name) + '</div>' +
+          '<div class="fin-cv-w num">' + kgComma(rc.cumVolume) + ' <small>kg</small></div>' +
+          '<div class="fin-cv-hint">本计划累计总容量</div></div>';
+      }
+      vizBlock = '<div class="fin-viz-grid">' + anaCard + curveCard + '</div>';
+    }
+
+    var goalBlock = '';
+    if (rc && rc.highlights) {
+      var nb = rc.highlights.newBadges && rc.highlights.newBadges[0];
+      var ng = rc.highlights.nextGoal;
+      if (nb) {
+        goalBlock = '<div class="fin-goal is-unlocked"><div class="fin-goal-top"><span class="fin-goal-k">新解锁里程碑</span><span class="fin-goal-pct">已达成</span></div><div class="fin-goal-t">' + esc(nb.title) + '</div>' + (nb.desc ? '<div class="fin-goal-s">' + esc(nb.desc) + '</div>' : '') + '</div>';
+      } else if (ng) {
+        goalBlock = '<div class="fin-goal"><div class="fin-goal-top"><span class="fin-goal-k">下一个里程碑 · ' + esc(ng.title) + '</span><span class="fin-goal-pct num">' + ng.pct + '%</span></div>' +
+          '<div class="fin-goal-track"><span style="width:' + Math.max(6, Math.min(100, ng.pct)) + '%"></span></div>' +
+          '<div class="fin-goal-s">' + esc(ng.summary) + '</div></div>';
+      }
+    }
+
     var rows = (r.rows || []).map(function (row) {
       var side = '';
       if (row.added) side += '<div class="finish-add">加重</div>';
@@ -15779,8 +17911,23 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       else if (row.next && row.next.text) side += '<div class="finish-next-l">下次</div><div class="finish-next-w stage">' + esc(row.next.text) + '</div>';
       return '<div class="finish-row"><div class="finish-main"><div class="finish-name">' + esc(row.name) + '</div><div class="finish-sub">' + esc(row.result) + '</div></div>' + (side ? '<div class="finish-side">' + side + '</div>' : '') + '</div>';
     }).join('');
-    var adds = r.adds > 0 ? '<p class="finish-adds"><em>加重</em> · ' + r.adds + ' 项</p>' : '';
-    return '<div class="finish-screen' + enter + '"><p class="finish-ctx">' + esc(r.context || '') + '</p><h1 class="finish-title">' + esc(r.title || '训练完成') + '</h1><p class="finish-k">容量</p><p class="finish-vol"><span class="num">' + kgComma(r.volume) + '</span> <small>kg</small></p>' + adds + '<div class="finish-list">' + rows + '</div><div class="finish-actions"><button type="button" class="home-cta" data-act="closeResult">好</button><div class="finish-links"><button type="button" data-act="shareopen" data-id="' + esc(r.logId) + '">生成今日战报</button><button type="button" data-act="gotoStats">查看数据</button></div></div></div>';
+
+    return '<div class="finish-screen' + enter + '">' +
+      topMeta +
+      '<p class="finish-ctx">' + esc(r.context || '') + '</p>' +
+      '<h1 class="finish-title">' + esc(r.title || '训练完成') + '</h1>' +
+      heroCard +
+      vizBlock +
+      goalBlock +
+      '<div class="finish-list fin-list-card"><div class="fin-list-h">本次动作与下次安排</div>' + rows + '</div>' +
+      '<div class="finish-actions">' +
+        '<button type="button" class="home-cta" data-act="shareopen" data-id="' + esc(r.logId) + '">生成小红书战报（3 张套图）</button>' +
+        '<div class="finish-links">' +
+          '<button type="button" data-act="closeResult">完成返回</button>' +
+          '<button type="button" data-act="gotoStats">查看数据</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   }
   function submit() {
     var db0 = load(), cur0 = GZ.activeProgram(db0);
@@ -17130,16 +19277,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (viewingOther() && (act === 'del' || act === 'edit')) { toast('这是其他计划的记录，只读'); return false; }
     if (act === 'shareopen') {
       closeSheets();
-      r.share = { kind: 'day', id: ds.id, week: null, ym: null, style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
+      r.share = { kind: 'day', id: ds.id, week: null, ym: null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
       return true;
     }
     if (act === 'shareclose') { r.share = null; r.returnTo = null; return true; }
-    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
+    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
     if (act === 'weekpick') { if (r.share) { r.share.week = Number(el.value); r.share.funVariant = 0; } return true; }
-    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
+    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
     if (act === 'monthpick') { if (r.share) { r.share.ym = el.value; r.share.funVariant = 0; } return true; }
     if (act === 'sharekind') {
       if (r.share && (ds.kind === 'day' || ds.kind === 'week' || ds.kind === 'month')) { r.share.kind = ds.kind; }
+      return true;
+    }
+    if (act === 'sharepage') {
+      if (r.share) { r.share.page = Recap.normPage(ds.page); }
       return true;
     }
     if (act === 'sharestyle') {
@@ -17156,11 +19307,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       else { r.share.badgePick = null; r.share.badgeVariant = (r.share.badgeVariant || 0) + 1; }
       return true;
     }
-    if (act === 'sharetheme') { if (r.share) r.share.theme = ds.theme; return true; }
+    if (act === 'sharetheme') { if (r.share) r.share.theme = saveShareTheme(ds.theme); return true; }
     if (act === 'funswap' || act === 'funagain') { if (r.share) r.share.funVariant = (r.share.funVariant || 0) + 1; return true; }
-    if (act === 'sharecopy') { var cd = sharePayload(r.share); if (cd) copyText(cd.caption, '配文已复制'); return false; }
+    if (act === 'sharecopy') { var rcp = shareRecapPayload(r.share); if (rcp && rcp.captions) copyText(rcp.captions.concise, '小红书配文已复制'); return false; }
     if (act === 'shareexport') { exportShareImage(false); return false; }
-    if (act === 'sharesystem') { exportShareImage(true); return false; }
+    if (act === 'shareexportall') { exportSharePack(false); return false; }
+    if (act === 'sharesystem') { exportSharePack(true); return false; }
     if (act === 'shareprofile') { r.returnTo = shareKeep(r.share); r.share = null; r.wall = false; S.stats.ex = null; S.tab = 'settings'; render(); setTimeout(function () { var x = document.getElementById('shareProfileSec'); if (x) x.scrollIntoView({ block: 'start' }); }, 30); return false; }
     if (act === 'sharetrain') { r.share=null; S.tab='train'; render(); return false; }
     if (act === 'rtab') { r.tab = Number(ds.i); return true; }
@@ -17191,7 +19343,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
   }
 
-  // ================= 成果分享（纯本地 Canvas 1080×1440 高清 PNG） =================
+  // ================= 成果分享（小红书 3:4 1080×1440 三图战报 · 曜黑/纸白双主题） =================
   function loadShareStyle() {
     try { return Share.normStyle(localStorage.getItem(SHARE_STYLE_KEY)); }
     catch (e) { return Share.DEFAULT_STYLE; }
@@ -17201,32 +19353,42 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     try { localStorage.setItem(SHARE_STYLE_KEY, clean); } catch (e) {}
     return clean;
   }
+  function loadShareTheme() {
+    try { return Recap.normTheme(localStorage.getItem(SHARE_THEME_KEY)); }
+    catch (e) { return Recap.DEFAULT_THEME; }
+  }
+  function saveShareTheme(theme) {
+    var clean = Recap.normTheme(theme);
+    try { localStorage.setItem(SHARE_THEME_KEY, clean); } catch (e) {}
+    return clean;
+  }
   /** 跳去设置页（改名片）前记住当前分享面板，回来自动恢复；日 / 周 / 月共用 */
   function shareKeep(sh) {
-    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, style: Share.normStyle(sh.style), funVariant: sh.funVariant, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
+    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, page: Recap.normPage(sh.page), theme: Recap.normTheme(sh.theme || loadShareTheme()), style: Share.normStyle(sh.style), funVariant: sh.funVariant, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
   }
   function shareRestore(b) {
-    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
+    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, page: Recap.normPage(b.page), theme: Recap.normTheme(b.theme || loadShareTheme()), style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
   }
-  function sharePayload(sh) {
-    if (!sh) return null;
-    if (sh.kind === 'month') return Monthly.build(viewDb(), sh.ym, sh);
-    if (sh.kind === 'week') return Weekly.build(viewDb(), sh.week, sh);
-    return Share.build(viewDb(), sh.id, sh);
+  function shareRecapPayload(sh) {
+    if (!sh || !Recap) return null;
+    if (sh.kind === 'month') return Recap.buildMonthRecap(viewDb(), sh.ym, sh);
+    if (sh.kind === 'week') return Recap.buildWeekRecap(viewDb(), sh.week, sh);
+    return Recap.buildSessionRecap(viewDb(), sh.id, sh);
   }
   function renderShareModal() {
     var sh = S.review.share;
     if (!sh) return '';
     if (!sh.kind) sh.kind = 'day';
-    sh.style = Share.normStyle(sh.style || loadShareStyle());
-    var data = sharePayload(sh);
+    sh.page = Recap.normPage(sh.page);
+    sh.theme = Recap.normTheme(sh.theme || loadShareTheme());
+    var data = shareRecapPayload(sh);
     var empty = sh.kind === 'month' ? '还没有可生成月报的训练' : sh.kind === 'week' ? '还没有可生成周报的训练' : '这次没有可分享的训练';
     if (data) {
       if (sh.kind === 'day') { sh.id = data.recordId; sh.date = data.date; sh.day = data.day; }
       if (sh.kind === 'week') sh.week = data.week;
       if (sh.kind === 'month') sh.ym = data.ym;
     }
-    var title = sh.kind === 'week' ? '分享本周训练' : sh.kind === 'month' ? '分享本月训练' : '分享这次训练';
+    var title = sh.kind === 'week' ? '分享本周训练' : sh.kind === 'month' ? '分享本月训练' : '小红书训练战报';
     var db = viewDb(), period = '';
     if (data && sh.kind === 'week' && data.weeks && data.weeks.length) {
       period = '<label class="share-period">' + esc(data.weekText) + ' ▾<select data-act="weekpick" aria-label="选择训练周">' +
@@ -17241,11 +19403,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var on = sh.kind === k[0];
       return '<button type="button" class="share-kind-btn' + (on ? ' on' : '') + '" data-act="sharekind" data-kind="' + k[0] + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + k[1] + '</button>';
     }).join('');
-    var styles = Share.STYLES.map(function (st) {
-      var on = sh.style === st.id;
-      return '<button type="button" class="share-style-btn' + (on ? ' on' : '') + '" data-act="sharestyle" data-style="' + st.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + st.label + '</button>';
+    var themes = Recap.THEMES.map(function (th) {
+      var on = sh.theme === th.id;
+      return '<button type="button" class="share-theme-btn' + (on ? ' on' : '') + '" data-act="sharetheme" data-theme="' + th.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + th.label + '</button>';
     }).join('');
-    var artLabel = sh.kind === 'week' ? '周报图片预览' : sh.kind === 'month' ? '月报图片预览' : '训练手记图片预览';
+    var pages = Recap.PAGES.map(function (pg) {
+      var on = sh.page === pg.id;
+      return '<button type="button" class="share-style-btn' + (on ? ' on' : '') + '" data-act="sharepage" data-page="' + pg.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + pg.short + '</button>';
+    }).join('');
+    var artLabel = sh.kind === 'week' ? '周报战报预览' : sh.kind === 'month' ? '月报战报预览' : '训练战报预览';
     var stageHtml = data
       ? '<div id="shareArtwork" class="share-art" aria-label="' + artLabel + '"><div class="share-art-placeholder"><span class="share-loading">正在生成预览…</span></div></div>'
       : '<div class="share-empty">' + empty + '</div>';
@@ -17256,16 +19422,19 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           '<span class="share-title">' + title + '</span>' +
           '<button type="button" class="share-profile" data-act="shareprofile">名片</button>' +
         '</div>' +
-        '<div class="share-kind-row"><div class="share-kind-tabs" role="tablist" aria-label="分享类型">' + kinds + '</div>' + period + '</div>' +
-        '<div class="share-size-row"><span class="share-sec-label">导出尺寸</span><span class="share-size-chip">小红书封面 · 3:4 · 1080×1440</span></div>' +
-        '<div class="share-style-sec"><div class="share-sec-label">卡片样式</div><div class="share-styles" role="radiogroup" aria-label="卡片样式">' + styles + '</div></div>' +
+        '<div class="share-kind-row"><div class="share-kind-tabs" role="tablist" aria-label="分享类型">' + kinds + '</div>' + period + '<div class="share-theme-seg" role="radiogroup" aria-label="卡片主题">' + themes + '</div></div>' +
+        '<div class="share-style-sec"><div class="share-styles" role="radiogroup" aria-label="套图页面">' + pages + '</div></div>' +
       '</div>' +
       '<div class="share-stage">' + stageHtml + '</div>' +
       '<div class="share-foot">' +
         '<div class="share-foot-grabber" aria-hidden="true"></div>' +
+        '<div class="share-util-row">' +
+          '<button type="button" class="share-util-btn" data-act="shareexportall" disabled>保存全套 3 张</button>' +
+          '<button type="button" class="share-util-btn" data-act="sharecopy"' + (data ? '' : ' disabled') + '>复制小红书配文</button>' +
+        '</div>' +
         '<div class="share-actions">' +
-          '<button type="button" class="share-save" data-act="shareexport" disabled>保存图片</button>' +
-          '<button type="button" class="share-main" data-act="sharesystem" disabled>分享</button>' +
+          '<button type="button" class="share-save" data-act="shareexport" disabled>保存当前张</button>' +
+          '<button type="button" class="share-main" data-act="sharesystem" disabled>系统分享</button>' +
         '</div>' +
       '</div>' +
     '</div></div>';
@@ -17307,37 +19476,95 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '</div></div>';
   }
   async function paintSharePreview() {
-    var sh=S.review.share, box=document.getElementById('shareArtwork'); if(!sh||!box) return;
-    sh.image=null; sh.blob=null;
-    var generation=(sh.generation || 0)+1; sh.generation=generation;
+    var sh = S.review.share, box = document.getElementById('shareArtwork'); if (!sh || !box) return;
+    sh.image = null; sh.blob = null;
+    var generation = (sh.generation || 0) + 1; sh.generation = generation;
     try {
       var kind = sh.kind || 'day';
-      var data = sharePayload(sh); if(!data) return;
-      if(document.fonts && document.fonts.ready) await document.fonts.ready;
-      var canvas=document.createElement('canvas');
-      var drawer = kind === 'month' ? Monthly.draw : kind === 'week' ? Weekly.draw : Share.draw;
-      await drawer(canvas, data, Share.normStyle(sh.style));
-      var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/png');});
-      if(S.review.share!==sh || sh.generation!==generation || !box.isConnected) return;
-      if(!blob) throw new Error('导出失败');
-      sh.blob=blob;sh.image=canvas.toDataURL('image/png');
-      var alt = '训练手记 · ' + (kind === 'month' ? data.title + ' 月报' : kind === 'week' ? data.title : data.date + ' ' + data.day);
-      box.innerHTML='';var img=new Image();img.src=sh.image;img.alt=alt;box.appendChild(img);
-      document.querySelectorAll('[data-act="shareexport"],[data-act="sharesystem"]').forEach(function(b){b.disabled=false;});
-    } catch(e) { if(box.isConnected) box.textContent='图片生成失败，请关闭后重试。'; }
+      var data = shareRecapPayload(sh); if (!data) return;
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      var canvas = document.createElement('canvas');
+      await RecapCards.drawRecapCard(canvas, data, Recap.normPage(sh.page), Recap.normTheme(sh.theme || loadShareTheme()));
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+      if (S.review.share !== sh || sh.generation !== generation || !box.isConnected) return;
+      if (!blob) throw new Error('导出失败');
+      sh.blob = blob; sh.image = canvas.toDataURL('image/png');
+      var alt = '训练战报 · ' + (data.title || '');
+      box.innerHTML = ''; var img = new Image(); img.src = sh.image; img.alt = alt; box.appendChild(img);
+      if (!box._swipeBound) {
+        box._swipeBound = true;
+        var sx = 0, sy = 0;
+        box.addEventListener('touchstart', function (ev) { if (ev.touches && ev.touches[0]) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; } }, { passive: true });
+        box.addEventListener('touchend', function (ev) {
+          if (!ev.changedTouches || !ev.changedTouches[0] || !S.review.share) return;
+          var dx = ev.changedTouches[0].clientX - sx, dy = ev.changedTouches[0].clientY - sy;
+          if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
+          var order = Recap.PAGES.map(function (p) { return p.id; });
+          var cur = order.indexOf(Recap.normPage(S.review.share.page));
+          var nxt = dx < 0 ? Math.min(order.length - 1, cur + 1) : Math.max(0, cur - 1);
+          if (nxt !== cur) { S.review.share.page = order[nxt]; render(true); }
+        }, { passive: true });
+      }
+      document.querySelectorAll('[data-act="shareexport"],[data-act="shareexportall"],[data-act="sharesystem"]').forEach(function (b) { b.disabled = false; });
+    } catch (e) { if (box.isConnected) box.textContent = '图片生成失败，请关闭后重试。'; }
+  }
+  function shareFilename(sh, pageId) {
+    var kind = sh.kind || 'day';
+    var pIdx = pageId === 'body' ? 'P2部位负荷' : pageId === 'cycle' ? 'P3周期走势' : 'P1封面';
+    if (kind === 'month') return '训练月报_' + sh.ym + '_' + pIdx + '.png';
+    if (kind === 'week') return '训练周报_W' + sh.week + '_' + pIdx + '.png';
+    return '训练战报_' + (sh.date || '') + '_' + (sh.day || '') + '_' + pIdx + '.png';
+  }
+  function downloadBlob(blob, filename) {
+    var a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
   }
   function exportShareImage(system) {
-    var sh=S.review.share; if(!sh||!sh.blob) { toast('图片正在生成，请稍候');return; }
-    var kind = sh.kind || 'day';
-    var filename = kind === 'month' ? '训练手记_月报_'+sh.ym+'.png' : kind === 'week' ? '训练手记_周报_W'+sh.week+'.png' : '训练手记_'+sh.date+'_'+(sh.day||'')+'.png';
-    var shareTitle = kind === 'month' ? '训练手记 · 月报 '+sh.ym : kind === 'week' ? '训练手记 · 第 '+sh.week+' 周' : '训练手记 · '+sh.date+' '+(sh.day||'');
-    var file=new File([sh.blob],filename,{type:'image/png'});
-    if(system && navigator.canShare && navigator.canShare({files:[file]}) && navigator.share) {
-      navigator.share({files:[file],title:shareTitle}).catch(function(e){if(e.name!=='AbortError') toast('系统分享暂不可用，已改为下载图片');});return;
+    var sh = S.review.share; if (!sh || !sh.blob) { toast('图片正在生成，请稍候'); return; }
+    var filename = shareFilename(sh, Recap.normPage(sh.page));
+    var file = new File([sh.blob], filename, { type: 'image/png' });
+    if (system && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+      navigator.share({ files: [file], title: '训练战报' }).catch(function (e) { if (e.name !== 'AbortError') toast('系统分享暂不可用，已改为下载图片'); });
+      return;
     }
-    var a=document.createElement('a'),url=URL.createObjectURL(sh.blob);a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},30000);
-    toast(system?'已下载图片，可自行分享到社媒':'已下载 PNG；iPhone 也可长按预览图保存');
+    downloadBlob(sh.blob, filename);
+    toast('已下载当前张 PNG；iPhone 也可长按预览图保存');
+  }
+  async function exportSharePack(system) {
+    var sh = S.review.share; if (!sh) return;
+    var data = shareRecapPayload(sh); if (!data) return;
+    var theme = Recap.normTheme(sh.theme || loadShareTheme());
+    try {
+      var files = [], blobs = [];
+      for (var i = 0; i < Recap.PAGES.length; i++) {
+        var pid = Recap.PAGES[i].id;
+        var c = document.createElement('canvas');
+        await RecapCards.drawRecapCard(c, data, pid, theme);
+        var b = await new Promise(function (resolve) { c.toBlob(resolve, 'image/png'); });
+        if (!b) throw new Error('生成失败');
+        var fn = shareFilename(sh, pid);
+        blobs.push({ blob: b, name: fn });
+        files.push(new File([b], fn, { type: 'image/png' }));
+      }
+      if (system && navigator.canShare && navigator.canShare({ files: files }) && navigator.share) {
+        var cap = data.captions ? data.captions.concise : '';
+        navigator.share({ files: files, title: '训练战报 · ' + (data.title || ''), text: cap }).catch(function (e) {
+          if (e.name !== 'AbortError') toast('系统分享暂不可用，请点击保存图片');
+        });
+        return;
+      }
+      if (system && files.length && navigator.canShare && navigator.canShare({ files: [files[0]] }) && navigator.share) {
+        navigator.share({ files: [files[0]], title: '训练战报 · ' + (data.title || '') }).catch(function () {});
+        return;
+      }
+      blobs.forEach(function (item, idx) {
+        setTimeout(function () { downloadBlob(item.blob, item.name); }, idx * 180);
+      });
+      toast(system ? '已下载全套 3 张 PNG，可直接发小红书' : '已保存全套 3 张 PNG（P1 / P2 / P3）');
+    } catch (e) {
+      toast('导出失败，请重试');
+    }
   }
   function uploadShareAvatar(file) {
     if(!file)return;
@@ -18085,7 +20312,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     paintLitFeedback();
   }
   kickMotion._n = 0;
-  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1 };
+  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1 };
   var EDIT_ACT = { editcancel: 1, editsave: 1, eddate: 1, edbw: 1, eddeload: 1, ednote: 1, edskip: 1, edw: 1, edwstep: 1, edwreset: 1, edamrap: 1, edstep: 1, eddone: 1, edreps: 1, edmiss: 1, ed5rm: 1, edset: 1, edsetstep: 1 };
   var EDIT_LIVE_INPUT = { edbw: 1, ednote: 1, edw: 1, edamrap: 1, edreps: 1, ed5rm: 1, edset: 1 };
   function isSubpage() {

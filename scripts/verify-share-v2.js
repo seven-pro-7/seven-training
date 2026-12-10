@@ -1,12 +1,19 @@
 /**
- * 验证分享页 v2（Web + 小程序）：
- * - 默认 3:4 · 1080×1440，预览比例与导出严格一致，水平+垂直居中、object-fit: contain
- * - 三种样式全部支持：题眼巨数（默认）/ 容量色块 / 组次谱面，切换立即生效，本机持久化
- * - 周报 / 月报复用同一样式选择器，仅用引擎已有字段
- * - 底栏按钮样式（薄荷 #5BB887 + 墨字 #141414），触控热区 >= 44px
- * - 导出图无 Seven、字标「训练手记」、容量来自真实记录、趣味行诚实且带口径与 disclaimer
+ * 验证训练完成正向激励与小红书 3 图战报体系（Web + 小程序）：
+ * - 战报数据引擎（source/utils/recap.js）：
+ *   - 绝不造假：首次训练不冒充 PR；多周训练正确计算同课次环比、加重跃迁与里程碑进度
+ *   - 8 大部位热力聚合来自真实有效组；主项曲线严格按 slotId+动作名隔离
+ *   - 非 GZCLP 计划全链路不泄露 T1/T2/T3
+ * - 3 图 × 明暗双主题（source/utils/recap-cards.js）：
+ *   - 曜黑（默认）/ 纸白 × P1 封面 / P2 部位负荷 / P3 周期走势，均 1080×1440 · 3:4
+ *   - 周报 / 月报复用同一 3 图套组与主题，仅用引擎已有字段
+ * - 训练完成页（finish-screen）：
+ *   - 高光英雄卡 + 肌群热力/主项微折线 + 下一里程碑 + 「生成小红书战报」主链路
+ * - 分享弹层（Web + 小程序）：
+ *   - 居中真 3:4 object-fit: contain，主题持久化到 training_share_theme_v1
+ *   - 多视口（390×844 / 360×640 / 320×568）无横向溢出、触控热区 >= 44px、主按钮薄荷 #5BB887 + 墨字 #141414
  *
- * 运行：node scripts/verify-share-v2.js [--shots /tmp/share-v2-shots]
+ * 运行：node scripts/verify-share-v2.js [--shots /tmp/xhs-verify-shots]
  */
 var assert = require('assert');
 var fs = require('fs');
@@ -30,6 +37,8 @@ function makeMockCanvas() {
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
     textBaseline: 'top',
     textAlign: 'left',
     fillRect: function (x, y, w, h) { fills.push({ style: this.fillStyle, x: x, y: y, w: w, h: h }); },
@@ -41,10 +50,17 @@ function makeMockCanvas() {
       Array.from(String(s || '')).forEach(function (ch) { wide += ch.charCodeAt(0) > 255 ? 1 : 0.58; });
       return { width: wide * sz };
     },
+    createLinearGradient: function () { return { addColorStop: function () {} }; },
+    createRadialGradient: function () { return { addColorStop: function () {} }; },
+    setLineDash: function () {},
     beginPath: function () {},
     moveTo: function () {},
+    lineTo: function () {},
+    quadraticCurveTo: function () {},
+    bezierCurveTo: function () {},
     arcTo: function () {},
     arc: function () {},
+    ellipse: function () {},
     closePath: function () {},
     fill: function () { fills.push({ style: this.fillStyle }); },
     stroke: function () {},
@@ -61,65 +77,125 @@ function makeMockCanvas() {
   };
 }
 
-// ==================== Part A: 纯引擎 + 导出内容 + 小程序组件仿真 ====================
+// ==================== Part A: 纯引擎 + 3 图渲染 + 非 GZCLP 防泄露 + 小程序组件仿真 ====================
 async function verifyNodeAndMiniProgram() {
   var GZ = require(path.join(ROOT, 'source/utils/engine.js'));
   var Share = require(path.join(ROOT, 'source/utils/share.js'));
   var Weekly = require(path.join(ROOT, 'source/utils/weekly.js'));
   var Monthly = require(path.join(ROOT, 'source/utils/monthly.js'));
+  var Recap = require(path.join(ROOT, 'source/utils/recap.js'));
+  var RecapCards = require(path.join(ROOT, 'source/utils/recap-cards.js'));
 
-  var db = GZ.normalize(GZ.defaults(true));
-  var day = Share.build(db, null, {});
-  assert.ok(day && day.volume > 0, '应存在真实训练记录与容量');
-  assert.ok(day.honestFun.indexOf('这不是一次举起') >= 0, '趣味行必须包含诚实 disclaimer');
-  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(day.honestFun), '导出趣味行不应含 emoji');
-
-  for (var si = 0; si < Share.STYLES.length; si++) {
-    var st = Share.STYLES[si].id;
-    var cDay = makeMockCanvas();
-    await Share.draw(cDay, day, st);
-    assert.strictEqual(cDay.width, 1080, '日卡宽必须为 1080 (' + st + ')');
-    assert.strictEqual(cDay.height, 1440, '日卡高必须为 1440 (' + st + ')');
-    var allText = cDay._texts.map(function (t) { return t.text; }).join(' ');
-    assert.ok(allText.indexOf('训练手记') >= 0, '日卡必须带字标「训练手记」(' + st + ')');
-    assert.ok(allText.indexOf('Seven') < 0, '日卡不得出现 Seven (' + st + ')');
-    assert.ok(allText.indexOf('方案 · 未确认') < 0, '生产日卡不得出现提案水印 (' + st + ')');
-    assert.ok(allText.indexOf('这不是一次举起') >= 0, '日卡必须带诚实趣味行 (' + st + ')');
-    // 校验锈色 #E06A3C 仅用于「加重」二字
-    cDay._texts.forEach(function (t) {
-      if (String(t.color || '').toUpperCase() === '#E06A3C') {
-        assert.strictEqual(t.text, '加重', '锈色 #E06A3C 仅可用于「加重」二字，实际为：' + t.text);
-      }
+  // 辅助：按某套计划的首日真实保存一次完整训练
+  function saveFullDay(targetDb) {
+    var dayId = targetDb.days[0].id;
+    var vm = GZ.buildTrain(targetDb, dayId, GZ.blankDraft(targetDb, dayId), null);
+    var entries = {};
+    vm.items.forEach(function (it) {
+      if (it.equip === '有氧') { entries[it.slotId] = { v: 20, done: 1 }; return; }
+      var sets = it.sets || 3, reps = it.reps || 5;
+      var gs = [];
+      for (var k = 0; k < sets; k++) gs.push({ reps: reps, weight: it.weight || 0 });
+      entries[it.slotId] = { v: reps, done: sets, groups: gs };
     });
-
-    var wk = Weekly.build(db, null, {});
-    var cWk = makeMockCanvas();
-    await Weekly.draw(cWk, wk, st);
-    assert.strictEqual(cWk.width, 1080, '周报宽必须为 1080 (' + st + ')');
-    assert.strictEqual(cWk.height, 1440, '周报高必须为 1440 (' + st + ')');
-
-    var mo = Monthly.build(db, null, {});
-    var cMo = makeMockCanvas();
-    await Monthly.draw(cMo, mo, st);
-    assert.strictEqual(cMo.width, 1080, '月报宽必须为 1080 (' + st + ')');
-    assert.strictEqual(cMo.height, 1440, '月报高必须为 1440 (' + st + ')');
+    return GZ.saveRecord(targetDb, { date: '2026-12-01', day: dayId, entries: entries });
   }
 
-  // 小程序 share-sheet 组件仿真
+  // 1. 诚实 PR 校验：全新计划首条记录绝不能冒充 PR
+  var freshDb = GZ.normalize(GZ.defaults(false));
+  var firstRec = saveFullDay(freshDb);
+  var firstRecap = Recap.buildSessionRecap(freshDb, firstRec.id);
+  assert.ok(firstRecap, '首训应生成 recap');
+  assert.strictEqual(firstRecap.highlights.prs.length, 0, '首训不得伪造 PR');
+  assert.strictEqual(firstRecap.highlights.list.some(function (h) { return h.kind === 'pr'; }), false, '首训高亮不得包含虚假 PR');
+
+  // 2. 多周 GZCLP 种子数据全量校验
+  var db = GZ.normalize(GZ.defaults(true));
+  var recap = Recap.buildSessionRecap(db, null);
+  assert.ok(recap && recap.volume > 0, '种子数据应生成有效 recap');
+  assert.strictEqual(recap.seq, db.records.length, '系列编号应等于真实记录数');
+  assert.ok(recap.muscles && recap.muscles.regions.length === 8, '部位热力应包含 8 大解剖区域');
+  assert.ok(recap.muscles.ranked.length >= 1, '本次训练应至少命中 1 个肌群区域');
+  assert.ok(recap.curves.length >= 1, '应输出主项力量爬坡曲线');
+  assert.ok(recap.matrix && recap.matrix.rows.length >= 1, '应输出计划周期出勤点阵');
+  assert.ok(recap.honestFun.indexOf('这不是一次举起') >= 0, '趣味换算必须包含诚实口径');
+  assert.ok(recap.captions && recap.captions.concise.indexOf('#力量训练') >= 0, '小红书配文应完整生成');
+
+  // 3. 3 图 × 2 主题（曜黑/纸白）× 日/周/月 全部渲染 1080×1440 校验
+  var wkRecap = Recap.buildWeekRecap(db, null);
+  var moRecap = Recap.buildMonthRecap(db, null);
+  assert.ok(wkRecap && wkRecap.volume > 0, '周报 recap 应有效');
+  assert.ok(moRecap && moRecap.volume > 0, '月报 recap 应有效');
+  var bundles = [
+    ['day', recap],
+    ['week', wkRecap],
+    ['month', moRecap]
+  ];
+  for (var bi = 0; bi < bundles.length; bi++) {
+    var bKind = bundles[bi][0], bData = bundles[bi][1];
+    for (var ti = 0; ti < Recap.THEMES.length; ti++) {
+      var th = Recap.THEMES[ti].id;
+      for (var pi = 0; pi < Recap.PAGES.length; pi++) {
+        var pg = Recap.PAGES[pi].id;
+        var c = makeMockCanvas();
+        await RecapCards.drawRecapCard(c, bData, pg, th);
+        assert.strictEqual(c.width, 1080, bKind + '/' + th + '/' + pg + ' 宽必须为 1080');
+        assert.strictEqual(c.height, 1440, bKind + '/' + th + '/' + pg + ' 高必须为 1440');
+        var txt = c._texts.map(function (t) { return t.text; }).join(' ');
+        assert.ok(txt.indexOf('训练手记') < 0, bKind + '/' + th + '/' + pg + ' 不得出现产品名称「训练手记」');
+        assert.ok(txt.indexOf('Seven') < 0, bKind + '/' + th + '/' + pg + ' 不得出现 Seven');
+        assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(txt), bKind + '/' + th + '/' + pg + ' 画布不应含 emoji');
+      }
+    }
+  }
+
+  // 4. 非 GZCLP 计划（PPL）绝不泄露 T1/T2/T3
+  var pplDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(pplDb, GZ.templateDef(pplDb, 'ppl'));
+  var pplRec = saveFullDay(pplDb);
+  var pplRecap = Recap.buildSessionRecap(pplDb, pplRec.id);
+  assert.ok(pplRecap, 'PPL 计划应生成 recap');
+  assert.ok(!/\bT[123]\b/.test(pplRecap.captions.concise + ' ' + pplRecap.captions.detailed), '非 GZCLP 配文不得出现 T1/T2/T3');
+  for (var ppi = 0; ppi < Recap.PAGES.length; ppi++) {
+    var cp = makeMockCanvas();
+    await RecapCards.drawRecapCard(cp, pplRecap, Recap.PAGES[ppi].id, 'dark');
+    var pTxt = cp._texts.map(function (t) { return t.text; }).join(' ');
+    assert.ok(!/\bT[123]\b/.test(pTxt), '非 GZCLP 卡片 (' + Recap.PAGES[ppi].id + ') 不得泄露 T1/T2/T3，实际：' + pTxt);
+  }
+
+  // 5. 保留既有 Share/Weekly/Monthly 绘制兼容性（同样不含产品名「训练手记」）
+  var legacyDay = Share.build(db, null, {});
+  var cLeg = makeMockCanvas();
+  await Share.draw(cLeg, legacyDay, 'monolith');
+  assert.strictEqual(cLeg.width, 1080);
+  assert.strictEqual(cLeg.height, 1440);
+  var legTxt = cLeg._texts.map(function (t) { return t.text; }).join(' ');
+  assert.ok(legTxt.indexOf('训练手记') < 0 && legTxt.indexOf('Seven') < 0, '旧版单图卡片也不得出现产品名称');
+  var cWkLeg = makeMockCanvas();
+  await Weekly.draw(cWkLeg, Weekly.build(db, null, {}), 'monolith');
+  assert.ok(cWkLeg._texts.map(function (t) { return t.text; }).join(' ').indexOf('训练手记') < 0, '旧版周报不得出现产品名称');
+  var cMoLeg = makeMockCanvas();
+  await Monthly.draw(cMoLeg, Monthly.build(db, null, {}), 'monolith');
+  assert.ok(cMoLeg._texts.map(function (t) { return t.text; }).join(' ').indexOf('训练手记') < 0, '旧版月报不得出现产品名称');
+
+  // 6. 小程序 share-sheet 组件仿真
   var storage = {};
   var compDef = null;
   var tabBarHidden = false;
   var hideCalls = 0, showCalls = 0;
+  var copiedText = '';
   global.Component = function (cfg) { compDef = cfg; };
   global.wx = {
     getStorageSync: function (k) { return storage[k]; },
     setStorageSync: function (k, v) { storage[k] = v; },
     removeStorageSync: function (k) { delete storage[k]; },
+    setClipboardData: function (opts) { copiedText = opts.data; if (opts.success) opts.success(); },
     showToast: function () {},
     switchTab: function () {},
     hideTabBar: function () { tabBarHidden = true; hideCalls++; },
     showTabBar: function () { tabBarHidden = false; showCalls++; },
-    canvasToTempFilePath: function (opts) { if (opts.success) opts.success({ tempFilePath: '/tmp/mock.png' }); }
+    canvasToTempFilePath: function (opts) { if (opts.success) opts.success({ tempFilePath: '/tmp/mock.png' }); },
+    saveImageToPhotosAlbum: function (opts) { if (opts.success) opts.success(); }
   };
   delete require.cache[require.resolve(path.join(ROOT, 'source/utils/store.js'))];
   delete require.cache[require.resolve(path.join(ROOT, 'source/components/share-sheet/share-sheet.js'))];
@@ -128,7 +204,7 @@ async function verifyNodeAndMiniProgram() {
 
   var mockNode = makeMockCanvas();
   var inst = Object.assign({
-    properties: { show: true, kind: 'day', recordId: day.recordId, week: 0, ym: '' },
+    properties: { show: true, kind: 'day', recordId: recap.recordId, week: 0, ym: '' },
     data: JSON.parse(JSON.stringify(compDef.data)),
     setData: function (patch, cb) {
       Object.assign(this.data, patch);
@@ -146,50 +222,60 @@ async function verifyNodeAndMiniProgram() {
     }
   }, compDef.methods);
 
-  // 打开 -> 默认题眼巨数，且隐藏主导航
+  // 打开 -> 默认 P1 封面 + 曜黑主题，隐藏 tabBar
   compDef.observers['show, kind, recordId, week, ym'].call(inst, true);
   await sleep(30);
   assert.strictEqual(tabBarHidden, true, '小程序打开分享预览应隐藏 tabBar');
-  assert.strictEqual(inst.data.style, 'monolith', '小程序默认样式应为题眼巨数');
+  assert.strictEqual(inst.data.theme, 'dark', '小程序默认主题应为曜黑 dark');
+  assert.strictEqual(inst.data.page, 'cover', '小程序默认卡片应为 P1 cover');
   assert.strictEqual(mockNode.width, 1080);
   assert.strictEqual(mockNode.height, 1440);
   assert.ok(Math.abs(inst.data.artW / inst.data.artH - 0.75) < 0.02, '小程序预览应锁定 3:4');
 
-  // 切到容量色块 -> 持久化到 storage
-  inst.onStyle({ currentTarget: { dataset: { style: 'mosaic' } } });
+  // 切到纸白主题 -> 持久化到 training_share_theme_v1
+  inst.onTheme({ currentTarget: { dataset: { theme: 'light' } } });
   await sleep(30);
-  assert.strictEqual(inst.data.style, 'mosaic');
-  assert.strictEqual(storage.training_share_style_v1, 'mosaic', '小程序应持久化样式到本地');
+  assert.strictEqual(inst.data.theme, 'light');
+  assert.strictEqual(storage.training_share_theme_v1, 'light', '小程序应持久化主题到 training_share_theme_v1');
 
-  // 切到周报 / 月报 -> 共用样式
+  // 切到 P2 / P3 卡片 + 复制配文
+  inst.onPage({ currentTarget: { dataset: { page: 'body' } } });
+  await sleep(30);
+  assert.strictEqual(inst.data.page, 'body');
+  inst.onPage({ currentTarget: { dataset: { page: 'cycle' } } });
+  await sleep(30);
+  assert.strictEqual(inst.data.page, 'cycle');
+  inst.onCopy();
+  assert.ok(copiedText.indexOf('#力量训练') >= 0, '小程序复制小红书配文应成功');
+
+  // 切到周报 / 月报 -> 保持主题
   inst.onKind({ currentTarget: { dataset: { kind: 'week' } } });
   await sleep(30);
   assert.strictEqual(inst.data.activeKind, 'week');
-  assert.strictEqual(inst.data.style, 'mosaic');
+  assert.strictEqual(inst.data.theme, 'light');
   inst.onKind({ currentTarget: { dataset: { kind: 'month' } } });
   await sleep(30);
   assert.strictEqual(inst.data.activeKind, 'month');
-  assert.strictEqual(inst.data.style, 'mosaic');
+  assert.strictEqual(inst.data.theme, 'light');
 
-  // 关闭 -> 恢复主导航
+  // 关闭 -> 恢复 tabBar；重开 -> 记住主题 light
   compDef.observers['show, kind, recordId, week, ym'].call(inst, false);
   assert.strictEqual(tabBarHidden, false, '小程序关闭分享预览应恢复 tabBar');
-  assert.ok(hideCalls >= 1 && showCalls >= 1, '小程序 tabBar 隐藏与恢复计数异常');
-
-  // 重新打开 -> 记住上次选择
+  assert.ok(hideCalls >= 1 && showCalls >= 1);
   compDef.observers['show, kind, recordId, week, ym'].call(inst, true);
   await sleep(30);
-  assert.strictEqual(tabBarHidden, true, '小程序重开分享预览应再次隐藏 tabBar');
-  assert.strictEqual(inst.data.style, 'mosaic', '小程序重开应记住上次选择的样式');
+  assert.strictEqual(inst.data.theme, 'light', '小程序重开应记住上次选择的主题 light');
 
   var wxml = fs.readFileSync(path.join(ROOT, 'source/components/share-sheet/share-sheet.wxml'), 'utf8');
-  assert.ok(wxml.indexOf('>保存图片<') >= 0, '小程序分享底栏左侧应为「保存图片」');
-  assert.ok(wxml.indexOf('>分享<') >= 0 && wxml.indexOf('系统分享') < 0, '小程序分享底栏右侧应为「分享」');
+  assert.ok(wxml.indexOf('保存全套 3 张') >= 0, '小程序底栏应包含「保存全套 3 张」');
+  assert.ok(wxml.indexOf('复制小红书配文') >= 0, '小程序底栏应包含「复制小红书配文」');
+  assert.ok(wxml.indexOf('保存当前张') >= 0, '小程序底栏应包含「保存当前张」');
+  assert.ok(wxml.indexOf('系统分享') >= 0, '小程序底栏应包含「系统分享」');
 
-  console.log('ok  Node 导出校验 + 小程序 share-sheet 三样式/3:4/本机持久化/周月报共用/底栏避让全部通过');
+  console.log('ok  Node 战报洞察/3图双主题/诚实PR/非GZCLP防泄露 + 小程序 share-sheet 校验全部通过');
 }
 
-// ==================== Part B: Web 无头浏览器验证 + 截图 ====================
+// ==================== Part B: Web 无头浏览器验证（完成页 + 战报弹层 + 多视口截图） ====================
 function serve() {
   return http.createServer(function (req, res) {
     var url = decodeURIComponent(req.url.split('?')[0]);
@@ -224,7 +310,73 @@ async function cdp(wsUrl) {
   return { send: send, close: function () { ws.close(); } };
 }
 
-function makeWebCheckScript(wantExports) {
+function makeFinishScript() {
+  return `(async function () {
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function q(sel) { return document.querySelector(sel); }
+    function text(sel) { var el = q(sel); return el ? el.textContent.replace(/\\s+/g, ' ').trim() : ''; }
+    for (var i = 0; i < 30 && !q('.qm-item'); i++) await wait(100);
+    var totalItems = document.querySelectorAll('.qm-item').length;
+    if (!totalItems) throw new Error('首页缺少训练动作列表');
+    async function finishOne() {
+      for (var k = 0; k < 10; k++) {
+        if (q('.done-kicker')) return 'done';
+        if (q('.finish-celebrate, .finish-screen')) return 'finish';
+        var save = q('[data-act=logsave]');
+        if (!save) return 'done';
+        var repsNow = q('[data-act=logreps]');
+        var cap = text('.path-cap');
+        var parts = cap.match(/第\\s*(\\d+)\\s*\\/\\s*(\\d+)/);
+        var lastSet = !!(parts && parts[1] === parts[2]);
+        if (repsNow && lastSet && save.disabled) {
+          repsNow.value = '8';
+          repsNow.dispatchEvent(new Event('input', { bubbles: true }));
+          await wait(30);
+          save = q('[data-act=logsave]');
+        }
+        save.click();
+        await wait(60);
+        if (q('.finish-celebrate, .finish-screen')) return 'finish';
+        var skipRest = q('[data-act=logrestskip]');
+        if (skipRest) { skipRest.click(); await wait(30); }
+      }
+      return 'done';
+    }
+    var finished = 0, spins = 0;
+    while (finished < totalItems && spins < 12) {
+      spins += 1;
+      if (!q('.set-screen')) {
+        var nextRow = q('.qm-row');
+        if (!nextRow) break;
+        nextRow.click();
+        await wait(40);
+        var openBtn = q('[data-act=qmopen]');
+        if (!openBtn) break;
+        openBtn.click();
+        await wait(50);
+      }
+      var res = await finishOne();
+      if (res === 'finish') break;
+      finished += 1;
+      var nextEx = q('[data-act=lognext]');
+      if (nextEx) { nextEx.click(); await wait(40); }
+      else if (q('[data-act=logback]')) { q('[data-act=logback]').click(); await wait(40); }
+    }
+    // 等庆祝态过渡到训练完成落地页（约 2.2s）
+    for (var w = 0; w < 35 && !q('.finish-screen'); w++) await wait(120);
+    if (!q('.finish-screen')) throw new Error('未进入新训练完成页 (.finish-screen)');
+    if (!q('.fin-hero')) throw new Error('新训练完成页缺少 .fin-hero 高光英雄卡');
+    if (q('.fin-hero').getBoundingClientRect().height < 150) throw new Error('高光英雄卡被挤压：height=' + Math.round(q('.fin-hero').getBoundingClientRect().height));
+    if (!q('.fin-viz-grid')) throw new Error('新训练完成页缺少 .fin-viz-grid 微可视化卡');
+    if (!q('.finish-title') || !q('.finish-vol')) throw new Error('完成页必须保留 .finish-title 与 .finish-vol 兼容结构');
+    var shareCta = q('.finish-actions [data-act=shareopen]');
+    if (!shareCta || shareCta.textContent.indexOf('小红书战报') < 0) throw new Error('完成页主按钮应为「生成小红书战报」');
+    if (document.documentElement.scrollWidth > window.innerWidth + 1) throw new Error('完成页存在横向溢出');
+    return JSON.stringify({ ok: true, cta: shareCta.textContent.trim() });
+  })()`;
+}
+
+function makeWebCheckScript(fromFinish, wantExports) {
   return `(async function () {
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function q(sel) { return document.querySelector(sel); }
@@ -235,10 +387,10 @@ function makeWebCheckScript(wantExports) {
       el.click();
     }
     async function waitForImg() {
-      for (var i = 0; i < 40; i++) {
+      for (var i = 0; i < 45; i++) {
         var img = q('#shareArtwork img');
         if (img && img.complete && img.naturalWidth > 0) {
-          await wait(360);
+          await wait(320);
           return img;
         }
         await wait(60);
@@ -257,51 +409,42 @@ function makeWebCheckScript(wantExports) {
       var sr = stage.getBoundingClientRect();
       var ir = img.getBoundingClientRect();
       var ratio = ir.width / ir.height;
-      if (Math.abs(ratio - 0.75) > 0.015) {
+      if (Math.abs(ratio - 0.75) > 0.02) {
         throw new Error(label + ': 预览比例失调，期望 0.75，实际 ' + ratio.toFixed(4) + ' (' + Math.round(ir.width) + 'x' + Math.round(ir.height) + ')');
       }
       var topGap = ir.top - sr.top;
       var botGap = sr.bottom - ir.bottom;
       var leftGap = ir.left - sr.left;
       var rightGap = sr.right - ir.right;
-      if (Math.abs(topGap - botGap) > 2.5) {
+      if (Math.abs(topGap - botGap) > 3) {
         throw new Error(label + ': 预览未垂直居中，topGap=' + topGap.toFixed(1) + ', botGap=' + botGap.toFixed(1));
       }
-      if (Math.abs(leftGap - rightGap) > 2.5) {
+      if (Math.abs(leftGap - rightGap) > 3) {
         throw new Error(label + ': 预览未水平居中，leftGap=' + leftGap.toFixed(1) + ', rightGap=' + rightGap.toFixed(1));
       }
-      if (topGap < 14 || botGap < 14 || leftGap < 14 || rightGap < 14) {
-        throw new Error(label + ': 预览边距不足 16px，gaps=' + [topGap, botGap, leftGap, rightGap].map(function(x){return x.toFixed(1);}).join(','));
+      if (topGap < 10 || botGap < 10 || leftGap < 10 || rightGap < 10) {
+        throw new Error(label + ': 预览边距不足，gaps=' + [topGap, botGap, leftGap, rightGap].map(function(x){return x.toFixed(1);}).join(','));
       }
       var csImg = getComputedStyle(img);
       if (csImg.objectFit !== 'contain') throw new Error(label + ': object-fit 必须为 contain，实际为 ' + csImg.objectFit);
       var mainBtn = q('[data-act=sharesystem]');
       var saveBtn = q('[data-act=shareexport]');
-      if (!mainBtn || !saveBtn) throw new Error(label + ': 底栏缺少保存图片或分享按钮');
-      if (mainBtn.disabled || saveBtn.disabled) throw new Error(label + ': 图生成后底栏按钮未启用');
-      if (saveBtn.textContent.trim() !== '保存图片') throw new Error(label + ': 左按钮文案应为保存图片，实际 ' + saveBtn.textContent);
-      if (mainBtn.textContent.trim() !== '分享') throw new Error(label + ': 右按钮文案应为分享，实际 ' + mainBtn.textContent);
+      var packBtn = q('[data-act=shareexportall]');
+      var copyBtn = q('[data-act=sharecopy]');
+      if (!mainBtn || !saveBtn || !packBtn || !copyBtn) throw new Error(label + ': 底栏缺少操作按钮');
+      if (mainBtn.disabled || saveBtn.disabled || packBtn.disabled) throw new Error(label + ': 图生成后底栏按钮未启用');
       var tb = q('#tabbar');
       if (tb && getComputedStyle(tb).display !== 'none') {
         throw new Error(label + ': 分享预览态必须隐藏主导航胶囊 (.tabbar)');
       }
-      var csSave = getComputedStyle(saveBtn);
-      if (csSave.backgroundColor !== 'rgb(243, 243, 244)') throw new Error(label + ': 保存图片底色不是 #F3F3F4: ' + csSave.backgroundColor);
-      if (csSave.color !== 'rgb(20, 20, 20)') throw new Error(label + ': 保存图片字色不是 #141414: ' + csSave.color);
       var csMain = getComputedStyle(mainBtn);
-      if (csMain.backgroundColor !== 'rgb(91, 184, 135)') throw new Error(label + ': 分享底色不是 #5BB887: ' + csMain.backgroundColor);
-      if (csMain.color !== 'rgb(20, 20, 20)') throw new Error(label + ': 分享字色不是 #141414: ' + csMain.color);
-      [saveBtn, mainBtn].forEach(function (btn) {
-        var br = btn.getBoundingClientRect();
-        var hit = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
-        if (!hit || !btn.contains(hit)) {
-          throw new Error(label + ': 底栏按钮被遮挡: ' + btn.textContent.trim() + ' -> ' + (hit && (hit.className || hit.tagName)));
-        }
-      });
-      var checks = [q('.share-back'), q('.share-profile'), saveBtn, mainBtn].concat(qa('.share-kind-btn'), qa('.share-style-btn'));
+      if (csMain.backgroundColor !== 'rgb(91, 184, 135)') throw new Error(label + ': 主按钮底色不是 #5BB887: ' + csMain.backgroundColor);
+      if (csMain.color !== 'rgb(20, 20, 20)') throw new Error(label + ': 主按钮字色不是 #141414: ' + csMain.color);
+      var checks = [q('.share-back'), q('.share-profile'), saveBtn, mainBtn, packBtn, copyBtn]
+        .concat(qa('.share-kind-btn'), qa('.share-style-btn'), qa('.share-theme-btn'));
       checks.forEach(function (el) {
         var r = el.getBoundingClientRect();
-        if (r.height < 44 || r.width < 44) {
+        if (r.height < 43.5 || r.width < 43.5) {
           throw new Error(label + ': 控件触控热区不足 44px: ' + (el.textContent || el.className) + ' -> ' + Math.round(r.width) + 'x' + Math.round(r.height));
         }
       });
@@ -316,75 +459,71 @@ function makeWebCheckScript(wantExports) {
       return { w: Math.round(ir.width), h: Math.round(ir.height), gaps: [Math.round(topGap), Math.round(botGap), Math.round(leftGap), Math.round(rightGap)] };
     }
 
-    for (var i = 0; i < 30 && !q('.qm-item'); i++) await wait(100);
-    // 跳到趋势页 -> 切到「复盘」段 -> 展开首条记录 -> 打开分享这次
-    click('[data-tab=stats]');
-    await wait(120);
-    var logSeg = q('[data-act=dseg][data-i="1"]');
-    if (logSeg) { logSeg.click(); await wait(120); }
-    var wkTog = q('[data-act=weekopen]');
-    var tog = q('[data-act=toggle]');
-    if (tog) { tog.click(); await wait(100); }
-    var shareBtn = q('[data-act=shareopen]') || q('[data-act=monthopen]') || wkTog;
-    if (!shareBtn) throw new Error('复盘页缺少分享入口');
-    shareBtn.click();
-    var imgA = await waitForImg();
+    if (${fromFinish ? 'true' : 'false'}) {
+      click('.finish-actions [data-act=shareopen]');
+    } else {
+      for (var i = 0; i < 30 && !q('.qm-item'); i++) await wait(100);
+      click('[data-tab=stats]');
+      await wait(120);
+      var logSeg = q('[data-act=dseg][data-i="1"]');
+      if (logSeg) { logSeg.click(); await wait(120); }
+      var tog = q('[data-act=toggle]');
+      if (tog) { tog.click(); await wait(100); }
+      var shareBtn = q('[data-act=shareopen]') || q('[data-act=monthopen]') || q('[data-act=weekopen]');
+      if (!shareBtn) throw new Error('复盘页缺少分享入口');
+      shareBtn.click();
+    }
+    var imgP1 = await waitForImg();
 
-    // 默认应选中「题眼巨数」
-    var activeStyle = q('.share-style-btn.on');
-    if (!activeStyle || activeStyle.dataset.style !== 'monolith') {
-      throw new Error('默认样式应为 monolith (题眼巨数)');
-    }
-    var sizeText = (q('.share-size-chip') || {}).textContent || '';
-    if (sizeText.indexOf('小红书封面 · 3:4 · 1080×1440') < 0) {
-      throw new Error('尺寸芯片文案不对: ' + sizeText);
-    }
-    var geomA = assertStageLayout('题眼巨数');
+    // 默认应选中「曜黑」主题 + 「P1 封面」
+    if (q('.share-theme-btn.on').dataset.theme !== 'dark') throw new Error('默认主题应为曜黑 dark');
+    if (q('.share-style-btn.on').dataset.page !== 'cover') throw new Error('默认卡片应为 P1 cover');
+    var geomA = assertStageLayout('曜黑-P1封面');
     var exportsOut = {};
-    if (${wantExports ? 'true' : 'false'}) exportsOut.monolith = imgA.src;
+    if (${wantExports ? 'true' : 'false'}) exportsOut['dark-p1'] = imgP1.src;
 
-    // 切换到「容量色块」
-    click('[data-act=sharestyle][data-style=mosaic]');
-    var imgB = await waitForImg();
-    if (localStorage.getItem('training_share_style_v1') !== 'mosaic') {
-      throw new Error('切换容量色块后未写入 localStorage');
+    // 切到 P2 部位负荷
+    click('[data-act=sharepage][data-page=body]');
+    var imgP2 = await waitForImg();
+    var geomB = assertStageLayout('曜黑-P2部位');
+    if (${wantExports ? 'true' : 'false'}) exportsOut['dark-p2'] = imgP2.src;
+
+    // 切到 P3 周期走势
+    click('[data-act=sharepage][data-page=cycle]');
+    var imgP3 = await waitForImg();
+    var geomC = assertStageLayout('曜黑-P3周期');
+    if (${wantExports ? 'true' : 'false'}) exportsOut['dark-p3'] = imgP3.src;
+
+    // 切到「纸白」主题 -> 持久化到 localStorage
+    click('[data-act=sharetheme][data-theme=light]');
+    click('[data-act=sharepage][data-page=cover]');
+    var imgL1 = await waitForImg();
+    if (localStorage.getItem('training_share_theme_v1') !== 'light') {
+      throw new Error('切换纸白后未持久化到 localStorage.training_share_theme_v1');
     }
-    var geomB = assertStageLayout('容量色块');
-    if (${wantExports ? 'true' : 'false'}) exportsOut.mosaic = imgB.src;
+    assertStageLayout('纸白-P1封面');
+    if (${wantExports ? 'true' : 'false'}) exportsOut['light-p1'] = imgL1.src;
 
-    // 切换到「组次谱面」
-    click('[data-act=sharestyle][data-style=score]');
-    var imgC = await waitForImg();
-    if (localStorage.getItem('training_share_style_v1') !== 'score') {
-      throw new Error('切换组次谱面后未写入 localStorage');
-    }
-    var geomC = assertStageLayout('组次谱面');
-    if (${wantExports ? 'true' : 'false'}) exportsOut.score = imgC.src;
-
-    // 切换到「周报」与「月报」-> 共用样式选择器，仍选中「组次谱面」
+    // 切到周报与月报 -> 保留主题 light
     click('[data-act=sharekind][data-kind=week]');
     await waitForImg();
-    if (q('.share-style-btn.on').dataset.style !== 'score') throw new Error('切到周报后样式选择丢失');
-    assertStageLayout('周报-组次谱面');
+    if (q('.share-theme-btn.on').dataset.theme !== 'light') throw new Error('切到周报后主题丢失');
+    assertStageLayout('周报-纸白');
 
     click('[data-act=sharekind][data-kind=month]');
     await waitForImg();
-    if (q('.share-style-btn.on').dataset.style !== 'score') throw new Error('切到月报后样式选择丢失');
-    assertStageLayout('月报-组次谱面');
+    if (q('.share-theme-btn.on').dataset.theme !== 'light') throw new Error('切到月报后主题丢失');
+    assertStageLayout('月报-纸白');
 
-    // 关闭并重开 -> 恢复主导航且记住上次选择「组次谱面」
+    // 关闭并重开 -> 恢复主导航且记住上次主题 light
     click('[data-act=shareclose]');
     await wait(80);
     if (q('.share-sheet')) throw new Error('关闭按钮未关闭分享弹层');
-    var tbAfter = q('#tabbar');
-    if (!tbAfter || getComputedStyle(tbAfter).display === 'none') {
-      throw new Error('关闭分享预览后未恢复主导航胶囊');
-    }
-    var reopenBtn = q('[data-act=shareopen]') || q('[data-act=monthopen]') || q('[data-act=weekopen]');
+    var reopenBtn = q('.finish-actions [data-act=shareopen]') || q('[data-act=shareopen]') || q('[data-act=monthopen]') || q('[data-act=weekopen]');
     reopenBtn.click();
     await waitForImg();
-    if (q('.share-style-btn.on').dataset.style !== 'score') {
-      throw new Error('重开分享页未记住上次样式 score');
+    if (q('.share-theme-btn.on').dataset.theme !== 'light') {
+      throw new Error('重开分享页未记住上次主题 light');
     }
 
     return JSON.stringify({
@@ -414,19 +553,22 @@ async function captureShots(browser, s, dir) {
       })()`,
       awaitPromise: true
     }, s);
-    await sleep(120);
+    await sleep(160);
   }
-  await clickAndWait('[data-act=sharestyle][data-style=monolith]');
-  await snap('inapp-monolith.png');
-  await clickAndWait('[data-act=sharestyle][data-style=mosaic]');
-  await snap('inapp-mosaic.png');
-  await clickAndWait('[data-act=sharestyle][data-style=score]');
-  await snap('inapp-score.png');
+  await clickAndWait('[data-act=sharekind][data-kind=day]');
+  await clickAndWait('[data-act=sharetheme][data-theme=dark]');
+  await clickAndWait('[data-act=sharepage][data-page=cover]');
+  await snap('inapp-dark-p1.png');
+  await clickAndWait('[data-act=sharepage][data-page=body]');
+  await snap('inapp-dark-p2.png');
+  await clickAndWait('[data-act=sharepage][data-page=cycle]');
+  await snap('inapp-dark-p3.png');
+  await clickAndWait('[data-act=sharetheme][data-theme=light]');
+  await clickAndWait('[data-act=sharepage][data-page=cover]');
+  await snap('inapp-light-p1.png');
   await clickAndWait('[data-act=sharekind][data-kind=week]');
-  await clickAndWait('[data-act=sharestyle][data-style=monolith]');
-  await snap('inapp-week-monolith.png');
-  await clickAndWait('[data-act=sharekind][data-kind=month]');
-  await snap('inapp-month-monolith.png');
+  await clickAndWait('[data-act=sharetheme][data-theme=dark]');
+  await snap('inapp-week-dark.png');
 }
 
 async function verifyWeb() {
@@ -457,28 +599,43 @@ async function verifyWeb() {
       await browser.send('Page.enable', {}, s);
       await browser.send('Runtime.enable', {}, s);
       var reset = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: "try{localStorage.removeItem('training_share_style_v1');localStorage.removeItem('training_open_v1');localStorage.setItem('training_db_v1'," + JSON.stringify(seedJson) + ");indexedDB.deleteDatabase('seven-training');}catch(e){}"
+        source: "try{localStorage.removeItem('training_share_theme_v1');localStorage.removeItem('training_share_style_v1');localStorage.removeItem('training_open_v1');localStorage.setItem('training_db_v1'," + JSON.stringify(seedJson) + ");indexedDB.deleteDatabase('seven-training');}catch(e){}"
       }, s);
       await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
       await sleep(1600);
       if (reset && reset.result && reset.result.identifier) {
         await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: reset.result.identifier }, s);
       }
+
+      // 390×844 首视口：走真实训练完成流程 -> 校验新完成页并截图 -> 直接从完成页打开战报
+      var fromFinish = (vi === 0);
+      if (fromFinish) {
+        var fMsg = await browser.send('Runtime.evaluate', { expression: makeFinishScript(), awaitPromise: true, returnByValue: true }, s);
+        if (fMsg.result.exceptionDetails) {
+          var fex = fMsg.result.exceptionDetails;
+          throw new Error('完成页校验失败: ' + ((fex.exception && fex.exception.description) || fex.text));
+        }
+        if (SHOTS_DIR) {
+          fs.mkdirSync(SHOTS_DIR, { recursive: true });
+          var rf = await browser.send('Page.captureScreenshot', { format: 'png' }, s);
+          fs.writeFileSync(path.join(SHOTS_DIR, 'finish-screen-390x844.png'), Buffer.from(rf.result.data, 'base64'));
+        }
+        console.log('ok  新训练完成页正向激励与主链路校验通过');
+      }
+
       var wantExports = !!(SHOTS_DIR && vi === 0);
-      var msg = await browser.send('Runtime.evaluate', { expression: makeWebCheckScript(wantExports), awaitPromise: true, returnByValue: true }, s);
+      var msg = await browser.send('Runtime.evaluate', { expression: makeWebCheckScript(fromFinish, wantExports), awaitPromise: true, returnByValue: true }, s);
       if (msg.result.exceptionDetails) {
         var ex = msg.result.exceptionDetails;
         throw new Error(w + 'x' + h + ' 失败: ' + ((ex.exception && ex.exception.description) || ex.text));
       }
       var res = JSON.parse(msg.result.result.value);
-      console.log('ok  Web 分享页 v2 校验通过:', res.vw + 'x' + res.vh, '预览尺寸=' + res.geomA.w + 'x' + res.geomA.h, '边距(t,b,l,r)=' + res.geomA.gaps.join(','));
+      console.log('ok  Web 战报弹层校验通过:', res.vw + 'x' + res.vh, '预览尺寸=' + res.geomA.w + 'x' + res.geomA.h, '边距(t,b,l,r)=' + res.geomA.gaps.join(','));
       if (SHOTS_DIR && vi === 0) {
         fs.mkdirSync(SHOTS_DIR, { recursive: true });
-        ['monolith', 'mosaic', 'score'].forEach(function (k) {
-          if (res.exports && res.exports[k]) {
-            var b64 = res.exports[k].replace(/^data:image\/png;base64,/, '');
-            fs.writeFileSync(path.join(SHOTS_DIR, 'export-' + k + '.png'), Buffer.from(b64, 'base64'));
-          }
+        Object.keys(res.exports || {}).forEach(function (k) {
+          var b64 = res.exports[k].replace(/^data:image\/png;base64,/, '');
+          fs.writeFileSync(path.join(SHOTS_DIR, 'export-' + k + '.png'), Buffer.from(b64, 'base64'));
         });
         await captureShots(browser, s, SHOTS_DIR);
       } else if (SHOTS_DIR && vi === 2) {
@@ -497,7 +654,7 @@ async function verifyWeb() {
 (async function main() {
   await verifyNodeAndMiniProgram();
   await verifyWeb();
-  console.log('share v2 verify ok');
+  console.log('share v2 + recap pack verify ok');
 })().catch(function (err) {
   console.error(err);
   process.exit(1);

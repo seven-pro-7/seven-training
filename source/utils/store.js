@@ -46,6 +46,7 @@ function saveOpen(snap) {
 const BK = 'training_last_backup';
 const BK_OLD = 'gzclp_last_backup';
 const SHARE_STYLE_KEY = 'training_share_style_v1';
+const SHARE_THEME_KEY = 'training_share_theme_v1';
 function lastBackup() {
   try {
     var v = wx.getStorageSync(BK);
@@ -67,5 +68,17 @@ function saveShareStyle(style) {
   try { wx.setStorageSync(SHARE_STYLE_KEY, clean); } catch (e) {}
   return clean;
 }
+function normShareTheme(t) {
+  return t === 'light' ? 'light' : 'dark';
+}
+function loadShareTheme() {
+  try { return normShareTheme(wx.getStorageSync(SHARE_THEME_KEY)); }
+  catch (e) { return 'dark'; }
+}
+function saveShareTheme(theme) {
+  const clean = normShareTheme(theme);
+  try { wx.setStorageSync(SHARE_THEME_KEY, clean); } catch (e) {}
+  return clean;
+}
 
-module.exports = { load, save, reset, KEY, lastBackup, markBackup, loadOpen, saveOpen, OPEN_KEY, SHARE_STYLE_KEY, loadShareStyle, saveShareStyle };
+module.exports = { load, save, reset, KEY, lastBackup, markBackup, loadOpen, saveOpen, OPEN_KEY, SHARE_STYLE_KEY, loadShareStyle, saveShareStyle, SHARE_THEME_KEY, loadShareTheme, saveShareTheme };

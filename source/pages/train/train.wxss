@@ -283,21 +283,61 @@
 .sp .lab { position: absolute; left: 0; right: 0; top: 34px; font-size: 11px; line-height: 14px; text-align: center; color: #6B7280; }
 .path-cap { text-align: left; }
 .save-fail-note { margin: 0 0 10px; text-align: center; font-size: 13px; line-height: 1.45; color: #6B7280; }
-.finish-screen { position: fixed; inset: 0; z-index: 80; overflow-y: auto; background: #F8F8F8; color: #141414; padding: 28px 24px calc(20px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.finish-screen { position: fixed; inset: 0; z-index: 80; overflow-y: auto; background: #F8F8F8; color: #141414; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.fin-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.fin-plan-pill { padding: 5px 11px; border-radius: 999px; background: #141414; color: #F5F7F8; font-size: 12px; font-weight: 700; }
+.fin-week-pill { padding: 5px 10px; border-radius: 999px; background: rgba(91,184,135,0.14); color: #24784C; font-size: 12px; font-weight: 700; }
 .finish-ctx { display: block; font-size: 12px; color: #6B7280; }
-.finish-title { display: block; margin-top: 8px; font-size: 22px; font-weight: 700; }
-.finish-k { display: block; margin-top: 22px; font-size: 13px; color: #6B7280; }
-.finish-vol { font-size: 56px; font-weight: 700; letter-spacing: -0.04em; }
-.finish-vol .unit { font-size: 14px; font-weight: 500; color: #6B7280; }
+.finish-title { display: block; margin-top: 4px; font-size: 24px; font-weight: 700; }
+.fin-hero { margin-top: 12px; padding: 18px; border-radius: 22px; background: #121619; color: #F5F7F8; }
+.fin-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.fin-pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.fin-pill.is-rust { background: rgba(255,122,69,0.18); color: #FF7A45; }
+.fin-pill.is-mint { background: rgba(91,184,135,0.18); color: #6EE7A8; }
+.fin-pill.is-muted { background: rgba(255,255,255,0.08); color: #B8C2CC; }
+.fin-hl-head { display: block; font-size: 19px; font-weight: 700; color: #F5F7F8; }
+.fin-hl-sub { display: block; margin-top: 4px; font-size: 12px; color: #9AA6B2; }
+.finish-k { display: block; margin-top: 14px; font-size: 12px; color: #8A97A4; }
+.finish-vol { font-size: 48px; font-weight: 700; letter-spacing: -0.04em; color: #FFFFFF; }
+.finish-vol .unit { font-size: 14px; font-weight: 500; color: #8A97A4; }
+.fin-kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fin-kpi { padding: 5px 10px; border-radius: 10px; background: rgba(255,255,255,0.08); color: #C2CCD4; font-size: 12px; font-weight: 600; }
+.fin-kpi.is-rust { color: #FF7A45; }
+.fin-viz-card { margin-top: 12px; padding: 14px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E8EE; }
+.fin-viz-h { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #141414; margin-bottom: 8px; }
+.fin-viz-s { font-size: 12px; color: #2B8E5B; }
+.fin-viz-badge { padding: 2px 8px; border-radius: 999px; background: #F3F3F4; color: #6B7280; font-size: 11px; }
+.fin-m-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.fin-m-name { width: 64px; font-size: 12px; font-weight: 600; color: #374151; }
+.fin-m-bar { flex: 1; height: 8px; border-radius: 999px; background: #E8ECEA; overflow: hidden; }
+.fin-m-fill { height: 100%; border-radius: 999px; background: #5BB887; }
+.fin-m-num { width: 38px; text-align: right; font-size: 12px; font-weight: 700; color: #141414; }
+.fin-lead-box { margin-top: 12px; padding-top: 10px; border-top: 0.5px solid #E8E8EE; }
+.fin-lead-row { display: flex; align-items: baseline; justify-content: space-between; }
+.fin-cv-w { font-size: 22px; font-weight: 700; color: #141414; }
+.fin-cv-hint { font-size: 12px; font-weight: 600; color: #2B8E5B; }
+.fin-cv-hint.is-rust { color: #E06A3C; }
+.fin-goal { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E8E8EE; }
+.fin-goal.is-unlocked { background: #EEF8F2; border-color: rgba(91,184,135,0.45); }
+.fin-goal-top { display: flex; align-items: center; justify-content: space-between; }
+.fin-goal-k { font-size: 12px; font-weight: 700; color: #141414; }
+.fin-goal-pct { font-size: 13px; font-weight: 700; color: #2B8E5B; }
+.fin-goal-t { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; }
+.fin-goal-track { height: 7px; border-radius: 999px; background: #E8ECEA; overflow: hidden; margin: 8px 0 6px; }
+.fin-goal-fill { height: 100%; border-radius: 999px; background: #5BB887; }
+.fin-goal-s { display: block; font-size: 12px; color: #6B7280; }
+.fin-list-card { margin-top: 12px; padding: 12px 14px 4px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E8EE; }
+.fin-list-h { display: block; font-size: 12px; font-weight: 700; color: #6B7280; margin-bottom: 6px; }
 .finish-adds { margin-top: 8px; font-size: 14px; font-weight: 600; }
 .finish-adds .rust { color: #E06A3C; }
-.finish-row { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 0.5px solid rgba(20,20,20,.08); }
-.finish-name { display: block; font-size: 16px; font-weight: 700; }
-.finish-sub { display: block; margin-top: 3px; font-size: 13px; color: #6B7280; }
+.finish-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 0.5px solid rgba(20,20,20,.08); }
+.finish-name { display: block; font-size: 15px; font-weight: 700; }
+.finish-sub { display: block; margin-top: 2px; font-size: 12px; color: #6B7280; }
 .finish-side { text-align: right; }
-.finish-add { display: block; font-size: 12px; font-weight: 700; color: #E06A3C; }
-.finish-next-l { display: block; font-size: 12px; color: #6B7280; }
-.finish-next-w { display: block; font-size: 20px; font-weight: 700; }
+.finish-add { display: block; font-size: 11px; font-weight: 700; color: #E06A3C; }
+.finish-next-l { display: block; font-size: 11px; color: #6B7280; }
+.finish-next-w { display: block; font-size: 18px; font-weight: 700; }
+.finish-screen .home-cta { margin-top: 14px; background: #5BB887; color: #141414; font-weight: 700; }
 .finish-links { display: flex; justify-content: center; gap: 28px; min-height: 44px; align-items: center; color: #141414; font-size: 15px; }
 .close-confirm .home-cta { background: #5BB887; color: #141414; }
 .set-log { background: #fff; border-radius: 20px; padding: 6px 16px; margin: 8px 0 12px; }

@@ -706,7 +706,10 @@
   }
   function v2DrawHeader(ctx, spec) {
     var T = V2_TOKENS;
-    v2Text(ctx, spec.brand || '训练手记', T.PAD, 72, 28, T.ink, 700);
+    var hasBrand = !!(spec.brand && String(spec.brand).trim());
+    if (hasBrand) {
+      v2Text(ctx, spec.brand, T.PAD, 72, 28, T.ink, 700);
+    }
     if (spec.isSample) {
       v2Font(ctx, 20, 500);
       var sw = Math.ceil(ctx.measureText('示例').width) + 28;
@@ -717,10 +720,10 @@
     }
     if (spec.meta) {
       v2Font(ctx, 24, 400);
-      v2Text(ctx, ellipsis(ctx, spec.meta, T.INW), T.PAD, 114, 24, T.muted, 400);
+      v2Text(ctx, ellipsis(ctx, spec.meta, T.INW), T.PAD, hasBrand ? 114 : 80, 24, T.muted, 400);
     }
     v2Font(ctx, 48, 700);
-    v2Text(ctx, ellipsis(ctx, spec.title || '', T.INW), T.PAD, 180, 48, T.ink, 700);
+    v2Text(ctx, ellipsis(ctx, spec.title || '', T.INW), T.PAD, hasBrand ? 180 : 136, 48, T.ink, 700);
   }
   function v2DrawFooter(ctx, funLine, withDivider) {
     var T = V2_TOKENS;
@@ -1141,7 +1144,7 @@
       };
     });
     var spec = {
-      brand: '训练手记',
+      brand: '',
       meta: metaParts.join(' · '),
       title: data.day + (data.dayName ? ' · ' + data.dayName : ''),
       heroLabel: '本次容量',

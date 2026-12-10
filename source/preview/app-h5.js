@@ -1,8 +1,8 @@
 /* H5 版：复用 engine.js / chart.js，结构与类名与小程序 WXML 一一对应 */
 (function () {
   'use strict';
-  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Home = window.HomeCopy, SL = window.SetLog;
-  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1';
+  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, SL = window.SetLog;
+  var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1', SHARE_THEME_KEY = 'training_share_theme_v1';
   [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
     try { if (localStorage.getItem(pair[0]) == null && localStorage.getItem(pair[1]) != null) localStorage.setItem(pair[0], localStorage.getItem(pair[1])); } catch (e) {}
   });
@@ -2158,6 +2158,7 @@
     model.context = Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day);
     model.logId = rec.id;
     model.day = s.rec.day;
+    model.recap = Recap ? Recap.buildSessionRecap(db, rec.id) : null;
     return model;
   }
   function resetAfterSave(doneDay, keepDraftDay) {
@@ -2259,6 +2260,78 @@
     if (!r) return '';
     var enter = S.train._finishIn ? ' is-in' : '';
     S.train._finishIn = false;
+    var rc = r.recap || null;
+    var hl = rc && rc.highlights && rc.highlights.primary ? rc.highlights.primary : null;
+    var vs = rc && rc.highlights ? rc.highlights.vsSameDay : null;
+    var isRust = hl && (hl.kind === 'pr' || hl.kind === 'upgrade');
+
+    var topMeta = rc
+      ? '<div class="fin-top"><span class="fin-plan-pill">' + esc(rc.identity.name) + ' · #' + rc.seq + ' 练</span><span class="fin-week-pill">本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal) + '</span></div>'
+      : '';
+
+    var pills = '';
+    if (hl) {
+      pills += '<span class="fin-pill ' + (isRust ? 'is-rust' : 'is-mint') + '">' + esc(hl.tag || '今日高光') + '</span>';
+    }
+    if (vs) {
+      pills += '<span class="fin-pill ' + (vs.up ? 'is-mint' : 'is-muted') + '">' + esc(vs.shortText) + '</span>';
+    }
+    var hlHead = hl ? '<div class="fin-hl-head">' + esc(hl.headline) + '</div>' + (hl.detail ? '<div class="fin-hl-sub">' + esc(hl.detail) + '</div>' : '') : '';
+    var kpiRow = rc
+      ? '<div class="fin-kpis"><span class="fin-kpi">有效 <b>' + rc.sets + '</b> 组</span>' + (r.adds > 0 ? '<span class="fin-kpi is-rust">加重 <b>' + r.adds + '</b> 项</span>' : '<span class="fin-kpi">' + (r.rows ? r.rows.length : 0) + ' 项完成</span>') + '</div>'
+      : (r.adds > 0 ? '<p class="finish-adds"><em>加重</em> · ' + r.adds + ' 项</p>' : '');
+
+    var heroCard = '<div class="fin-hero">' +
+      (pills ? '<div class="fin-pills">' + pills + '</div>' : '') +
+      hlHead +
+      '<p class="finish-k">本次容量</p>' +
+      '<p class="finish-vol"><span class="num">' + kgComma(r.volume) + '</span> <small>kg</small></p>' +
+      kpiRow +
+    '</div>';
+
+    var vizBlock = '';
+    if (rc && RecapCards) {
+      var topM = (rc.muscles && rc.muscles.ranked ? rc.muscles.ranked : []).slice(0, 3);
+      var muscleChips = topM.length
+        ? topM.map(function (m) { return '<span class="fin-m-chip' + (m.level >= 3 ? ' hi' : '') + '">' + esc(m.label) + ' <b>' + m.sets + '组</b></span>'; }).join('')
+        : '<span class="fin-m-empty">本次以有氧/基础动作为主</span>';
+      var anaCard = '<div class="fin-viz-card"><div class="fin-viz-h"><span>肌群刺激热力</span><span class="fin-viz-s">' + (rc.muscles ? rc.muscles.totalSets : 0) + ' 组</span></div>' +
+        '<div class="fin-ana-wrap">' + RecapCards.anatomySvg(rc.muscles, 'light') + '</div>' +
+        '<div class="fin-m-chips">' + muscleChips + '</div></div>';
+
+      var lead = rc.curves && rc.curves[0] ? rc.curves[0] : null;
+      var curveCard = '';
+      if (lead) {
+        var cHint = lead.added && lead.nextWeight && lead.nextWeight > lead.currentWeight
+          ? '加重 → 下次 ' + GZ.fmtW(lead.nextWeight) + ' kg'
+          : (lead.deltaFromStart > 0 ? '较起点 +' + GZ.fmtW(lead.deltaFromStart) + ' kg' : (lead.nextWeight ? '下次 ' + GZ.fmtW(lead.nextWeight) + ' kg' : '起点基准'));
+        curveCard = '<div class="fin-viz-card"><div class="fin-viz-h"><span>主项走势</span><span class="fin-viz-badge">' + esc(lead.badge || '主项') + '</span></div>' +
+          '<div class="fin-cv-name">' + esc(lead.name) + '</div>' +
+          '<div class="fin-cv-w num">' + esc(GZ.fmtW(lead.currentWeight)) + ' <small>kg</small></div>' +
+          '<div class="fin-cv-hint' + (lead.added ? ' is-rust' : '') + '">' + esc(cHint) + '</div>' +
+          RecapCards.sparklineSvg(lead, 'light') + '</div>';
+      } else {
+        curveCard = '<div class="fin-viz-card"><div class="fin-viz-h"><span>计划节奏</span><span class="fin-viz-s">累计 #' + rc.seq + '</span></div>' +
+          '<div class="fin-cv-name">' + esc(rc.identity.name) + '</div>' +
+          '<div class="fin-cv-w num">' + kgComma(rc.cumVolume) + ' <small>kg</small></div>' +
+          '<div class="fin-cv-hint">本计划累计总容量</div></div>';
+      }
+      vizBlock = '<div class="fin-viz-grid">' + anaCard + curveCard + '</div>';
+    }
+
+    var goalBlock = '';
+    if (rc && rc.highlights) {
+      var nb = rc.highlights.newBadges && rc.highlights.newBadges[0];
+      var ng = rc.highlights.nextGoal;
+      if (nb) {
+        goalBlock = '<div class="fin-goal is-unlocked"><div class="fin-goal-top"><span class="fin-goal-k">新解锁里程碑</span><span class="fin-goal-pct">已达成</span></div><div class="fin-goal-t">' + esc(nb.title) + '</div>' + (nb.desc ? '<div class="fin-goal-s">' + esc(nb.desc) + '</div>' : '') + '</div>';
+      } else if (ng) {
+        goalBlock = '<div class="fin-goal"><div class="fin-goal-top"><span class="fin-goal-k">下一个里程碑 · ' + esc(ng.title) + '</span><span class="fin-goal-pct num">' + ng.pct + '%</span></div>' +
+          '<div class="fin-goal-track"><span style="width:' + Math.max(6, Math.min(100, ng.pct)) + '%"></span></div>' +
+          '<div class="fin-goal-s">' + esc(ng.summary) + '</div></div>';
+      }
+    }
+
     var rows = (r.rows || []).map(function (row) {
       var side = '';
       if (row.added) side += '<div class="finish-add">加重</div>';
@@ -2266,8 +2339,23 @@
       else if (row.next && row.next.text) side += '<div class="finish-next-l">下次</div><div class="finish-next-w stage">' + esc(row.next.text) + '</div>';
       return '<div class="finish-row"><div class="finish-main"><div class="finish-name">' + esc(row.name) + '</div><div class="finish-sub">' + esc(row.result) + '</div></div>' + (side ? '<div class="finish-side">' + side + '</div>' : '') + '</div>';
     }).join('');
-    var adds = r.adds > 0 ? '<p class="finish-adds"><em>加重</em> · ' + r.adds + ' 项</p>' : '';
-    return '<div class="finish-screen' + enter + '"><p class="finish-ctx">' + esc(r.context || '') + '</p><h1 class="finish-title">' + esc(r.title || '训练完成') + '</h1><p class="finish-k">容量</p><p class="finish-vol"><span class="num">' + kgComma(r.volume) + '</span> <small>kg</small></p>' + adds + '<div class="finish-list">' + rows + '</div><div class="finish-actions"><button type="button" class="home-cta" data-act="closeResult">好</button><div class="finish-links"><button type="button" data-act="shareopen" data-id="' + esc(r.logId) + '">生成今日战报</button><button type="button" data-act="gotoStats">查看数据</button></div></div></div>';
+
+    return '<div class="finish-screen' + enter + '">' +
+      topMeta +
+      '<p class="finish-ctx">' + esc(r.context || '') + '</p>' +
+      '<h1 class="finish-title">' + esc(r.title || '训练完成') + '</h1>' +
+      heroCard +
+      vizBlock +
+      goalBlock +
+      '<div class="finish-list fin-list-card"><div class="fin-list-h">本次动作与下次安排</div>' + rows + '</div>' +
+      '<div class="finish-actions">' +
+        '<button type="button" class="home-cta" data-act="shareopen" data-id="' + esc(r.logId) + '">生成小红书战报（3 张套图）</button>' +
+        '<div class="finish-links">' +
+          '<button type="button" data-act="closeResult">完成返回</button>' +
+          '<button type="button" data-act="gotoStats">查看数据</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   }
   function submit() {
     var db0 = load(), cur0 = GZ.activeProgram(db0);
@@ -3617,16 +3705,20 @@
     if (viewingOther() && (act === 'del' || act === 'edit')) { toast('这是其他计划的记录，只读'); return false; }
     if (act === 'shareopen') {
       closeSheets();
-      r.share = { kind: 'day', id: ds.id, week: null, ym: null, style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
+      r.share = { kind: 'day', id: ds.id, week: null, ym: null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
       return true;
     }
     if (act === 'shareclose') { r.share = null; r.returnTo = null; return true; }
-    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
+    if (act === 'weekopen') { closeSheets(); r.share = { kind: 'week', id: null, week: ds.week ? Number(ds.week) : null, ym: null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
     if (act === 'weekpick') { if (r.share) { r.share.week = Number(el.value); r.share.funVariant = 0; } return true; }
-    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
+    if (act === 'monthopen') { closeSheets(); r.share = { kind: 'month', id: null, week: null, ym: ds.ym || null, page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, image: null, blob: null }; return true; }
     if (act === 'monthpick') { if (r.share) { r.share.ym = el.value; r.share.funVariant = 0; } return true; }
     if (act === 'sharekind') {
       if (r.share && (ds.kind === 'day' || ds.kind === 'week' || ds.kind === 'month')) { r.share.kind = ds.kind; }
+      return true;
+    }
+    if (act === 'sharepage') {
+      if (r.share) { r.share.page = Recap.normPage(ds.page); }
       return true;
     }
     if (act === 'sharestyle') {
@@ -3643,11 +3735,12 @@
       else { r.share.badgePick = null; r.share.badgeVariant = (r.share.badgeVariant || 0) + 1; }
       return true;
     }
-    if (act === 'sharetheme') { if (r.share) r.share.theme = ds.theme; return true; }
+    if (act === 'sharetheme') { if (r.share) r.share.theme = saveShareTheme(ds.theme); return true; }
     if (act === 'funswap' || act === 'funagain') { if (r.share) r.share.funVariant = (r.share.funVariant || 0) + 1; return true; }
-    if (act === 'sharecopy') { var cd = sharePayload(r.share); if (cd) copyText(cd.caption, '配文已复制'); return false; }
+    if (act === 'sharecopy') { var rcp = shareRecapPayload(r.share); if (rcp && rcp.captions) copyText(rcp.captions.concise, '小红书配文已复制'); return false; }
     if (act === 'shareexport') { exportShareImage(false); return false; }
-    if (act === 'sharesystem') { exportShareImage(true); return false; }
+    if (act === 'shareexportall') { exportSharePack(false); return false; }
+    if (act === 'sharesystem') { exportSharePack(true); return false; }
     if (act === 'shareprofile') { r.returnTo = shareKeep(r.share); r.share = null; r.wall = false; S.stats.ex = null; S.tab = 'settings'; render(); setTimeout(function () { var x = document.getElementById('shareProfileSec'); if (x) x.scrollIntoView({ block: 'start' }); }, 30); return false; }
     if (act === 'sharetrain') { r.share=null; S.tab='train'; render(); return false; }
     if (act === 'rtab') { r.tab = Number(ds.i); return true; }
@@ -3678,7 +3771,7 @@
     }
   }
 
-  // ================= 成果分享（纯本地 Canvas 1080×1440 高清 PNG） =================
+  // ================= 成果分享（小红书 3:4 1080×1440 三图战报 · 曜黑/纸白双主题） =================
   function loadShareStyle() {
     try { return Share.normStyle(localStorage.getItem(SHARE_STYLE_KEY)); }
     catch (e) { return Share.DEFAULT_STYLE; }
@@ -3688,32 +3781,42 @@
     try { localStorage.setItem(SHARE_STYLE_KEY, clean); } catch (e) {}
     return clean;
   }
+  function loadShareTheme() {
+    try { return Recap.normTheme(localStorage.getItem(SHARE_THEME_KEY)); }
+    catch (e) { return Recap.DEFAULT_THEME; }
+  }
+  function saveShareTheme(theme) {
+    var clean = Recap.normTheme(theme);
+    try { localStorage.setItem(SHARE_THEME_KEY, clean); } catch (e) {}
+    return clean;
+  }
   /** 跳去设置页（改名片）前记住当前分享面板，回来自动恢复；日 / 周 / 月共用 */
   function shareKeep(sh) {
-    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, style: Share.normStyle(sh.style), funVariant: sh.funVariant, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
+    return { kind: sh.kind || 'day', id: sh.id, ym: sh.ym || null, week: sh.week || null, page: Recap.normPage(sh.page), theme: Recap.normTheme(sh.theme || loadShareTheme()), style: Share.normStyle(sh.style), funVariant: sh.funVariant, badgePick: sh.badgePick, badgeVariant: sh.badgeVariant, from: S.tab };
   }
   function shareRestore(b) {
-    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
+    return { kind: b.kind || 'day', id: b.id, ym: b.ym || null, week: b.week || null, page: Recap.normPage(b.page), theme: Recap.normTheme(b.theme || loadShareTheme()), style: Share.normStyle(b.style || loadShareStyle()), funVariant: b.funVariant || 0, badgePick: b.badgePick || null, badgeVariant: b.badgeVariant || 0, image: null, blob: null };
   }
-  function sharePayload(sh) {
-    if (!sh) return null;
-    if (sh.kind === 'month') return Monthly.build(viewDb(), sh.ym, sh);
-    if (sh.kind === 'week') return Weekly.build(viewDb(), sh.week, sh);
-    return Share.build(viewDb(), sh.id, sh);
+  function shareRecapPayload(sh) {
+    if (!sh || !Recap) return null;
+    if (sh.kind === 'month') return Recap.buildMonthRecap(viewDb(), sh.ym, sh);
+    if (sh.kind === 'week') return Recap.buildWeekRecap(viewDb(), sh.week, sh);
+    return Recap.buildSessionRecap(viewDb(), sh.id, sh);
   }
   function renderShareModal() {
     var sh = S.review.share;
     if (!sh) return '';
     if (!sh.kind) sh.kind = 'day';
-    sh.style = Share.normStyle(sh.style || loadShareStyle());
-    var data = sharePayload(sh);
+    sh.page = Recap.normPage(sh.page);
+    sh.theme = Recap.normTheme(sh.theme || loadShareTheme());
+    var data = shareRecapPayload(sh);
     var empty = sh.kind === 'month' ? '还没有可生成月报的训练' : sh.kind === 'week' ? '还没有可生成周报的训练' : '这次没有可分享的训练';
     if (data) {
       if (sh.kind === 'day') { sh.id = data.recordId; sh.date = data.date; sh.day = data.day; }
       if (sh.kind === 'week') sh.week = data.week;
       if (sh.kind === 'month') sh.ym = data.ym;
     }
-    var title = sh.kind === 'week' ? '分享本周训练' : sh.kind === 'month' ? '分享本月训练' : '分享这次训练';
+    var title = sh.kind === 'week' ? '分享本周训练' : sh.kind === 'month' ? '分享本月训练' : '小红书训练战报';
     var db = viewDb(), period = '';
     if (data && sh.kind === 'week' && data.weeks && data.weeks.length) {
       period = '<label class="share-period">' + esc(data.weekText) + ' ▾<select data-act="weekpick" aria-label="选择训练周">' +
@@ -3728,11 +3831,15 @@
       var on = sh.kind === k[0];
       return '<button type="button" class="share-kind-btn' + (on ? ' on' : '') + '" data-act="sharekind" data-kind="' + k[0] + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + k[1] + '</button>';
     }).join('');
-    var styles = Share.STYLES.map(function (st) {
-      var on = sh.style === st.id;
-      return '<button type="button" class="share-style-btn' + (on ? ' on' : '') + '" data-act="sharestyle" data-style="' + st.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + st.label + '</button>';
+    var themes = Recap.THEMES.map(function (th) {
+      var on = sh.theme === th.id;
+      return '<button type="button" class="share-theme-btn' + (on ? ' on' : '') + '" data-act="sharetheme" data-theme="' + th.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + th.label + '</button>';
     }).join('');
-    var artLabel = sh.kind === 'week' ? '周报图片预览' : sh.kind === 'month' ? '月报图片预览' : '训练手记图片预览';
+    var pages = Recap.PAGES.map(function (pg) {
+      var on = sh.page === pg.id;
+      return '<button type="button" class="share-style-btn' + (on ? ' on' : '') + '" data-act="sharepage" data-page="' + pg.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + pg.short + '</button>';
+    }).join('');
+    var artLabel = sh.kind === 'week' ? '周报战报预览' : sh.kind === 'month' ? '月报战报预览' : '训练战报预览';
     var stageHtml = data
       ? '<div id="shareArtwork" class="share-art" aria-label="' + artLabel + '"><div class="share-art-placeholder"><span class="share-loading">正在生成预览…</span></div></div>'
       : '<div class="share-empty">' + empty + '</div>';
@@ -3743,16 +3850,19 @@
           '<span class="share-title">' + title + '</span>' +
           '<button type="button" class="share-profile" data-act="shareprofile">名片</button>' +
         '</div>' +
-        '<div class="share-kind-row"><div class="share-kind-tabs" role="tablist" aria-label="分享类型">' + kinds + '</div>' + period + '</div>' +
-        '<div class="share-size-row"><span class="share-sec-label">导出尺寸</span><span class="share-size-chip">小红书封面 · 3:4 · 1080×1440</span></div>' +
-        '<div class="share-style-sec"><div class="share-sec-label">卡片样式</div><div class="share-styles" role="radiogroup" aria-label="卡片样式">' + styles + '</div></div>' +
+        '<div class="share-kind-row"><div class="share-kind-tabs" role="tablist" aria-label="分享类型">' + kinds + '</div>' + period + '<div class="share-theme-seg" role="radiogroup" aria-label="卡片主题">' + themes + '</div></div>' +
+        '<div class="share-style-sec"><div class="share-styles" role="radiogroup" aria-label="套图页面">' + pages + '</div></div>' +
       '</div>' +
       '<div class="share-stage">' + stageHtml + '</div>' +
       '<div class="share-foot">' +
         '<div class="share-foot-grabber" aria-hidden="true"></div>' +
+        '<div class="share-util-row">' +
+          '<button type="button" class="share-util-btn" data-act="shareexportall" disabled>保存全套 3 张</button>' +
+          '<button type="button" class="share-util-btn" data-act="sharecopy"' + (data ? '' : ' disabled') + '>复制小红书配文</button>' +
+        '</div>' +
         '<div class="share-actions">' +
-          '<button type="button" class="share-save" data-act="shareexport" disabled>保存图片</button>' +
-          '<button type="button" class="share-main" data-act="sharesystem" disabled>分享</button>' +
+          '<button type="button" class="share-save" data-act="shareexport" disabled>保存当前张</button>' +
+          '<button type="button" class="share-main" data-act="sharesystem" disabled>系统分享</button>' +
         '</div>' +
       '</div>' +
     '</div></div>';
@@ -3794,37 +3904,95 @@
       '</div></div>';
   }
   async function paintSharePreview() {
-    var sh=S.review.share, box=document.getElementById('shareArtwork'); if(!sh||!box) return;
-    sh.image=null; sh.blob=null;
-    var generation=(sh.generation || 0)+1; sh.generation=generation;
+    var sh = S.review.share, box = document.getElementById('shareArtwork'); if (!sh || !box) return;
+    sh.image = null; sh.blob = null;
+    var generation = (sh.generation || 0) + 1; sh.generation = generation;
     try {
       var kind = sh.kind || 'day';
-      var data = sharePayload(sh); if(!data) return;
-      if(document.fonts && document.fonts.ready) await document.fonts.ready;
-      var canvas=document.createElement('canvas');
-      var drawer = kind === 'month' ? Monthly.draw : kind === 'week' ? Weekly.draw : Share.draw;
-      await drawer(canvas, data, Share.normStyle(sh.style));
-      var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/png');});
-      if(S.review.share!==sh || sh.generation!==generation || !box.isConnected) return;
-      if(!blob) throw new Error('导出失败');
-      sh.blob=blob;sh.image=canvas.toDataURL('image/png');
-      var alt = '训练手记 · ' + (kind === 'month' ? data.title + ' 月报' : kind === 'week' ? data.title : data.date + ' ' + data.day);
-      box.innerHTML='';var img=new Image();img.src=sh.image;img.alt=alt;box.appendChild(img);
-      document.querySelectorAll('[data-act="shareexport"],[data-act="sharesystem"]').forEach(function(b){b.disabled=false;});
-    } catch(e) { if(box.isConnected) box.textContent='图片生成失败，请关闭后重试。'; }
+      var data = shareRecapPayload(sh); if (!data) return;
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      var canvas = document.createElement('canvas');
+      await RecapCards.drawRecapCard(canvas, data, Recap.normPage(sh.page), Recap.normTheme(sh.theme || loadShareTheme()));
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+      if (S.review.share !== sh || sh.generation !== generation || !box.isConnected) return;
+      if (!blob) throw new Error('导出失败');
+      sh.blob = blob; sh.image = canvas.toDataURL('image/png');
+      var alt = '训练战报 · ' + (data.title || '');
+      box.innerHTML = ''; var img = new Image(); img.src = sh.image; img.alt = alt; box.appendChild(img);
+      if (!box._swipeBound) {
+        box._swipeBound = true;
+        var sx = 0, sy = 0;
+        box.addEventListener('touchstart', function (ev) { if (ev.touches && ev.touches[0]) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; } }, { passive: true });
+        box.addEventListener('touchend', function (ev) {
+          if (!ev.changedTouches || !ev.changedTouches[0] || !S.review.share) return;
+          var dx = ev.changedTouches[0].clientX - sx, dy = ev.changedTouches[0].clientY - sy;
+          if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
+          var order = Recap.PAGES.map(function (p) { return p.id; });
+          var cur = order.indexOf(Recap.normPage(S.review.share.page));
+          var nxt = dx < 0 ? Math.min(order.length - 1, cur + 1) : Math.max(0, cur - 1);
+          if (nxt !== cur) { S.review.share.page = order[nxt]; render(true); }
+        }, { passive: true });
+      }
+      document.querySelectorAll('[data-act="shareexport"],[data-act="shareexportall"],[data-act="sharesystem"]').forEach(function (b) { b.disabled = false; });
+    } catch (e) { if (box.isConnected) box.textContent = '图片生成失败，请关闭后重试。'; }
+  }
+  function shareFilename(sh, pageId) {
+    var kind = sh.kind || 'day';
+    var pIdx = pageId === 'body' ? 'P2部位负荷' : pageId === 'cycle' ? 'P3周期走势' : 'P1封面';
+    if (kind === 'month') return '训练月报_' + sh.ym + '_' + pIdx + '.png';
+    if (kind === 'week') return '训练周报_W' + sh.week + '_' + pIdx + '.png';
+    return '训练战报_' + (sh.date || '') + '_' + (sh.day || '') + '_' + pIdx + '.png';
+  }
+  function downloadBlob(blob, filename) {
+    var a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
   }
   function exportShareImage(system) {
-    var sh=S.review.share; if(!sh||!sh.blob) { toast('图片正在生成，请稍候');return; }
-    var kind = sh.kind || 'day';
-    var filename = kind === 'month' ? '训练手记_月报_'+sh.ym+'.png' : kind === 'week' ? '训练手记_周报_W'+sh.week+'.png' : '训练手记_'+sh.date+'_'+(sh.day||'')+'.png';
-    var shareTitle = kind === 'month' ? '训练手记 · 月报 '+sh.ym : kind === 'week' ? '训练手记 · 第 '+sh.week+' 周' : '训练手记 · '+sh.date+' '+(sh.day||'');
-    var file=new File([sh.blob],filename,{type:'image/png'});
-    if(system && navigator.canShare && navigator.canShare({files:[file]}) && navigator.share) {
-      navigator.share({files:[file],title:shareTitle}).catch(function(e){if(e.name!=='AbortError') toast('系统分享暂不可用，已改为下载图片');});return;
+    var sh = S.review.share; if (!sh || !sh.blob) { toast('图片正在生成，请稍候'); return; }
+    var filename = shareFilename(sh, Recap.normPage(sh.page));
+    var file = new File([sh.blob], filename, { type: 'image/png' });
+    if (system && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+      navigator.share({ files: [file], title: '训练战报' }).catch(function (e) { if (e.name !== 'AbortError') toast('系统分享暂不可用，已改为下载图片'); });
+      return;
     }
-    var a=document.createElement('a'),url=URL.createObjectURL(sh.blob);a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},30000);
-    toast(system?'已下载图片，可自行分享到社媒':'已下载 PNG；iPhone 也可长按预览图保存');
+    downloadBlob(sh.blob, filename);
+    toast('已下载当前张 PNG；iPhone 也可长按预览图保存');
+  }
+  async function exportSharePack(system) {
+    var sh = S.review.share; if (!sh) return;
+    var data = shareRecapPayload(sh); if (!data) return;
+    var theme = Recap.normTheme(sh.theme || loadShareTheme());
+    try {
+      var files = [], blobs = [];
+      for (var i = 0; i < Recap.PAGES.length; i++) {
+        var pid = Recap.PAGES[i].id;
+        var c = document.createElement('canvas');
+        await RecapCards.drawRecapCard(c, data, pid, theme);
+        var b = await new Promise(function (resolve) { c.toBlob(resolve, 'image/png'); });
+        if (!b) throw new Error('生成失败');
+        var fn = shareFilename(sh, pid);
+        blobs.push({ blob: b, name: fn });
+        files.push(new File([b], fn, { type: 'image/png' }));
+      }
+      if (system && navigator.canShare && navigator.canShare({ files: files }) && navigator.share) {
+        var cap = data.captions ? data.captions.concise : '';
+        navigator.share({ files: files, title: '训练战报 · ' + (data.title || ''), text: cap }).catch(function (e) {
+          if (e.name !== 'AbortError') toast('系统分享暂不可用，请点击保存图片');
+        });
+        return;
+      }
+      if (system && files.length && navigator.canShare && navigator.canShare({ files: [files[0]] }) && navigator.share) {
+        navigator.share({ files: [files[0]], title: '训练战报 · ' + (data.title || '') }).catch(function () {});
+        return;
+      }
+      blobs.forEach(function (item, idx) {
+        setTimeout(function () { downloadBlob(item.blob, item.name); }, idx * 180);
+      });
+      toast(system ? '已下载全套 3 张 PNG，可直接发小红书' : '已保存全套 3 张 PNG（P1 / P2 / P3）');
+    } catch (e) {
+      toast('导出失败，请重试');
+    }
   }
   function uploadShareAvatar(file) {
     if(!file)return;
@@ -4572,7 +4740,7 @@
     paintLitFeedback();
   }
   kickMotion._n = 0;
-  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1 };
+  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1 };
   var EDIT_ACT = { editcancel: 1, editsave: 1, eddate: 1, edbw: 1, eddeload: 1, ednote: 1, edskip: 1, edw: 1, edwstep: 1, edwreset: 1, edamrap: 1, edstep: 1, eddone: 1, edreps: 1, edmiss: 1, ed5rm: 1, edset: 1, edsetstep: 1 };
   var EDIT_LIVE_INPUT = { edbw: 1, ednote: 1, edw: 1, edamrap: 1, edreps: 1, ed5rm: 1, edset: 1 };
   function isSubpage() {

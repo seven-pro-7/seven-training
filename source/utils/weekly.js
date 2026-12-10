@@ -135,7 +135,7 @@
     var sub = '完成 ' + data.sessions + '/' + data.total + ' 次训练 · ' + (data.sets || 0) + ' 组' +
       (data.volDelta !== null && data.volDelta !== undefined ? ' · 较上周 ' + (data.volDelta >= 0 ? '+' : '') + data.volDelta + '%' : '');
     var spec = {
-      brand: '训练手记',
+      brand: '',
       meta: metaParts.join(' · '),
       title: data.weekText + ' · 训练周报',
       heroLabel: '本周容量',
