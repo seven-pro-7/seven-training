@@ -9,6 +9,8 @@
   var KEY = 'training_companion_v1';
   var host = null, svg = null, raf = 0, running = false, last = 0, watch = null;
   var reduce = false;
+  var viewSize = 'M', viewScene = 'home', urgentWake = false, briefComfortTimer = 0;
+  var comebackShown = {};
   function pref() {
     try { return JSON.parse(localStorage.getItem(KEY)) || { motion: true, comfort: true }; }
     catch (e) { return { motion: true, comfort: true }; }
@@ -32,10 +34,13 @@
     var snap = machine.snapshot();
     if (snap.state !== shown) { shown = snap.state; tState = 0; }
     var target = Core.targetOf(shown);
+    if (viewScene === 'rest' && urgentWake && shown === 'idle') {
+      target = Object.assign({}, target, { lean: 0.1, lookX: 0.32, lookY: -0.1, eyeR: 1.08, smile: 1.25 });
+    }
     var soft = !!(snap.auto && !snap.preview);
     if (frozen || snap.frozen) {
       pose = target;
-      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: 'M' });
+      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: viewSize });
       paintShadow(true);
       return;
     }
@@ -46,7 +51,7 @@
       pose[k] += vel[k] * dt;
     });
     tState += dt;
-    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: 'M', soft: soft });
+    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: viewSize, soft: soft });
     paintShadow(false, soft);
   }
   function paintShadow(frozen, soft) {
@@ -83,14 +88,65 @@
   function clearWatch() {
     if (watch) { watch.disconnect(); watch = null; }
   }
+  function clearBriefComfort() {
+    if (briefComfortTimer) { clearTimeout(briefComfortTimer); briefComfortTimer = 0; }
+  }
+  function releaseComfort() {
+    clearBriefComfort();
+    if (machine.snapshot().comfortHold) machine.dispatch('support', { on: false });
+  }
   function hostVisible() {
     if (!host || document.hidden) return false;
     var r = host.getBoundingClientRect();
     return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
   }
-  function setHome(on) { machine.dispatch('home', { on: !!on }); }
+  function setHome(on) { machine.dispatch('home', { on: !!(on && viewScene === 'home') }); }
+  function syncScene(el) {
+    var ds = (el && el.dataset) || {};
+    var sz = ds.compSize;
+    viewSize = (sz === 'S' || sz === 'M' || sz === 'L') ? sz : 'M';
+    viewScene = ds.compScene || 'home';
+    var mood = ds.compMood || 'idle';
+    var evId = ds.compEvent || '';
+    urgentWake = viewScene === 'rest' && mood === 'listen';
+
+    if (viewScene === 'done' || viewScene === 'miss') {
+      if (mood === 'comfort') {
+        clearBriefComfort();
+        if (!machine.snapshot().comfortHold) machine.dispatch('support', { on: true });
+      } else {
+        releaseComfort();
+        if (mood === 'happy' && evId) machine.dispatch('once', { state: 'happy', eventId: evId });
+      }
+      return;
+    }
+
+    if (viewScene === 'home') {
+      if (mood === 'comfort' && evId && !comebackShown[evId]) {
+        comebackShown[evId] = true;
+        clearBriefComfort();
+        machine.dispatch('support', { on: true });
+        briefComfortTimer = setTimeout(function () {
+          briefComfortTimer = 0;
+          if (viewScene === 'home' && machine.snapshot().comfortHold) {
+            machine.dispatch('support', { on: false });
+            paint(machine.snapshot().frozen);
+          }
+        }, 1600);
+      } else if (!briefComfortTimer) {
+        releaseComfort();
+      }
+      return;
+    }
+
+    releaseComfort();
+  }
   function attach(el) {
     if (!el) {
+      viewScene = 'home';
+      viewSize = 'M';
+      urgentWake = false;
+      releaseComfort();
       setHome(false);
       clearWatch();
       stop();
@@ -99,13 +155,14 @@
       return;
     }
     host = el;
+    syncScene(el);
     if (!svg || !svg.isConnected) {
       host.innerHTML = '<svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" focusable="false"></svg>';
       svg = host.querySelector('svg');
     }
     paint(machine.snapshot().frozen);
     clearWatch();
-    if (window.IntersectionObserver) {
+    if (viewScene === 'home' && window.IntersectionObserver) {
       watch = new IntersectionObserver(function (entries) {
         var on = entries.some(function (en) { return en.isIntersecting; });
         setHome(on && !document.hidden);
@@ -115,6 +172,13 @@
     setHome(hostVisible());
     if (document.hidden) stop();
     else start();
+  }
+  function setRestUrgent(on) {
+    var next = !!(on && viewScene === 'rest');
+    if (urgentWake === next) return;
+    urgentWake = next;
+    if (host) host.classList.toggle('is-urgent', next);
+    paint(machine.snapshot().frozen);
   }
   function onHide() { machine.dispatch('hide'); setHome(false); stop(); paint(true); }
   function onShow() { machine.dispatch('show'); if (host) { setHome(hostVisible()); start(); } }
@@ -126,6 +190,7 @@
   }, true);
   document.addEventListener('click', function (e) {
     if (!e.target || !e.target.closest || !e.target.closest('#companionSlot')) return;
+    if (viewScene !== 'home') return;
     machine.dispatch('preview');
     paint(machine.snapshot().frozen);
   });
@@ -136,10 +201,11 @@
   }
   window.CompanionView = {
     attach: attach,
+    setRestUrgent: setRestUrgent,
     machine: machine,
     pref: pref,
     setMotion: function (on) { var p = pref(); p.motion = !!on; savePref(p); machine.setFlags({ motionEnabled: !!on }); paint(machine.snapshot().frozen); },
     setComfort: function (on) { var p = pref(); p.comfort = !!on; savePref(p); machine.setFlags({ comfortEnabled: !!on }); },
-    destroy: function () { setHome(false); clearWatch(); stop(); if (host) host.innerHTML = ''; svg = null; host = null; }
+    destroy: function () { releaseComfort(); setHome(false); clearWatch(); stop(); if (host) host.innerHTML = ''; svg = null; host = null; }
   };
 })();

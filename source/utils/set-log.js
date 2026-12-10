@@ -82,7 +82,7 @@
       if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) {
         en.v = null;
         delete en.reps;
-      } else if (!it || it.inputType !== 'cardio') {
+      } else {
         en.v = null;
         delete en.miss;
       }

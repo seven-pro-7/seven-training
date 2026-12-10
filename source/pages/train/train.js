@@ -143,7 +143,7 @@ Page({
     const items = vm.items || [];
     let focus = this.focus;
     if (!focus || !items.some((x) => x.slotId === focus)) {
-      const open = items.find((x) => !x.skip && !x.preview);
+      const open = items.find((x) => !x.skip && !x.logged);
       focus = open ? open.slotId : (items[0] && items[0].slotId);
       this.expanded = false;
       this.moreOpen = false;
@@ -706,7 +706,7 @@ Page({
       i, label: '第 ' + (i + 1) + ' 组', text: g.weight + ' kg × ' + g.reps,
       note: g.correctedFrom != null ? '已更正（原 ' + g.correctedFrom + ' 次）' : '更正'
     }));
-    const nxt = (vm.items || []).find((x) => x.slotId !== it.slotId && !x.skip && !(x.logged && x.value !== '未完成'));
+    const nxt = Home.nextExercise(vm, it.slotId);
     const left = this.restUntil ? Math.max(0, Math.ceil((this.restUntil - Date.now()) / 1000)) : 0;
     const ci = this.logCorrect || 0;
     const g = groups[ci] || { reps: 0, weight: it.weight };

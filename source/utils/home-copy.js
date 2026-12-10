@@ -93,6 +93,26 @@
     return { index: index, total: items.length };
   }
 
+  /** 按今日列表顺序推荐下一个未记完动作：优先从当前动作往后找，后面都已记完或跳过再从头回绕。 */
+  function nextExercise(vm, currentSlotId) {
+    var items = (vm && vm.items) || [];
+    if (!items.length) return null;
+    var curIdx = -1;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && items[i].slotId === currentSlotId) { curIdx = i; break; }
+    }
+    var pending = function (x) {
+      return !!(x && x.slotId !== currentSlotId && !x.skip && !x.logged);
+    };
+    if (curIdx >= 0) {
+      for (var j = curIdx + 1; j < items.length; j++) if (pending(items[j])) return items[j];
+      for (var k = 0; k < curIdx; k++) if (pending(items[k])) return items[k];
+      return null;
+    }
+    for (var m = 0; m < items.length; m++) if (pending(items[m])) return items[m];
+    return null;
+  }
+
   /**
    * 伙伴一句话。单行、辅助，不重复训练日标题。
    * o: { dayName, name, done, sets, logged, skipped, ready, started, editing }
@@ -192,6 +212,7 @@
     sessionStarted: sessionStarted,
     focusItem: focusItem,
     positionOf: positionOf,
+    nextExercise: nextExercise,
     guidePrompt: guidePrompt,
     ctaLabel: ctaLabel,
     completionResultText: completionResultText,

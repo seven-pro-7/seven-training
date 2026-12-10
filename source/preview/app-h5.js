@@ -1,7 +1,7 @@
 /* H5 版：复用 engine.js / chart.js，结构与类名与小程序 WXML 一一对应 */
 (function () {
   'use strict';
-  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, SL = window.SetLog;
+  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, Coach = window.CompanionCoach, SL = window.SetLog;
   var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1', SHARE_THEME_KEY = 'training_share_theme_v1';
   [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
     try { if (localStorage.getItem(pair[0]) == null && localStorage.getItem(pair[1]) != null) localStorage.setItem(pair[0], localStorage.getItem(pair[1])); } catch (e) {}
@@ -655,7 +655,7 @@
     var fkey = vm.day + '|' + (t.recordId || '');
     var missing = t.focus && !vm.items.some(function (x) { return x.slotId === t.focus; });
     if (t.focusKey !== fkey || missing || !t.focus) {
-      var f0 = vm.items.filter(function (x) { return !(x.skip || x.preview); })[0];
+      var f0 = vm.items.filter(function (x) { return !(x.skip || x.logged); })[0];
       t.focus = f0 ? f0.slotId : (vm.items[0] ? vm.items[0].slotId : null);
       t.focusKey = fkey;
       t.open = false;
@@ -1034,6 +1034,18 @@
     if (screen === 'rest') {
       var left = restLeft();
       var nextN = index + 1;
+      var restUrgent = left > 0 && left <= 10;
+      var restUnit = it.inputType === 'cardio' ? '分钟' : '次';
+      var restCue = Coach ? Coach.restLine({
+        date: t.date, day: vm.day, slotId: it.slotId, doneIndex: index,
+        nextSet: nextN, targetText: target.text, unitWord: restUnit,
+        isCardio: it.inputType === 'cardio', urgent: restUrgent
+      }) : null;
+      if (restCue) {
+        h += '<div class="set-coach is-rest' + (restUrgent ? ' is-urgent' : '') + '">' +
+          '<div class="set-coach-slot' + (restUrgent ? ' is-urgent' : '') + '" id="companionSlot" data-comp-size="S" data-comp-scene="rest" data-comp-mood="' + (restUrgent ? 'listen' : 'idle') + '" aria-hidden="true"></div>' +
+          '<p class="set-coach-line" data-rest-coach="1" data-day="' + esc(vm.day) + '" data-slot="' + esc(it.slotId) + '" data-done="' + index + '" data-next="' + nextN + '" data-target="' + esc(target.text) + '" data-unit="' + restUnit + '" data-cardio="' + (it.inputType === 'cardio' ? '1' : '0') + '" data-urgent="' + (restUrgent ? '1' : '0') + '">' + esc(restCue.text) + '</p></div>';
+      }
       h += '<p class="rest-kicker">第 ' + index + ' 组已记在本机</p>';
       h += '<div class="rest-clock" aria-live="polite">' + fmtSec(left) + '</div>';
       h += '<div class="rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + Math.max(0, Math.min(100, left / (rest.total || 1) * 100)) + '%"></i></div>';
@@ -1048,8 +1060,14 @@
       h += '</div>';
     } else if (screen === 'done' || screen === 'miss') {
       var p = it.preview;
-      var nxt = null;
-      vm.items.forEach(function (x) { if (!nxt && x.slotId !== it.slotId && !x.skip && !setsLogged(x)) nxt = x; });
+      var nxt = Home.nextExercise(vm, it.slotId);
+      var exCue = Coach ? Coach.exerciseLine({ date: t.date, day: vm.day, slotId: it.slotId, item: it, screen: screen, deload: !!vm.deload }) : null;
+      var exEv = 'ex:' + t.date + ':' + vm.day + ':' + it.slotId + ':' + (it.done || 0) + ':' + (it.value != null ? it.value : '') + ':' + screen;
+      if (exCue) {
+        h += '<div class="set-coach is-' + screen + ' mood-' + exCue.mood + '">' +
+          '<div class="set-coach-slot" id="companionSlot" data-comp-size="M" data-comp-scene="' + screen + '" data-comp-mood="' + exCue.mood + '" data-comp-event="' + esc(exEv) + '" aria-hidden="true"></div>' +
+          '<p class="set-coach-line">' + esc(exCue.text) + '</p></div>';
+      }
       h += '<p class="' + (screen === 'miss' ? 'miss-kicker' : 'done-kicker') + '">' + (screen === 'miss' ? '未达到目标' : '本动作已记下') + '</p><h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += logDots(it, en, it.sets);
@@ -1757,6 +1775,44 @@
       '<div class="plan-ops"><div class="btn-ghost" data-act="opendetail">打开这套计划</div></div></div></section>';
     return homeShell(false, body, '');
   }
+  function homeCoachPrompt(db, vm, focusItem, started, ready) {
+    if (!Coach) {
+      return {
+        text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
+          : (vm.editing ? Home.guidePrompt({ editing: true, name: focusItem && focusItem.name })
+          : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。')),
+        mood: 'idle'
+      };
+    }
+    var recs = (db && db.records || []).filter(function (r) { return r && r.date; });
+    var pid = GZ.activePid(db);
+    var progRecs = recs.filter(function (r) { return (r.programId || 'p_init') === pid; });
+    var lastDate = '';
+    recs.forEach(function (r) { if (r.date && r.date > lastDate) lastDate = r.date; });
+    var nextGoal = null;
+    if (recs.length > 0 && !started && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
+      try {
+        var bs = Share.badgeState(db);
+        var ng0 = bs && Array.isArray(bs.nextGoals) && bs.nextGoals[0];
+        var def = ng0 && bs.byId && bs.byId[ng0.id];
+        var pg = ng0 && bs.prog && bs.prog[ng0.id];
+        if (def && pg && pg.t > 0) {
+          nextGoal = {
+            id: def.id, title: def.title,
+            pct: Math.round((pg.pct || 0) * 100),
+            remain: Math.max(0, Math.round((pg.t - pg.v) * 10) / 10),
+            unit: pg.u || ''
+          };
+        }
+      } catch (e) {}
+    }
+    return Coach.homeLine({
+      vm: vm, focusItem: focusItem, started: started, ready: ready,
+      date: S.train.date || shDate(),
+      totalRecords: recs.length, progRecords: progRecs.length,
+      lastDate: lastDate, nextGoal: nextGoal
+    });
+  }
   function renderTrain() {
     syncTrainToday();
     var db0 = load(), cur0 = GZ.activeProgram(db0);
@@ -1772,12 +1828,11 @@
     var it = Home.focusItem(vm, t.focus);
     var started = Home.sessionStarted(vm);
     var ready = vm.total > 0 && vm.filled === vm.total;
-    var prompt = vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
-      : (vm.editing ? Home.guidePrompt({ editing: true, name: it && it.name })
-      : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。'));
+    var homeCue = homeCoachPrompt(db0, vm, it, started, ready);
+    var homeEv = homeCue.mood === 'comfort' ? ('comeback:' + (t.date || shDate())) : '';
     h += '<div class="qm-stage"><div class="qm-pad qm-pad-top" aria-hidden="true"></div>';
-    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
-    h += '<p class="guide-title" aria-live="polite">' + esc(prompt) + '</p></header>';
+    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-size="M" data-comp-scene="home" data-comp-mood="' + homeCue.mood + '" data-comp-event="' + esc(homeEv) + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
+    h += '<p class="guide-title" aria-live="polite">' + esc(homeCue.text) + '</p></header>';
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
@@ -2009,6 +2064,11 @@
         }
         return true;
       case 'lognext': openSetLog(ds.slot); return true;
+      case 'celskip':
+        if (t._celTimer) { clearTimeout(t._celTimer); t._celTimer = null; }
+        t.celebrate = null;
+        t._finishIn = true;
+        return true;
       case 'logfix': if (t.log) { t.log.screen = 'correct'; t.log.correct = Number(ds.i); var cen = entry(t.log.slot); cen.correctPending = null; } return true;
       case 'logwedit':
         if (t.log) {
@@ -2169,6 +2229,9 @@
     model.context = Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day);
     model.logId = rec.id;
     model.day = s.rec.day;
+    model.weekDone = !!wDone;
+    model.cycleDone = !isCont && wDone && nCyc > dCyc;
+    model.cycle = dCyc;
     model.recap = Recap ? Recap.buildSessionRecap(db, rec.id) : null;
     return model;
   }
@@ -2219,8 +2282,9 @@
     t.result = buildFinish(db, rec);
     if (navigator.vibrate) navigator.vibrate(20);
     if (SL.shouldCelebrate({ persisted: true, backfill: backfill }) && !motionReduce()) {
-      companionBus('complete', { persisted: true, eventId: rec && rec.id ? ('session:' + rec.id) : '', redo: false, backfill: false, levelUp: false });
-      t.celebrate = { line: '已记在本机' };
+      var celCue = Coach ? Coach.celebrateLine({ recordId: rec && rec.id, result: t.result }) : { headline: '这一练稳稳拿下！', subline: '已记在本机', levelUp: false, mood: 'happy' };
+      companionBus('complete', { persisted: true, eventId: rec && rec.id ? ('session:' + rec.id) : '', redo: false, backfill: false, levelUp: !!celCue.levelUp });
+      t.celebrate = { line: celCue.headline, subline: celCue.subline || '已记在本机', levelUp: !!celCue.levelUp };
     } else {
       t.celebrate = null;
       t._finishIn = true;
@@ -2260,13 +2324,20 @@
     return persistNewSession(vm);
   }
   function renderCelebrate() {
-    var line = (S.train.celebrate && S.train.celebrate.line) || '已记在本机';
+    var cel = S.train.celebrate || {};
+    var headline = cel.line || '这一练稳稳拿下！';
+    var subline = cel.subline || '已记在本机';
+    var mood = cel.levelUp ? 'surprise' : 'happy';
     var particles = '';
     if (!motionReduce()) {
       var pts = [[-72, -88, 0], [-42, -118, 60], [-12, -96, 110], [22, -124, 40], [58, -92, 90], [84, -62, 130], [-88, -44, 80], [38, -70, 150], [-58, -66, 170], [8, -140, 120]];
       particles = '<span class="celebrate-particles" aria-hidden="true">' + pts.map(function (p) { return '<i style="--dx:' + p[0] + 'px;--dy:' + p[1] + 'px;--d:' + p[2] + 'ms"></i>'; }).join('') + '</span>';
     }
-    return '<div class="finish-celebrate">' + particles + '<div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴"></button></div><span class="ground-shadow" aria-hidden="true"></span></div><p class="celebrate-line">' + esc(line) + '</p></div>';
+    return '<div class="finish-celebrate" data-act="celskip" role="button" tabindex="0" aria-label="继续查看本次训练总结">' + particles +
+      '<div class="pedestal"><div class="seven-frame"><div class="companion-slot" id="companionSlot" data-comp-size="L" data-comp-scene="celebrate" data-comp-mood="' + mood + '" aria-hidden="true"></div></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
+      '<p class="celebrate-headline">' + esc(headline) + '</p>' +
+      '<p class="celebrate-line">' + esc(subline) + '</p>' +
+      '<p class="celebrate-skip">轻点继续</p></div>';
   }
   function renderFinish() {
     var r = S.train.result;
@@ -2766,6 +2837,29 @@
       var bar = document.querySelector('.rest-fill');
       if (num) num.textContent = fmtSec(rest.left);
       if (bar) bar.style.width = Math.max(0, Math.min(100, rest.left / rest.total * 100)) + '%';
+      var restUrgent = rest.left > 0 && rest.left <= 10;
+      if (window.CompanionView && CompanionView.setRestUrgent) CompanionView.setRestUrgent(restUrgent);
+      var coachWrap = document.querySelector('.set-coach.is-rest');
+      if (coachWrap) coachWrap.classList.toggle('is-urgent', restUrgent);
+      var coachEl = document.querySelector('[data-rest-coach="1"]');
+      if (coachEl && Coach) {
+        var flag = restUrgent ? '1' : '0';
+        if (coachEl.dataset.urgent !== flag) {
+          coachEl.dataset.urgent = flag;
+          var nextCue = Coach.restLine({
+            date: S.train.date || shDate(),
+            day: coachEl.dataset.day || S.train.day || '',
+            slotId: coachEl.dataset.slot || '',
+            doneIndex: Number(coachEl.dataset.done) || 0,
+            nextSet: Number(coachEl.dataset.next) || 1,
+            targetText: coachEl.dataset.target || '',
+            unitWord: coachEl.dataset.unit || '次',
+            isCardio: coachEl.dataset.cardio === '1',
+            urgent: restUrgent
+          });
+          if (nextCue && nextCue.text) coachEl.textContent = nextCue.text;
+        }
+      }
       return;
     }
     if (S.tab === 'train' && !S.train.log) {
@@ -4933,7 +5027,7 @@
     if (trainHome && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
     if (S.train && S.train.celebrate && !S.train._celTimer) {
-      var happyMs = (window.CompanionCore && CompanionCore.ONCE_MS && CompanionCore.ONCE_MS.happy) || 2000;
+      var celMs = 2200;
       S.train._celTimer = setTimeout(function () {
         if (!S.train) return;
         S.train._celTimer = null;
@@ -4942,7 +5036,7 @@
         S.train._finishIn = true;
         if (window.CompanionView && CompanionView.machine) CompanionView.machine.tick();
         render();
-      }, happyMs);
+      }, celMs);
     }
     if (S.train && S.train._focusDialog) {
       S.train._focusDialog = false;
