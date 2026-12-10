@@ -17,11 +17,17 @@ Page({
     this._openReady = true;
   },
   setDate(d) { this.date = d; this.setData({ date: d, dateText: GZ.dateLabel(d) }); },
+  syncToday() {
+    if (this.recordId) return;
+    const nowDay = GZ.today();
+    if (this.date !== nowDay || (this.data && this.data.date !== nowDay)) this.setDate(nowDay);
+  },
 
   onShow() {
     if (this.restUntil) this.armRest();
     if (this.logOn && wx.hideTabBar) wx.hideTabBar({ animation: false });
     if (!this._openReady) { this.restoreOpen(); this._openReady = true; }
+    this.syncToday();
     const g = app.globalData;
     if (g.editRecordId) { this.startEdit(g.editRecordId); g.editRecordId = null; return; }
     if (g.gotoDay) { this.switchDay(g.gotoDay); g.gotoDay = null; return; }
@@ -36,7 +42,7 @@ Page({
       day: this.day, draft: this.draft, drafts: this.drafts, deloads: this.deloads,
       focus: this.focus || null,
       open: !!this.expanded,
-      date: this.date || this.data.date,
+      date: this.recordId ? (this.date || this.data.date) : GZ.today(),
       bw: this.bw != null ? this.bw : (this.data.bw || ''),
       note: this.note != null ? this.note : (this.data.note || ''),
       recordId: this.recordId, createdAt: this.editCreatedAt, deload: this.deload,
@@ -86,7 +92,7 @@ Page({
       this.restTotal = this.rest.total || Math.max(1, Math.ceil((this.rest.until - Date.now()) / 1000));
       this.restSlot = this.rest.slot || '';
     }
-    this.setDate(this.date || GZ.today());
+    this.setDate(this.recordId ? (this.date || GZ.today()) : GZ.today());
     this.setData({ bw: this.bw || '', note: this.note || '' });
     this._restored = true;
   },
@@ -125,6 +131,7 @@ Page({
   db() { return store.load(); },
 
   refresh() {
+    this.syncToday();
     const db = this.db();
     if (!this.day) this.day = GZ.recommend(db).day;
     if (!GZ.dayById(db, this.day)) this.day = db.days[0].id;
@@ -544,8 +551,10 @@ Page({
     const db = this.db();
     const bwRaw = this.bw != null ? this.bw : this.data.bw;
     const bw = bwRaw ? Number(bwRaw) : null;
+    // 新建训练严格按用户实际完成保存时的当天日期落库；仅编辑历史记录时沿用原记录日期
+    const saveDate = this.recordId ? (this.date || this.data.date || GZ.today()) : GZ.today();
     const rec = GZ.saveRecord(db, {
-      id: this.recordId, date: this.date || this.data.date, day: this.day, deload: this.data.vm.deload,
+      id: this.recordId, date: saveDate, day: this.day, deload: this.data.vm.deload,
       note: this.note != null ? this.note : this.data.note, bw, entries: this.draft,
       createdAt: this.recordId ? this.editCreatedAt : Date.now()
     });

@@ -208,5 +208,38 @@ check('网页离开训练页和刷新前会先收下输入', function () {
   assert.ok(mini.indexOf('onHide() { this.persistOpen(); }') > 0);
 });
 
+check('跨天完成训练必须按实际完成当天日期落库，不沿用隔夜内存或草稿中的旧日期', function () {
+  var h5 = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
+  var mini = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
+
+  // H5：新建训练完成保存强制取 GZ.today()，且在恢复草稿/切前台/渲染/写草稿时同步当天日期
+  var persistFn = h5.slice(h5.indexOf('function persistNewSession(vm)'), h5.indexOf('function saveEdit()'));
+  assert.ok(persistFn.indexOf('var sessionDate = GZ.today();') > 0, 'H5 persistNewSession 必须按实际完成时刻 GZ.today() 落库');
+  assert.ok(persistFn.indexOf('date: sessionDate') > 0);
+  assert.ok(h5.indexOf('function syncTrainToday()') > 0);
+  assert.ok(h5.indexOf("window.addEventListener('pageshow'") > 0);
+  var renderFn = h5.slice(h5.indexOf('function renderTrain()'), h5.indexOf('function renderTrain()') + 200);
+  assert.ok(renderFn.indexOf('syncTrainToday()') > 0);
+  // H5：编辑已有记录仍保留原日期或编辑页选定日期
+  var editFn = h5.slice(h5.indexOf('function saveEdit()'), h5.indexOf('function maybeAutoClose()'));
+  assert.ok(editFn.indexOf('id: t.recordId, date: t.date') > 0);
+
+  // 小程序：新建训练保存取 GZ.today()，仅编辑历史沿用原日期；onShow 与 refresh 同步当天日期
+  var miniSave = mini.slice(mini.indexOf('\n  save() {'), mini.indexOf('\n  finishIfReady()'));
+  assert.ok(miniSave.indexOf('const saveDate = this.recordId ? (this.date || this.data.date || GZ.today()) : GZ.today();') > 0);
+  assert.ok(miniSave.indexOf('date: saveDate') > 0);
+  var miniShow = mini.slice(mini.indexOf('onShow() {'), mini.indexOf('onHide()'));
+  assert.ok(miniShow.indexOf('this.syncToday()') > 0);
+
+  // 端到端校验：2026-12-10 完成的记录在计划页进度格中严格显示 12/10
+  var db = GZ.normalize(GZ.defaults(false));
+  GZ.saveRecord(db, { date: '2026-12-10', day: 'A1', entries: { A1_1: { v: 5, w: 60 }, A1_2: { v: '完成', w: 50 }, A1_3: { v: '完成', w: 35 }, A1_4: { v: 18, w: 15 }, A1_5: { v: 18, w: 5 } } });
+  var plan = GZ.buildPlan(db);
+  var cell = plan.rows[0].cells[0];
+  assert.strictEqual(cell.status, 'done');
+  assert.strictEqual(cell.date, '12-10');
+  assert.strictEqual(cell.dateShort, '12/10');
+});
+
 if (failed) { console.error('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nopen persist ok');

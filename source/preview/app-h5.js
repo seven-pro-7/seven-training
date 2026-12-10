@@ -232,6 +232,7 @@
       restoredOpen = stripped;
     }
     GZ.applyOpenSession(S.train, restoredOpen);
+    syncTrainToday();
     rehydrateSwap();
     rehydrateRest();
   }
@@ -267,10 +268,19 @@
     rest.timer = setInterval(tickRest, 250);
     companionBus('rest', { on: true });
   }
+  function syncTrainToday() {
+    var t = S.train;
+    if (!t || t.recordId) return false;
+    var nowDay = GZ.today();
+    if (t.date === nowDay) return false;
+    t.date = nowDay;
+    return true;
+  }
   /** 把还没提交的训练写到 training_open_v1。空白草稿会删掉这个键，避免盖住以后真正填过的内容 */
   function persistOpen() {
     if (!bootReady) return false;
     if (window.__SEVEN_FAIL_OPEN) return false;
+    syncTrainToday();
     var t = S.train;
     if (t.day && t.draft && !t.recordId) {
       if (!t.drafts) t.drafts = {};
@@ -1748,6 +1758,7 @@
     return homeShell(false, body, '');
   }
   function renderTrain() {
+    syncTrainToday();
     var db0 = load(), cur0 = GZ.activeProgram(db0);
     if (cur0 && cur0.status !== 'active' && !S.train.recordId) return renderTrainHold(cur0);
     maybeAutoClose();
@@ -2182,10 +2193,12 @@
     t._saving = true;
     var db = load();
     var bw = t.bw ? Number(t.bw) : null;
-    var sessionDate = t.date;
+    // 新建训练严格按用户实际完成保存时的当天日期落库，避免页面隔夜保活或跨天草稿把旧日期写进记录
+    var sessionDate = GZ.today();
+    t.date = sessionDate;
     var doneDay = t.day;
     var rec = GZ.saveRecord(db, {
-      date: t.date, day: t.day, deload: vm.deload, note: t.note, bw: bw,
+      date: sessionDate, day: t.day, deload: vm.deload, note: t.note, bw: bw,
       entries: t.draft, createdAt: Date.now()
     });
     if (bw > 0) db.params.bodyWeight = bw;
@@ -5126,8 +5139,12 @@
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') { flushOpen(); return; }
+      if (syncTrainToday() && S.tab === 'train') render(true);
       if (rest.show && rest.until) tickRest();
       var c = Sync.cfg(); if (Sync.on() && (!c.lastAt || Date.now() - c.lastAt > 30000)) Sync.run();
+    });
+    window.addEventListener('pageshow', function () {
+      if (syncTrainToday() && S.tab === 'train') render(true);
     });
     window.addEventListener('pagehide', flushOpen);
     window.addEventListener('beforeunload', flushOpen);
