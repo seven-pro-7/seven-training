@@ -487,6 +487,7 @@ html = f"""<!DOCTYPE html>
 <script>{(ROOT / 'utils' / 'recap-cards.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'companion-core.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'home-copy.js').read_text()}</script>
+<script>{(ROOT / 'utils' / 'companion-coach.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'set-log.js').read_text()}</script>
 <script>{(ROOT / 'preview' / 'companion-view.js').read_text()}</script>
 <script>{(ROOT / 'preview' / 'app-h5.js').read_text()}</script>

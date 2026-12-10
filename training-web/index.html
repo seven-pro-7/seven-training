@@ -2675,10 +2675,24 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-finish .finish-actions .home-cta { display: block; width: 100%; height: 52px; border: 0; border-radius: 26px; background: #5BB887; color: #141414; font-size: 16px; font-weight: 700; box-shadow: 0 6px 18px rgba(91,184,135,0.30); }
 .app.on-finish .finish-links { display: flex; justify-content: center; gap: 28px; margin-top: 4px; }
 .app.on-finish .finish-links button { min-height: 44px; border: 0; background: transparent; color: #141414; font: inherit; font-size: 15px; font-weight: 500; }
-.app.on-finish .finish-celebrate { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
-.app.on-finish .celebrate-line { margin: 12px 0 0; font-size: 15px; color: #6B7280; }
+.app.on-finish .finish-celebrate { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app.on-finish .celebrate-headline { margin: 14px 0 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; color: #141414; text-align: center; max-width: 280px; }
+.app.on-finish .celebrate-line { margin: 6px 0 0; font-size: 13px; color: #6B7280; }
+.app.on-finish .celebrate-skip { margin: 24px 0 0; font-size: 12px; color: #9CA3AF; opacity: .85; }
+.app.on-log .set-coach { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 2px 0 6px; }
+.app.on-log .set-coach-slot { width: 64px; height: 58px; display: flex; align-items: center; justify-content: center; pointer-events: none; transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
+.app.on-log .set-coach-slot svg { width: 64px; height: 64px; margin-top: -4px; display: block; overflow: visible; }
+.app.on-log .set-coach-line { margin: 0; max-width: 300px; padding: 5px 12px; border-radius: 999px; background: rgba(108, 182, 160, 0.12); color: #2C5A52; font-size: 13px; font-weight: 500; line-height: 1.4; text-align: center; transition: background-color 220ms ease, color 220ms ease; }
+.app.on-log .set-coach.mood-comfort .set-coach-line { background: rgba(244, 198, 78, 0.18); color: #5E4A1B; }
+.app.on-log .set-coach.is-rest.is-urgent .set-coach-line { background: rgba(224, 106, 60, 0.13); color: #9A3B19; }
+.app.on-log .set-coach.is-rest.is-urgent .set-coach-slot { animation: coach-wake 1s ease-in-out infinite; }
+@keyframes coach-wake { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.04); } }
+.app.on-log .set-screen .set-coach + .rest-kicker,
+.app.on-log .set-screen .set-coach + .done-kicker,
+.app.on-log .set-screen .set-coach + .miss-kicker { margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .app.on-log .set-path .dot { transition: none; }
+  .app.on-log .set-coach.is-rest.is-urgent .set-coach-slot { animation: none; }
   .app.on-finish .finish-screen.is-in { animation: qm-fade-in 150ms linear; }
   .app .close-confirm, .app .close-confirm.is-on { transform: none !important; transition: opacity 150ms linear !important; }
 }
@@ -2721,7 +2735,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 @media (max-height: 680px) {
   .app.on-log .big-kg { font-size: 44px; }
   .app.on-log .set-screen .st-val { font-size: 44px; height: 52px; min-height: 52px; line-height: 52px; }
-  .app.on-log .rest-clock { font-size: 52px; }
+  .app.on-log .rest-clock { font-size: 52px; margin: 10px 0 8px; }
+  .app.on-log .set-coach { margin: 0 0 2px; gap: 2px; }
+  .app.on-log .set-coach-slot { width: 52px; height: 46px; }
+  .app.on-log .set-coach-slot svg { width: 52px; height: 52px; margin-top: -3px; }
+  .app.on-log .set-coach-line { font-size: 12px; padding: 4px 10px; }
+  .app.on-log .set-screen .set-coach + .rest-kicker,
+  .app.on-log .set-screen .set-coach + .done-kicker,
+  .app.on-log .set-screen .set-coach + .miss-kicker { margin-top: 4px; }
   .app.on-log .set-scroll { padding-top: 0; }
   .app.on-log .set-name { margin-top: 4px; }
   .app.on-log .weight-row { margin-top: 4px; }
@@ -14997,6 +15018,619 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 });
 </script>
 <script>/**
+ * 训练伙伴教练文案与防重复选词层（Web / 小程序通用纯逻辑）。
+ * 只消费引擎、recap、badges 既有计算结果，不另算进阶规则，不写训练记录。
+ * 绝不出现 T1/T2/T3 硬编码，兼容杠铃 / 哑铃 / 负重 / 自重 / 有氧与全部计划模板。
+ */
+(function (root, factory) {
+  var home = (typeof module === 'object' && module.exports) ? require('./home-copy.js') : (root && root.HomeCopy);
+  var api = factory(home);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.CompanionCoach = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Home) {
+  'use strict';
+
+  var STORAGE_KEY = 'training_companion_coach_v1';
+  var MAX_RECENT = 5;
+
+  function shortLift(name) {
+    if (Home && Home.shortLift) return Home.shortLift(name);
+    var n = String(name || '').trim();
+    return n.replace(/^(杠铃|哑铃|壶铃|史密斯|绳索|器械)/, '') || n || '这个动作';
+  }
+
+  function dayFocus(name) {
+    if (Home && Home.dayFocus) return Home.dayFocus(name);
+    var n = String(name || '').trim();
+    return n ? n.replace(/[·•].*$/, '').replace(/(主导|优先)$/, '').trim() || n : '今天';
+  }
+
+  function shanghaiClock(ms, fn) {
+    if (typeof fn === 'function') return fn(ms);
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).formatToParts(new Date(ms));
+      var hour = 0, minute = 0;
+      parts.forEach(function (p) {
+        if (p.type === 'hour') hour = parseInt(p.value, 10) % 24;
+        if (p.type === 'minute') minute = parseInt(p.value, 10);
+      });
+      return { hour: hour, minute: minute };
+    } catch (e) {
+      var d = new Date(ms);
+      return { hour: d.getHours(), minute: d.getMinutes() };
+    }
+  }
+
+  function timeBucket(ms, clockFn) {
+    var t = shanghaiClock(ms || Date.now(), clockFn);
+    var mins = (t.hour || 0) * 60 + (t.minute || 0);
+    if (mins >= 5 * 60 && mins < 9 * 60 + 30) return 'morning';
+    if (mins >= 11 * 60 + 30 && mins < 14 * 60) return 'noon';
+    if (mins >= 18 * 60 && mins < 22 * 60) return 'evening';
+    if (mins >= 22 * 60 || mins < 2 * 60) return 'night';
+    return 'day';
+  }
+
+  /** 返回带前导空格的负重短语，避免自重/有氧拼出「0 kg」。 */
+  function loadPhrase(it) {
+    if (!it || it.isBW || it.isCardio) return '';
+    var w = String(it.weightText || '').trim();
+    if (!w || w === '自重') return '';
+    var q = Home && Home.weightQualifier ? Home.weightQualifier(it) : (it.equip === '哑铃' ? '单只' : it.equip === '负重' ? '外加' : '');
+    if (q) return ' ' + q + ' ' + w + ' kg';
+    return ' ' + w + ' kg';
+  }
+
+  function hashStr(str) {
+    var h = 2166136261;
+    var s = String(str || '');
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function fill(tpl, vars) {
+    return String(tpl || '').replace(/\{(\w+)\}/g, function (_, k) {
+      return vars && vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : '';
+    });
+  }
+
+  function parseDelta(delta) {
+    if (delta === null || delta === undefined || delta === '') return 0;
+    var s = String(delta).replace(/±/g, '0').replace(/−/g, '-').trim();
+    var n = Number(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function daysBetween(dateA, dateB) {
+    var m1 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateA || ''));
+    var m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateB || ''));
+    if (!m1 || !m2) return 0;
+    var t1 = Date.UTC(+m1[1], +m1[2] - 1, +m1[3]);
+    var t2 = Date.UTC(+m2[1], +m2[2] - 1, +m2[3]);
+    return Math.round((t2 - t1) / 86400000);
+  }
+
+  function defaultStore() {
+    return {
+      get: function () {
+        try {
+          if (typeof localStorage === 'undefined') return {};
+          return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+        } catch (e) { return {}; }
+      },
+      set: function (v) {
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
+        } catch (e) {}
+      }
+    };
+  }
+
+  /**
+   * 四维防重复选词器：
+   * - sessionCache：同一上下文键在当前会话内锁定同一条模板，重绘不闪烁；
+   * - recent：按桶记录最近用过的模板 ID（持久化到本机），优先避开近期已展示文案。
+   */
+  function createPicker(opt) {
+    opt = opt || {};
+    var store = opt.store || defaultStore();
+    var state = store.get() || {};
+    if (!state.recent || typeof state.recent !== 'object') state.recent = {};
+    if (typeof state.seq !== 'number') state.seq = 0;
+    var sessionCache = {};
+
+    function pick(bucket, contextKey, pool) {
+      if (!pool || !pool.length) return { id: '', text: '' };
+      if (pool.length === 1) return pool[0];
+      var cKey = bucket + '|' + contextKey;
+      if (sessionCache[cKey]) {
+        for (var i = 0; i < pool.length; i++) {
+          if (pool[i].id === sessionCache[cKey]) return pool[i];
+        }
+      }
+      var rec = Array.isArray(state.recent[bucket]) ? state.recent[bucket] : [];
+      var fresh = pool.filter(function (item) { return rec.indexOf(item.id) < 0; });
+      if (!fresh.length) {
+        // 全轮过一圈：只排除刚刚最近那 1 条，其余重新参与轮换
+        var lastId = rec.length ? rec[rec.length - 1] : '';
+        fresh = pool.filter(function (item) { return item.id !== lastId; });
+        if (!fresh.length) fresh = pool;
+      }
+      state.seq = (state.seq + 1) % 1000000;
+      var idx;
+      if (typeof opt.random === 'function') {
+        var u = opt.random();
+        if (!(u >= 0)) u = 0;
+        if (u >= 1) u = 0.999999;
+        idx = Math.floor(u * fresh.length);
+      } else {
+        idx = hashStr(cKey + '#' + state.seq) % fresh.length;
+      }
+      var chosen = fresh[idx];
+      sessionCache[cKey] = chosen.id;
+      var cap = Math.min(MAX_RECENT, Math.max(1, pool.length - 1));
+      var nextRec = rec.filter(function (id) { return id !== chosen.id; });
+      nextRec.push(chosen.id);
+      if (nextRec.length > cap) nextRec = nextRec.slice(nextRec.length - cap);
+      state.recent[bucket] = nextRec;
+      store.set(state);
+      return chosen;
+    }
+
+    function resetSession() { sessionCache = {}; }
+
+    return { pick: pick, resetSession: resetSession, snapshot: function () { return state; } };
+  }
+
+  var sharedPicker = createPicker();
+
+  // ================= 文案模板池 =================
+  var POOLS = {
+    homeLocked: [
+      { id: 'hl1', text: '本周 {day} 已完成，好好吃睡等恢复。' },
+      { id: 'hl2', text: '这一课稳稳落盘，记得补充蛋白和睡眠。' },
+      { id: 'hl3', text: '本周 {day} 打卡完毕，肌肉是在休息时长的。' },
+      { id: 'hl4', text: '{day} 已收工，把体力留给下一次训练。' }
+    ],
+    homeReady: [
+      { id: 'hr1', text: '今天的动作都记好了。' },
+      { id: 'hr2', text: '全部动作已完成，准备收官。' }
+    ],
+    homeStartedPartial: [
+      { id: 'hsp1', text: '{lift}已记 {done}/{sets} 组，接着第 {nextSet} 组。' },
+      { id: 'hsp2', text: '节奏在线，{lift}还剩 {leftSets} 组收尾。' },
+      { id: 'hsp3', text: '{lift}状态不错，稳住呼吸上第 {nextSet} 组。' },
+      { id: 'hsp4', text: '已拿下 {done} 组，保持动作幅度接着来。' }
+    ],
+    homeStartedNext: [
+      { id: 'hsn1', text: '已完成 {filled}/{total} 项，接下来轮到{lift}。' },
+      { id: 'hsn2', text: '前面收得很稳，切到{lift}继续推进。' },
+      { id: 'hsn3', text: '热身已经到位，接着把{lift}安排上。' },
+      { id: 'hsn4', text: '节奏很顺，下一项是{lift}{load}。' }
+    ],
+    homeStartedHalf: [
+      { id: 'hsh1', text: '进度过半，下一站是{lift}{load}。' },
+      { id: 'hsh2', text: '已经拿下 {filled}/{total} 项，继续保持这个势头。' }
+    ],
+    homeStartedLast: [
+      { id: 'hsl1', text: '还剩最后 1 项{lift}，稳稳收官。' },
+      { id: 'hsl2', text: '冲刺最后一关，把{lift}漂亮收尾。' }
+    ],
+    homeComeback: [
+      { id: 'hcb1', text: '欢迎回来，今天先按舒服的节奏找回手感。' },
+      { id: 'hcb2', text: '隔了 {gapDays} 天重新开练，站上场就已经赢了。' },
+      { id: 'hcb3', text: '停过几天很正常，今天重在唤醒肌肉，不硬顶。' },
+      { id: 'hcb4', text: '回来就好，先把第一组做顺，状态会热起来。' },
+      { id: 'hcb5', text: '久违的一练，热身多给两组，循序渐进。' }
+    ],
+    homeDeload: [
+      { id: 'hdl1', text: '这周减载，重点放在发力轨迹，不抢重。' },
+      { id: 'hdl2', text: '减载是为了下一轮更强，把每一组做干净。' },
+      { id: 'hdl3', text: '轻重量周最适合打磨技术，控制好离心节奏。' },
+      { id: 'hdl4', text: '给关节和神经系统喘口气，轻松收完这节。' },
+      { id: 'hdl5', text: '减载日不看大重量，看动作质量和恢复感。' }
+    ],
+    homeNearGoal: [
+      { id: 'hng1', text: '练完今天，距「{goalTitle}」只差一步了。' },
+      { id: 'hng2', text: '「{goalTitle}」进度 {goalPct}%，今天顺势冲线。' },
+      { id: 'hng3', text: '再推进一点就解锁「{goalTitle}」，稳稳拿下。' },
+      { id: 'hng4', text: '离「{goalTitle}」还差 {goalRemain}{goalUnit}，今天很有机会。' },
+      { id: 'hng5', text: '里程碑就在眼前，把今天 {total} 项踏实收完。' }
+    ],
+    homeFirstPlan: [
+      { id: 'hfp1', text: '计划第 1 练，从{lift}{load}稳稳起步。' },
+      { id: 'hfp2', text: '今天是起点基准，{lift}{load}找准动作节奏。' },
+      { id: 'hfp3', text: '新周期启程，先拿下{lift}第一组。' },
+      { id: 'hfp4', text: '第 1 练不急着拼极限，先把{lift}轨迹做顺。' },
+      { id: 'hfp5', text: '新计划开局，今天先把{focus}基本盘打稳。' }
+    ],
+    homeRegular: [
+      { id: 'hreg1', text: '今天练{focus}，先从{lift}{load}开局。' },
+      { id: 'hreg2', text: '首项是{lift}{load}，充分热身后直接上。' },
+      { id: 'hreg3', text: '本节共 {total} 个动作，先把{lift}稳稳拿下。' },
+      { id: 'hreg4', text: '准备好了吗？今天先攻克{lift}{load}。' },
+      { id: 'hreg5', text: '按计划推进{focus}日，把第一组质量立住。' },
+      { id: 'hreg6', text: '今天{lift}{load}，专注呼吸与核心稳定。' }
+    ],
+    homeTimeMorning: [
+      { id: 'htm1', text: '早安，晨练先把关节活动开，再上{lift}。' },
+      { id: 'htm2', text: '一早开练，今天拿下{focus}会很爽。' }
+    ],
+    homeTimeNoon: [
+      { id: 'htn1', text: '午间抽空来一练，节奏紧凑，专注{lift}质量。' }
+    ],
+    homeTimeEvening: [
+      { id: 'hte1', text: '忙完一天来换换脑子，今天练{focus}。' },
+      { id: 'hte2', text: '晚练状态通常在线，{lift}{load}稳住发挥。' }
+    ],
+    homeTimeNight: [
+      { id: 'htl1', text: '练得比较晚，量力而行，练完早点休息。' }
+    ],
+    restNormal: [
+      { id: 'rn1', text: '深呼吸，把心率和气息稳下来。' },
+      { id: 'rn2', text: '抖松肩膀和前臂，别让上一组疲劳积着。' },
+      { id: 'rn3', text: '喝一小口水，顺便在脑子里过一遍下组动作。' },
+      { id: 'rn4', text: '组间休够了，下一组质量才会高。' },
+      { id: 'rn5', text: '让神经系统缓一缓，下一组稳稳发力。' },
+      { id: 'rn6', text: '呼吸放慢，吸气沉到腹腔，准备迎接下组。' }
+    ],
+    restUrgent: [
+      { id: 'ru1', text: '准备上场，第 {nextSet} 组目标 {target}。' },
+      { id: 'ru2', text: '还有几秒，收紧核心准备开第 {nextSet} 组。' },
+      { id: 'ru3', text: '回到位置，第 {nextSet} 组按目标 {target} 稳推。' },
+      { id: 'ru4', text: '休息快结束了，专注第 {nextSet} 组发力。' },
+      { id: 'ru5', text: '调整站姿和握距，第 {nextSet} 组马上开始。' }
+    ],
+    restUrgentCardio: [
+      { id: 'ruc1', text: '准备出发，第 {nextSet} 组目标 {target}。' },
+      { id: 'ruc2', text: '休息快结束了，稳住步频开启下一段。' },
+      { id: 'ruc3', text: '还有几秒，调整呼吸准备继续。' }
+    ],
+    exUpgrade: [
+      { id: 'eu1', text: '稳！下次{lift}直接上到 {nextWeight} kg。' },
+      { id: 'eu2', text: '这组质量够硬，下次如期加到 {nextWeight} kg。' },
+      { id: 'eu3', text: '突破达成，{lift}下次正式解锁 {nextWeight} kg。' },
+      { id: 'eu4', text: '干得漂亮，重量稳步走高，下次 {nextWeight} kg。' },
+      { id: 'eu5', text: '实打实的进步，下次{lift}升级到 {nextWeight} kg。' },
+      { id: 'eu6', text: '力量又长一截，{nextWeight} kg 下次见。' }
+    ],
+    exSteady: [
+      { id: 'es1', text: '节奏很稳，这几组有效容量都吃下来了。' },
+      { id: 'es2', text: '动作收得扎实，继续把状态带到下一项。' },
+      { id: 'es3', text: '稳扎稳打，这一项按计划圆满完成。' },
+      { id: 'es4', text: '表现很稳，维持住这个重量控制感就对了。' },
+      { id: 'es5', text: '高质量收尾，喝口水准备切下一个动作。' },
+      { id: 'es6', text: '每一组都没糊弄，这份积累都会算数。' }
+    ],
+    exDeload: [
+      { id: 'ed1', text: '减载组收得干净，好状态留给下一周。' },
+      { id: 'ed2', text: '轻重打磨技术，这几组完成度很舒服。' },
+      { id: 'ed3', text: '恢复节奏拿捏得不错，继续轻松推进。' }
+    ],
+    exCardio: [
+      { id: 'ec1', text: '有氧时长达标，心肺底子又厚了一层。' },
+      { id: 'ec2', text: '稳稳跑完这段心肺，恢复能力会跟着涨。' },
+      { id: 'ec3', text: '有氧收官，让呼吸慢慢平复下来。' }
+    ],
+    exStageChange: [
+      { id: 'esc1', text: '没拉满很正常，下次切到 {nextStage} 换节奏冲。' },
+      { id: 'esc2', text: '卡在临界点说明强度够了，下次用 {nextStage} 破局。' },
+      { id: 'esc3', text: '按计划切到 {nextStage}，这是科学进阶，不是退步。' },
+      { id: 'esc4', text: '这一阶潜能已经挖深了，下回 {nextStage} 重新发力。' }
+    ],
+    exReset: [
+      { id: 'er1', text: '主动退一档到 {nextWeight} kg 蓄力，下轮冲更高。' },
+      { id: 'er2', text: '回调重量是为了消疲劳，回头再把这关吃掉。' },
+      { id: 'er3', text: '懂得顺势减重蓄力，才是长期变强的节奏。' }
+    ],
+    exMiss: [
+      { id: 'em1', text: '今天状态偏紧很正常，如实记下就是好训练。' },
+      { id: 'em2', text: '不是每天都在峰值，能顶完这几组已经很棒。' },
+      { id: 'em3', text: '身体今天给了反馈，稳住呼吸，别和自己较劲。' },
+      { id: 'em4', text: '记下真实数据比硬凑次数更重要，下次再来。' }
+    ],
+    celBadge: [
+      { id: 'cb1', text: '解锁「{badgeTitle}」！' },
+      { id: 'cb2', text: '新里程碑达成：{badgeTitle}' },
+      { id: 'cb3', text: '一路坚持，正式点亮「{badgeTitle}」' },
+      { id: 'cb4', text: '「{badgeTitle}」到手，继续往上走' },
+      { id: 'cb5', text: '实打实的积累，解锁「{badgeTitle}」' }
+    ],
+    celPR: [
+      { id: 'cp1', text: '{prLift}破纪录！今天太硬了' },
+      { id: 'cp2', text: '{prLift}刷新个人新高！' },
+      { id: 'cp3', text: '新纪录诞生：{prLift}再上一台阶' },
+      { id: 'cp4', text: '突破自己！{prLift}创下新高' },
+      { id: 'cp5', text: '汗水兑现，{prLift}迎来新 PR' },
+      { id: 'cp6', text: '状态拉满，{prLift}刷新最好成绩' }
+    ],
+    celCycle: [
+      { id: 'cc1', text: '第 {cycle} 轮完美收官！' },
+      { id: 'cc2', text: '整整一轮稳稳拿下，准备下一阶段' },
+      { id: 'cc3', text: '第 {cycle} 轮全周期达成，漂亮' },
+      { id: 'cc4', text: '周期收官！你的底子又厚了一截' }
+    ],
+    celWeek: [
+      { id: 'cw1', text: '本周全勤拿下！' },
+      { id: 'cw2', text: '这周计划一个不落，完美收工' },
+      { id: 'cw3', text: '本周满勤达成，好好吃睡恢复' },
+      { id: 'cw4', text: '一周训练全部打卡，节奏太稳了' }
+    ],
+    celAdds: [
+      { id: 'ca1', text: '{adds} 个动作达成加重！' },
+      { id: 'ca2', text: '稳步变强，今天解锁 {adds} 项加重' },
+      { id: 'ca3', text: '效率拉满，{adds} 个动作如期升级' },
+      { id: 'ca4', text: '今天状态在线，{adds} 项顺势加重' },
+      { id: 'ca5', text: '进步看得见，下次有 {adds} 项上新重' }
+    ],
+    celFirst: [
+      { id: 'cf1', text: '第 1 练打卡成功，好戏刚开始' },
+      { id: 'cf2', text: '起点基准已落盘，下回就能看涨幅' }
+    ],
+    celSteady: [
+      { id: 'cs1', text: '这一练稳稳拿下！' },
+      { id: 'cs2', text: '训练收工，辛苦了' },
+      { id: 'cs3', text: '今天的汗没有白流，干得漂亮' },
+      { id: 'cs4', text: '第 #{seq} 练落盘，又赢过昨天一点' },
+      { id: 'cs5', text: '按计划漂亮收尾，记得补充营养' },
+      { id: 'cs6', text: '全套动作收官，好好恢复' }
+    ]
+  };
+
+  function choose(picker, bucket, key, pool, vars) {
+    var p = picker || sharedPicker;
+    var item = p.pick(bucket, key, pool);
+    return { id: item.id, bucket: bucket, text: fill(item.text, vars) };
+  }
+
+  /**
+   * 1. 今日列表页开场白
+   * ctx: { vm, focusItem, started, ready, date, totalRecords, progRecords, lastDate, nextGoal, nowMs, shanghai, picker }
+   */
+  function homeLine(ctx) {
+    ctx = ctx || {};
+    var vm = ctx.vm || {};
+    var picker = ctx.picker || sharedPicker;
+    var date = ctx.date || '';
+    var day = vm.day || '';
+    var focus = ctx.focusItem || (vm.items && vm.items[0]) || null;
+    var lead = (vm.items && vm.items.filter(function (x) { return !x.skip && !x.logged; })[0]) || focus;
+    var targetIt = ctx.started ? (focus && !focus.skip && !focus.logged ? focus : lead) : (lead || focus);
+
+    if (vm.locked) {
+      var rLock = choose(picker, 'homeLocked', date + '|' + day, POOLS.homeLocked, { day: day });
+      return { text: rLock.text, mood: 'idle', bucket: rLock.bucket, id: rLock.id };
+    }
+    if (vm.editing) {
+      var editText = Home && Home.guidePrompt ? Home.guidePrompt({ editing: true, name: focus && focus.name }) : '正在修改这次记录。';
+      return { text: editText, mood: 'idle', bucket: 'homeEditing', id: 'edit' };
+    }
+    if (ctx.ready) {
+      var rReady = choose(picker, 'homeReady', date + '|' + day + '|ready', POOLS.homeReady, {});
+      return { text: rReady.text, mood: 'idle', bucket: rReady.bucket, id: rReady.id };
+    }
+    if (ctx.started) {
+      var done = Number(focus && focus.done) || 0;
+      var sets = Number(focus && focus.sets) || 0;
+      if (focus && !focus.skip && !focus.logged && done > 0 && sets > 0 && done < sets) {
+        var rPart = choose(picker, 'homeStartedPartial', date + '|' + day + '|' + focus.slotId + '|' + done, POOLS.homeStartedPartial, {
+          lift: shortLift(focus.name), done: done, sets: sets, nextSet: done + 1, leftSets: sets - done
+        });
+        return { text: rPart.text, mood: 'idle', bucket: rPart.bucket, id: rPart.id };
+      }
+      var filled = Number(vm.filled) || 0;
+      var total = Number(vm.total) || ((vm.items && vm.items.length) || 0);
+      var nextName = shortLift(targetIt && targetIt.name);
+      var nextLoad = loadPhrase(targetIt);
+      var poolS = POOLS.homeStartedNext.slice();
+      if (total > 1 && total - filled === 1) poolS = POOLS.homeStartedLast.concat(poolS);
+      else if (total >= 3 && filled >= Math.ceil(total / 2)) poolS = POOLS.homeStartedHalf.concat(poolS);
+      var rNext = choose(picker, 'homeStartedNext', date + '|' + day + '|' + filled + '|' + (targetIt ? targetIt.slotId : ''), poolS, {
+        filled: filled, total: total, lift: nextName, load: nextLoad
+      });
+      return { text: rNext.text, mood: 'idle', bucket: rNext.bucket, id: rNext.id };
+    }
+
+    var totalRecords = Number(ctx.totalRecords) || 0;
+    if (totalRecords === 0) {
+      return { text: '练完一组，再点亮对应组。', mood: 'idle', bucket: 'homeFirstEver', id: 'onboard' };
+    }
+
+    var progRecords = Number(ctx.progRecords) || 0;
+    var gapDays = ctx.gapDays != null ? Number(ctx.gapDays) : (ctx.lastDate && date ? daysBetween(ctx.lastDate, date) : 0);
+    if (totalRecords > 0 && gapDays >= 7) {
+      var rCb = choose(picker, 'homeComeback', date + '|' + day + '|cb', POOLS.homeComeback, { gapDays: gapDays });
+      return { text: rCb.text, mood: 'comfort', bucket: rCb.bucket, id: rCb.id };
+    }
+
+    if (vm.deload) {
+      var rDl = choose(picker, 'homeDeload', date + '|' + day + '|dl', POOLS.homeDeload, {});
+      return { text: rDl.text, mood: 'idle', bucket: rDl.bucket, id: rDl.id };
+    }
+
+    var ng = ctx.nextGoal || null;
+    var totalItems = Number(vm.total) || ((vm.items && vm.items.length) || 0);
+    if (ng && Number(ng.pct) >= 85 && ng.title) {
+      var rNg = choose(picker, 'homeNearGoal', date + '|' + day + '|' + (ng.id || ng.title), POOLS.homeNearGoal, {
+        goalTitle: ng.title,
+        goalPct: Math.round(Number(ng.pct) || 0),
+        goalRemain: ng.remain != null ? ng.remain : '',
+        goalUnit: ng.unit || '',
+        total: totalItems
+      });
+      return { text: rNg.text, mood: 'idle', bucket: rNg.bucket, id: rNg.id };
+    }
+
+    var leadVars = {
+      focus: dayFocus(vm.dayName || day),
+      lift: shortLift(targetIt && targetIt.name),
+      load: loadPhrase(targetIt),
+      total: totalItems
+    };
+
+    if (progRecords === 0) {
+      var rFp = choose(picker, 'homeFirstPlan', date + '|' + day + '|fp', POOLS.homeFirstPlan, leadVars);
+      return { text: rFp.text, mood: 'idle', bucket: rFp.bucket, id: rFp.id };
+    }
+
+    var tb = timeBucket(ctx.nowMs || Date.now(), ctx.shanghai);
+    var regPool = POOLS.homeRegular.slice();
+    if (tb === 'morning') regPool = POOLS.homeTimeMorning.concat(regPool);
+    else if (tb === 'noon') regPool = POOLS.homeTimeNoon.concat(regPool);
+    else if (tb === 'evening') regPool = POOLS.homeTimeEvening.concat(regPool);
+    else if (tb === 'night') regPool = POOLS.homeTimeNight.concat(regPool);
+    var rReg = choose(picker, 'homeRegular', date + '|' + day + '|' + tb, regPool, leadVars);
+    return { text: rReg.text, mood: 'idle', bucket: rReg.bucket, id: rReg.id };
+  }
+
+  /**
+   * 2. 组间休息页教练短句
+   * ctx: { date, day, slotId, doneIndex, nextSet, targetText, unitWord, isCardio, urgent, picker }
+   */
+  function restLine(ctx) {
+    ctx = ctx || {};
+    var picker = ctx.picker || sharedPicker;
+    var phase = ctx.urgent ? 'urgent' : 'normal';
+    var key = (ctx.date || '') + '|' + (ctx.day || '') + '|' + (ctx.slotId || '') + '|' + (ctx.doneIndex || 0) + '|' + phase;
+    var target = (ctx.targetText || '') + (ctx.unitWord ? (' ' + ctx.unitWord) : '');
+    if (ctx.urgent) {
+      var pool = ctx.isCardio ? POOLS.restUrgentCardio : POOLS.restUrgent;
+      var rU = choose(picker, ctx.isCardio ? 'restUrgentCardio' : 'restUrgent', key, pool, {
+        nextSet: ctx.nextSet || ((ctx.doneIndex || 0) + 1),
+        target: target.trim()
+      });
+      return { text: rU.text, mood: 'listen', bucket: rU.bucket, id: rU.id };
+    }
+    var rN = choose(picker, 'restNormal', key, POOLS.restNormal, {});
+    return { text: rN.text, mood: 'idle', bucket: rN.bucket, id: rN.id };
+  }
+
+  /**
+   * 3. 单动作完成 / 未完成页教练短句与姿态（方案 A：仅加重 happy，未完成/降阶/减重 comfort，其余 idle）
+   * ctx: { date, day, slotId, item, screen, deload, picker }
+   */
+  function exerciseLine(ctx) {
+    ctx = ctx || {};
+    var picker = ctx.picker || sharedPicker;
+    var it = ctx.item || {};
+    var p = it.preview || null;
+    var screen = ctx.screen || 'done';
+    var delta = p ? parseDelta(p.delta) : 0;
+    var isStageDrop = !!(p && p.stageChanged && delta <= 0);
+    var isReset = !!(p && delta < 0);
+    var isUpgrade = screen === 'done' && !!(p && delta > 0 && !it.isCardio && !it.isBW);
+    var lift = shortLift(it.name);
+    var baseKey = (ctx.date || '') + '|' + (ctx.day || '') + '|' + (ctx.slotId || it.slotId || '');
+
+    if (screen === 'miss' || isStageDrop || isReset) {
+      if (isReset && p && p.nextWeight) {
+        var rRs = choose(picker, 'exReset', baseKey + '|reset', POOLS.exReset, {
+          lift: lift, nextWeight: p.nextWeight
+        });
+        return { text: rRs.text, mood: 'comfort', bucket: rRs.bucket, id: rRs.id };
+      }
+      if (isStageDrop && p && p.nextStage) {
+        var rSc = choose(picker, 'exStageChange', baseKey + '|stage', POOLS.exStageChange, {
+          lift: lift, nextStage: p.nextStage
+        });
+        return { text: rSc.text, mood: 'comfort', bucket: rSc.bucket, id: rSc.id };
+      }
+      var rMs = choose(picker, 'exMiss', baseKey + '|miss', POOLS.exMiss, { lift: lift });
+      return { text: rMs.text, mood: 'comfort', bucket: rMs.bucket, id: rMs.id };
+    }
+
+    if (isUpgrade && p && p.nextWeight) {
+      var rUp = choose(picker, 'exUpgrade', baseKey + '|up', POOLS.exUpgrade, {
+        lift: lift, nextWeight: p.nextWeight
+      });
+      return { text: rUp.text, mood: 'happy', bucket: rUp.bucket, id: rUp.id };
+    }
+
+    if (ctx.deload) {
+      var rDl = choose(picker, 'exDeload', baseKey + '|dl', POOLS.exDeload, { lift: lift });
+      return { text: rDl.text, mood: 'idle', bucket: rDl.bucket, id: rDl.id };
+    }
+
+    if (it.isCardio) {
+      var rCd = choose(picker, 'exCardio', baseKey + '|cd', POOLS.exCardio, { lift: lift });
+      return { text: rCd.text, mood: 'idle', bucket: rCd.bucket, id: rCd.id };
+    }
+
+    var rSt = choose(picker, 'exSteady', baseKey + '|st', POOLS.exSteady, { lift: lift });
+    return { text: rSt.text, mood: 'idle', bucket: rSt.bucket, id: rSt.id };
+  }
+
+  /**
+   * 4. 练后庆祝过场主行 + levelUp 判定
+   * ctx: { recordId, result, picker }
+   */
+  function celebrateLine(ctx) {
+    ctx = ctx || {};
+    var picker = ctx.picker || sharedPicker;
+    var res = ctx.result || {};
+    var rc = res.recap || null;
+    var hl = rc && rc.highlights ? rc.highlights : null;
+    var recId = ctx.recordId || res.logId || 'session';
+    var subline = '已记在本机';
+
+    var nb = hl && hl.newBadges && hl.newBadges[0];
+    if (nb && nb.title) {
+      var rB = choose(picker, 'celBadge', recId + '|badge|' + nb.id, POOLS.celBadge, { badgeTitle: nb.title });
+      return { headline: rB.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rB.bucket, id: rB.id };
+    }
+
+    var pr = hl && hl.prs && hl.prs[0];
+    if (pr && pr.name) {
+      var rP = choose(picker, 'celPR', recId + '|pr|' + pr.name, POOLS.celPR, { prLift: shortLift(pr.name) });
+      return { headline: rP.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rP.bucket, id: rP.id };
+    }
+
+    if (res.cycleDone) {
+      var rC = choose(picker, 'celCycle', recId + '|cycle', POOLS.celCycle, { cycle: res.cycle || 1 });
+      return { headline: rC.text, subline: subline, levelUp: true, mood: 'surprise', bucket: rC.bucket, id: rC.id };
+    }
+
+    if (res.weekDone) {
+      var rW = choose(picker, 'celWeek', recId + '|week', POOLS.celWeek, {});
+      return { headline: rW.text, subline: subline, levelUp: false, mood: 'happy', bucket: rW.bucket, id: rW.id };
+    }
+
+    var adds = Number(res.adds) || 0;
+    if (adds > 0) {
+      var rA = choose(picker, 'celAdds', recId + '|adds', POOLS.celAdds, { adds: adds });
+      return { headline: rA.text, subline: subline, levelUp: false, mood: 'happy', bucket: rA.bucket, id: rA.id };
+    }
+
+    if (hl && hl.isFirstSession) {
+      var rF = choose(picker, 'celFirst', recId + '|first', POOLS.celFirst, {});
+      return { headline: rF.text, subline: subline, levelUp: false, mood: 'happy', bucket: rF.bucket, id: rF.id };
+    }
+
+    var seq = (rc && rc.seq) || 1;
+    var rS = choose(picker, 'celSteady', recId + '|steady', POOLS.celSteady, { seq: seq });
+    return { headline: rS.text, subline: subline, levelUp: false, mood: 'happy', bucket: rS.bucket, id: rS.id };
+  }
+
+  return {
+    STORAGE_KEY: STORAGE_KEY,
+    POOLS: POOLS,
+    createPicker: createPicker,
+    timeBucket: timeBucket,
+    loadPhrase: loadPhrase,
+    daysBetween: daysBetween,
+    homeLine: homeLine,
+    restLine: restLine,
+    exerciseLine: exerciseLine,
+    celebrateLine: celebrateLine
+  };
+});
+</script>
+<script>/**
  * 单动作记组草稿。只决定「这一组记没记下」，不计算进阶和下次重量。
  * 次数沿用现有上限：力量 0–60，有氧 0–300。
  */
@@ -15456,6 +16090,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var KEY = 'training_companion_v1';
   var host = null, svg = null, raf = 0, running = false, last = 0, watch = null;
   var reduce = false;
+  var viewSize = 'M', viewScene = 'home', urgentWake = false, briefComfortTimer = 0;
+  var comebackShown = {};
   function pref() {
     try { return JSON.parse(localStorage.getItem(KEY)) || { motion: true, comfort: true }; }
     catch (e) { return { motion: true, comfort: true }; }
@@ -15479,10 +16115,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var snap = machine.snapshot();
     if (snap.state !== shown) { shown = snap.state; tState = 0; }
     var target = Core.targetOf(shown);
+    if (viewScene === 'rest' && urgentWake && shown === 'idle') {
+      target = Object.assign({}, target, { lean: 0.1, lookX: 0.32, lookY: -0.1, eyeR: 1.08, smile: 1.25 });
+    }
     var soft = !!(snap.auto && !snap.preview);
     if (frozen || snap.frozen) {
       pose = target;
-      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: 'M' });
+      svg.innerHTML = Core.frameInner(shown, 0, pose, { frozen: true, size: viewSize });
       paintShadow(true);
       return;
     }
@@ -15493,7 +16132,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       pose[k] += vel[k] * dt;
     });
     tState += dt;
-    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: 'M', soft: soft });
+    svg.innerHTML = Core.frameInner(shown, tState, pose, { frozen: false, size: viewSize, soft: soft });
     paintShadow(false, soft);
   }
   function paintShadow(frozen, soft) {
@@ -15530,14 +16169,65 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function clearWatch() {
     if (watch) { watch.disconnect(); watch = null; }
   }
+  function clearBriefComfort() {
+    if (briefComfortTimer) { clearTimeout(briefComfortTimer); briefComfortTimer = 0; }
+  }
+  function releaseComfort() {
+    clearBriefComfort();
+    if (machine.snapshot().comfortHold) machine.dispatch('support', { on: false });
+  }
   function hostVisible() {
     if (!host || document.hidden) return false;
     var r = host.getBoundingClientRect();
     return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
   }
-  function setHome(on) { machine.dispatch('home', { on: !!on }); }
+  function setHome(on) { machine.dispatch('home', { on: !!(on && viewScene === 'home') }); }
+  function syncScene(el) {
+    var ds = (el && el.dataset) || {};
+    var sz = ds.compSize;
+    viewSize = (sz === 'S' || sz === 'M' || sz === 'L') ? sz : 'M';
+    viewScene = ds.compScene || 'home';
+    var mood = ds.compMood || 'idle';
+    var evId = ds.compEvent || '';
+    urgentWake = viewScene === 'rest' && mood === 'listen';
+
+    if (viewScene === 'done' || viewScene === 'miss') {
+      if (mood === 'comfort') {
+        clearBriefComfort();
+        if (!machine.snapshot().comfortHold) machine.dispatch('support', { on: true });
+      } else {
+        releaseComfort();
+        if (mood === 'happy' && evId) machine.dispatch('once', { state: 'happy', eventId: evId });
+      }
+      return;
+    }
+
+    if (viewScene === 'home') {
+      if (mood === 'comfort' && evId && !comebackShown[evId]) {
+        comebackShown[evId] = true;
+        clearBriefComfort();
+        machine.dispatch('support', { on: true });
+        briefComfortTimer = setTimeout(function () {
+          briefComfortTimer = 0;
+          if (viewScene === 'home' && machine.snapshot().comfortHold) {
+            machine.dispatch('support', { on: false });
+            paint(machine.snapshot().frozen);
+          }
+        }, 1600);
+      } else if (!briefComfortTimer) {
+        releaseComfort();
+      }
+      return;
+    }
+
+    releaseComfort();
+  }
   function attach(el) {
     if (!el) {
+      viewScene = 'home';
+      viewSize = 'M';
+      urgentWake = false;
+      releaseComfort();
       setHome(false);
       clearWatch();
       stop();
@@ -15546,13 +16236,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       return;
     }
     host = el;
+    syncScene(el);
     if (!svg || !svg.isConnected) {
       host.innerHTML = '<svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" focusable="false"></svg>';
       svg = host.querySelector('svg');
     }
     paint(machine.snapshot().frozen);
     clearWatch();
-    if (window.IntersectionObserver) {
+    if (viewScene === 'home' && window.IntersectionObserver) {
       watch = new IntersectionObserver(function (entries) {
         var on = entries.some(function (en) { return en.isIntersecting; });
         setHome(on && !document.hidden);
@@ -15562,6 +16253,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     setHome(hostVisible());
     if (document.hidden) stop();
     else start();
+  }
+  function setRestUrgent(on) {
+    var next = !!(on && viewScene === 'rest');
+    if (urgentWake === next) return;
+    urgentWake = next;
+    if (host) host.classList.toggle('is-urgent', next);
+    paint(machine.snapshot().frozen);
   }
   function onHide() { machine.dispatch('hide'); setHome(false); stop(); paint(true); }
   function onShow() { machine.dispatch('show'); if (host) { setHome(hostVisible()); start(); } }
@@ -15573,6 +16271,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }, true);
   document.addEventListener('click', function (e) {
     if (!e.target || !e.target.closest || !e.target.closest('#companionSlot')) return;
+    if (viewScene !== 'home') return;
     machine.dispatch('preview');
     paint(machine.snapshot().frozen);
   });
@@ -15583,18 +16282,19 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   window.CompanionView = {
     attach: attach,
+    setRestUrgent: setRestUrgent,
     machine: machine,
     pref: pref,
     setMotion: function (on) { var p = pref(); p.motion = !!on; savePref(p); machine.setFlags({ motionEnabled: !!on }); paint(machine.snapshot().frozen); },
     setComfort: function (on) { var p = pref(); p.comfort = !!on; savePref(p); machine.setFlags({ comfortEnabled: !!on }); },
-    destroy: function () { setHome(false); clearWatch(); stop(); if (host) host.innerHTML = ''; svg = null; host = null; }
+    destroy: function () { releaseComfort(); setHome(false); clearWatch(); stop(); if (host) host.innerHTML = ''; svg = null; host = null; }
   };
 })();
 </script>
 <script>/* H5 版：复用 engine.js / chart.js，结构与类名与小程序 WXML 一一对应 */
 (function () {
   'use strict';
-  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, SL = window.SetLog;
+  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, Coach = window.CompanionCoach, SL = window.SetLog;
   var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1', SHARE_THEME_KEY = 'training_share_theme_v1';
   [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
     try { if (localStorage.getItem(pair[0]) == null && localStorage.getItem(pair[1]) != null) localStorage.setItem(pair[0], localStorage.getItem(pair[1])); } catch (e) {}
@@ -16617,6 +17317,18 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (screen === 'rest') {
       var left = restLeft();
       var nextN = index + 1;
+      var restUrgent = left > 0 && left <= 10;
+      var restUnit = it.inputType === 'cardio' ? '分钟' : '次';
+      var restCue = Coach ? Coach.restLine({
+        date: t.date, day: vm.day, slotId: it.slotId, doneIndex: index,
+        nextSet: nextN, targetText: target.text, unitWord: restUnit,
+        isCardio: it.inputType === 'cardio', urgent: restUrgent
+      }) : null;
+      if (restCue) {
+        h += '<div class="set-coach is-rest' + (restUrgent ? ' is-urgent' : '') + '">' +
+          '<div class="set-coach-slot' + (restUrgent ? ' is-urgent' : '') + '" id="companionSlot" data-comp-size="S" data-comp-scene="rest" data-comp-mood="' + (restUrgent ? 'listen' : 'idle') + '" aria-hidden="true"></div>' +
+          '<p class="set-coach-line" data-rest-coach="1" data-day="' + esc(vm.day) + '" data-slot="' + esc(it.slotId) + '" data-done="' + index + '" data-next="' + nextN + '" data-target="' + esc(target.text) + '" data-unit="' + restUnit + '" data-cardio="' + (it.inputType === 'cardio' ? '1' : '0') + '" data-urgent="' + (restUrgent ? '1' : '0') + '">' + esc(restCue.text) + '</p></div>';
+      }
       h += '<p class="rest-kicker">第 ' + index + ' 组已记在本机</p>';
       h += '<div class="rest-clock" aria-live="polite">' + fmtSec(left) + '</div>';
       h += '<div class="rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + Math.max(0, Math.min(100, left / (rest.total || 1) * 100)) + '%"></i></div>';
@@ -16632,6 +17344,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     } else if (screen === 'done' || screen === 'miss') {
       var p = it.preview;
       var nxt = Home.nextExercise(vm, it.slotId);
+      var exCue = Coach ? Coach.exerciseLine({ date: t.date, day: vm.day, slotId: it.slotId, item: it, screen: screen, deload: !!vm.deload }) : null;
+      var exEv = 'ex:' + t.date + ':' + vm.day + ':' + it.slotId + ':' + (it.done || 0) + ':' + (it.value != null ? it.value : '') + ':' + screen;
+      if (exCue) {
+        h += '<div class="set-coach is-' + screen + ' mood-' + exCue.mood + '">' +
+          '<div class="set-coach-slot" id="companionSlot" data-comp-size="M" data-comp-scene="' + screen + '" data-comp-mood="' + exCue.mood + '" data-comp-event="' + esc(exEv) + '" aria-hidden="true"></div>' +
+          '<p class="set-coach-line">' + esc(exCue.text) + '</p></div>';
+      }
       h += '<p class="' + (screen === 'miss' ? 'miss-kicker' : 'done-kicker') + '">' + (screen === 'miss' ? '未达到目标' : '本动作已记下') + '</p><h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += logDots(it, en, it.sets);
@@ -17339,6 +18058,44 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="plan-ops"><div class="btn-ghost" data-act="opendetail">打开这套计划</div></div></div></section>';
     return homeShell(false, body, '');
   }
+  function homeCoachPrompt(db, vm, focusItem, started, ready) {
+    if (!Coach) {
+      return {
+        text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
+          : (vm.editing ? Home.guidePrompt({ editing: true, name: focusItem && focusItem.name })
+          : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。')),
+        mood: 'idle'
+      };
+    }
+    var recs = (db && db.records || []).filter(function (r) { return r && r.date; });
+    var pid = GZ.activePid(db);
+    var progRecs = recs.filter(function (r) { return (r.programId || 'p_init') === pid; });
+    var lastDate = '';
+    recs.forEach(function (r) { if (r.date && r.date > lastDate) lastDate = r.date; });
+    var nextGoal = null;
+    if (recs.length > 0 && !started && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
+      try {
+        var bs = Share.badgeState(db);
+        var ng0 = bs && Array.isArray(bs.nextGoals) && bs.nextGoals[0];
+        var def = ng0 && bs.byId && bs.byId[ng0.id];
+        var pg = ng0 && bs.prog && bs.prog[ng0.id];
+        if (def && pg && pg.t > 0) {
+          nextGoal = {
+            id: def.id, title: def.title,
+            pct: Math.round((pg.pct || 0) * 100),
+            remain: Math.max(0, Math.round((pg.t - pg.v) * 10) / 10),
+            unit: pg.u || ''
+          };
+        }
+      } catch (e) {}
+    }
+    return Coach.homeLine({
+      vm: vm, focusItem: focusItem, started: started, ready: ready,
+      date: S.train.date || shDate(),
+      totalRecords: recs.length, progRecords: progRecs.length,
+      lastDate: lastDate, nextGoal: nextGoal
+    });
+  }
   function renderTrain() {
     var db0 = load(), cur0 = GZ.activeProgram(db0);
     if (cur0 && cur0.status !== 'active' && !S.train.recordId) return renderTrainHold(cur0);
@@ -17353,12 +18110,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var it = Home.focusItem(vm, t.focus);
     var started = Home.sessionStarted(vm);
     var ready = vm.total > 0 && vm.filled === vm.total;
-    var prompt = vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
-      : (vm.editing ? Home.guidePrompt({ editing: true, name: it && it.name })
-      : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。'));
+    var homeCue = homeCoachPrompt(db0, vm, it, started, ready);
+    var homeEv = homeCue.mood === 'comfort' ? ('comeback:' + (t.date || shDate())) : '';
     h += '<div class="qm-stage"><div class="qm-pad qm-pad-top" aria-hidden="true"></div>';
-    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
-    h += '<p class="guide-title" aria-live="polite">' + esc(prompt) + '</p></header>';
+    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-size="M" data-comp-scene="home" data-comp-mood="' + homeCue.mood + '" data-comp-event="' + esc(homeEv) + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
+    h += '<p class="guide-title" aria-live="polite">' + esc(homeCue.text) + '</p></header>';
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
@@ -17590,6 +18346,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         }
         return true;
       case 'lognext': openSetLog(ds.slot); return true;
+      case 'celskip':
+        if (t._celTimer) { clearTimeout(t._celTimer); t._celTimer = null; }
+        t.celebrate = null;
+        t._finishIn = true;
+        return true;
       case 'logfix': if (t.log) { t.log.screen = 'correct'; t.log.correct = Number(ds.i); var cen = entry(t.log.slot); cen.correctPending = null; } return true;
       case 'logwedit':
         if (t.log) {
@@ -17750,6 +18511,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     model.context = Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day);
     model.logId = rec.id;
     model.day = s.rec.day;
+    model.weekDone = !!wDone;
+    model.cycleDone = !isCont && wDone && nCyc > dCyc;
+    model.cycle = dCyc;
     model.recap = Recap ? Recap.buildSessionRecap(db, rec.id) : null;
     return model;
   }
@@ -17798,8 +18562,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     t.result = buildFinish(db, rec);
     if (navigator.vibrate) navigator.vibrate(20);
     if (SL.shouldCelebrate({ persisted: true, backfill: backfill }) && !motionReduce()) {
-      companionBus('complete', { persisted: true, eventId: rec && rec.id ? ('session:' + rec.id) : '', redo: false, backfill: false, levelUp: false });
-      t.celebrate = { line: '已记在本机' };
+      var celCue = Coach ? Coach.celebrateLine({ recordId: rec && rec.id, result: t.result }) : { headline: '这一练稳稳拿下！', subline: '已记在本机', levelUp: false, mood: 'happy' };
+      companionBus('complete', { persisted: true, eventId: rec && rec.id ? ('session:' + rec.id) : '', redo: false, backfill: false, levelUp: !!celCue.levelUp });
+      t.celebrate = { line: celCue.headline, subline: celCue.subline || '已记在本机', levelUp: !!celCue.levelUp };
     } else {
       t.celebrate = null;
       t._finishIn = true;
@@ -17839,13 +18604,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return persistNewSession(vm);
   }
   function renderCelebrate() {
-    var line = (S.train.celebrate && S.train.celebrate.line) || '已记在本机';
+    var cel = S.train.celebrate || {};
+    var headline = cel.line || '这一练稳稳拿下！';
+    var subline = cel.subline || '已记在本机';
+    var mood = cel.levelUp ? 'surprise' : 'happy';
     var particles = '';
     if (!motionReduce()) {
       var pts = [[-72, -88, 0], [-42, -118, 60], [-12, -96, 110], [22, -124, 40], [58, -92, 90], [84, -62, 130], [-88, -44, 80], [38, -70, 150], [-58, -66, 170], [8, -140, 120]];
       particles = '<span class="celebrate-particles" aria-hidden="true">' + pts.map(function (p) { return '<i style="--dx:' + p[0] + 'px;--dy:' + p[1] + 'px;--d:' + p[2] + 'ms"></i>'; }).join('') + '</span>';
     }
-    return '<div class="finish-celebrate">' + particles + '<div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴"></button></div><span class="ground-shadow" aria-hidden="true"></span></div><p class="celebrate-line">' + esc(line) + '</p></div>';
+    return '<div class="finish-celebrate" data-act="celskip" role="button" tabindex="0" aria-label="继续查看本次训练总结">' + particles +
+      '<div class="pedestal"><div class="seven-frame"><div class="companion-slot" id="companionSlot" data-comp-size="L" data-comp-scene="celebrate" data-comp-mood="' + mood + '" aria-hidden="true"></div></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
+      '<p class="celebrate-headline">' + esc(headline) + '</p>' +
+      '<p class="celebrate-line">' + esc(subline) + '</p>' +
+      '<p class="celebrate-skip">轻点继续</p></div>';
   }
   function renderFinish() {
     var r = S.train.result;
@@ -18345,6 +19117,29 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var bar = document.querySelector('.rest-fill');
       if (num) num.textContent = fmtSec(rest.left);
       if (bar) bar.style.width = Math.max(0, Math.min(100, rest.left / rest.total * 100)) + '%';
+      var restUrgent = rest.left > 0 && rest.left <= 10;
+      if (window.CompanionView && CompanionView.setRestUrgent) CompanionView.setRestUrgent(restUrgent);
+      var coachWrap = document.querySelector('.set-coach.is-rest');
+      if (coachWrap) coachWrap.classList.toggle('is-urgent', restUrgent);
+      var coachEl = document.querySelector('[data-rest-coach="1"]');
+      if (coachEl && Coach) {
+        var flag = restUrgent ? '1' : '0';
+        if (coachEl.dataset.urgent !== flag) {
+          coachEl.dataset.urgent = flag;
+          var nextCue = Coach.restLine({
+            date: S.train.date || shDate(),
+            day: coachEl.dataset.day || S.train.day || '',
+            slotId: coachEl.dataset.slot || '',
+            doneIndex: Number(coachEl.dataset.done) || 0,
+            nextSet: Number(coachEl.dataset.next) || 1,
+            targetText: coachEl.dataset.target || '',
+            unitWord: coachEl.dataset.unit || '次',
+            isCardio: coachEl.dataset.cardio === '1',
+            urgent: restUrgent
+          });
+          if (nextCue && nextCue.text) coachEl.textContent = nextCue.text;
+        }
+      }
       return;
     }
     if (S.tab === 'train' && !S.train.log) {
@@ -20490,7 +21285,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (trainHome && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
     if (S.train && S.train.celebrate && !S.train._celTimer) {
-      var happyMs = (window.CompanionCore && CompanionCore.ONCE_MS && CompanionCore.ONCE_MS.happy) || 2000;
+      var celMs = 2200;
       S.train._celTimer = setTimeout(function () {
         if (!S.train) return;
         S.train._celTimer = null;
@@ -20499,7 +21294,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         S.train._finishIn = true;
         if (window.CompanionView && CompanionView.machine) CompanionView.machine.tick();
         render();
-      }, happyMs);
+      }, celMs);
     }
     if (S.train && S.train._focusDialog) {
       S.train._focusDialog = false;

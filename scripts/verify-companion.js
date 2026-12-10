@@ -339,5 +339,92 @@ check('自主表演不重置睡眠，也不占用真实庆祝', function () {
   assert.ok(c.bag()['real-1'] === 0 || c.bag()['real-1'] > 0);
 });
 
+check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定不闪烁且跨天避重', function () {
+  var fs = require('fs');
+  var path = require('path');
+  var Coach = require('../source/utils/companion-coach.js');
+  var totalTpl = 0;
+  Object.keys(Coach.POOLS).forEach(function (k) {
+    Coach.POOLS[k].forEach(function (item) {
+      totalTpl += 1;
+      assert.ok(!/\bT[123]\b/.test(item.text), '模板不应硬编码 T1/T2/T3: ' + item.text);
+      var renderedLen = item.text.replace(/\{\w+\}/g, '深蹲').length;
+      assert.ok(renderedLen >= 6 && renderedLen <= 32, '渲染后长度应适中: ' + item.text + ' (' + renderedLen + ')');
+    });
+  });
+  assert.ok(totalTpl >= 80, '文案模板数应 >= 80，实际 ' + totalTpl);
+
+  var mem = {};
+  var picker = Coach.createPicker({ store: { get: function () { return mem; }, set: function (v) { mem = v; } } });
+  var first = picker.pick('restNormal', '2026-12-10|A1|S1|1|normal', Coach.POOLS.restNormal);
+  var same = picker.pick('restNormal', '2026-12-10|A1|S1|1|normal', Coach.POOLS.restNormal);
+  assert.strictEqual(first.id, same.id, '同上下文重绘必须锁定同一条文案');
+
+  var seenIds = {};
+  seenIds[first.id] = 1;
+  for (var i = 2; i <= 5; i++) {
+    var next = picker.pick('restNormal', '2026-12-10|A1|S1|' + i + '|normal', Coach.POOLS.restNormal);
+    assert.ok(!seenIds[next.id], '连续 5 组休息不应重复已用文案: ' + next.id);
+    seenIds[next.id] = 1;
+  }
+
+  // 器材边界：自重 / 有氧绝不拼 kg，哑铃带单只
+  assert.strictEqual(Coach.loadPhrase({ isBW: true, weightText: '自重' }), '');
+  assert.strictEqual(Coach.loadPhrase({ isCardio: true, weightText: '30' }), '');
+  assert.strictEqual(Coach.loadPhrase({ equip: '哑铃', weightText: '20', unitText: 'kg 单只' }), ' 单只 20 kg');
+  assert.strictEqual(Coach.loadPhrase({ equip: '杠铃', weightText: '80', unitText: 'kg' }), ' 80 kg');
+
+  // 今日页优先级：新手首开练 -> 断练回归(comfort) -> 减载 -> 临近里程碑 -> 进行中
+  var vmBase = {
+    day: 'A1', dayName: '下肢主导', total: 4, filled: 0, deload: false, locked: false, editing: false,
+    items: [{ slotId: 'A1_1', name: '杠铃深蹲', weightText: '80', equip: '杠铃', done: 0, sets: 5, logged: false, skip: false }]
+  };
+  var c0 = Coach.homeLine({ vm: vmBase, date: '2026-12-10', totalRecords: 0, progRecords: 0, picker: picker });
+  assert.strictEqual(c0.text, '练完一组，再点亮对应组。');
+  var cBack = Coach.homeLine({ vm: vmBase, date: '2026-12-10', totalRecords: 3, progRecords: 3, lastDate: '2026-12-01', picker: picker });
+  assert.strictEqual(cBack.mood, 'comfort');
+  assert.strictEqual(cBack.bucket, 'homeComeback');
+  var cDl = Coach.homeLine({ vm: Object.assign({}, vmBase, { deload: true }), date: '2026-12-10', totalRecords: 5, progRecords: 5, lastDate: '2026-12-08', picker: picker });
+  assert.strictEqual(cDl.bucket, 'homeDeload');
+  var cGoal = Coach.homeLine({ vm: vmBase, date: '2026-12-10', totalRecords: 5, progRecords: 5, lastDate: '2026-12-08', nextGoal: { id: 'vol-5000', title: '一头非洲象', pct: 90, remain: 0.5, unit: 't' }, picker: picker });
+  assert.strictEqual(cGoal.bucket, 'homeNearGoal');
+  var cPart = Coach.homeLine({ vm: vmBase, focusItem: Object.assign({}, vmBase.items[0], { done: 2 }), started: true, date: '2026-12-10', totalRecords: 5, progRecords: 5, picker: picker });
+  assert.strictEqual(cPart.bucket, 'homeStartedPartial');
+
+  // 休息页两段式 + 单动作页方案 A（仅加重 happy，未完成/降阶 comfort，其余 idle）
+  var rCalm = Coach.restLine({ date: '2026-12-10', day: 'A1', slotId: 'A1_1', doneIndex: 1, nextSet: 2, targetText: '3+', unitWord: '次', urgent: false, picker: picker });
+  assert.strictEqual(rCalm.mood, 'idle');
+  var rWake = Coach.restLine({ date: '2026-12-10', day: 'A1', slotId: 'A1_1', doneIndex: 1, nextSet: 2, targetText: '3+', unitWord: '次', urgent: true, picker: picker });
+  assert.strictEqual(rWake.mood, 'listen');
+  var rWakeC = Coach.restLine({ date: '2026-12-10', day: 'D1', slotId: 'C1', doneIndex: 1, nextSet: 2, targetText: '20', unitWord: '分钟', isCardio: true, urgent: true, picker: picker });
+  assert.strictEqual(rWakeC.bucket, 'restUrgentCardio');
+
+  var eUp = Coach.exerciseLine({ date: '2026-12-10', day: 'A1', item: { slotId: 'A1_1', name: '杠铃深蹲', preview: { delta: '+2.5', nextWeight: '82.5', stageChanged: false } }, screen: 'done', picker: picker });
+  assert.strictEqual(eUp.mood, 'happy');
+  var eSt = Coach.exerciseLine({ date: '2026-12-10', day: 'A1', item: { slotId: 'A1_2', name: '杠铃卧推', preview: { delta: '±0', nextWeight: '60', stageChanged: false } }, screen: 'done', picker: picker });
+  assert.strictEqual(eSt.mood, 'idle');
+  var eMiss = Coach.exerciseLine({ date: '2026-12-10', day: 'A1', item: { slotId: 'A1_1', name: '杠铃深蹲', preview: { delta: '±0', nextStage: '6×2+', stageChanged: true } }, screen: 'miss', picker: picker });
+  assert.strictEqual(eMiss.mood, 'comfort');
+  assert.strictEqual(eMiss.bucket, 'exStageChange');
+
+  // 庆祝页高光判定：徽章 / PR / 周期收官 -> surprise (levelUp=true)，常规/加重/周全勤 -> happy
+  var celBadge = Coach.celebrateLine({ recordId: 'r1', result: { recap: { highlights: { newBadges: [{ id: 'vol-5000', title: '一头非洲象' }], prs: [] } } }, picker: picker });
+  assert.strictEqual(celBadge.levelUp, true);
+  assert.strictEqual(celBadge.mood, 'surprise');
+  var celPR = Coach.celebrateLine({ recordId: 'r2', result: { recap: { highlights: { newBadges: [], prs: [{ name: '杠铃卧推' }] } } }, picker: picker });
+  assert.strictEqual(celPR.levelUp, true);
+  assert.strictEqual(celPR.mood, 'surprise');
+  var celAdds = Coach.celebrateLine({ recordId: 'r3', result: { adds: 2, recap: { highlights: { newBadges: [], prs: [] } } }, picker: picker });
+  assert.strictEqual(celAdds.levelUp, false);
+  assert.strictEqual(celAdds.mood, 'happy');
+
+  // Web 端接线检查
+  var appJs = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
+  var viewJs = fs.readFileSync(path.join(__dirname, '../source/preview/companion-view.js'), 'utf8');
+  assert.ok(appJs.indexOf('Coach.homeLine(') >= 0 && appJs.indexOf('Coach.restLine(') >= 0 && appJs.indexOf('Coach.exerciseLine(') >= 0 && appJs.indexOf('Coach.celebrateLine(') >= 0);
+  assert.ok(appJs.indexOf('data-act="celskip"') >= 0 && appJs.indexOf('data-comp-size="L"') >= 0);
+  assert.ok(viewJs.indexOf('setRestUrgent') >= 0 && viewJs.indexOf("if (viewScene !== 'home') return;") >= 0);
+});
+
 if (failed) { console.error(failed + ' failed'); process.exit(1); }
 console.log('companion ok');
