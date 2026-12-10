@@ -1,7 +1,7 @@
 /* H5 版：复用 engine.js / chart.js，结构与类名与小程序 WXML 一一对应 */
 (function () {
   'use strict';
-  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, Coach = window.CompanionCoach, SL = window.SetLog;
+  var GZ = window.GZ, Chart = window.GZChart, Share = window.GZShare, Badges = window.GZBadges, Goals = window.GZGoals, Insight = window.GZInsight, Monthly = window.GZMonthly, Weekly = window.GZWeekly, Recap = window.GZRecap, RecapCards = window.GZRecapCards, Home = window.HomeCopy, Coach = window.CompanionCoach, SL = window.SetLog;
   var KEY = 'training_db_v1', BK = 'training_last_backup', SYNC_KEY = 'training_sync_v1', BK_DISMISS = 'training_bk_dismiss', OPEN_KEY = 'training_open_v1', SHARE_STYLE_KEY = 'training_share_style_v1', SHARE_THEME_KEY = 'training_share_theme_v1';
   [['training_db_v1', 'gzclp_db_v1'], ['training_last_backup', 'gzclp_last_backup'], ['training_sync_v1', 'gzclp_sync_v1'], ['training_bk_dismiss', 'gzclp_bk_dismiss']].forEach(function (pair) {
     try { if (localStorage.getItem(pair[0]) == null && localStorage.getItem(pair[1]) != null) localStorage.setItem(pair[0], localStorage.getItem(pair[1])); } catch (e) {}
@@ -1765,9 +1765,17 @@
       '<input class="' + cls + '" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '" placeholder="' + ph + '" aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
   }
+  function companionGrowthTier(db) {
+    if (!window.CompanionCore || !CompanionCore.growthStage) return 0;
+    try {
+      var cnt = Share && Share.allFacts ? Share.allFacts(db || load()).length : ((db || load()).records || []).length;
+      return CompanionCore.growthStage(cnt).tier || 0;
+    } catch (e) { return 0; }
+  }
   function renderTrainHold(cur) {
     var paused = cur.status === 'paused';
-    var body = '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
+    var gTier = companionGrowthTier();
+    var body = '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-growth="' + gTier + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
       '<p class="guide-title">' + (paused ? '这套计划先停着。' : '这套计划已经结束。') + '</p></header>' +
       '<section class="training-block"><div class="card hold-card"><div class="st-pill ' + (paused ? 'st-paused' : 'st-ended') + '">' + (paused ? '已暂停' : '已结束') + '</div>' +
       '<div class="hold-t">' + esc(cur.name) + '</div>' +
@@ -1789,20 +1797,12 @@
     var progRecs = recs.filter(function (r) { return (r.programId || 'p_init') === pid; });
     var lastDate = '';
     recs.forEach(function (r) { if (r.date && r.date > lastDate) lastDate = r.date; });
-    var nextGoal = null;
-    if (recs.length > 0 && !started && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
+    var homeHint = null;
+    if (recs.length > 0 && !started && !vm.locked && !vm.editing && !vm.deload) {
       try {
-        var bs = Share.badgeState(db);
-        var ng0 = bs && Array.isArray(bs.nextGoals) && bs.nextGoals[0];
-        var def = ng0 && bs.byId && bs.byId[ng0.id];
-        var pg = ng0 && bs.prog && bs.prog[ng0.id];
-        if (def && pg && pg.t > 0) {
-          nextGoal = {
-            id: def.id, title: def.title,
-            pct: Math.round((pg.pct || 0) * 100),
-            remain: Math.max(0, Math.round((pg.t - pg.v) * 10) / 10),
-            unit: pg.u || ''
-          };
+        var bs = Share && Share.badgeState ? Share.badgeState(db) : null;
+        if (Goals && Goals.computeHomeHint) {
+          homeHint = Goals.computeHomeHint(db, vm, bs);
         }
       } catch (e) {}
     }
@@ -1810,7 +1810,7 @@
       vm: vm, focusItem: focusItem, started: started, ready: ready,
       date: S.train.date || shDate(),
       totalRecords: recs.length, progRecords: progRecs.length,
-      lastDate: lastDate, nextGoal: nextGoal
+      lastDate: lastDate, homeHint: homeHint
     });
   }
   function renderTrain() {
@@ -1830,8 +1830,9 @@
     var ready = vm.total > 0 && vm.filled === vm.total;
     var homeCue = homeCoachPrompt(db0, vm, it, started, ready);
     var homeEv = homeCue.mood === 'comfort' ? ('comeback:' + (t.date || shDate())) : '';
+    var gTier = companionGrowthTier(db0);
     h += '<div class="qm-stage"><div class="qm-pad qm-pad-top" aria-hidden="true"></div>';
-    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-size="M" data-comp-scene="home" data-comp-mood="' + homeCue.mood + '" data-comp-event="' + esc(homeEv) + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
+    h += '<header class="session-guide"><div class="pedestal"><div class="seven-frame"><button type="button" class="companion-slot" id="companionSlot" data-comp-size="M" data-comp-scene="home" data-comp-mood="' + homeCue.mood + '" data-comp-event="' + esc(homeEv) + '" data-comp-growth="' + gTier + '" aria-label="训练伙伴，随机看一个动作"></button></div><span class="ground-shadow" aria-hidden="true"></span></div>';
     h += '<p class="guide-title" aria-live="polite">' + esc(homeCue.text) + '</p></header>';
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
@@ -2255,6 +2256,7 @@
     if (t._saving) return false;
     t._saving = true;
     var db = load();
+    var prevLifeCount = Share && Share.allFacts ? Share.allFacts(db).length : (db.records || []).length;
     var bw = t.bw ? Number(t.bw) : null;
     // 新建训练严格按用户实际完成保存时的当天日期落库，避免页面隔夜保活或跨天草稿把旧日期写进记录
     var sessionDate = GZ.today();
@@ -2280,11 +2282,20 @@
     var backfill = sessionDate !== shDate();
     resetAfterSave(doneDay);
     t.result = buildFinish(db, rec);
+    var nextLifeCount = Share && Share.allFacts ? Share.allFacts(db).length : (db.records || []).length;
+    var growthMilestone = window.CompanionCore && CompanionCore.didLevelUp ? CompanionCore.didLevelUp(prevLifeCount, nextLifeCount) : 0;
     if (navigator.vibrate) navigator.vibrate(20);
     if (SL.shouldCelebrate({ persisted: true, backfill: backfill }) && !motionReduce()) {
-      var celCue = Coach ? Coach.celebrateLine({ recordId: rec && rec.id, result: t.result }) : { headline: '这一练稳稳拿下！', subline: '已记在本机', levelUp: false, mood: 'happy' };
+      var rHl = t.result && t.result.recap && t.result.recap.highlights ? t.result.recap.highlights : {};
+      var celCue = Coach ? Coach.celebrateLine({
+        recordId: rec && rec.id,
+        result: t.result,
+        challengeDone: rHl.challengeDone || null,
+        newSurprises: rHl.newSurprises || [],
+        growthMilestone: growthMilestone
+      }) : { headline: '这一练稳稳拿下！', subline: '已记在本机', levelUp: false, mood: 'happy' };
       companionBus('complete', { persisted: true, eventId: rec && rec.id ? ('session:' + rec.id) : '', redo: false, backfill: false, levelUp: !!celCue.levelUp });
-      t.celebrate = { line: celCue.headline, subline: celCue.subline || '已记在本机', levelUp: !!celCue.levelUp };
+      t.celebrate = { line: celCue.headline, subline: celCue.subline || '已记在本机', levelUp: !!celCue.levelUp, growthTier: companionGrowthTier(db) };
     } else {
       t.celebrate = null;
       t._finishIn = true;
@@ -2334,7 +2345,7 @@
       particles = '<span class="celebrate-particles" aria-hidden="true">' + pts.map(function (p) { return '<i style="--dx:' + p[0] + 'px;--dy:' + p[1] + 'px;--d:' + p[2] + 'ms"></i>'; }).join('') + '</span>';
     }
     return '<div class="finish-celebrate" data-act="celskip" role="button" tabindex="0" aria-label="继续查看本次训练总结">' + particles +
-      '<div class="pedestal"><div class="seven-frame"><div class="companion-slot" id="companionSlot" data-comp-size="L" data-comp-scene="celebrate" data-comp-mood="' + mood + '" aria-hidden="true"></div></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
+      '<div class="pedestal"><div class="seven-frame"><div class="companion-slot" id="companionSlot" data-comp-size="L" data-comp-scene="celebrate" data-comp-mood="' + mood + '" data-comp-growth="' + (cel.growthTier || 0) + '" aria-hidden="true"></div></div><span class="ground-shadow" aria-hidden="true"></span></div>' +
       '<p class="celebrate-headline">' + esc(headline) + '</p>' +
       '<p class="celebrate-line">' + esc(subline) + '</p>' +
       '<p class="celebrate-skip">轻点继续</p></div>';
@@ -2405,12 +2416,22 @@
 
     var goalBlock = '';
     if (rc && rc.highlights) {
+      var stmp = rc.highlights.socialStamp;
+      var ch = rc.highlights.challenge;
       var nb = rc.highlights.newBadges && rc.highlights.newBadges[0];
       var ng = rc.highlights.nextGoal;
-      if (nb) {
-        goalBlock = '<div class="fin-goal is-unlocked"><div class="fin-goal-top"><span class="fin-goal-k">新解锁里程碑</span><span class="fin-goal-pct">已达成</span></div><div class="fin-goal-t">' + esc(nb.title) + '</div>' + (nb.desc ? '<div class="fin-goal-s">' + esc(nb.desc) + '</div>' : '') + '</div>';
-      } else if (ng) {
-        goalBlock = '<div class="fin-goal"><div class="fin-goal-top"><span class="fin-goal-k">下一个里程碑 · ' + esc(ng.title) + '</span><span class="fin-goal-pct num">' + ng.pct + '%</span></div>' +
+      if (stmp) {
+        var isWarm = stmp.kind === 'challenge' || stmp.kind === 'surprise';
+        goalBlock = '<div class="fin-goal is-unlocked' + (isWarm ? ' is-warm' : '') + '"><div class="fin-goal-top"><span class="fin-goal-k">' + esc(stmp.tag || '训练纪念') + '</span><span class="fin-goal-pct">已点亮</span></div><div class="fin-goal-t">' + (stmp.e ? '<span class="fin-goal-e" aria-hidden="true">' + esc(stmp.e) + '</span> ' : '') + esc(stmp.title) + '</div>' + (stmp.desc ? '<div class="fin-goal-s">' + esc(stmp.desc) + '</div>' : '') + '</div>';
+      } else if (nb) {
+        goalBlock = '<div class="fin-goal is-unlocked"><div class="fin-goal-top"><span class="fin-goal-k">新解锁里程碑</span><span class="fin-goal-pct">已点亮</span></div><div class="fin-goal-t">' + esc(nb.title) + '</div>' + (nb.desc ? '<div class="fin-goal-s">' + esc(nb.desc) + '</div>' : '') + '</div>';
+      } else if (ch && ch.target > 0) {
+        var deltaTag = ch.deltaInSession > 0 ? (' · 本次推进 +' + GZ.fmtW(ch.deltaInSession) + ' ' + ch.unit) : '';
+        goalBlock = '<div class="fin-goal"><div class="fin-goal-top"><span class="fin-goal-k">挑战标杆 · ' + esc(ch.title) + '</span><span class="fin-goal-pct num">' + ch.pct + '%</span></div>' +
+          '<div class="fin-goal-track"><span style="width:' + Math.max(6, Math.min(100, ch.pct)) + '%"></span></div>' +
+          '<div class="fin-goal-s">' + esc(ch.progressText + deltaTag) + '</div></div>';
+      } else if (ng && ng.pct >= 85) {
+        goalBlock = '<div class="fin-goal"><div class="fin-goal-top"><span class="fin-goal-k">即将解锁 · ' + esc(ng.title) + '</span><span class="fin-goal-pct num">' + ng.pct + '%</span></div>' +
           '<div class="fin-goal-track"><span style="width:' + Math.max(6, Math.min(100, ng.pct)) + '%"></span></div>' +
           '<div class="fin-goal-s">' + esc(ng.summary) + '</div></div>';
       }
@@ -3685,23 +3706,51 @@
 
   // ================= 趋势：趋势（图表） / 复盘（记录 + 小结合并） =================
   function renderReportCards() {
-    var db = viewDb(), bs = Share.badgeState(load());
+    var db = viewDb(), rootDb = load(), bs = Share.badgeState(rootDb);
     var mths = Monthly.months(db);
     var month = mths.length ? Monthly.build(db, mths[0], {}) : null;
+    var lt = Goals ? Goals.collectLifetime(rootDb) : null;
+    var surp = Goals ? Goals.computeSurprises(rootDb, lt) : { count: 0, list: [] };
+    var cyc = Goals ? Goals.computeCycleStamps(rootDb, lt) : { count: 0, stamps: [] };
+    var ch = Goals ? Goals.getPinnedChallenge(rootDb, lt) : null;
+    var totalLit = (bs.earnedCount || 0) + (surp.count || 0) + (cyc.count || 0);
     var recent = Object.keys(bs.earned || {}).map(function (id) { return bs.earned[id]; })
       .sort(function (a, b) { return String(b.date || '') < String(a.date || '') ? -1 : 1; })
       .slice(0, 3).map(function (e) { var d = bs.byId[e.id]; return d ? d.e : ''; }).filter(Boolean);
+    if (surp.list && surp.list.length && recent.length < 3) {
+      recent.unshift(surp.list[surp.list.length - 1].e);
+      recent = recent.slice(0, 3);
+    }
     var monthCard = month
       ? '<button type="button" class="bento-card" data-act="monthopen" data-ym="' + month.ym + '">' +
         '<span class="bento-k"><i class="bento-dot sage"></i>月度报告</span>' +
         '<span class="bento-hero">' + esc(month.mon) + '</span>' +
         '<span class="bento-sub">' + month.days + ' 天 · ' + esc(month.volumeText) + ' t</span></button>'
       : '<div class="bento-card bento-quiet"><span class="bento-k"><i class="bento-dot sage"></i>月度报告</span><span class="bento-sub">暂无本月训练</span></div>';
+    var wallSub = surp.count > 0
+      ? '<span class="bento-sub">含 ' + surp.count + ' 枚意外惊喜' + (cyc.count > 0 ? (' · ' + cyc.count + ' 轮通关') : '') + '</span>'
+      : (recent.length ? '<span class="bento-em">' + recent.map(function (e) { return '<span aria-hidden="true">' + esc(e) + '</span>'; }).join('') + '</span>' : '<span class="bento-sub">训练会慢慢点亮它们</span>');
     var wallCard = '<button type="button" class="bento-card" data-act="wallopen">' +
-      '<span class="bento-k"><i class="bento-dot amber"></i>里程碑徽章</span>' +
-      '<span class="bento-hero">' + bs.earnedCount + '<span class="bento-unit"> / ' + bs.total + '</span></span>' +
-      '<span class="bento-em">' + (recent.length ? recent.map(function (e) { return '<span aria-hidden="true">' + esc(e) + '</span>'; }).join('') : '<span class="bento-sub">继续练，徽章会亮起来</span>') + '</span></button>';
-    return '<div class="bento recap-bento">' + monthCard + wallCard + '</div>';
+      '<span class="bento-k"><i class="bento-dot amber"></i>成就与惊喜</span>' +
+      '<span class="bento-hero">' + totalLit + '<span class="bento-unit"> 枚</span></span>' +
+      wallSub + '</button>';
+    var goalCard = '';
+    if (Goals) {
+      if (ch) {
+        goalCard = '<div class="bento-card bento-week goal-bento' + (ch.achieved ? ' is-done' : '') + '">' +
+          '<div class="gb-top"><span class="bento-k"><i class="bento-dot' + (ch.achieved ? ' sage' : '') + '"></i>' + (ch.achieved ? '挑战标杆 · 已达成' : '挑战标杆') + '</span>' +
+          '<button type="button" class="gb-btn" data-act="goalopen">' + (ch.achieved ? '换新标杆' : '调整') + '</button></div>' +
+          '<div class="gb-title-row"><span class="gb-title">' + esc(ch.title) + '</span><span class="gb-pct num">' + (ch.target > 0 ? (ch.pct + '%') : '') + '</span></div>' +
+          (ch.target > 0 ? '<div class="gb-track"><span style="width:' + Math.max(4, Math.min(100, ch.pct)) + '%"></span></div>' : '') +
+          '<span class="bento-sub">' + esc(ch.progressText) + '</span></div>';
+      } else {
+        goalCard = '<div class="bento-card bento-week bento-quiet goal-bento is-empty">' +
+          '<div class="gb-top"><span class="bento-k"><i class="bento-dot"></i>挑战标杆 · 可选</span>' +
+          '<button type="button" class="gb-btn" data-act="goalopen">挑一个</button></div>' +
+          '<span class="bento-sub">想给自己立一个无期限的硬核靶子？按历史最高记录只升不降，纯粹锦上添花。</span></div>';
+      }
+    }
+    return '<div class="bento recap-bento">' + goalCard + monthCard + wallCard + '</div>';
   }
   var RECAP_ICON = { info: 'i', up: '↑', warn: '!', tip: '→', trend: '↗' };
   function renderRecap() {
@@ -3841,7 +3890,107 @@
       return true;
     }
     if (act === 'wallopen') { closeSheets(); r.wall = true; r._subIn = true; return true; }
-    if (act === 'wallclose') { r.wall = false; return true; }
+    if (act === 'wallclose') { r.wall = false; r.badgeCard = null; return true; }
+    if (act === 'bcardopen') {
+      var dbB = load();
+      var itemB = findBadgeCardItem(dbB, ds.kind, ds.id);
+      if (!itemB) return false;
+      r.badgeCard = { kind: ds.kind || 'badge', id: ds.id, item: itemB, theme: loadShareTheme(), image: null, blob: null };
+      return true;
+    }
+    if (act === 'bcardclose') { r.badgeCard = null; return true; }
+    if (act === 'bcardtheme') {
+      if (r.badgeCard) { r.badgeCard.theme = saveShareTheme(ds.theme); }
+      return true;
+    }
+    if (act === 'bcardexport') { exportBadgeCard(false); return false; }
+    if (act === 'bcardsystem') { exportBadgeCard(true); return false; }
+    if (act === 'goalopen') {
+      if (!Goals) return false;
+      var dbG = load(), ltG = Goals.collectLifetime(dbG);
+      var exs = Goals.exerciseChoices(dbG, ltG);
+      var firstW = exs.filter(function (x) { return !x.isBW; })[0] || exs[0];
+      r.goalSheet = {
+        mode: 'exercise_weight',
+        ex: firstW ? firstW.name : '平板卧推',
+        target: firstW && firstW.best > 0 ? String(Math.ceil((firstW.best * 1.15) / 5) * 5) : '80'
+      };
+      return true;
+    }
+    if (act === 'goalclose') { r.goalSheet = null; return true; }
+    if (act === 'goalmode') {
+      if (!r.goalSheet) return false;
+      var m = ds.mode || 'exercise_weight';
+      r.goalSheet.mode = m;
+      var dbM = load(), exM = Goals ? Goals.exerciseChoices(dbM) : [];
+      if (m === 'cardio_monthly') {
+        r.goalSheet.target = '300';
+      } else if (m === 'exercise_reps') {
+        var bw0 = exM.filter(function (x) { return x.isBW; })[0] || { name: '引体向上', best: 0 };
+        r.goalSheet.ex = bw0.name;
+        r.goalSheet.target = String(bw0.best >= 10 ? bw0.best + 2 : 10);
+      } else {
+        var w0 = exM.filter(function (x) { return !x.isBW; })[0] || { name: '平板卧推', best: 0 };
+        r.goalSheet.ex = w0.name;
+        r.goalSheet.target = String(w0.best > 0 ? Math.ceil((w0.best * 1.15) / 5) * 5 : 80);
+      }
+      return true;
+    }
+    if (act === 'goalex') {
+      if (!r.goalSheet) return false;
+      r.goalSheet.ex = el.value || '';
+      var dbE = load(), exE = Goals ? Goals.exerciseChoices(dbE) : [];
+      var hit = exE.filter(function (x) { return x.name === r.goalSheet.ex; })[0];
+      if (hit) {
+        if (r.goalSheet.mode === 'exercise_reps') r.goalSheet.target = String(hit.best >= 8 ? hit.best + 2 : 10);
+        else r.goalSheet.target = String(hit.best > 0 ? Math.ceil((hit.best * 1.15) / 5) * 5 : 80);
+      }
+      return true;
+    }
+    if (act === 'goaltgt') {
+      if (r.goalSheet) r.goalSheet.target = el.value;
+      return false;
+    }
+    if (act === 'goalpick') {
+      if (!Goals) return false;
+      var dbP = load(), recsP = Goals.recommendChallenges(dbP);
+      var idxP = Number(ds.i);
+      var picked = recsP[idxP];
+      if (!picked || !picked.spec) return false;
+      GZ.setPinnedGoal(dbP, picked.spec);
+      save(dbP);
+      r.goalSheet = null;
+      toast('已设挑战标杆：' + picked.title);
+      return true;
+    }
+    if (act === 'goalcustom') {
+      if (!r.goalSheet) return false;
+      var dbC = load(), gs = r.goalSheet;
+      var inp = document.getElementById('goalTargetIn');
+      var rawVal = inp ? inp.value : gs.target;
+      var val = Number(rawVal);
+      if (!(val > 0)) { toast('请填一个大于 0 的数字'); return false; }
+      var spec = gs.mode === 'cardio_monthly'
+        ? { type: 'cardio_monthly', target: Math.round(val) }
+        : gs.mode === 'exercise_reps'
+          ? { type: 'exercise_reps', name: gs.ex, target: Math.round(val) }
+          : { type: 'exercise_weight', name: gs.ex, target: Math.round(val * 10) / 10 };
+      var normC = GZ.setPinnedGoal(dbC, spec);
+      if (!normC) { toast('目标值超出合理范围'); return false; }
+      save(dbC);
+      r.goalSheet = null;
+      var evC = Goals ? Goals.evaluateGoal(dbC, normC) : null;
+      toast('已设挑战标杆：' + (evC ? evC.title : '自定义目标'));
+      return true;
+    }
+    if (act === 'goalclear') {
+      var dbCl = load();
+      GZ.clearPinnedGoals(dbCl);
+      save(dbCl);
+      r.goalSheet = null;
+      toast('已取消挑战标杆');
+      return true;
+    }
     if (act === 'badgeswap' || act === 'badgeagain') {
       if (!r.share || r.share.kind === 'week' || r.share.kind === 'month') return false;
       var curB = Share.build(shareDb(r.share), r.share.id, r.share);
@@ -4002,35 +4151,221 @@
     var v = p.v, t = p.t;
     return (Number.isInteger(v) ? v : v.toFixed(v < 10 ? 2 : 1).replace(/\.?0+$/, '')) + ' / ' + t.toLocaleString('zh-CN') + ' ' + p.u;
   }
+  function findBadgeCardItem(rootDb, kind, id) {
+    var prof = Share && Share.profile ? Share.profile(rootDb && rootDb.params && rootDb.params.shareProfile) : {};
+    if (kind === 'surprise' && Goals) {
+      var surp = Goals.computeSurprises(rootDb);
+      var sp = surp.list.filter(function (x) { return x.id === id; })[0];
+      if (!sp) return null;
+      return { kind: 'surprise', tag: '意外惊喜', e: sp.e, title: sp.title, desc: sp.desc, date: sp.date, seq: sp.seq || 0, fact: sp.fact || sp.desc, profile: prof };
+    }
+    if (kind === 'cycle' && Goals) {
+      var cyc = Goals.computeCycleStamps(rootDb);
+      var cs = cyc.stamps.filter(function (x) { return x.id === id; })[0];
+      if (!cs) return null;
+      return { kind: 'cycle', tag: '周期通关', e: cs.e, title: cs.title, desc: cs.desc, date: cs.endDate, seq: 0, fact: cs.startDate + ' → ' + cs.endDate + ' · ' + cs.desc, profile: prof };
+    }
+    var st = Share.badgeState(rootDb);
+    var d = st.byId && st.byId[id];
+    var e = st.earned && st.earned[id];
+    if (!d || !e) return null;
+    return { kind: 'badge', tag: '成就纪念', e: d.e, title: d.title, desc: d.desc, date: e.date, seq: e.seq || 0, fact: e.fact || d.desc, profile: prof };
+  }
   function renderBadgeWall() {
-    var st = Share.badgeState(load());
+    var rootDb = load();
+    var st = Share.badgeState(rootDb);
+    var lt = Goals ? Goals.collectLifetime(rootDb) : null;
+    var surp = Goals ? Goals.computeSurprises(rootDb, lt) : { count: 0, list: [] };
+    var cyc = Goals ? Goals.computeCycleStamps(rootDb, lt) : { count: 0, stamps: [] };
+    var totalLit = (st.earnedCount || 0) + (surp.count || 0) + (cyc.count || 0);
     var enter = S.review._subIn ? ' qm-enter' : '';
     S.review._subIn = false;
-    var WALL_ORDER = ['count', 'progress', 'strength', 'volume', 'session', 'streak'];
-    var near = st.nextGoals.slice(0, 3).map(function (g) {
+
+    // 1) 已点亮的荣誉与隐藏惊喜（按达成日期倒序，点按任意一枚可导出 3:4 单卡纪念海报）
+    var litCards = [];
+    Object.keys(st.earned || {}).forEach(function (id) {
+      var d = st.byId[id], e = st.earned[id];
+      if (!d || !e) return;
+      litCards.push({ kind: 'badge', id: d.id, e: d.e, title: d.title, desc: e.fact || d.desc, date: e.date || '', seq: e.seq || 0, count: e.count || 1, warm: d.group === 'bw_strength' || d.group === 'club' });
+    });
+    (surp.list || []).forEach(function (s) {
+      litCards.push({ kind: 'surprise', id: s.id, e: s.e, title: s.title, desc: s.desc, date: s.date || '', seq: s.seq || 0, count: 1, warm: true, badgeTag: '惊喜' });
+    });
+    litCards.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.seq || 0) - (a.seq || 0);
+    });
+
+    var litBlock = litCards.length
+      ? '<div class="wall-g"><div class="wall-gt">已点亮的荣誉' + (surp.count > 0 ? '与惊喜' : '') + '<span class="wall-gc">点按生成纪念卡</span></div><div class="wall-grid">' +
+        litCards.map(function (c) {
+          var sub = c.date ? c.date.slice(5).replace('-', '月') + '日' + (c.count > 1 ? ' · ×' + c.count : '') : '已点亮';
+          return '<button type="button" class="wall-b on is-tap' + (c.warm ? ' wall-surp' : '') + '" data-act="bcardopen" data-kind="' + esc(c.kind) + '" data-id="' + esc(c.id) + '">' +
+            '<span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span>' +
+            '<b>' + esc(c.title) + '</b><i>' + esc(c.badgeTag ? (c.badgeTag + ' · ' + sub) : sub) + '</i>' +
+            '<span class="wall-d">' + esc(c.desc) + '</span></button>';
+        }).join('') + '</div></div>'
+      : '<div class="wall-g"><div class="wall-lit-empty">完成第一次训练后，这里会慢慢亮起你的荣誉、周期通关印章与意外惊喜。</div></div>';
+
+    var cycleBlock = cyc.stamps && cyc.stamps.length
+      ? '<div class="wall-g"><div class="wall-gt">周期通关印章<span class="wall-gc num">' + cyc.count + ' 轮</span></div><div class="wall-cycles">' +
+        cyc.stamps.slice().reverse().map(function (c) {
+          return '<button type="button" class="wall-cyc is-tap" data-act="bcardopen" data-kind="cycle" data-id="' + esc(c.id) + '"><span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span><div class="wall-cyc-b"><b>' + esc(c.title) + '</b><i>' + esc(c.startDate + ' → ' + c.endDate) + '</i><span>' + esc(c.desc) + '</span></div></button>';
+        }).join('') + '</div></div>'
+      : '';
+
+    var nearItems = (st.nextGoals || []).filter(function (g) {
+      var p = st.prog[g.id];
+      return p && p.pct >= 0.5;
+    }).slice(0, 3);
+    var near = nearItems.map(function (g) {
       var d = st.byId[g.id], p = st.prog[g.id];
       return '<div class="wall-n"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><div class="wall-nt"><b>' + esc(d.title) + '</b><i>' + esc(fmtProg(p)) + '</i><span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span></div><span class="wall-pct num">' + Math.round(p.pct * 100) + '%</span></div>';
     }).join('');
-    var nearBlock = near ? '<div class="wall-g"><div class="wall-gt">最接近的目标</div><div class="wall-near">' + near + '</div></div>' : '';
+    var nearBlock = near ? '<div class="wall-g"><div class="wall-gt">顺路快点亮</div><div class="wall-near">' + near + '</div></div>' : '';
+
+    // 2) 挑战图鉴（分阶揭示：每个系列只展示下一档未解锁挑战，藏起遥远高档与全部未触发隐藏惊喜）
+    var WALL_ORDER = ['bw_strength', 'club', 'cycle', 'strength', 'volume', 'session', 'cardio', 'bodyweight', 'progress', 'count', 'streak'];
+    var nextByGroup = {};
+    (st.visibleNext || []).forEach(function (d) {
+      (nextByGroup[d.group] = nextByGroup[d.group] || []).push(d);
+    });
     var body = Badges.GROUPS.slice().sort(function (a, b) { return WALL_ORDER.indexOf(a.id) - WALL_ORDER.indexOf(b.id); }).map(function (g) {
-      var items = st.defs.filter(function (d) { return d.group === g.id; });
+      var items = nextByGroup[g.id] || [];
       if (!items.length) return '';
-      var got = items.filter(function (d) { return st.earned[d.id]; }).length;
-      return '<div class="wall-g"><div class="wall-gt">' + esc(g.name) + '<span class="wall-gc num">' + got + ' / ' + items.length + '</span></div><div class="wall-grid">' + items.map(function (d) {
-        var e = st.earned[d.id], on = !!e, p = st.prog[d.id];
-        var sub = on ? e.date.slice(5).replace('-', '月') + '日' + (e.count > 1 ? ' · ×' + e.count : '') : (p ? fmtProg(p) : '未获得');
-        var bar = !on && p && p.pct > 0 ? '<span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span>' : '';
-        return '<div class="wall-b' + (on ? ' on' : '') + '"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><b>' + esc(d.title) + '</b><i>' + esc(sub) + '</i>' + bar + '<span class="wall-d">' + esc(d.desc) + '</span></div>';
+      var got = st.defs.filter(function (d) { return d.group === g.id && st.earned[d.id]; }).length;
+      return '<div class="wall-g"><div class="wall-gt">' + esc(g.name) + (got > 0 ? '<span class="wall-gc num">已点亮 ' + got + '</span>' : '<span class="wall-gc">下一档挑战</span>') + '</div><div class="wall-grid">' + items.map(function (d) {
+        var p = st.prog[d.id];
+        var sub = p && p.v > 0 ? fmtProg(p) : '等待点亮';
+        var bar = p && p.pct > 0 ? '<span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span>' : '';
+        return '<div class="wall-b"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><b>' + esc(d.title) + '</b><i>' + esc(sub) + '</i>' + bar + '<span class="wall-d">' + esc(d.desc) + '</span></div>';
       }).join('') + '</div></div>';
     }).join('');
+
     return '<div class="subpage wall-page' + enter + '">' +
       subpageTop('wallclose', '趋势', '返回趋势') +
       '<div class="sub-scroll">' +
-      '<p class="sub-kicker">已获得 <b class="num">' + st.earnedCount + '</b> / ' + st.total + ' 枚 · 彩色是已获得，灰色带进度条</p>' +
-      '<h1 class="sub-title">里程碑</h1>' +
-      nearBlock + body +
-      '<p class="ss-hint">' + GZ.tierLabel(GZ.progressionOf(load()).id, 'T1') + '重量按工作重量统计，需完成目标（加重或保持）才算。</p>' +
+      '<p class="sub-kicker">已点亮 <b class="num">' + totalLit + '</b> 枚成就' + (surp.count > 0 ? (' · 含 ' + surp.count + ' 枚意外惊喜') : '') + '</p>' +
+      '<h1 class="sub-title">成就陈列馆</h1>' +
+      litBlock + cycleBlock + nearBlock + body +
+      '<p class="ss-hint">图鉴按系列只展示下一档挑战；所有进度只记历史最高纪录，绝不倒退。隐藏惊喜只会在真实触发时意外揭晓。</p>' +
       '</div></div>';
+  }
+  function renderBadgeCardModal() {
+    var bc = S.review.badgeCard;
+    if (!bc || !bc.item) return '';
+    var curTh = Recap.normTheme(bc.theme || loadShareTheme());
+    var themes = Recap.THEMES.map(function (th) {
+      var on = curTh === th.id;
+      return '<button type="button" class="share-theme-btn' + (on ? ' on' : '') + '" data-act="bcardtheme" data-theme="' + th.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' + th.label + '</button>';
+    }).join('');
+    return '<div class="mask share-mask" data-act="bcardclose"><div class="sheet share-sheet bcard-sheet" data-stop="1" role="dialog" aria-modal="true" aria-label="成就纪念卡">' +
+      '<div class="share-head">' +
+        '<div class="share-nav">' +
+          '<button type="button" class="share-back" data-act="bcardclose" aria-label="关闭纪念卡">‹</button>' +
+          '<span class="share-title">成就纪念卡</span>' +
+          '<div class="share-theme-seg" role="radiogroup" aria-label="卡片主题">' + themes + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="share-stage"><div id="badgeCardArtwork" class="share-art" aria-label="成就纪念卡预览"><div class="share-art-placeholder"><span class="share-loading">正在生成纪念卡…</span></div></div></div>' +
+      '<div class="share-foot">' +
+        '<div class="share-actions">' +
+          '<button type="button" class="share-save" data-act="bcardexport" disabled>保存纪念卡</button>' +
+          '<button type="button" class="share-main" data-act="bcardsystem" disabled>系统分享</button>' +
+        '</div>' +
+      '</div>' +
+    '</div></div>';
+  }
+  async function paintBadgeCardPreview() {
+    var bc = S.review.badgeCard, box = document.getElementById('badgeCardArtwork');
+    if (!bc || !bc.item || !box || !RecapCards || !RecapCards.drawBadgeCard) return;
+    bc.image = null; bc.blob = null;
+    var gen = (bc.generation || 0) + 1; bc.generation = gen;
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      var canvas = document.createElement('canvas');
+      await RecapCards.drawBadgeCard(canvas, bc.item, Recap.normTheme(bc.theme || loadShareTheme()));
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+      if (S.review.badgeCard !== bc || bc.generation !== gen || !box.isConnected) return;
+      if (!blob) throw new Error('导出失败');
+      bc.blob = blob; bc.image = canvas.toDataURL('image/png');
+      box.innerHTML = '';
+      var img = new Image(); img.src = bc.image; img.alt = '成就纪念卡 · ' + bc.item.title;
+      box.appendChild(img);
+      document.querySelectorAll('[data-act="bcardexport"],[data-act="bcardsystem"]').forEach(function (b) { b.disabled = false; });
+    } catch (e) { if (box.isConnected) box.textContent = '纪念卡生成失败，请关闭后重试。'; }
+  }
+  async function exportBadgeCard(useSystem) {
+    var bc = S.review.badgeCard;
+    if (!bc || !bc.blob) return;
+    var fname = '成就纪念_' + String((bc.item && bc.item.title) || 'badge').replace(/[^\u4e00-\u9fa5A-Za-z0-9_-]/g, '') + '.png';
+    if (useSystem && navigator.share && window.File) {
+      try {
+        var file = new File([bc.blob], fname, { type: 'image/png' });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: bc.item.title });
+          return;
+        }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(bc.blob);
+    a.download = fname;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('已保存纪念卡');
+  }
+  function renderGoalSheet() {
+    var gs = S.review.goalSheet;
+    if (!gs || !Goals) return '';
+    var rootDb = load(), lt = Goals.collectLifetime(rootDb);
+    var cur = Goals.getPinnedChallenge(rootDb, lt);
+    var recs = Goals.recommendChallenges(rootDb, lt);
+    var exs = Goals.exerciseChoices(rootDb, lt);
+    var mode = gs.mode || 'exercise_weight';
+    var filteredEx = mode === 'exercise_reps'
+      ? exs.filter(function (x) { return x.isBW; })
+      : exs.filter(function (x) { return !x.isBW; });
+    if (!filteredEx.length) filteredEx = exs;
+    var curEx = gs.ex || (filteredEx[0] ? filteredEx[0].name : '');
+    var recHtml = recs.length
+      ? '<div class="gs-sec"><div class="gs-k">为你推荐的硬核靶子</div><div class="gs-recs">' +
+        recs.map(function (c, i) {
+          var isCur = cur && cur.id === c.id;
+          return '<button type="button" class="gs-rec' + (isCur ? ' on' : '') + '" data-act="goalpick" data-i="' + i + '">' +
+            '<div class="gs-rec-top"><span class="gs-rec-t">' + esc(c.title) + '</span><span class="gs-rec-pct num">' + c.pct + '%</span></div>' +
+            '<div class="gs-rec-s">' + esc(c.progressText) + '</div></button>';
+        }).join('') + '</div></div>'
+      : '';
+    var modeTabs = [
+      ['exercise_weight', '动作重量'],
+      ['exercise_reps', '自重次数'],
+      ['cardio_monthly', '月有氧']
+    ].map(function (m) {
+      return '<button type="button" class="gs-mode' + (mode === m[0] ? ' on' : '') + '" data-act="goalmode" data-mode="' + m[0] + '">' + m[1] + '</button>';
+    }).join('');
+    var exSelect = mode !== 'cardio_monthly'
+      ? '<label class="gs-field"><span>动作</span><select data-act="goalex">' +
+        filteredEx.map(function (x) {
+          var bestTxt = x.best > 0 ? ('（最高 ' + GZ.fmtW(x.best) + (x.isBW ? '次' : 'kg') + '）') : '';
+          return '<option value="' + esc(x.name) + '"' + (x.name === curEx ? ' selected' : '') + '>' + esc(x.name + bestTxt) + '</option>';
+        }).join('') + '</select></label>'
+      : '';
+    var unitTxt = mode === 'cardio_monthly' ? '分钟 / 月' : (mode === 'exercise_reps' ? '次 / 组' : 'kg');
+    var clearBtn = cur
+      ? '<button type="button" class="gs-clear" data-act="goalclear">暂不设定标杆</button>'
+      : '';
+    return '<div class="mask" data-act="goalclose"><div class="sheet goal-sheet" data-stop="1" role="dialog" aria-modal="true" aria-label="选择挑战标杆">' +
+      '<div class="gs-head"><div><div class="gs-title">挑战标杆</div><div class="gs-sub">无期限、只记历史最高纪录，随时可换可取消</div></div>' +
+      '<button type="button" class="qm-x" data-act="goalclose" aria-label="关闭">×</button></div>' +
+      recHtml +
+      '<div class="gs-sec"><div class="gs-k">或自定义一个</div>' +
+      '<div class="gs-modes">' + modeTabs + '</div>' +
+      exSelect +
+      '<label class="gs-field"><span>目标值 (' + unitTxt + ')</span><input id="goalTargetIn" type="number" inputmode="decimal" step="' + (mode === 'exercise_weight' ? '2.5' : '1') + '" min="1" value="' + esc(gs.target || '') + '" data-act="goaltgt" /></label>' +
+      '<button type="button" class="gs-submit" data-act="goalcustom">设为我的挑战标杆</button>' +
+      clearBtn +
+      '</div></div></div>';
   }
   async function paintSharePreview() {
     var sh = S.review.share, box = document.getElementById('shareArtwork'); if (!sh || !box) return;
@@ -4476,6 +4811,8 @@
     S.stats.ex = null;
     S.review.wall = false;
     S.review.share = null;
+    S.review.badgeCard = null;
+    S.review.goalSheet = null;
     S.review.returnTo = null;
   }
   function motionReduce() {
@@ -4869,7 +5206,7 @@
     paintLitFeedback();
   }
   kickMotion._n = 0;
-  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1 };
+  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, bcardopen: 1, bcardclose: 1, bcardtheme: 1, bcardexport: 1, bcardsystem: 1, goalopen: 1, goalclose: 1, goalpick: 1, goalmode: 1, goalex: 1, goaltgt: 1, goalcustom: 1, goalclear: 1 };
   var EDIT_ACT = { editcancel: 1, editsave: 1, eddate: 1, edbw: 1, eddeload: 1, ednote: 1, edskip: 1, edw: 1, edwstep: 1, edwreset: 1, edamrap: 1, edstep: 1, eddone: 1, edreps: 1, edmiss: 1, ed5rm: 1, edset: 1, edsetstep: 1 };
   var EDIT_LIVE_INPUT = { edbw: 1, ednote: 1, edw: 1, edamrap: 1, edreps: 1, ed5rm: 1, edset: 1 };
   function isSubpage() {
@@ -4969,7 +5306,7 @@
       appEl.classList.toggle('on-log', trainHome && !!(S.train && S.train.log) && !finishing && !subpage);
       appEl.classList.toggle('on-finish', trainHome && finishing);
       appEl.classList.toggle('on-subpage', subpage);
-      appEl.classList.toggle('on-share', !!(S.review && S.review.share));
+      appEl.classList.toggle('on-share', !!(S.review && (S.review.share || S.review.badgeCard)));
     }
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');
@@ -4990,9 +5327,11 @@
     document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : toolsBrowse ? '计划详情' : title;
     var bigTitle = S.tab === 'train' || S.tab === 'plan' || S.tab === 'settings' || isLib || toolsBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
     var shareHtml = S.review.share ? renderShareModal() : '';
+    var badgeCardHtml = S.review.badgeCard ? renderBadgeCardModal() : '';
+    var goalSheetHtml = S.review.goalSheet ? renderGoalSheet() : '';
     var shellCls = (PGCLS[S.tab] || ('pg-' + S.tab)) + (trainHome ? ' muse' : '');
     var contentHtml = editing ? renderRecordEditPage() : RENDER[S.tab]();
-    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + contentHtml + '</div>' + shareHtml + '</div>';
+    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + contentHtml + '</div>' + shareHtml + badgeCardHtml + goalSheetHtml + '</div>';
     if (!_ghostDone) {
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
@@ -5024,6 +5363,7 @@
     else if (S.tab === 'stats' && S.data.seg === 0 && !S.review.wall) requestAnimationFrame(startChartMotion);
     else cleanupChartReveal(true);
     if (S.review.share) paintSharePreview();
+    if (S.review.badgeCard) paintBadgeCardPreview();
     if (trainHome && window.CompanionView) CompanionView.attach(document.getElementById('companionSlot'));
     else if (window.CompanionView) CompanionView.attach(null);
     if (S.train && S.train.celebrate && !S.train._celTimer) {

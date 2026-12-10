@@ -336,13 +336,23 @@
         </view>
       </view>
     </view>
-    <view class="fin-goal is-unlocked" wx:if="{{result.newBadge}}">
-      <view class="fin-goal-top"><text class="fin-goal-k">新解锁里程碑</text><text class="fin-goal-pct">已达成</text></view>
+    <view class="fin-goal is-unlocked" wx:if="{{result.socialStamp}}">
+      <view class="fin-goal-top"><text class="fin-goal-k">{{result.socialStamp.tag || '训练纪念'}}</text><text class="fin-goal-pct">已点亮</text></view>
+      <text class="fin-goal-t">{{result.socialStamp.title}}</text>
+      <text class="fin-goal-s" wx:if="{{result.socialStamp.desc}}">{{result.socialStamp.desc}}</text>
+    </view>
+    <view class="fin-goal is-unlocked" wx:elif="{{result.newBadge}}">
+      <view class="fin-goal-top"><text class="fin-goal-k">新解锁里程碑</text><text class="fin-goal-pct">已点亮</text></view>
       <text class="fin-goal-t">{{result.newBadge.title}}</text>
       <text class="fin-goal-s" wx:if="{{result.newBadge.desc}}">{{result.newBadge.desc}}</text>
     </view>
+    <view class="fin-goal" wx:elif="{{result.challenge}}">
+      <view class="fin-goal-top"><text class="fin-goal-k">挑战标杆 · {{result.challenge.title}}</text><text class="fin-goal-pct num">{{result.challenge.pct}}%</text></view>
+      <view class="fin-goal-track"><view class="fin-goal-fill" style="width:{{result.challenge.pct}}%"></view></view>
+      <text class="fin-goal-s">{{result.challenge.progressText}}</text>
+    </view>
     <view class="fin-goal" wx:elif="{{result.nextGoal}}">
-      <view class="fin-goal-top"><text class="fin-goal-k">下一个里程碑 · {{result.nextGoal.title}}</text><text class="fin-goal-pct num">{{result.nextGoal.pct}}%</text></view>
+      <view class="fin-goal-top"><text class="fin-goal-k">即将解锁 · {{result.nextGoal.title}}</text><text class="fin-goal-pct num">{{result.nextGoal.pct}}%</text></view>
       <view class="fin-goal-track"><view class="fin-goal-fill" style="width:{{result.nextGoal.pct}}%"></view></view>
       <text class="fin-goal-s">{{result.nextGoal.summary}}</text>
     </view>

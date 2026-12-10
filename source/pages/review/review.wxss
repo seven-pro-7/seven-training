@@ -50,3 +50,12 @@
 .li-w { margin-right: 16rpx; color: var(--label2); }
 .note-box { margin-top: 12rpx; padding: 18rpx 22rpx; background: var(--fill2); border-radius: 16rpx; color: var(--label2); font-size: 26rpx; }
 .log-act { display: flex; justify-content: flex-end; gap: 16rpx; margin-top: 16rpx; }
+
+.goal-bento { gap: 12rpx; }
+.gb-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.gb-action { font-size: 24rpx; font-weight: 600; color: #24362A; padding: 6rpx 20rpx; border-radius: 999rpx; background: rgba(30, 50, 35, 0.08); }
+.gb-row { display: flex; align-items: baseline; justify-content: space-between; width: 100%; }
+.gb-title { font-size: 32rpx; font-weight: 700; color: var(--label); }
+.gb-pct { font-size: 28rpx; font-weight: 700; color: #C45C28; }
+.gb-track { width: 100%; height: 10rpx; border-radius: 999rpx; background: rgba(30, 50, 35, 0.08); overflow: hidden; }
+.gb-fill { height: 100%; border-radius: 999rpx; background: #C45C28; }

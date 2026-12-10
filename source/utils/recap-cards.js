@@ -458,18 +458,39 @@
       });
     }
 
-    // ===== 底部高光条：新里程碑 / 下一目标 / 刺激摘要 =====
+    // ===== 底部高光条：社交印章（挑战达成/意外惊喜/周期通关/里程碑） / 挑战标杆 / 刺激摘要 =====
     var botY = 1052, botH = 220;
     fillRound(ctx, PAD, botY, INW, botH, 24, P.card, P.border, 1.5);
+    var socialStamp = recap.highlights && recap.highlights.socialStamp;
+    var challenge = recap.highlights && recap.highlights.challenge;
     var newBadge = recap.highlights && recap.highlights.newBadges && recap.highlights.newBadges[0];
     var nextGoal = recap.highlights && recap.highlights.nextGoal;
-    if (newBadge) {
+    if (socialStamp) {
+      var warmStamp = socialStamp.kind === 'challenge' || socialStamp.kind === 'surprise';
+      drawPill(ctx, socialStamp.tag || '训练纪念', PAD + 28, botY + 26, {
+        size: 19, weight: 700, px: 16, h: 36,
+        bg: warmStamp ? P.rustTint : P.mintTint,
+        color: warmStamp ? P.rust : P.mintBright
+      });
+      setFont(ctx, 36, 700);
+      drawText(ctx, ellipsis(ctx, socialStamp.title || '', INW - 56), PAD + 28, botY + 80, 36, P.ink, 700);
+      setFont(ctx, 21, 400);
+      drawText(ctx, ellipsis(ctx, socialStamp.desc || '由本机真实训练累计解锁', INW - 56), PAD + 28, botY + 134, 21, P.muted, 400);
+    } else if (newBadge) {
       drawPill(ctx, '新解锁里程碑', PAD + 28, botY + 26, { size: 19, weight: 700, px: 16, h: 36, bg: P.mintTint, color: P.mintBright });
       drawText(ctx, newBadge.title, PAD + 28, botY + 80, 36, P.ink, 700);
       setFont(ctx, 21, 400);
       drawText(ctx, ellipsis(ctx, newBadge.desc || '由本机真实训练累计解锁', INW - 56), PAD + 28, botY + 134, 21, P.muted, 400);
-    } else if (nextGoal) {
-      drawText(ctx, '下一个里程碑进度', PAD + 28, botY + 26, 20, P.muted, 600);
+    } else if (challenge && challenge.target > 0) {
+      drawText(ctx, '挑战标杆 · ' + challenge.title, PAD + 28, botY + 26, 20, P.muted, 600);
+      drawText(ctx, challenge.pct + '%', W - PAD - 28, botY + 24, 28, P.mintBright, 700, 'right');
+      drawText(ctx, challenge.title, PAD + 28, botY + 66, 32, P.ink, 700);
+      fillRound(ctx, PAD + 28, botY + 122, INW - 56, 16, 8, P.barTrack);
+      fillRound(ctx, PAD + 28, botY + 122, Math.max(24, Math.round((INW - 56) * Math.min(100, challenge.pct) / 100)), 16, 8, P.mintBright);
+      setFont(ctx, 21, 500);
+      drawText(ctx, ellipsis(ctx, challenge.progressText, INW - 56), PAD + 28, botY + 156, 21, P.muted, 500);
+    } else if (nextGoal && nextGoal.pct >= 85) {
+      drawText(ctx, '即将解锁 · ' + nextGoal.title, PAD + 28, botY + 26, 20, P.muted, 600);
       drawText(ctx, nextGoal.pct + '%', W - PAD - 28, botY + 24, 28, P.mintBright, 700, 'right');
       drawText(ctx, nextGoal.title, PAD + 28, botY + 66, 32, P.ink, 700);
       fillRound(ctx, PAD + 28, botY + 122, INW - 56, 16, 8, P.barTrack);
@@ -923,6 +944,113 @@
     });
   }
 
+  // ==================== 单枚成就纪念卡（3:4 社交海报） ====================
+  async function drawBadgeCard(canvas, item, themeId) {
+    if (!canvas || !item) return null;
+    var theme = Recap.normTheme(themeId);
+    var P = paletteOf(theme);
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    var warm = item.kind === 'surprise' || item.kind === 'challenge';
+    var acc = warm ? P.rust : P.mintBright;
+    var accSoft = warm ? P.rustSoft : P.mintSoft;
+    var accInk = warm ? P.rust : P.mint;
+
+    drawBackdrop(ctx, P, W / 2, 470);
+
+    // 顶部眉标与日期
+    var tagText = item.tag || (item.kind === 'surprise' ? '意外惊喜' : item.kind === 'cycle' ? '周期通关' : '成就纪念');
+    drawPill(ctx, tagText, PAD, 88, { size: 22, bg: accSoft, color: accInk, px: 20, h: 42 });
+    var dateStr = item.date ? String(item.date).replace(/-/g, '.') : '';
+    if (dateStr) {
+      drawText(ctx, dateStr, W - PAD, 98, 24, P.muted, 600, 'right');
+    }
+
+    // 中央纪念徽章圆环与柔和底光
+    var cx = W / 2, cy = 470;
+    if (ctx.createRadialGradient) {
+      var rad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 240);
+      rad.addColorStop(0, warm ? (P.isDark ? 'rgba(240,122,72,0.22)' : 'rgba(216,78,29,0.16)') : P.mintGlow);
+      rad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 152, 0, Math.PI * 2);
+    ctx.fillStyle = P.card;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 134, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = P.border;
+    ctx.stroke();
+
+    ctx.save();
+    setFont(ctx, 132, 600);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = P.ink;
+    ctx.fillText(String(item.e || '🏅'), cx, cy + 8);
+    ctx.restore();
+
+    // 标题与说明
+    setFont(ctx, 62, 700);
+    var titleLines = wrapLines(ctx, String(item.title || '成就达成'), W - PAD * 2 - 40, 2);
+    var ty = 678;
+    titleLines.forEach(function (ln) {
+      drawText(ctx, ln, cx, ty, 62, P.ink, 700, 'center');
+      ty += 78;
+    });
+
+    var descText = String(item.desc || '');
+    if (descText) {
+      setFont(ctx, 28, 500);
+      var descLines = wrapLines(ctx, descText, W - PAD * 2 - 80, 3);
+      var dy = ty + 18;
+      descLines.forEach(function (ln) {
+        drawText(ctx, ln, cx, dy, 28, P.sub, 500, 'center');
+        dy += 42;
+      });
+    }
+
+    // 底部真实纪录事实卡
+    var cardY = 980, cardH = 228;
+    fillRound(ctx, PAD, cardY, W - PAD * 2, cardH, 32, P.card, P.border, 2);
+    drawPill(ctx, '真实纪录', PAD + 36, cardY + 34, { size: 20, bg: accSoft, color: accInk, px: 16, h: 36 });
+    if (item.seq) {
+      drawText(ctx, '终身第 #' + item.seq + ' 练达成', W - PAD - 36, cardY + 42, 22, P.muted, 600, 'right');
+    }
+    var factText = String(item.fact || (dateStr ? ('于 ' + dateStr + ' 点亮这枚纪念') : '每一步真实记录都算数'));
+    setFont(ctx, 34, 700);
+    var factLines = wrapLines(ctx, factText, W - PAD * 2 - 72, 2);
+    var fy = cardY + 104;
+    factLines.forEach(function (ln) {
+      drawText(ctx, ln, PAD + 36, fy, 34, P.ink, 700, 'left');
+      fy += 46;
+    });
+
+    // 底部署名（仅展示用户自己填写的名片，不印产品名）
+    var prof = item.profile || {};
+    var sigParts = [];
+    if (prof.name) sigParts.push(prof.name);
+    if (prof.handle) sigParts.push(prof.handle);
+    if (sigParts.length) {
+      drawText(ctx, sigParts.join(' · '), cx, H - 108, 24, P.muted, 500, 'center');
+    } else if (prof.signature) {
+      drawText(ctx, prof.signature, cx, H - 108, 24, P.muted, 500, 'center');
+    }
+
+    return { w: W, h: H, kind: 'badge', theme: theme };
+  }
+
   // ==================== 统一绘图入口 ====================
   async function drawRecapCard(canvas, recap, pageId, themeId) {
     if (!canvas || !recap) return null;
@@ -1023,6 +1151,7 @@
     PALETTES: PALETTES,
     paletteOf: paletteOf,
     drawRecapCard: drawRecapCard,
+    drawBadgeCard: drawBadgeCard,
     anatomySvg: anatomySvg,
     sparklineSvg: sparklineSvg
   };

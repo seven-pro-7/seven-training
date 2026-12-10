@@ -342,7 +342,68 @@
   }
   /** 空白档案默认无记录。withSeed 为 true 时才写入表格样例（设置里的「恢复 Excel 默认」）。 */
   function defaults(withSeed) {
-    return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
+    return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [] }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
+  }
+
+  /**
+   * 档案级可选挑战标杆配置（与 customLib、exerciseBaselines 同级，绝不进入计划 snap）。
+   * 不设截止时间，进度由纯函数按历史最高水位线计算。
+   */
+  var GOAL_TYPES = { bw_ratio: 1, exercise_weight: 1, exercise_reps: 1, cardio_monthly: 1 };
+  function normalizeGoalItem(item) {
+    if (!item || typeof item !== 'object') return null;
+    var type = String(item.type || '').trim();
+    if (!GOAL_TYPES[type]) return null;
+    var title = String(item.title || '').trim().slice(0, 32);
+    if (type === 'bw_ratio') {
+      var lift = String(item.lift || '').trim();
+      var ratio = Math.round((Number(item.ratio) || 0) * 100) / 100;
+      if (LIFT_ORDER.indexOf(lift) < 0 || !(ratio > 0 && ratio <= 5)) return null;
+      return { id: String(item.id || ('bw_ratio:' + lift + ':' + ratio)), type: type, lift: lift, ratio: ratio, title: title };
+    }
+    if (type === 'exercise_weight') {
+      var nameW = String(item.name || '').trim().slice(0, 32);
+      var targetW = Math.round((Number(item.target) || 0) * 10) / 10;
+      if (!nameW || !(targetW > 0 && targetW <= 1000)) return null;
+      return { id: String(item.id || ('exercise_weight:' + nameW + ':' + targetW)), type: type, name: nameW, target: targetW, title: title };
+    }
+    if (type === 'exercise_reps') {
+      var nameR = String(item.name || '').trim().slice(0, 32);
+      var targetR = Math.round(Number(item.target) || 0);
+      if (!nameR || !(targetR > 0 && targetR <= 500)) return null;
+      return { id: String(item.id || ('exercise_reps:' + nameR + ':' + targetR)), type: type, name: nameR, target: targetR, title: title };
+    }
+    if (type === 'cardio_monthly') {
+      var targetC = Math.round(Number(item.target) || 0);
+      if (!(targetC > 0 && targetC <= 10000)) return null;
+      return { id: String(item.id || ('cardio_monthly:' + targetC)), type: type, target: targetC, title: title };
+    }
+    return null;
+  }
+  function normalizeGoals(raw) {
+    var src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    var list = Array.isArray(src.pinned) ? src.pinned : [];
+    var out = [], seen = {};
+    list.forEach(function (it) {
+      if (out.length >= 2) return;
+      var norm = normalizeGoalItem(it);
+      if (!norm || seen[norm.id]) return;
+      seen[norm.id] = 1;
+      out.push(norm);
+    });
+    return { pinned: out };
+  }
+  function setPinnedGoal(db, goal) {
+    if (!db) return null;
+    if (!goal) { db.goals = { pinned: [] }; return null; }
+    var norm = normalizeGoalItem(goal);
+    if (!norm) return null;
+    db.goals = { pinned: [norm] };
+    return norm;
+  }
+  function clearPinnedGoals(db) {
+    if (!db) return;
+    db.goals = { pinned: [] };
   }
 
   // ================= 新用户切入：资料 + 训练方向（档案层，可上云） =================
@@ -666,6 +727,7 @@
       if (x.inc === undefined || x.inc === null) x.inc = dp.inc;
     });
     db.exerciseBaselines = normalizeBaselines(db, db.exerciseBaselines);
+    db.goals = normalizeGoals(db.goals);
     db.days.forEach(function (d) { d.slots.forEach(function (s) { s.equip = equipOf(s.name, s.equip); }); });
     // 最近一次填写体重时，自动作为负重动作的推算体重
     sortRecords(db.records).forEach(function (r) { if (Number(r.bw) > 0) db.params.bodyWeight = Number(r.bw); });
@@ -3576,7 +3638,7 @@
 
   // ================= 多设备同步：合并 =================
   /** 配置部分（参数、四天动作、自定义动作库、个人基线）——任何一项变化都会刷新 cfgAt */
-  function cfgPart(db) { return JSON.stringify([db.params, db.days, db.customLib || [], db.exerciseBaselines || {}, db.daysVersion, db.programs || null, db.activeProgramId || null, db.onboarding || null]); }
+  function cfgPart(db) { return JSON.stringify([db.params, db.days, db.customLib || [], db.exerciseBaselines || {}, db.goals || { pinned: [] }, db.daysVersion, db.programs || null, db.activeProgramId || null, db.onboarding || null]); }
   /** 保存前调用：配置有变化就记下修改时间，同步时据此判断以哪台设备的配置为准 */
   function stampConfig(prevDb, db) {
     if (!prevDb || cfgPart(prevDb) !== cfgPart(db)) db.cfgAt = Date.now();
@@ -3604,7 +3666,7 @@
     records.sort(function (x, y) { return (x.createdAt || 0) - (y.createdAt || 0) || (x.id < y.id ? -1 : 1); });
     var cfgSrc = (a.cfgAt || 0) > (b.cfgAt || 0) ? a : b;
     var out = { version: cfgSrc.version || a.version, daysVersion: cfgSrc.daysVersion, params: cfgSrc.params, days: cfgSrc.days, customLib: cfgSrc.customLib || [],
-      exerciseBaselines: cfgSrc.exerciseBaselines,
+      exerciseBaselines: cfgSrc.exerciseBaselines, goals: cfgSrc.goals,
       programs: cfgSrc.programs, activeProgramId: cfgSrc.activeProgramId, onboarding: cfgSrc.onboarding,
       cfgAt: Math.max(a.cfgAt || 0, b.cfgAt || 0), records: records, tomb: tomb };
     // 旧版客户端推上来的数据没有 programs：沿用另一方的计划元数据，避免一次同步把计划列表冲掉
@@ -3612,6 +3674,7 @@
     if (!out.onboarding) { var o2 = cfgSrc === a ? b : a; out.onboarding = o2.onboarding; }
     // 旧客户端没有基线字段时保留另一方，避免一次同步把个人基线冲掉
     if (!out.exerciseBaselines) { var b2 = cfgSrc === a ? b : a; out.exerciseBaselines = (b2 && b2.exerciseBaselines) || {}; }
+    if (!out.goals) { var g2 = cfgSrc === a ? b : a; out.goals = (g2 && g2.goals) || { pinned: [] }; }
     return normalize(out);
   }
   /** 两份数据内容是否一致（忽略记录顺序），用于决定要不要写回本机 / 推送云端 */
@@ -4317,7 +4380,7 @@
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
-    setBaseline: setBaseline, baselineList: baselineList,
+    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,

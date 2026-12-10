@@ -2,11 +2,11 @@
  * 所有突破、对比、部位热力、力量爬坡曲线与周期出勤矩阵均来自真实引擎回放，不编造任何指标。 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./engine'), require('./badges'), require('./share'), require('./weekly'), require('./monthly'));
+    module.exports = factory(require('./engine'), require('./badges'), require('./share'), require('./weekly'), require('./monthly'), require('./goals'));
   } else {
-    root.GZRecap = factory(root.GZ, root.GZBadges, root.GZShare, root.GZWeekly, root.GZMonthly);
+    root.GZRecap = factory(root.GZ, root.GZBadges, root.GZShare, root.GZWeekly, root.GZMonthly, root.GZGoals);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (GZ, Badges, Share, Weekly, Monthly) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (GZ, Badges, Share, Weekly, Monthly, Goals) {
   'use strict';
 
   var THEMES = [
@@ -567,6 +567,15 @@
     } else if (hl.upgrades.length) {
       lines1.push('今日加重：' + hl.upgrades.map(function (u) { return u.text; }).slice(0, 3).join('；') + '。');
     }
+    if (hl.challengeDone && hl.challenge) {
+      lines1.push('达成挑战标杆：' + hl.challenge.title + '（' + hl.challenge.progressText + '）。');
+    }
+    if (hl.newSurprises && hl.newSurprises.length) {
+      lines1.push('意外惊喜：' + hl.newSurprises[0].title + '——' + hl.newSurprises[0].desc + '。');
+    }
+    if (hl.newCycleStamp) {
+      lines1.push('周期通关：' + hl.newCycleStamp.title + '（' + hl.newCycleStamp.desc + '）。');
+    }
     if (hl.newBadges.length) {
       lines1.push('达成里程碑：' + hl.newBadges[0].title + '。');
     }
@@ -631,6 +640,20 @@
     var curves = buildExerciseCurves(db, rp, sess, 2);
     var matrix = buildCycleMatrix(db, rp, sess.rec.id, sess.week);
     var highlights = computeHighlights(db, rp, validList, pos, dayData, badges, curves);
+    if (Goals && Goals.computeSessionMoment) {
+      var gm = Goals.computeSessionMoment(db, sess.rec.id, { badgeState: badges });
+      highlights.challenge = gm.challenge;
+      highlights.challengeDone = gm.challengeDone;
+      highlights.newSurprises = gm.newSurprises || [];
+      highlights.newCycleStamp = gm.newCycleStamp || null;
+      highlights.socialStamp = gm.socialStamp || null;
+    } else {
+      highlights.challenge = null;
+      highlights.challengeDone = false;
+      highlights.newSurprises = [];
+      highlights.newCycleStamp = null;
+      highlights.socialStamp = null;
+    }
 
     // 累计统计（截至本次）
     var cumVol = 0, cumAdds = 0;

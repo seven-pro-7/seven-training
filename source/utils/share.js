@@ -288,23 +288,94 @@
     out.forEach(function (x, i) { x.seq = i + 1; });
     return out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.order - a.order; });
   }
+  var CANON_LIFT = { '杠铃深蹲': 'squat', '平板卧推': 'bench', '传统硬拉': 'deadlift', '站姿杠铃推举': 'ohp' };
   /** 有效训练（时间先后）：徽章计算的输入，口径与分享卡片一致 */
-  function validSessions(rp) {
+  function validSessions(rp, ctx) {
+    ctx = ctx || {};
     var out = [];
+    var fallbackBW = Number(ctx.bodyWeight) || 0;
+    var dayIds = Array.isArray(ctx.dayIds) ? ctx.dayIds : [];
+    var weeksPerCycle = Math.max(1, Number(ctx.weeksPerCycle) || 4);
+    var weekDaysSeen = {};
+    var cycleAwarded = {};
+
     rp.sessions.forEach(function (s, i) {
       var ok = s.items.some(function (it) { var e = (s.rec.entries || {})[it.slotId]; return hasEntry(e, s.rec.deload) && it.judgment !== '跳过'; });
       if (!ok || !/^\d{4}-\d{2}-\d{2}$/.test(s.rec.date || '')) return;
-      // adds：这次达到加重条件的动作数；lifts：T1 主项这次完成目标（加重/保持）的工作重量，失败或降阶不算
-      var adds = 0, lifts = {};
+      // adds：这次达到加重条件的动作数；lifts：主项这次完成目标（加重/保持/完成）的工作重量，失败或降阶不算
+      var adds = 0, lifts = {}, e1rm = {}, cardioMins = 0, bwReps = 0;
+      var bw = Number(s.rec.bw) > 0 ? Number(s.rec.bw) : fallbackBW;
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
-        if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过' || it.deload) return;
+        if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过') return;
+        var eq = GZ.equipOf(it.name, it.equip);
+        var isCardio = it.inputMode === 'cardio' || eq === '有氧';
+        if (isCardio) {
+          var mins = Math.max(0, Number(it.input != null ? it.input : (e && e.v)) || 0);
+          cardioMins += mins;
+          return;
+        }
+        var nsets = it.deload ? (it.dSets || it.sets || 1) : (it.sets || 1);
+        var repsTotal = 0;
+        if (it.deload) repsTotal = nsets * (Number(it.reps) || 0);
+        else if (it.workReps != null && !isNaN(Number(it.workReps))) repsTotal = Number(it.workReps);
+        else if (Array.isArray(e && e.groups) && e.groups.length) {
+          e.groups.forEach(function (g) { repsTotal += Math.max(0, Number(g.reps) || 0); });
+        } else if (Array.isArray(e && e.sets) && e.sets.length) {
+          e.sets.forEach(function (v) { repsTotal += Math.max(0, Number(v) || 0); });
+        } else if (it.tier === 'T2' && !it.inputMode) {
+          repsTotal = e && e.v === '完成' ? nsets * (Number(it.reps) || 0) : (Number(it.actualReps) || 0);
+        } else {
+          repsTotal = Math.max(0, (nsets - 1) * (Number(it.reps) || 0) + (Number(it.input) || 0));
+        }
+        if (eq === '自重') bwReps += Math.max(0, Math.round(repsTotal));
+        if (it.deload) return;
         if (it.judgment === '加重') adds++;
-        if (it.tier === 'T1' && it.lift && (it.judgment === '加重' || it.judgment === '保持') && GZ.equipOf(it.name, it.equip) !== '自重') {
-          lifts[it.lift] = Math.max(lifts[it.lift] || 0, Number(it.weight) || 0);
+        var liftKey = it.lift || CANON_LIFT[it.name] || '';
+        var pass = it.judgment === '加重' || it.judgment === '保持' || it.judgment === '完成';
+        if (liftKey && pass && eq !== '自重') {
+          var w = Number(it.weight) || 0;
+          if (w > 0) {
+            if (it.tier === 'T1' || it.lift) {
+              lifts[liftKey] = Math.max(lifts[liftKey] || 0, w);
+            }
+            var topReps = Number(it.input) || Number(it.reps) || 1;
+            var est = topReps > 1 ? Math.round(w * (1 + Math.min(12, topReps) / 30) * 10) / 10 : w;
+            e1rm[liftKey] = Math.max(e1rm[liftKey] || 0, est);
+          }
         }
       });
-      out.push({ id: s.rec.id, date: s.rec.date, day: s.rec.day, week: s.week, order: i, volume: sessionVolume(s), adds: adds, lifts: lifts });
+
+      var cycleCompleted = false;
+      if (dayIds.length > 0 && s.week > 0) {
+        var wk = s.week;
+        weekDaysSeen[wk] = weekDaysSeen[wk] || {};
+        weekDaysSeen[wk][s.rec.day] = true;
+        var cycIdx = Math.ceil(wk / weeksPerCycle);
+        if (!cycleAwarded[cycIdx]) {
+          var startW = (cycIdx - 1) * weeksPerCycle + 1;
+          var endW = cycIdx * weeksPerCycle;
+          var allDone = true;
+          for (var wi = startW; wi <= endW; wi++) {
+            var seenW = weekDaysSeen[wi] || {};
+            for (var di = 0; di < dayIds.length; di++) {
+              if (!seenW[dayIds[di]]) { allDone = false; break; }
+            }
+            if (!allDone) break;
+          }
+          if (allDone) {
+            cycleAwarded[cycIdx] = true;
+            cycleCompleted = true;
+          }
+        }
+      }
+
+      out.push({
+        id: s.rec.id, date: s.rec.date, day: s.rec.day, week: s.week, order: i,
+        volume: sessionVolume(s), adds: adds, lifts: lifts, e1rm: e1rm,
+        cardioMins: Math.round(cardioMins), bwReps: Math.round(bwReps),
+        bw: bw, deload: !!s.rec.deload, cycleCompleted: cycleCompleted
+      });
     });
     return out;
   }
@@ -317,12 +388,26 @@
    */
   function allFacts(db) {
     var out = [];
+    var fallbackBW = Number(db && db.params && db.params.bodyWeight) || 0;
     (GZ.replayAll ? GZ.replayAll(db) : [{ program: { id: '' }, rp: GZ.replay(db) }]).forEach(function (x) {
-      validSessions(x.rp).forEach(function (f) { f.programId = x.program.id; f.createdAt = 0; out.push(f); });
+      var p = x.program || {};
+      var snap = p.snap || {};
+      var pDays = (x.active ? (db && db.days) : (snap.days || (db && db.days))) || [];
+      var pParams = (x.active ? (db && db.params) : (snap.params || (db && db.params))) || {};
+      var dayIds = pDays.map(function (d) { return d.id; }).filter(Boolean);
+      var weeksPerCycle = Math.max(1, Number(pParams.weeksPerCycle) || (p.progression === 'gzclp' ? 8 : 4));
+      validSessions(x.rp, { bodyWeight: fallbackBW, dayIds: dayIds, weeksPerCycle: weeksPerCycle }).forEach(function (f) {
+        f.programId = p.id || '';
+        f.createdAt = 0;
+        out.push(f);
+      });
     });
     var ca = {}; (db.records || []).forEach(function (r) { ca[r.id] = r.createdAt || 0; });
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (ca[a.id] || 0) - (ca[b.id] || 0); });
-    out.forEach(function (f, i) { f.order = i; delete f.createdAt; });
+    out.forEach(function (f, i) {
+      f.order = i;
+      f.createdAt = ca[f.id] || 0;
+    });
     return out;
   }
   /** 徽章墙与卡片用的完整状态（终身、跨计划） */
