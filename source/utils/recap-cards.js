@@ -718,7 +718,10 @@
     fillRound(ctx, PAD, matY, INW, matH, 28, P.card, P.border, 1.5);
     var mat = recap.matrix || { dayIds: [], rows: [], weekDone: 0, weekTotal: 0 };
     drawText(ctx, '周期出勤矩阵', PAD + 28, matY + 26, 23, P.ink, 700);
-    drawText(ctx, recap.weekText + ' · 本周完成 ' + mat.weekDone + '/' + Math.max(1, mat.weekTotal), W - PAD - 28, matY + 29, 19, P.muted, 600, 'right');
+    var matSub = recap.kind === 'month'
+      ? (recap.weekText + ' · 本月出勤 ' + (recap.seq || 0) + ' 练')
+      : (recap.weekText + ' · 本周完成 ' + mat.weekDone + '/' + Math.max(1, mat.weekTotal));
+    drawText(ctx, matSub, W - PAD - 28, matY + 29, 19, P.muted, 600, 'right');
 
     var cols = mat.dayIds.length || 4;
     var rows = mat.rows || [];

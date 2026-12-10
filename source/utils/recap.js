@@ -82,13 +82,16 @@
   }
 
   function validPlanSessions(rp) {
-    var out = [];
+    var all = [];
+    var dated = [];
     ((rp && rp.sessions) || []).forEach(function (s, idx) {
       var valid = (s.items || []).some(function (it) { return isValidItem(s, it); });
       if (!valid) return;
-      out.push({ sess: s, idx: idx, vol: Share.sessionVolume(s) });
+      var item = { sess: s, idx: idx, vol: Share.sessionVolume(s) };
+      all.push(item);
+      if (/^\d{4}-\d{2}-\d{2}$/.test((s.rec && s.rec.date) || '')) dated.push(item);
     });
-    return out;
+    return dated.length ? dated : all;
   }
 
   function aggregateMuscles(db, sessionList) {
@@ -178,6 +181,10 @@
     var totalWeeks = Math.max(maxWeek, Number(db.params && db.params.weeksPerCycle) || 4);
     var endW = Math.min(totalWeeks, Math.max(maxWeek, 4));
     var startW = Math.max(1, endW - 5);
+    if (focusWeek && focusWeek < startW) {
+      startW = Math.max(1, focusWeek - 1);
+      endW = Math.min(totalWeeks, Math.max(startW + 5, focusWeek));
+    }
     var recNext = GZ.recommend ? GZ.recommend(db, rp) : null;
 
     var byKey = {};
@@ -607,6 +614,16 @@
     var sess = target.sess;
     var dayData = Share.build(db, sess.rec.id, opts);
     if (!dayData) return null;
+    if (dayData.recordId && dayData.recordId !== sess.rec.id) {
+      for (var j = 0; j < validList.length; j++) {
+        if (validList[j].sess.rec.id === dayData.recordId) {
+          pos = j;
+          target = validList[j];
+          sess = target.sess;
+          break;
+        }
+      }
+    }
 
     var identity = planIdentity(db);
     var badges = Share.badgeState(db);
@@ -651,7 +668,7 @@
       date: sess.rec.date,
       shortDate: Share.shortDate(sess.rec.date),
       week: sess.week,
-      weekText: dayData.weekText,
+      weekText: GZ.weekText ? GZ.weekText(sess.week, db.params) : dayData.weekText,
       day: sess.rec.day,
       dayName: sess.dayName || '',
       title: sess.rec.day + (sess.dayName ? ' · ' + sess.dayName : ''),
@@ -769,14 +786,16 @@
       shortText: '较上月 ' + (mo.volDelta >= 0 ? '+' : '') + mo.volDelta + '%'
     } : null;
 
+    var ymLabel = mo.title || (Monthly.ymText ? Monthly.ymText(mo.ym) : mo.ym);
+    var sessionCount = Number(mo.n) || cur.length;
     var primaryHl = vsPrev && vsPrev.up
-      ? { kind: 'delta', tag: '月度提升', headline: '本月较上月 +' + vsPrev.pct + '%', detail: '出勤 ' + mo.sessions + ' 练 / ' + mo.days + ' 天，累计 ' + comma(mo.volume) + ' kg' }
+      ? { kind: 'delta', tag: '月度提升', headline: '本月较上月 +' + vsPrev.pct + '%', detail: '出勤 ' + sessionCount + ' 练 / ' + mo.days + ' 天，累计 ' + comma(mo.volume) + ' kg' }
       : mo.adds > 0
-        ? { kind: 'upgrade', tag: '加重', headline: '本月累计加重 ' + mo.adds + ' 项', detail: '出勤 ' + mo.sessions + ' 练 / ' + mo.days + ' 天，共 ' + mo.sets + ' 组' }
-        : { kind: 'steady', tag: '月度完成', headline: mo.ymText + ' · 出勤 ' + mo.sessions + ' 练', detail: '累计容量 ' + comma(mo.volume) + ' kg' };
+        ? { kind: 'upgrade', tag: '加重', headline: '本月累计加重 ' + mo.adds + ' 项', detail: '出勤 ' + sessionCount + ' 练 / ' + mo.days + ' 天，共 ' + mo.sets + ' 组' }
+        : { kind: 'steady', tag: '月度完成', headline: ymLabel + ' · 出勤 ' + sessionCount + ' 练', detail: '累计容量 ' + comma(mo.volume) + ' kg' };
 
     var rows = [];
-    if (mo.sessions <= 6) {
+    if (sessionCount <= 6) {
       cur.forEach(function (s) {
         var sv = Share.sessionVolume(s), ss = 0, sa = 0;
         var bars = [];
@@ -829,12 +848,12 @@
       kind: 'month',
       ym: mo.ym,
       months: mo.months,
-      seq: mo.sessions,
+      seq: sessionCount,
       seqPrefix: '×',
       totalSessions: validList.length,
-      shortDate: mo.ymText,
-      weekText: mo.ymText,
-      title: mo.ymText + ' · 训练月报',
+      shortDate: ymLabel,
+      weekText: ymLabel,
+      title: ymLabel + ' · 训练月报',
       identity: identity,
       profile: mo.profile,
       volume: r0(mo.volume),
@@ -861,10 +880,52 @@
       raw: mo
     };
     recap.captions = {
-      concise: identity.name + ' · ' + mo.ymText + '月报\n出勤 ' + mo.sessions + ' 练 / ' + mo.days + ' 天，累计容量 ' + comma(mo.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (mo.adds ? '，加重 ' + mo.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #月度复盘 #' + identity.progName.replace(/\s+/g, ''),
+      concise: identity.name + ' · ' + ymLabel + '月报\n出勤 ' + sessionCount + ' 练 / ' + mo.days + ' 天，累计容量 ' + comma(mo.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (mo.adds ? '，加重 ' + mo.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #月度复盘 #' + identity.progName.replace(/\s+/g, ''),
       detailed: mo.caption || ''
     };
     return recap;
+  }
+
+  /** 在 这次 / 周报 / 月报 之间切换时，锚定到当前正在查看的同一训练阶段，避免跳到其他周或首周 */
+  function syncKindTarget(db, cur, nextKind) {
+    if (!cur || !db) return {};
+    var rp = GZ.replay(db);
+    var validList = validPlanSessions(rp);
+    if (nextKind === 'week') {
+      if (cur.kind === 'day' && cur.week) return { week: cur.week };
+      if (cur.kind === 'month' && cur.ym) {
+        for (var i = validList.length - 1; i >= 0; i--) {
+          var d = validList[i].sess.rec && validList[i].sess.rec.date;
+          if (d && d.slice(0, 7) === cur.ym) return { week: validList[i].sess.week };
+        }
+      }
+      return { week: cur.week || null };
+    }
+    if (nextKind === 'month') {
+      if (cur.kind === 'day' && cur.date) return { ym: cur.date.slice(0, 7) };
+      if (cur.kind === 'week' && cur.week) {
+        for (var j = validList.length - 1; j >= 0; j--) {
+          var s = validList[j].sess;
+          if (s.week === cur.week && s.rec && s.rec.date) return { ym: s.rec.date.slice(0, 7) };
+        }
+      }
+      return { ym: cur.ym || null };
+    }
+    if (nextKind === 'day') {
+      if (cur.kind === 'week' && cur.week) {
+        for (var k = validList.length - 1; k >= 0; k--) {
+          if (validList[k].sess.week === cur.week) return { id: validList[k].sess.rec.id };
+        }
+      }
+      if (cur.kind === 'month' && cur.ym) {
+        for (var m = validList.length - 1; m >= 0; m--) {
+          var dm = validList[m].sess.rec && validList[m].sess.rec.date;
+          if (dm && dm.slice(0, 7) === cur.ym) return { id: validList[m].sess.rec.id };
+        }
+      }
+      return { id: cur.recordId || null };
+    }
+    return {};
   }
 
   return {
@@ -879,6 +940,7 @@
     aggregateMuscles: aggregateMuscles,
     buildSessionRecap: buildSessionRecap,
     buildWeekRecap: buildWeekRecap,
-    buildMonthRecap: buildMonthRecap
+    buildMonthRecap: buildMonthRecap,
+    syncKindTarget: syncKindTarget
   };
 });
