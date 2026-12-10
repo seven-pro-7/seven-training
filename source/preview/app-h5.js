@@ -3917,7 +3917,7 @@
       if (S.review.share !== sh || sh.generation !== generation || !box.isConnected) return;
       if (!blob) throw new Error('导出失败');
       sh.blob = blob; sh.image = canvas.toDataURL('image/png');
-      var alt = '训练手记 · ' + (data.title || '');
+      var alt = '训练战报 · ' + (data.title || '');
       box.innerHTML = ''; var img = new Image(); img.src = sh.image; img.alt = alt; box.appendChild(img);
       if (!box._swipeBound) {
         box._swipeBound = true;
@@ -3939,9 +3939,9 @@
   function shareFilename(sh, pageId) {
     var kind = sh.kind || 'day';
     var pIdx = pageId === 'body' ? 'P2部位负荷' : pageId === 'cycle' ? 'P3周期走势' : 'P1封面';
-    if (kind === 'month') return '训练手记_月报_' + sh.ym + '_' + pIdx + '.png';
-    if (kind === 'week') return '训练手记_周报_W' + sh.week + '_' + pIdx + '.png';
-    return '训练手记_' + (sh.date || '') + '_' + (sh.day || '') + '_' + pIdx + '.png';
+    if (kind === 'month') return '训练月报_' + sh.ym + '_' + pIdx + '.png';
+    if (kind === 'week') return '训练周报_W' + sh.week + '_' + pIdx + '.png';
+    return '训练战报_' + (sh.date || '') + '_' + (sh.day || '') + '_' + pIdx + '.png';
   }
   function downloadBlob(blob, filename) {
     var a = document.createElement('a'), url = URL.createObjectURL(blob);
@@ -3953,7 +3953,7 @@
     var filename = shareFilename(sh, Recap.normPage(sh.page));
     var file = new File([sh.blob], filename, { type: 'image/png' });
     if (system && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-      navigator.share({ files: [file], title: '训练手记' }).catch(function (e) { if (e.name !== 'AbortError') toast('系统分享暂不可用，已改为下载图片'); });
+      navigator.share({ files: [file], title: '训练战报' }).catch(function (e) { if (e.name !== 'AbortError') toast('系统分享暂不可用，已改为下载图片'); });
       return;
     }
     downloadBlob(sh.blob, filename);
@@ -3977,13 +3977,13 @@
       }
       if (system && navigator.canShare && navigator.canShare({ files: files }) && navigator.share) {
         var cap = data.captions ? data.captions.concise : '';
-        navigator.share({ files: files, title: '训练手记 · ' + (data.title || ''), text: cap }).catch(function (e) {
+        navigator.share({ files: files, title: '训练战报 · ' + (data.title || ''), text: cap }).catch(function (e) {
           if (e.name !== 'AbortError') toast('系统分享暂不可用，请点击保存图片');
         });
         return;
       }
       if (system && files.length && navigator.canShare && navigator.canShare({ files: [files[0]] }) && navigator.share) {
-        navigator.share({ files: [files[0]], title: '训练手记 · ' + (data.title || '') }).catch(function () {});
+        navigator.share({ files: [files[0]], title: '训练战报 · ' + (data.title || '') }).catch(function () {});
         return;
       }
       blobs.forEach(function (item, idx) {

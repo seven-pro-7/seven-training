@@ -172,13 +172,14 @@
   }
 
   function drawHeader(ctx, P, recap, pageIdx, pageSub) {
-    drawText(ctx, '训练手记', PAD, 56, 26, P.ink, 700);
-    setFont(ctx, 26, 700);
-    var bw = Math.ceil(ctx.measureText('训练手记').width);
-    var planTag = recap.identity ? recap.identity.progName : '训练计划';
-    drawPill(ctx, planTag, PAD + bw + 16, 51, {
-      size: 18, weight: 600, px: 14, h: 34, bg: P.mintTint, color: P.mintBright
+    var planName = (recap.identity && recap.identity.name) ? recap.identity.name : '训练计划';
+    var progName = (recap.identity && recap.identity.progName) ? recap.identity.progName : '';
+    var pw = drawPill(ctx, planName, PAD, 50, {
+      size: 20, weight: 700, px: 16, h: 36, bg: P.mintTint, color: P.mintBright
     });
+    if (progName && progName !== planName) {
+      drawText(ctx, progName, PAD + pw + 14, 58, 20, P.muted, 600);
+    }
     // 右上角页码与日期
     var rightText = 'P' + pageIdx + '/3' + (pageSub ? ' · ' + pageSub : '');
     drawText(ctx, rightText, W - PAD, 58, 22, P.muted, 600, 'right');
@@ -796,7 +797,7 @@
       });
     }
 
-    drawFooter(ctx, P, '数据仅来源于本计划的真实训练记录，计划间彼此独立。', '训练手记 · 3/3');
+    drawFooter(ctx, P, '数据仅来源于本计划的真实训练记录，计划间彼此独立。', '3/3');
   }
 
   function drawDetailedCurvePanel(ctx, cv, x, y, w, h, P) {

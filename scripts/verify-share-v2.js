@@ -142,7 +142,7 @@ async function verifyNodeAndMiniProgram() {
         assert.strictEqual(c.width, 1080, bKind + '/' + th + '/' + pg + ' 宽必须为 1080');
         assert.strictEqual(c.height, 1440, bKind + '/' + th + '/' + pg + ' 高必须为 1440');
         var txt = c._texts.map(function (t) { return t.text; }).join(' ');
-        assert.ok(txt.indexOf('训练手记') >= 0, bKind + '/' + th + '/' + pg + ' 必须包含字标「训练手记」');
+        assert.ok(txt.indexOf('训练手记') < 0, bKind + '/' + th + '/' + pg + ' 不得出现产品名称「训练手记」');
         assert.ok(txt.indexOf('Seven') < 0, bKind + '/' + th + '/' + pg + ' 不得出现 Seven');
         assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(txt), bKind + '/' + th + '/' + pg + ' 画布不应含 emoji');
       }
@@ -163,12 +163,20 @@ async function verifyNodeAndMiniProgram() {
     assert.ok(!/\bT[123]\b/.test(pTxt), '非 GZCLP 卡片 (' + Recap.PAGES[ppi].id + ') 不得泄露 T1/T2/T3，实际：' + pTxt);
   }
 
-  // 5. 保留既有 Share/Weekly/Monthly 绘制兼容性
+  // 5. 保留既有 Share/Weekly/Monthly 绘制兼容性（同样不含产品名「训练手记」）
   var legacyDay = Share.build(db, null, {});
   var cLeg = makeMockCanvas();
   await Share.draw(cLeg, legacyDay, 'monolith');
   assert.strictEqual(cLeg.width, 1080);
   assert.strictEqual(cLeg.height, 1440);
+  var legTxt = cLeg._texts.map(function (t) { return t.text; }).join(' ');
+  assert.ok(legTxt.indexOf('训练手记') < 0 && legTxt.indexOf('Seven') < 0, '旧版单图卡片也不得出现产品名称');
+  var cWkLeg = makeMockCanvas();
+  await Weekly.draw(cWkLeg, Weekly.build(db, null, {}), 'monolith');
+  assert.ok(cWkLeg._texts.map(function (t) { return t.text; }).join(' ').indexOf('训练手记') < 0, '旧版周报不得出现产品名称');
+  var cMoLeg = makeMockCanvas();
+  await Monthly.draw(cMoLeg, Monthly.build(db, null, {}), 'monolith');
+  assert.ok(cMoLeg._texts.map(function (t) { return t.text; }).join(' ').indexOf('训练手记') < 0, '旧版月报不得出现产品名称');
 
   // 6. 小程序 share-sheet 组件仿真
   var storage = {};
