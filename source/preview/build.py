@@ -483,6 +483,8 @@ html = f"""<!DOCTYPE html>
 <script>{(ROOT / 'utils' / 'share.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'monthly.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'weekly.js').read_text()}</script>
+<script>{(ROOT / 'utils' / 'recap.js').read_text()}</script>
+<script>{(ROOT / 'utils' / 'recap-cards.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'companion-core.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'home-copy.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'set-log.js').read_text()}</script>

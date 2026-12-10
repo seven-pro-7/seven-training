@@ -163,18 +163,23 @@ page {
 .share-size-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin: 4rpx 0 16rpx; }
 .share-sec-label { font-size: 24rpx; font-weight: 500; color: #6B7280; }
 .share-size-chip { display: inline-flex; align-items: center; min-height: 52rpx; padding: 6rpx 20rpx; border-radius: 999rpx; background: #F3F3F4; color: #141414; font-size: 24rpx; font-weight: 600; }
-.share-style-sec { margin-bottom: 8rpx; }
-.share-style-sec .share-sec-label { margin-bottom: 12rpx; }
+.share-theme-seg { display: flex; align-items: center; gap: 4rpx; padding: 4rpx; border-radius: 999rpx; background: #F3F3F4; flex-shrink: 0; }
+.share-theme-btn { min-height: 88rpx; min-width: 88rpx; padding: 0 20rpx; border-radius: 999rpx; display: flex; align-items: center; justify-content: center; font-size: 24rpx; font-weight: 600; color: #6B7280; }
+.share-theme-btn.on { background: #141414; color: #FFFFFF; }
+.share-style-sec { margin-bottom: 12rpx; }
 .share-styles { display: flex; gap: 16rpx; }
-.share-style-btn { flex: 1; min-height: 88rpx; border-radius: 24rpx; border: 2rpx solid #E8E8EE; background: #FFFFFF; color: #6B7280; font-size: 26rpx; font-weight: 500; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.share-style-btn { flex: 1; min-height: 88rpx; border-radius: 24rpx; border: 2rpx solid #E8E8EE; background: #FFFFFF; color: #6B7280; font-size: 24rpx; font-weight: 500; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .share-style-btn.on { background: #F3F3F4; border: 3rpx solid #141414; color: #141414; font-weight: 700; }
-.share-stage { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; padding: 32rpx 36rpx; box-sizing: border-box; background: #F8F8F8; }
-.share-art-canvas { display: block; border-radius: 28rpx; background: #F8F8F8; box-shadow: 0 20rpx 56rpx rgba(20,20,20,0.10); }
+.share-stage { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; padding: 28rpx 36rpx; box-sizing: border-box; background: #F4F5F7; }
+.share-art-canvas { display: block; border-radius: 28rpx; background: #0E1113; box-shadow: 0 24rpx 64rpx rgba(14,17,19,0.16); }
 .share-empty { font-size: 26rpx; color: #6B7280; text-align: center; padding: 40rpx; }
-.share-foot { flex: 0 0 auto; padding: 20rpx 32rpx calc(28rpx + env(safe-area-inset-bottom)); background: #FFFFFF; border-top: 2rpx solid #E8E8EE; border-radius: 40rpx 40rpx 0 0; }
-.share-foot-grabber { width: 72rpx; height: 8rpx; border-radius: 999rpx; background: #E8E8EE; margin: 0 auto 20rpx; }
-.share-actions { display: flex; gap: 20rpx; }
-.share-btn { flex: 1; min-height: 96rpx; border-radius: 28rpx; font-size: 30rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.share-foot { flex: 0 0 auto; padding: 16rpx 32rpx calc(24rpx + env(safe-area-inset-bottom)); background: #FFFFFF; border-top: 2rpx solid #E8E8EE; border-radius: 40rpx 40rpx 0 0; }
+.share-foot-grabber { width: 72rpx; height: 8rpx; border-radius: 999rpx; background: #E8E8EE; margin: 0 auto 16rpx; }
+.share-util-row { display: flex; gap: 16rpx; margin-bottom: 16rpx; }
+.share-util-btn { flex: 1; min-height: 88rpx; border-radius: 24rpx; border: 2rpx solid #E8E8EE; background: #FAFAFB; color: #141414; font-size: 26rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.share-util-btn.off { opacity: 0.45; }
+.share-actions { display: flex; gap: 16rpx; }
+.share-btn { flex: 1; min-height: 92rpx; border-radius: 28rpx; font-size: 30rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .share-save { background: #F3F3F4; color: #141414; }
 .share-main { background: #5BB887; color: #141414; font-weight: 700; }
 .share-btn.off { opacity: 0.45; }
