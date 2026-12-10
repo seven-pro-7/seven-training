@@ -255,6 +255,58 @@ check('今日列表重量列：单只/外加挪入副行，单位槽只留 kg，
   assert.ok(mpWxml.indexOf('set-pips') < 0, '小程序今日列表不应渲染动作进度点 (.set-pips)');
 });
 
+check('详情页推荐下一动作：按列表顺序向后推荐，不误跳前项或已记未完成项，撤回有氧不残留已记状态', function () {
+  var SL = require('../source/utils/set-log.js');
+  var vm = {
+    items: [
+      { slotId: 'S1', name: '杠铃深蹲', skip: false, logged: false },
+      { slotId: 'S2', name: '罗马尼亚硬拉', skip: false, logged: false },
+      { slotId: 'S3', name: '高位下拉', skip: false, logged: false },
+      { slotId: 'S4', name: '面拉', skip: false, logged: false }
+    ]
+  };
+  // 顺序完成第 1 项 -> 推荐第 2 项
+  vm.items[0].logged = true;
+  assert.strictEqual(Home.nextExercise(vm, 'S1').slotId, 'S2');
+  // 第 1 项未记、先完成第 2 项 -> 应顺着列表推荐第 3 项，而不是倒回第 1 项
+  vm.items[0].logged = false;
+  vm.items[1].logged = true;
+  assert.strictEqual(Home.nextExercise(vm, 'S2').slotId, 'S3');
+  // 第 1 项已记「未完成」(logged=true, value='未完成')，完成第 2 项 -> 推荐第 3 项，不再重复回弹到第 1 项
+  vm.items[0].logged = true;
+  vm.items[0].value = '未完成';
+  assert.strictEqual(Home.nextExercise(vm, 'S2').slotId, 'S3');
+  // 第 3 项已完成、第 4 项已完成、第 1 项未记 -> 从第 4 项回绕到第 1 项
+  vm.items[0].logged = false;
+  vm.items[0].value = null;
+  vm.items[2].logged = true;
+  vm.items[3].logged = true;
+  assert.strictEqual(Home.nextExercise(vm, 'S4').slotId, 'S1');
+  // 全部已完成或跳过 -> 返回 null
+  vm.items[0].skip = true;
+  assert.strictEqual(Home.nextExercise(vm, 'S4'), null);
+
+  // 有氧撤回最后一组后 en.v 必须清空，避免 buildTrain 误判 logged=true 跳过该动作
+  var dbC = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(dbC, GZ.templateDef(dbC, 'liss3'));
+  var dC = GZ.blankDraft(dbC, dbC.days[0].id);
+  var vmC = GZ.buildTrain(dbC, { day: dbC.days[0].id, draft: dC });
+  var cardioIt = vmC.items.filter(function (x) { return x.inputType === 'cardio'; })[0];
+  assert.ok(cardioIt, 'liss3 应含 cardio 槽位');
+  var cEn = SL.migrate(dC[cardioIt.slotId], cardioIt);
+  var committed = SL.commitBatch(cEn, cardioIt, [{ index: 0, reps: cardioIt.reps || 25, weight: cardioIt.weight }]);
+  var undone = SL.undoLast(committed.entry, cardioIt);
+  dC[cardioIt.slotId] = undone.entry;
+  var vmC2 = GZ.buildTrain(dbC, { day: dbC.days[0].id, draft: dC });
+  var cardioAfter = vmC2.items.filter(function (x) { return x.slotId === cardioIt.slotId; })[0];
+  assert.strictEqual(cardioAfter.logged, false, '有氧撤回后不应仍标记为 logged');
+
+  var webJs = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
+  var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
+  assert.ok(webJs.indexOf('Home.nextExercise(vm, it.slotId)') >= 0);
+  assert.ok(mpJs.indexOf('Home.nextExercise(vm, it.slotId)') >= 0);
+});
+
 if (failed) {
   console.error('\n' + failed + ' failed');
   process.exit(1);

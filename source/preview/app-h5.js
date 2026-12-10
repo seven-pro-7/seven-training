@@ -645,7 +645,7 @@
     var fkey = vm.day + '|' + (t.recordId || '');
     var missing = t.focus && !vm.items.some(function (x) { return x.slotId === t.focus; });
     if (t.focusKey !== fkey || missing || !t.focus) {
-      var f0 = vm.items.filter(function (x) { return !(x.skip || x.preview); })[0];
+      var f0 = vm.items.filter(function (x) { return !(x.skip || x.logged); })[0];
       t.focus = f0 ? f0.slotId : (vm.items[0] ? vm.items[0].slotId : null);
       t.focusKey = fkey;
       t.open = false;
@@ -1038,8 +1038,7 @@
       h += '</div>';
     } else if (screen === 'done' || screen === 'miss') {
       var p = it.preview;
-      var nxt = null;
-      vm.items.forEach(function (x) { if (!nxt && x.slotId !== it.slotId && !x.skip && !setsLogged(x)) nxt = x; });
+      var nxt = Home.nextExercise(vm, it.slotId);
       h += '<p class="' + (screen === 'miss' ? 'miss-kicker' : 'done-kicker') + '">' + (screen === 'miss' ? '未达到目标' : '本动作已记下') + '</p><h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += logDots(it, en, it.sets);

@@ -14867,6 +14867,26 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return { index: index, total: items.length };
   }
 
+  /** 按今日列表顺序推荐下一个未记完动作：优先从当前动作往后找，后面都已记完或跳过再从头回绕。 */
+  function nextExercise(vm, currentSlotId) {
+    var items = (vm && vm.items) || [];
+    if (!items.length) return null;
+    var curIdx = -1;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && items[i].slotId === currentSlotId) { curIdx = i; break; }
+    }
+    var pending = function (x) {
+      return !!(x && x.slotId !== currentSlotId && !x.skip && !x.logged);
+    };
+    if (curIdx >= 0) {
+      for (var j = curIdx + 1; j < items.length; j++) if (pending(items[j])) return items[j];
+      for (var k = 0; k < curIdx; k++) if (pending(items[k])) return items[k];
+      return null;
+    }
+    for (var m = 0; m < items.length; m++) if (pending(items[m])) return items[m];
+    return null;
+  }
+
   /**
    * 伙伴一句话。单行、辅助，不重复训练日标题。
    * o: { dayName, name, done, sets, logged, skipped, ready, started, editing }
@@ -14966,6 +14986,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     sessionStarted: sessionStarted,
     focusItem: focusItem,
     positionOf: positionOf,
+    nextExercise: nextExercise,
     guidePrompt: guidePrompt,
     ctaLabel: ctaLabel,
     completionResultText: completionResultText,
@@ -15059,7 +15080,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) {
         en.v = null;
         delete en.reps;
-      } else if (!it || it.inputType !== 'cardio') {
+      } else {
         en.v = null;
         delete en.miss;
       }
@@ -16217,7 +16238,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var fkey = vm.day + '|' + (t.recordId || '');
     var missing = t.focus && !vm.items.some(function (x) { return x.slotId === t.focus; });
     if (t.focusKey !== fkey || missing || !t.focus) {
-      var f0 = vm.items.filter(function (x) { return !(x.skip || x.preview); })[0];
+      var f0 = vm.items.filter(function (x) { return !(x.skip || x.logged); })[0];
       t.focus = f0 ? f0.slotId : (vm.items[0] ? vm.items[0].slotId : null);
       t.focusKey = fkey;
       t.open = false;
@@ -16610,8 +16631,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       h += '</div>';
     } else if (screen === 'done' || screen === 'miss') {
       var p = it.preview;
-      var nxt = null;
-      vm.items.forEach(function (x) { if (!nxt && x.slotId !== it.slotId && !x.skip && !setsLogged(x)) nxt = x; });
+      var nxt = Home.nextExercise(vm, it.slotId);
       h += '<p class="' + (screen === 'miss' ? 'miss-kicker' : 'done-kicker') + '">' + (screen === 'miss' ? '未达到目标' : '本动作已记下') + '</p><h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += logDots(it, en, it.sets);
