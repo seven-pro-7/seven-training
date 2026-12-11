@@ -581,11 +581,11 @@ var WEB_SCRIPT = `(async function () {
   await swipeBack();
   if (q('.ex-page')) throw new Error('动作趋势细项边缘右滑未返回计划');
 
-  // === 5b. 动作趋势细项（从趋势页进入）+ 6. 里程碑徽章墙（从复盘页进入） ===
+  // === 5b. 动作趋势细项（从趋势页进入）+ 6. 目标与成就中心（数据一级三段 + 双 Tab） ===
   click('[data-tab=stats]');
   await wait(120);
   var segBtns = document.querySelectorAll('[data-act=dseg]');
-  if (segBtns.length !== 2) throw new Error('趋势 Tab 应只有「趋势 / 复盘」2 个分段，实际：' + segBtns.length);
+  if (segBtns.length !== 3) throw new Error('数据 Tab 应有「趋势 / 复盘 / 目标」3 个分段，实际：' + segBtns.length);
   if (segBtns[0]) segBtns[0].click();
   await wait(120);
   var exBtn = q('[data-act=exopen]');
@@ -597,7 +597,7 @@ var WEB_SCRIPT = `(async function () {
   await wait(120);
   if (q('.ex-page')) throw new Error('动作趋势细项 history.back() 未返回趋势页');
 
-  // 切到“复盘”段（seg 1）校验诊断卡、按周记录与 6. 里程碑徽章墙
+  // 切到“复盘”段（seg 1）校验诊断卡、按周记录与跳转至目标段
   segBtns = document.querySelectorAll('[data-act=dseg]');
   if (segBtns[1]) segBtns[1].click();
   await wait(120);
@@ -621,17 +621,32 @@ var WEB_SCRIPT = `(async function () {
     await wait(120);
     if (q('.ex-page')) throw new Error('从复盘进入动作趋势后 history.back() 未返回');
   }
-  click('[data-act=wallopen]');
+  // 从复盘速览卡直达“目标”段（seg 2），默认停在“目标挑战”Tab
+  click('[data-act=opengoals]');
   await wait(120);
-  assertNoMask('里程碑徽章墙');
-  window.history.back();
+  if (!q('.goals-hub')) throw new Error('目标页 .goals-hub 未渲染');
+  var gtabBtns = document.querySelectorAll('[data-act=gtab]');
+  if (gtabBtns.length !== 2) throw new Error('目标页应有「目标挑战 / 已点亮」2 个 Tab');
+  if (!gtabBtns[0].classList.contains('on')) throw new Error('目标页应默认优先选中「目标挑战」Tab');
+  if (document.querySelectorAll('.pc-card').length < 2) throw new Error('目标挑战 Tab 应展示本周与本月两张自动挑战卡');
+  if (document.documentElement.scrollWidth > window.innerWidth + 1) {
+    throw new Error('目标挑战 Tab 出现横向溢出');
+  }
+  // 切到“已点亮”Tab，验证精简荣誉与点按打开纪念卡弹窗
+  gtabBtns[1].click();
   await wait(120);
-  if (q('.wall-page')) throw new Error('里程碑徽章墙 history.back() 未返回数据页');
-  // 再进一次用边缘右滑返回
-  click('[data-act=wallopen]');
-  await wait(120);
-  await swipeBack();
-  if (q('.wall-page')) throw new Error('里程碑徽章墙边缘右滑未返回');
+  if (!q('[data-act=gtab][data-i="1"].on')) throw new Error('切换到已点亮 Tab 失败');
+  if (document.documentElement.scrollWidth > window.innerWidth + 1) {
+    throw new Error('已点亮 Tab 出现横向溢出');
+  }
+  var firstBadge = q('[data-act=bcardopen]');
+  if (firstBadge) {
+    firstBadge.click();
+    await wait(240);
+    if (!q('.bcard-sheet')) throw new Error('点按已点亮荣誉未打开纪念卡弹窗');
+    click('[data-act=bcardclose]');
+    await wait(100);
+  }
 
   // === 检查设置 -> 动作库 -> 新增自定义动作仍为轻弹层 ===
   click('[data-tab=train]');

@@ -90,7 +90,7 @@ function makePassEntries(db, dayId, overrides) {
 // 1. 档案级 db.goals 规范化、多计划隔离与同步合并
 (function () {
   var db = GZ.normalize(GZ.defaults());
-  assert.deepStrictEqual(db.goals, { pinned: [] }, '默认档案不强塞任何挑战标杆');
+  assert.deepStrictEqual(db.goals, { pinned: [], periodOverrides: { week: null, month: null } }, '默认档案不强塞任何挑战标杆');
 
   var g1 = GZ.setPinnedGoal(db, { type: 'bw_ratio', lift: 'squat', ratio: 1.5 });
   assert.ok(g1 && g1.id === 'bw_ratio:squat:1.5', '相对体重标杆规范化');
@@ -330,15 +330,16 @@ async function testCycleAndRecap() {
   assert.ok(idxBadges > 0 && idxGoals > idxBadges && idxRecap > idxGoals, 'Web 打包顺序：badges.js -> goals.js -> recap.js');
 
   var appJs = fs.readFileSync(path.join(ROOT, 'source/preview/app-h5.js'), 'utf8');
-  assert.ok(appJs.indexOf('已点亮 <b class="num">') >= 0, 'Web 成就墙已去除分母压迫感');
-  assert.ok(appJs.indexOf('renderGoalSheet') >= 0 && appJs.indexOf('goalopen') >= 0, 'Web 已接入挑战标杆选择面板');
+  assert.ok(appJs.indexOf('renderGoalsHub') >= 0 && appJs.indexOf('目标挑战') >= 0 && appJs.indexOf('已点亮') >= 0, 'Web 已升级为目标挑战优先的双 Tab 目标页');
+  assert.ok(appJs.indexOf("html: '目标'") >= 0 && appJs.indexOf('gotoGoals') >= 0, 'Web 已前置为数据一级分段且练后完成页直达');
+  assert.ok(appJs.indexOf('renderGoalSheet') >= 0 && appJs.indexOf('renderPeriodSheet') >= 0, 'Web 已接入长期标杆与周/月切换面板');
 
   var mpReview = fs.readFileSync(path.join(ROOT, 'source/pages/review/review.wxml'), 'utf8');
   assert.strictEqual(mpReview.indexOf('{{bento.badges}}'), -1, '小程序成就卡已去除分母压迫感');
-  assert.ok(mpReview.indexOf('pickChallenge') >= 0, '小程序已接入挑战标杆选择');
+  assert.ok(mpReview.indexOf('目标挑战') >= 0 && mpReview.indexOf('已点亮') >= 0 && mpReview.indexOf('swapPeriod') >= 0, '小程序已同步双 Tab 与周/月挑战');
 
   var mpTrain = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
-  assert.ok(mpTrain.indexOf('result.socialStamp') >= 0 && mpTrain.indexOf('result.challenge') >= 0, '小程序完成页已接入单一焦点纪念/标杆卡');
+  assert.ok(mpTrain.indexOf('result.socialStamp') >= 0 && mpTrain.indexOf('gotoGoals') >= 0, '小程序完成页已接入单一焦点纪念/目标卡直达');
 
   ok('Web 构建产物与小程序一期界面契约检查通过');
 })();
@@ -470,9 +471,89 @@ function testPhase2CompanionGrowth() {
   ok('二期伙伴静默跨阶（1-365 练 levelUp 去重 + 视觉纪念分层 + 教练文案）通过');
 }
 
+// 10. 三期 UX 升级：Apple Watch 式周/月自动挑战（月末封顶、无损失翻篇、轻量换目标）与成就大减法 curateWall
+function testPeriodChallengesAndCuration() {
+  // 10a) 新手：零配置自动开启本周与本月挑战，月末 28 号新开不派发不可能完成的月目标
+  var dbNew = GZ.normalize(GZ.defaults());
+  var perEndMonth = Goals.computePeriodChallenges(dbNew, null, '2026-12-28');
+  assert.ok(perEndMonth.week && perEndMonth.week.target >= 2 && perEndMonth.week.target <= 4, '新手自动生成温和本周挑战');
+  assert.ok(perEndMonth.month && perEndMonth.month.target <= 3, '月末 28 号新开用户，本月挑战按剩余天数封顶，绝不给天价数字');
+  assert.strictEqual(perEndMonth.week.achieved, false);
+  assert.strictEqual(perEndMonth.week.progressText.indexOf('还剩'), -1, '绝不输出倒计时焦虑文案');
+  assert.strictEqual(perEndMonth.week.progressText.indexOf('失败'), -1, '绝不输出失败文案');
+
+  // 10b) 稳定期 + 周期内目标稳定性 + 达成判定 + 轻量换目标 + 跨周期自动过期无残留
+  var db = GZ.normalize(GZ.defaults());
+  db.params.bodyWeight = 70;
+  // 铺 5 周历史（2026-10-05 ~ 2026-11-29），确保 12 月有历史基线
+  var days = ['A1', 'B1', 'A2', 'B2'];
+  var histDates = [
+    '2026-10-05', '2026-10-07', '2026-10-09', '2026-10-11',
+    '2026-10-12', '2026-10-14', '2026-10-16',
+    '2026-11-02', '2026-11-04', '2026-11-06',
+    '2026-11-09', '2026-11-11', '2026-11-13',
+    '2026-11-16', '2026-11-18', '2026-11-20',
+    '2026-11-23', '2026-11-25', '2026-11-27'
+  ];
+  histDates.forEach(function (dt, idx) {
+    var d = days[idx % 4];
+    GZ.saveRecord(db, { date: dt, day: d, entries: makePassEntries(db, d), createdAt: Date.parse(dt + 'T10:00:00Z') });
+  });
+
+  var pBefore = Goals.computePeriodChallenges(db, null, '2026-12-07');
+  assert.ok(pBefore.week.alternatives.length >= 2, '稳定期提供至少 2 个不同维度备选');
+  assert.ok(pBefore.month.alternatives.length >= 2, '稳定期提供至少 2 个月度备选');
+
+  // 用户主动切本周为「完成 2 次训练」
+  GZ.setPeriodChallenge(db, 'week', { key: pBefore.week.key, kind: 'sessions', target: 2 });
+  // 切换计划不得覆盖或丢失周期偏好
+  GZ.startProgram(db, GZ.templateDef(db, 'sl5x5'));
+  var pAfterPlanSwitch = Goals.computePeriodChallenges(db, null, '2026-12-07');
+  assert.strictEqual(pAfterPlanSwitch.week.kind, 'sessions');
+  assert.strictEqual(pAfterPlanSwitch.week.target, 2);
+  assert.strictEqual(pAfterPlanSwitch.week.isCustom, true);
+
+  // 本周完成 2 练 -> 第 2 练刚好解锁本周挑战，且周内目标不变
+  var d0 = db.days[0].id, d1 = db.days[1].id;
+  GZ.saveRecord(db, { date: '2026-12-08', day: d0, entries: makePassEntries(db, d0), createdAt: Date.parse('2026-12-08T10:00:00Z') });
+  var recHit = GZ.saveRecord(db, { date: '2026-12-10', day: d1, entries: makePassEntries(db, d1), createdAt: Date.parse('2026-12-10T10:00:00Z') });
+  var pHit = Goals.computePeriodChallenges(db, null, '2026-12-10', { recordId: recHit.id });
+  assert.strictEqual(pHit.week.achieved, true, '第 2 练达成自定义本周挑战');
+  assert.strictEqual(pHit.week.unlockedInSession, true, '准确识别在本次训练中冲线');
+  assert.strictEqual(pHit.week.target, 2, '周内记录训练后目标保持稳定不漂移');
+
+  // 进入下一周（2026-12-14）：旧周的 override 自动失效翻篇，无任何残留或失败惩罚
+  var pNextWeek = Goals.computePeriodChallenges(db, null, '2026-12-14');
+  assert.strictEqual(pNextWeek.week.isCustom, false, '跨周后旧周期覆盖自动失效');
+  assert.strictEqual(pNextWeek.week.current, 0, '新一周从 0 干净开始');
+
+  // 历史月度印章：只记录达成月份，未达成的 10 月/12 月静默翻篇不留失败记录
+  var pStamps = Goals.computePeriodStamps(db);
+  assert.ok(pStamps.stamps.every(function (s) { return s.scope === 'month' && s.id.indexOf('pm-') === 0; }), '仅输出真实达成的月度印章');
+
+  // 10c) 成就墙大减法 curateWall：趣味吨位剥离为单行点缀，同系列仅亮最高档，剔除噪音系列
+  var st = Share.badgeState(db);
+  var curated = Badges.curateWall(st);
+  assert.ok(curated.volumeTrivia && curated.volumeTrivia.text.indexOf('吨') >= 0, '趣味吨位降级为顶部单行点缀');
+  assert.ok(curated.litPeak.length > 0 && curated.litPeak.length < st.earnedCount, '精选后已点亮数量显著少于原始全量（做到真正减法）');
+  var seenSeries = {};
+  curated.litPeak.forEach(function (c) {
+    assert.ok(!seenSeries[c.series], '同一系列在已点亮墙只保留最高一档：' + c.series);
+    seenSeries[c.series] = 1;
+    assert.strictEqual(['volume', 'session', 'progress', 'streak'].indexOf(c.group), -1, '趣味吨位与琐碎过程噪音已移出主荣誉网格：' + c.group);
+  });
+  assert.ok(curated.nextTargets.length <= 6, '下一步解锁精简在 6 枚以内一屏可读完');
+  curated.nextTargets.forEach(function (d) {
+    assert.strictEqual(['volume', 'session', 'progress', 'streak'].indexOf(d.group), -1, '下一步解锁同样排除趣味吨位与噪音系列');
+  });
+
+  ok('周/月 Apple Watch 式自动挑战（月末封顶 + 无损失翻篇 + 跨计划隔离）与 curateWall 大减法通过');
+}
+
 testPhase2CompanionGrowth();
+testPeriodChallengesAndCuration();
 Promise.all([testCycleAndRecap(), testPhase2BadgesAndPoster()]).then(function () {
-  console.log('\nall goals phase-1 + phase-2 checks passed');
+  console.log('\nall goals phase-1 + phase-2 + v3-ux checks passed');
 }).catch(function (err) {
   console.error(err);
   process.exit(1);

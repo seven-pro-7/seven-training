@@ -1,32 +1,14 @@
 <view class="page">
   <view class="seg">
     <view class="seg-i {{tab === 0 ? 'on' : ''}}" data-t="0" bindtap="onTab">总结</view>
-    <view class="seg-i {{tab === 1 ? 'on' : ''}}" data-t="1" bindtap="onTab">周报</view>
-    <view class="seg-i {{tab === 2 ? 'on' : ''}}" data-t="2" bindtap="onTab">日志</view>
+    <view class="seg-i {{tab === 1 ? 'on' : ''}}" data-t="1" bindtap="onTab">目标</view>
+    <view class="seg-i {{tab === 2 ? 'on' : ''}}" data-t="2" bindtap="onTab">周报</view>
+    <view class="seg-i {{tab === 3 ? 'on' : ''}}" data-t="3" bindtap="onTab">日志</view>
   </view>
 
   <!-- 总结 -->
   <view wx:if="{{tab === 0}}">
     <view class="bento" wx:if="{{bento}}">
-      <view class="bento-card bento-week goal-bento" wx:if="{{bento.challenge}}" bindtap="pickChallenge">
-        <view class="gb-top">
-          <text class="bento-k"><text class="bento-dot {{bento.challenge.achieved ? 'sage' : ''}}"></text>{{bento.challenge.achieved ? '挑战标杆 · 已达成' : '挑战标杆'}}</text>
-          <text class="gb-action">{{bento.challenge.achieved ? '换新标杆' : '调整'}}</text>
-        </view>
-        <view class="gb-row">
-          <text class="gb-title">{{bento.challenge.title}}</text>
-          <text class="gb-pct num" wx:if="{{bento.challenge.target > 0}}">{{bento.challenge.pct}}%</text>
-        </view>
-        <view class="gb-track" wx:if="{{bento.challenge.target > 0}}"><view class="gb-fill" style="width:{{bento.challenge.pct}}%"></view></view>
-        <text class="bento-sub">{{bento.challenge.progressText}}</text>
-      </view>
-      <view class="bento-card bento-week bento-quiet goal-bento" wx:else bindtap="pickChallenge">
-        <view class="gb-top">
-          <text class="bento-k"><text class="bento-dot"></text>挑战标杆 · 可选</text>
-          <text class="gb-action">挑一个</text>
-        </view>
-        <text class="bento-sub">无期限、只记历史最高纪录，随时可换可取消。</text>
-      </view>
       <view class="bento-card bento-week" wx:if="{{bento.week}}" data-week="{{bento.week}}" bindtap="openWeek">
         <text class="bento-k"><text class="bento-dot"></text>周度报告</text>
         <text class="bento-hero">{{bento.weekLabel}}</text>
@@ -42,11 +24,10 @@
         <text class="bento-hero">{{bento.mon}}</text>
         <text class="bento-sub">{{bento.days}} 天 · {{bento.tons}} t</text>
       </view>
-      <view class="bento-card">
-        <text class="bento-k"><text class="bento-dot amber"></text>成就与惊喜</text>
-        <text class="bento-hero">{{bento.litCount}}<text class="bento-unit"> 枚</text></text>
-        <text class="bento-sub" wx:if="{{bento.surpriseCount > 0}}">含 {{bento.surpriseCount}} 枚意外惊喜</text>
-        <view class="bento-em" wx:else><text wx:for="{{bento.icons}}" wx:key="*this">{{item}}</text></view>
+      <view class="bento-card" bindtap="openGoalsTab">
+        <text class="bento-k"><text class="bento-dot amber"></text>目标与成就</text>
+        <text class="bento-hero">{{bento.weekGoalHero}}</text>
+        <text class="bento-sub">{{bento.weekGoalSub}}</text>
       </view>
     </view>
     <view class="card">
@@ -71,8 +52,95 @@
     </view>
   </view>
 
+  <!-- 目标（目标挑战优先于已点亮） -->
+  <view wx:if="{{tab === 1 && goalsHub}}">
+    <view class="goals-tabs">
+      <view class="gtab-btn {{gtab === 0 ? 'on' : ''}}" data-g="0" bindtap="onGTab">目标挑战</view>
+      <view class="gtab-btn {{gtab === 1 ? 'on' : ''}}" data-g="1" bindtap="onGTab">已点亮{{goalsHub.litCount > 0 ? (' · ' + goalsHub.litCount) : ''}}</view>
+    </view>
+
+    <view wx:if="{{gtab === 0}}">
+      <view class="pc-card {{goalsHub.week.achieved ? 'is-done' : ''}}">
+        <view class="gb-top">
+          <text class="bento-k"><text class="bento-dot {{goalsHub.week.achieved ? 'sage' : ''}}"></text>{{goalsHub.week.label}} · {{goalsHub.week.rangeText}}</text>
+          <text class="gb-action" wx:if="{{!goalsHub.week.achieved && goalsHub.week.alternatives.length > 1}}" data-scope="week" bindtap="swapPeriod">换一个</text>
+          <text class="pc-done" wx:elif="{{goalsHub.week.achieved}}">已达成</text>
+        </view>
+        <view class="gb-row">
+          <text class="gb-title">{{goalsHub.week.e}} {{goalsHub.week.title}}</text>
+          <text class="gb-pct num">{{goalsHub.week.achieved ? '已达成' : (goalsHub.week.pct + '%')}}</text>
+        </view>
+        <view class="gb-track"><view class="gb-fill" style="width:{{goalsHub.week.pct}}%"></view></view>
+        <text class="bento-sub">{{goalsHub.week.progressText}}</text>
+      </view>
+
+      <view class="pc-card {{goalsHub.month.achieved ? 'is-done' : ''}}">
+        <view class="gb-top">
+          <text class="bento-k"><text class="bento-dot {{goalsHub.month.achieved ? 'sage' : 'amber'}}"></text>{{goalsHub.month.label}} · {{goalsHub.month.rangeText}}</text>
+          <text class="gb-action" wx:if="{{!goalsHub.month.achieved && goalsHub.month.alternatives.length > 1}}" data-scope="month" bindtap="swapPeriod">换一个</text>
+          <text class="pc-done" wx:elif="{{goalsHub.month.achieved}}">已达成</text>
+        </view>
+        <view class="gb-row">
+          <text class="gb-title">{{goalsHub.month.e}} {{goalsHub.month.title}}</text>
+          <text class="gb-pct num">{{goalsHub.month.achieved ? '已达成' : (goalsHub.month.pct + '%')}}</text>
+        </view>
+        <view class="gb-track"><view class="gb-fill" style="width:{{goalsHub.month.pct}}%"></view></view>
+        <text class="bento-sub">{{goalsHub.month.progressText}}</text>
+      </view>
+
+      <view class="pc-card" wx:if="{{goalsHub.challenge}}" bindtap="pickChallenge">
+        <view class="gb-top">
+          <text class="bento-k"><text class="bento-dot {{goalsHub.challenge.achieved ? 'sage' : ''}}"></text>{{goalsHub.challenge.achieved ? '长期标杆 · 已达成' : '长期标杆'}}</text>
+          <text class="gb-action">{{goalsHub.challenge.achieved ? '换新标杆' : '调整'}}</text>
+        </view>
+        <view class="gb-row">
+          <text class="gb-title">{{goalsHub.challenge.title}}</text>
+          <text class="gb-pct num" wx:if="{{goalsHub.challenge.target > 0}}">{{goalsHub.challenge.pct}}%</text>
+        </view>
+        <view class="gb-track" wx:if="{{goalsHub.challenge.target > 0}}"><view class="gb-fill" style="width:{{goalsHub.challenge.pct}}%"></view></view>
+        <text class="bento-sub">{{goalsHub.challenge.progressText}}</text>
+      </view>
+      <view class="pc-card is-quiet" wx:else bindtap="pickChallenge">
+        <view class="gb-top">
+          <text class="bento-k"><text class="bento-dot"></text>长期标杆 · 可选</text>
+          <text class="gb-action">挑一个</text>
+        </view>
+        <text class="bento-sub">无期限、只记历史最高纪录，随时可换可取消。</text>
+      </view>
+
+      <view class="card" wx:if="{{goalsHub.nextTargets.length}}">
+        <view class="card-title"><text class="t">下一步解锁</text><text class="cap">核心系列下一档</text></view>
+        <view class="next-row" wx:for="{{goalsHub.nextTargets}}" wx:key="id">
+          <text class="next-e">{{item.e}}</text>
+          <view class="next-b">
+            <text class="next-t">{{item.title}}</text>
+            <text class="next-s">{{item.sub}}</text>
+            <view class="gb-track" wx:if="{{item.pct > 0}}"><view class="gb-fill" style="width:{{item.pct}}%"></view></view>
+          </view>
+          <text class="gb-pct num">{{item.pct > 0 ? (item.pct + '%') : '待开启'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else>
+      <view class="trivia-pill" wx:if="{{goalsHub.volumeTrivia}}">
+        <text class="trivia-e">{{goalsHub.volumeTrivia.e}}</text>
+        <text class="trivia-t">{{goalsHub.volumeTrivia.text}}</text>
+      </view>
+      <view class="lit-grid" wx:if="{{goalsHub.litCards.length}}">
+        <view class="lit-card {{item.warm ? 'is-warm' : ''}}" wx:for="{{goalsHub.litCards}}" wx:key="id">
+          <text class="lit-e">{{item.e}}</text>
+          <text class="lit-t">{{item.title}}</text>
+          <text class="lit-sub">{{item.sub}}</text>
+          <text class="lit-d">{{item.desc}}</text>
+        </view>
+      </view>
+      <view class="empty-tip" wx:else>完成第一次训练后，这里会慢慢亮起你的核心荣誉与惊喜。</view>
+    </view>
+  </view>
+
   <!-- 周报 -->
-  <view wx:if="{{tab === 1}}">
+  <view wx:if="{{tab === 2}}">
     <view class="empty-tip" wx:if="{{!vm.weeks.length}}">完成第一次训练后生成周报</view>
     <view class="card wk" wx:for="{{vm.weeks}}" wx:key="week">
       <view class="wk-top">
@@ -99,7 +167,7 @@
   </view>
 
   <!-- 日志 -->
-  <view wx:if="{{tab === 2}}">
+  <view wx:if="{{tab === 3}}">
     <view class="empty-tip" wx:if="{{!vm.logs.length}}">暂无记录</view>
     <view class="list" wx:if="{{vm.logs.length}}">
       <view class="log" wx:for="{{vm.logs}}" wx:key="id">

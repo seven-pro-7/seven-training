@@ -342,7 +342,7 @@
   }
   /** 空白档案默认无记录。withSeed 为 true 时才写入表格样例（设置里的「恢复 Excel 默认」）。 */
   function defaults(withSeed) {
-    return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [] }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
+    return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [], periodOverrides: { week: null, month: null } }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
   }
 
   /**
@@ -380,6 +380,16 @@
     }
     return null;
   }
+  function normalizePeriodOverride(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var key = String(raw.key || '').trim().slice(0, 16);
+    var kind = String(raw.kind || '').trim();
+    var target = Math.round((Number(raw.target) || 0) * 10) / 10;
+    if (!key) return null;
+    if (['sessions', 'volume', 'adds', 'cardio'].indexOf(kind) < 0) return null;
+    if (!(target > 0 && target <= 1000000)) return null;
+    return { key: key, kind: kind, target: target };
+  }
   function normalizeGoals(raw) {
     var src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     var list = Array.isArray(src.pinned) ? src.pinned : [];
@@ -391,19 +401,42 @@
       seen[norm.id] = 1;
       out.push(norm);
     });
-    return { pinned: out };
+    var po = src.periodOverrides && typeof src.periodOverrides === 'object' ? src.periodOverrides : {};
+    return {
+      pinned: out,
+      periodOverrides: {
+        week: normalizePeriodOverride(po.week),
+        month: normalizePeriodOverride(po.month)
+      }
+    };
   }
   function setPinnedGoal(db, goal) {
     if (!db) return null;
-    if (!goal) { db.goals = { pinned: [] }; return null; }
+    var cur = normalizeGoals(db.goals);
+    if (!goal) { db.goals = { pinned: [], periodOverrides: cur.periodOverrides }; return null; }
     var norm = normalizeGoalItem(goal);
     if (!norm) return null;
-    db.goals = { pinned: [norm] };
+    db.goals = { pinned: [norm], periodOverrides: cur.periodOverrides };
     return norm;
   }
   function clearPinnedGoals(db) {
     if (!db) return;
-    db.goals = { pinned: [] };
+    var cur = normalizeGoals(db.goals);
+    db.goals = { pinned: [], periodOverrides: cur.periodOverrides };
+  }
+  function setPeriodChallenge(db, scope, spec) {
+    if (!db || (scope !== 'week' && scope !== 'month')) return null;
+    var cur = normalizeGoals(db.goals);
+    var norm = spec ? normalizePeriodOverride(spec) : null;
+    cur.periodOverrides[scope] = norm;
+    db.goals = cur;
+    return norm;
+  }
+  function clearPeriodChallenge(db, scope) {
+    if (!db || (scope !== 'week' && scope !== 'month')) return;
+    var cur = normalizeGoals(db.goals);
+    cur.periodOverrides[scope] = null;
+    db.goals = cur;
   }
 
   // ================= 新用户切入：资料 + 训练方向（档案层，可上云） =================
@@ -4380,7 +4413,7 @@
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
-    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals,
+    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,

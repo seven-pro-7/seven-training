@@ -397,5 +397,139 @@
     return sorted[(h + (Number(variant) || 0)) % sorted.length];
   }
 
-  return { GROUPS: GROUPS, defs: defs, compute: compute, pickOne: pickOne, groupRank: groupRank };
+  // ---------- 展示层精选（去杂、同系列峰值收敛、趣味吨位降级为点缀） ----------
+  var TRIVIA_REFS = [
+    { tons: 7300, unit: '座', name: '埃菲尔铁塔', e: '🗼' },
+    { tons: 277, unit: '架', name: '空客 A380', e: '🛫' },
+    { tons: 150, unit: '头', name: '成年蓝鲸', e: '🐋' },
+    { tons: 41, unit: '架', name: '波音 737', e: '✈️' },
+    { tons: 12, unit: '辆', name: '城市公交车', e: '🚌' },
+    { tons: 5, unit: '头', name: '成年非洲象', e: '🐘' },
+    { tons: 1.5, unit: '辆', name: '家用轿车', e: '🚗' }
+  ];
+
+  function buildVolumeTrivia(totalTons) {
+    var t = r1(Number(totalTons) || 0);
+    if (!(t > 0)) return null;
+    for (var i = 0; i < TRIVIA_REFS.length; i++) {
+      var ref = TRIVIA_REFS[i];
+      if (t >= ref.tons) {
+        var cnt = r1(t / ref.tons);
+        var cntStr = cnt >= 10 ? String(Math.round(cnt)) : String(cnt);
+        return {
+          tons: t,
+          e: ref.e,
+          refName: ref.name,
+          count: cnt,
+          text: '累计已举起 ' + t + ' 吨 · 约 ' + cntStr + ' ' + ref.unit + ref.name
+        };
+      }
+    }
+    return {
+      tons: t,
+      e: '🏋️',
+      refName: '',
+      count: 0,
+      text: '累计已举起 ' + t + ' 吨 · 力量正在一点点累积'
+    };
+  }
+
+  var CORE_WALL_GROUPS = {
+    bw_strength: 1,
+    club: 1,
+    cycle: 1,
+    count: 1,
+    cardio: 1,
+    bodyweight: 1
+  };
+
+  /**
+   * 为「目标 / 已点亮」界面提供做过减法的展示数据：
+   *  - volumeTrivia：趣味吨位对照降级为顶部 1 行轻量点缀，不占徽章格子；
+   *  - litPeak：仅保留核心高含金量系列，且同系列只展示当前达成的最高一档（若未填体重则以主项重量最高档平滑兜底）；
+   *  - nextTargets：仅保留核心系列的紧邻下一档挑战（最多 6 枚），一屏可读完。
+   */
+  function curateWall(state, opts) {
+    opts = opts || {};
+    var st = state || {};
+    var byId = st.byId || {};
+    var earned = st.earned || {};
+    var prog = st.prog || {};
+    var metrics = st.metrics || {};
+
+    var volumeTrivia = buildVolumeTrivia(metrics.volume);
+
+    // 1) 已点亮峰值收敛：同 series 仅保留 tier 最高的那一枚
+    var bwEarnedLift = {};
+    Object.keys(earned).forEach(function (id) {
+      var d = byId[id];
+      if (d && d.group === 'bw_strength' && d.m && d.m.indexOf('bw-') === 0) {
+        bwEarnedLift[d.m.slice(3)] = 1;
+      }
+    });
+
+    var peakBySeries = {};
+    var seriesCount = {};
+    Object.keys(earned).forEach(function (id) {
+      var d = byId[id], e = earned[id];
+      if (!d || !e) return;
+      var keep = !!CORE_WALL_GROUPS[d.group];
+      // 未触发相对体重档位的主项（例如未填体重），用该主项的绝对重量最高档兜底，避免力量荣誉空白
+      if (!keep && d.group === 'strength' && d.m && d.m.indexOf('lift-') === 0) {
+        var lk = d.m.slice(5);
+        if (!bwEarnedLift[lk]) keep = true;
+      }
+      if (!keep) return;
+      var sk = d.series || d.m || d.group;
+      seriesCount[sk] = (seriesCount[sk] || 0) + 1;
+      if (!peakBySeries[sk] || d.tier > peakBySeries[sk].def.tier) {
+        peakBySeries[sk] = { def: d, earned: e };
+      }
+    });
+
+    var litPeak = Object.keys(peakBySeries).map(function (sk) {
+      var item = peakBySeries[sk];
+      return {
+        id: item.def.id,
+        group: item.def.group,
+        series: sk,
+        e: item.def.e,
+        title: item.def.title,
+        desc: item.earned.fact || item.def.desc,
+        date: item.earned.date || '',
+        seq: item.earned.seq || 0,
+        tier: item.def.tier || 0,
+        tiersCleared: seriesCount[sk] || 1,
+        warm: item.def.group === 'bw_strength' || item.def.group === 'club' || item.def.group === 'cycle'
+      };
+    }).sort(function (a, b) {
+      var ra = groupRank(a.group), rb = groupRank(b.group);
+      if (rb !== ra) return rb - ra;
+      if (b.date !== a.date) return b.date < a.date ? -1 : 1;
+      return (b.tier || 0) - (a.tier || 0);
+    });
+
+    // 2) 下一步挑战（核心系列紧邻下一档，去掉趣味吨位/加重/单次容量/单月次数等噪音）
+    var hasBWMetric = LIFT_ORDER.some(function (k) { return Number(metrics['bw-' + k]) > 0; });
+    var nextTargets = (st.visibleNext || []).filter(function (d) {
+      if (CORE_WALL_GROUPS[d.group]) return true;
+      if (!hasBWMetric && d.group === 'strength') return true;
+      return false;
+    }).sort(function (a, b) {
+      var pa = prog[a.id] ? prog[a.id].pct : 0;
+      var pb = prog[b.id] ? prog[b.id].pct : 0;
+      if ((pb > 0) !== (pa > 0)) return pb > 0 ? 1 : -1;
+      if (pb !== pa) return pb - pa;
+      return groupRank(b.group) - groupRank(a.group);
+    }).slice(0, Number(opts.maxNext) || 6);
+
+    return {
+      volumeTrivia: volumeTrivia,
+      litPeak: litPeak,
+      litCount: litPeak.length,
+      nextTargets: nextTargets
+    };
+  }
+
+  return { GROUPS: GROUPS, defs: defs, compute: compute, pickOne: pickOne, groupRank: groupRank, curateWall: curateWall, buildVolumeTrivia: buildVolumeTrivia };
 });
