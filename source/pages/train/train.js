@@ -728,6 +728,12 @@ Page({
     const bag = en.correctPending || {};
     const fail = this.logFail || { index, reps: pending.reps, weight: pending.weight };
     const p = it.preview;
+    const cap = SL.repCap(it.inputType);
+    const repOptions = [];
+    for (let n = 0; n <= cap; n++) repOptions.push(String(n));
+    const corRepsVal = bag.reps != null ? bag.reps : g.reps;
+    const repIdx = showReps !== '' && showReps != null ? Math.max(0, Math.min(cap, Number(showReps) || 0)) : Math.max(0, Math.min(cap, Number(target.reps) || 0));
+    const corRepIdx = corRepsVal !== '' && corRepsVal != null ? Math.max(0, Math.min(cap, Number(corRepsVal) || 0)) : 0;
     return {
       screen, slot: it.slotId, name: it.name, scheme: Home.schemeLine(it), badge: it.badge || '',
       stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day),
@@ -740,7 +746,7 @@ Page({
       target: iconHint ? '末组请填实际次数' : ('目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次')),
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
       iconHint: iconHint,
-      reps: showReps, repsUnit: it.isCardio ? '分钟' : '次', repsPh: it.isCardio ? '填写分钟' : '填写次数',
+      reps: showReps, repOptions, repIdx, corRepIdx, repsUnit: it.isCardio ? '分钟' : '次', repsPh: it.isCardio ? '选择分钟' : '选择次数',
       canSave: showReps != null && String(showReps).trim() !== '',
       cta: '记下第 ' + (cur + 1) + ' 组',
       restText: fmtSec(left),
@@ -750,9 +756,9 @@ Page({
       restMin: Math.round((it.rest || 0) / 60),
       origin: g.weight + ' kg × ' + (g.correctedFrom != null ? g.correctedFrom : g.reps) + ' 次',
       corTitle: '更正第 ' + (ci + 1) + ' 组',
-      corReps: bag.reps != null ? bag.reps : g.reps,
+      corReps: corRepsVal,
       corW: bag.weight != null ? bag.weight : g.weight,
-      corCanSave: (bag.reps != null ? bag.reps : g.reps) != null && String(bag.reps != null ? bag.reps : g.reps).trim() !== '',
+      corCanSave: corRepsVal != null && String(corRepsVal).trim() !== '',
       showUndo: ci === groups.length - 1,
       failTitle: '第 ' + (fail.index + 1) + ' 组还没有记到本机',
       failKeep: (fail.weight != null ? fail.weight : '') + ' kg × ' + fail.reps + ' 次',
@@ -813,18 +819,20 @@ Page({
     this.refresh();
   },
   onLogReps(e) {
+    const val = String(e.detail.value == null ? '' : e.detail.value);
+    const idx = val.trim() !== '' && !isNaN(Number(val)) ? Math.max(0, Math.round(Number(val))) : 0;
     if (this.logHold != null) {
-      this.logHoldReps = e.detail.value;
-      this.setData({ 'log.reps': e.detail.value, 'log.canSave': String(e.detail.value).trim() !== '' });
+      this.logHoldReps = val;
+      this.setData({ 'log.reps': val, 'log.repIdx': idx, 'log.canSave': val.trim() !== '' });
       this.persistOpen();
       return;
     }
     const en = this.entry(this.logSlot);
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     en.pending = en.pending || SL.defaultPending(en, it);
-    en.pending.reps = e.detail.value;
+    en.pending.reps = val;
     en.pending.touched = true;
-    this.setData({ 'log.reps': e.detail.value, 'log.canSave': String(e.detail.value).trim() !== '' });
+    this.setData({ 'log.reps': val, 'log.repIdx': idx, 'log.canSave': val.trim() !== '' });
     this.persistOpen();
   },
   onLogDot(e) {
@@ -936,13 +944,15 @@ Page({
     this.refresh();
   },
   onCorReps(e) {
+    const val = String(e.detail.value == null ? '' : e.detail.value);
+    const idx = val.trim() !== '' && !isNaN(Number(val)) ? Math.max(0, Math.round(Number(val))) : 0;
     const en = this.entry(this.logSlot);
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     const g = (en.groups || [])[this.logCorrect || 0] || { reps: 0, weight: it.weight };
     const bag = en.correctPending || (en.correctPending = { reps: g.reps, weight: g.weight });
-    bag.reps = e.detail.value;
+    bag.reps = val;
     bag.touched = true;
-    this.setData({ 'log.corReps': e.detail.value, 'log.corCanSave': String(e.detail.value).trim() !== '' });
+    this.setData({ 'log.corReps': val, 'log.corRepIdx': idx, 'log.corCanSave': val.trim() !== '' });
   },
   onCorW(e) {
     const en = this.entry(this.logSlot);
