@@ -9,13 +9,21 @@
   else root.GZChart = api;
 })(typeof window !== 'undefined' ? window : this, function () {
   'use strict';
-  var FONT = '-apple-system, "SF Pro Text", "PingFang SC", sans-serif';
+  var FONT = 'Inter, "Noto Sans SC", -apple-system, "PingFang SC", "Helvetica Neue", sans-serif';
   var THEME = {
-    grid: 'rgba(60,60,67,0.10)', axis: '#6C6C70', text: '#3A3A3C', label: '#1C1C1E',
-    hole: '#FFFFFF', track: 'rgba(118,118,128,0.12)', font: '10px ' + FONT
+    grid: '#E8E8EE', axis: '#6B7280', text: '#374151', label: '#141414',
+    hole: '#FFFFFF', track: '#F3F3F4', font: '11px ' + FONT
   };
-  var ACCENT = '#E65A00', BLUE = '#007AFF';
-  var PALETTE = ['#E65A00', '#007AFF', '#34C759', '#AF52DE', '#6C6C70'];
+  var COLORS = {
+    main: '#2D8A5B',
+    mainFill: 'rgba(91,184,135,0.22)',
+    reg: '#E06A3C',
+    ref: '#CBD0D8',
+    bw: '#2D8A5B',
+    bwFill: 'rgba(91,184,135,0.18)'
+  };
+  var ACCENT = COLORS.main, REG = COLORS.reg;
+  var PALETTE = ['#2D8A5B', '#E06A3C', '#3B6E9C', '#6B7280', '#9CA3AF'];
 
   function niceRange(min, max, ticks) {
     if (min === max) { min -= 5; max += 5; }
@@ -177,19 +185,19 @@
   var presets = {
     e1rm: function (ctx, W, H, e, weeks, progress) {
       var series = [];
-      if (e.oneRM) series.push({ color: '#C7C7CC', data: e.series.map(function () { return e.oneRM; }), dashed: true, width: 1, dots: false });
-      if (e.n >= 2) series.push({ color: BLUE, data: e.regLine, dashed: true, width: 1.5, dots: false, labelLast: e.predict });
-      series.push({ color: ACCENT, data: e.series, width: 2.5, fill: 'rgba(255,107,26,0.22)' });
+      if (e.oneRM) series.push({ color: COLORS.ref, data: e.series.map(function () { return e.oneRM; }), dashed: true, width: 1, dots: false });
+      if (e.n >= 2) series.push({ color: REG, data: e.regLine, dashed: true, width: 1.5, dots: false, labelLast: e.predict });
+      series.push({ color: ACCENT, data: e.series, width: 2.5, fill: COLORS.mainFill });
       line(ctx, W, H, { labels: weekLabels(weeks), series: series, emptyText: '完成主项记录后生成', progress: progress });
     },
     weight: function (ctx, W, H, d, weeks, progress) {
       line(ctx, W, H, { labels: weekLabels(weeks), progress: progress, series: d.cols.map(function (col, i) {
-        return { color: PALETTE[i], data: col.data, width: i === 0 ? 2.5 : 1.6, hollowFrom: d.nextIdx, connect: true };
+        return { color: PALETTE[i % PALETTE.length], data: col.data, width: i === 0 ? 2.5 : 1.6, hollowFrom: d.nextIdx, connect: true };
       }) });
     },
     volume: function (ctx, W, H, v, progress) { bars(ctx, W, H, { labels: v.labels, stacks: v.stacks, emptyText: '还没有容量数据', progress: progress }); },
     pie: function (ctx, W, H, s, progress) { donut(ctx, W, H, { items: s.pie, center: String(s.pieTotal), sub: '次判定', progress: progress }); },
-    bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: '#34C759', data: bw.map(function (b) { return b.v; }), width: 2, fill: 'rgba(52,199,89,0.18)' }] }); }
+    bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: COLORS.bw, data: bw.map(function (b) { return b.v; }), width: 2, fill: COLORS.bwFill }] }); }
   };
 
   var _chartAnims = {}, _chartSeq = 0;
@@ -225,5 +233,5 @@
     return function () { if (_chartAnims[key] && _chartAnims[key].token === token) cancelKey(key); };
   }
 
-  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, animate: animate, cancelAll: cancelAll };
+  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, COLORS: COLORS, animate: animate, cancelAll: cancelAll };
 });
