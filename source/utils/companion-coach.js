@@ -863,7 +863,7 @@
           var rRet = choose(picker, 'homeReturn', partKey, POOLS.homeReturn, partVars);
           return { text: rRet.text, mood: 'idle', bucket: rRet.bucket, id: rRet.id };
         }
-        var isFocusAmrapNext = !!(
+        var isFocusAmrapNext = !vm.deload && !!(
           (focus.dots && focus.dots[done] && focus.dots[done].amrap) ||
           (nextSet === sets && (focus.amrap || focus.inputType === 'amrap' || focus.inputType === 'wave'))
         );
@@ -978,7 +978,7 @@
     var nextSet = Number(ctx.nextSet) || (done + 1);
     var totalSets = Number(ctx.totalSets) || 0;
     var isLastNext = totalSets > 1 && nextSet === totalSets;
-    var isAmrapNext = !!ctx.isAmrapNext;
+    var isAmrapNext = !ctx.deload && !!ctx.isAmrapNext;
     var phase = ctx.urgent ? 'urgent' : 'normal';
     var retSuffix = ctx.returning ? ('|ret|' + (ctx.returnSeq || 1)) : '';
     var key = (ctx.date || '') + '|' + (ctx.day || '') + '|' + (ctx.slotId || '') + '|' + done + '|' + phase + retSuffix;

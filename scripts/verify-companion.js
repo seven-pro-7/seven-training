@@ -446,6 +446,28 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   var hLast = Coach.homeLine({ vm: vmRet, focusItem: Object.assign({}, vmRet.items[0], { done: 4, amrap: false }), started: true, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
   assert.strictEqual(hLast.bucket, 'homeStartedPartialLast');
 
+  // 部位隔离与减载周不触发过激冲刺校验
+  var memIso = {};
+  var isoPicker = Coach.createPicker({ store: { get: function () { return memIso; }, set: function (v) { memIso = v; } } });
+  for (var sq = 0; sq < 40; sq++) {
+    var sqRest = Coach.restLine({
+      date: '2026-12-11', day: 'A1', slotId: 'SQ_' + sq, doneIndex: 2, nextSet: 3, totalSets: 5,
+      liftName: '杠铃深蹲', targetText: '5', unitWord: '次', urgent: false, picker: isoPicker
+    });
+    assert.ok(!/^rn(pu|pl|co|ca)\d+$/.test(sqRest.id), '深蹲不应触发推/拉/核心/有氧专属提示: ' + sqRest.id + ' ' + sqRest.text);
+  }
+  var dlRest = Coach.restLine({
+    date: '2026-12-11', day: 'A1', slotId: 'DL_1', doneIndex: 4, nextSet: 5, totalSets: 5,
+    liftName: '杠铃深蹲', targetText: '5', unitWord: '次', isAmrapNext: true, deload: true, urgent: false, picker: isoPicker
+  });
+  assert.notStrictEqual(dlRest.bucket, 'restNormalBeforeAmrap', '减载周不应触发冲刺组文案');
+  var dlHome = Coach.homeLine({
+    vm: Object.assign({}, vmRet, { deload: true }),
+    focusItem: Object.assign({}, vmRet.items[0], { done: 4 }),
+    started: true, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: isoPicker
+  });
+  assert.notStrictEqual(dlHome.bucket, 'homeStartedPartialAmrap', '减载周列表不应触发冲刺组文案');
+
   // 器材边界：自重 / 有氧绝不拼 kg，哑铃带单只
   assert.strictEqual(Coach.loadPhrase({ isBW: true, weightText: '自重' }), '');
   assert.strictEqual(Coach.loadPhrase({ isCardio: true, weightText: '30' }), '');
