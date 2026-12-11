@@ -13,6 +13,10 @@
     { id: 'club', name: '三项总和俱乐部', rank: 10 },
     { id: 'cycle', name: '周期通关', rank: 9 },
     { id: 'strength', name: '主项重量', rank: 8 },
+    { id: 'muscle', name: '肌群打磨', rank: 7.5 },
+    { id: 'mastery', name: '动作精进', rank: 7.2 },
+    { id: 'rhythm', name: '阶段节奏', rank: 6.8 },
+    { id: 'explore', name: '多维探索', rank: 6.5 },
     { id: 'volume', name: '累计容量奇观', rank: 7 },
     { id: 'session', name: '单次容量', rank: 6 },
     { id: 'cardio', name: '有氧耐力', rank: 5.5 },
@@ -60,6 +64,14 @@
   var CYCLES_N = [1, 3, 6, 12];
   var CARDIO_MINS = [60, 300, 600, 1500];
   var BW_REPS = [100, 500, 1000, 3000];
+  var ZONE_SETS = [50, 150, 300];
+  var BALANCE_SETS = [30, 100, 250];
+  var EX_ADD_N = [5, 15, 30];
+  var ADD_STREAK_N = [3, 5, 8];
+  var BW_SET_REPS = [8, 12, 15, 20];
+  var EX_DIV_N = [8, 15, 25, 40];
+  var EQUIP_DIV_N = [3, 5];
+  var ACTIVE_WEEKS_N = [4, 12, 26, 52];
 
   function fmtRatio(r) {
     return Number(r).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
@@ -161,6 +173,34 @@
       add('bodyweight', 'bwreps-' + reps, '自重 ' + reps + ' 次', '累计完成自重动作 ' + reps + ' 次发力', '🤸', reps, false, 'bwreps', reps, '次', 'bwreps');
     });
 
+    // 6) 多维长期事件：肌群打磨、全身均衡、单动作精进、连进势头、动作与器械探索、累计活跃周
+    ZONE_SETS.forEach(function (n) {
+      add('muscle', 'muscle-push-' + n, '上肢推 ' + n + ' 组', '上肢推类动作累计完成 ' + n + ' 个有效组', '💪', n, false, 'zone-push', n, '组', 'muscle-push');
+      add('muscle', 'muscle-pull-' + n, '上肢拉 ' + n + ' 组', '上肢拉类动作累计完成 ' + n + ' 个有效组', '🪢', n, false, 'zone-pull', n, '组', 'muscle-pull');
+      add('muscle', 'muscle-lower-' + n, '下肢打磨 ' + n + ' 组', '蹲、铰链与腿部动作累计完成 ' + n + ' 个有效组', '🦵', n, false, 'zone-lower', n, '组', 'muscle-lower');
+    });
+    BALANCE_SETS.forEach(function (n) {
+      add('muscle', 'balance-' + n, '全身均衡 · ' + n + ' 组', '推、拉、下肢三大区均累计达到 ' + n + ' 个有效组', '⚖️', n, false, 'balance', n, '组', 'balance');
+    });
+    EX_ADD_N.forEach(function (n) {
+      add('mastery', 'exadd-' + n, '单动作深耕 ×' + n, '任意单个动作累计实现 ' + n + ' 次加重推进', '🎯', n, false, 'exadd', n, '次', 'exadd');
+    });
+    ADD_STREAK_N.forEach(function (n) {
+      add('mastery', 'addstreak-' + n, '连续 ' + n + ' 练推进', '连续 ' + n + ' 次有效训练均有动作达成加重', '🔥', n, false, 'addstreak', n, '练', 'addstreak');
+    });
+    BW_SET_REPS.forEach(function (n) {
+      add('mastery', 'bwset-' + n, '自重单组 ' + n + ' 次', '任意自重动作单组完成 ' + n + ' 次', '🤸', n, false, 'bwset', n, '次', 'bwset');
+    });
+    EX_DIV_N.forEach(function (n) {
+      add('explore', 'exdiv-' + n, '解锁 ' + n + ' 个动作', '在真实训练中累计练过 ' + n + ' 个不同动作', '🧭', n, false, 'exdiv', n, '个', 'exdiv');
+    });
+    EQUIP_DIV_N.forEach(function (n) {
+      add('explore', 'equipdiv-' + n, '全能器械 ×' + n, '使用过 ' + n + ' 种不同器械类型完成训练', '🧰', n, false, 'equipdiv', n, '种', 'equipdiv');
+    });
+    ACTIVE_WEEKS_N.forEach(function (n) {
+      add('rhythm', 'activewk-' + n, '累计活跃 ' + n + ' 周', '跨计划累计有 ' + n + ' 个自然周完成至少 2 练', '🗓️', n, false, 'activewk', n, '周', 'activewk');
+    });
+
     return out;
   }
 
@@ -203,6 +243,24 @@
     var liftMax = { squat: 0, bench: 0, deadlift: 0, ohp: 0 };
     var bwRatioMax = { squat: 0, bench: 0, deadlift: 0, ohp: 0 };
     var clubMax = 0;
+    var zonePush = 0, zonePull = 0, zoneLower = 0, balanceMax = 0;
+    var exAddCounts = {}, maxExAdd = 0, topAddEx = '';
+    var curAddStreak = 0, maxAddStreak = 0, bwSetMax = 0;
+    var seenEx = {}, exDivCount = 0, seenEquip = {}, equipDivCount = 0;
+    var wkSessionCnt = {}, activeWeeksDone = 0;
+    function isoWeekOf(dateStr) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+      if (!m) return '';
+      var ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+      var dow = (new Date(ms).getUTCDay() + 6) % 7;
+      var monMs = ms - dow * 86400000;
+      var thu = new Date(monMs + 3 * 86400000);
+      var y = thu.getUTCFullYear();
+      var jan4 = Date.UTC(y, 0, 4);
+      var wk1 = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86400000;
+      var w = Math.floor((monMs - wk1) / (7 * 86400000)) + 1;
+      return y + '-W' + (w < 10 ? '0' + w : w);
+    }
 
     list.forEach(function (s) {
       var sv = Number(s.volume) || 0;
@@ -294,6 +352,101 @@
           }
         });
       }
+
+      // 多维事件：肌群三区组数与均衡发展
+      var sp = Math.max(0, Number(s.setsPush) || 0);
+      var spl = Math.max(0, Number(s.setsPull) || 0);
+      var sl = Math.max(0, Number(s.setsLower) || 0);
+      if (sp > 0) {
+        var pb0 = zonePush; zonePush += sp;
+        ZONE_SETS.forEach(function (n) { if (pb0 < n && zonePush >= n) award('muscle-push-' + n, s, '上肢推累计完成 ' + zonePush + ' 个有效组'); });
+      }
+      if (spl > 0) {
+        var pl0 = zonePull; zonePull += spl;
+        ZONE_SETS.forEach(function (n) { if (pl0 < n && zonePull >= n) award('muscle-pull-' + n, s, '上肢拉累计完成 ' + zonePull + ' 个有效组'); });
+      }
+      if (sl > 0) {
+        var lb0 = zoneLower; zoneLower += sl;
+        ZONE_SETS.forEach(function (n) { if (lb0 < n && zoneLower >= n) award('muscle-lower-' + n, s, '下肢累计完成 ' + zoneLower + ' 个有效组'); });
+      }
+      var balNow = Math.min(zonePush, zonePull, zoneLower);
+      if (balNow > balanceMax) {
+        var balBefore = balanceMax; balanceMax = balNow;
+        BALANCE_SETS.forEach(function (n) {
+          if (balBefore < n && balanceMax >= n) {
+            award('balance-' + n, s, '推 ' + zonePush + ' / 拉 ' + zonePull + ' / 下肢 ' + zoneLower + ' 组');
+          }
+        });
+      }
+
+      // 单动作深耕（累计加重）与连续推进势头（历史峰值，不倒退）
+      var addedExList = Array.isArray(s.addedExercises) ? s.addedExercises : [];
+      addedExList.forEach(function (exName) {
+        if (!exName) return;
+        exAddCounts[exName] = (exAddCounts[exName] || 0) + 1;
+        if (exAddCounts[exName] > maxExAdd) {
+          var prevEx = maxExAdd;
+          maxExAdd = exAddCounts[exName];
+          topAddEx = exName;
+          EX_ADD_N.forEach(function (n) {
+            if (prevEx < n && maxExAdd >= n) {
+              award('exadd-' + n, s, exName + ' 累计达成 ' + maxExAdd + ' 次加重');
+            }
+          });
+        }
+      });
+      if (!s.deload) {
+        if ((Number(s.adds) || 0) > 0) {
+          curAddStreak += 1;
+          if (curAddStreak > maxAddStreak) {
+            var prevSt = maxAddStreak; maxAddStreak = curAddStreak;
+            ADD_STREAK_N.forEach(function (n) {
+              if (prevSt < n && maxAddStreak >= n) award('addstreak-' + n, s, '连续 ' + maxAddStreak + ' 次有效训练实现加重');
+            });
+          }
+        } else {
+          curAddStreak = 0;
+        }
+      }
+
+      // 自重单组突破
+      var bws = Math.max(0, Number(s.bwMaxSetReps) || 0);
+      if (bws > bwSetMax) {
+        var prevBws = bwSetMax; bwSetMax = bws;
+        BW_SET_REPS.forEach(function (n) {
+          if (prevBws < n && bwSetMax >= n) award('bwset-' + n, s, '自重单组最高完成 ' + bwSetMax + ' 次');
+        });
+      }
+
+      // 动作广度与器械全能
+      (Array.isArray(s.exercises) ? s.exercises : []).forEach(function (exName) {
+        if (!exName || seenEx[exName]) return;
+        seenEx[exName] = 1;
+        exDivCount += 1;
+        EX_DIV_N.forEach(function (n) {
+          if (exDivCount === n) award('exdiv-' + n, s, '已在真实训练中解锁 ' + exDivCount + ' 个不同动作');
+        });
+      });
+      (Array.isArray(s.equips) ? s.equips : []).forEach(function (eqName) {
+        if (!eqName || seenEquip[eqName]) return;
+        seenEquip[eqName] = 1;
+        equipDivCount += 1;
+        EQUIP_DIV_N.forEach(function (n) {
+          if (equipDivCount === n) award('equipdiv-' + n, s, '已体验 ' + Object.keys(seenEquip).join(' / '));
+        });
+      });
+
+      // 跨计划累计活跃周（每周 >= 2 练即记 1 周，跨年累计不中断）
+      var wkKey = isoWeekOf(s.date);
+      if (wkKey) {
+        wkSessionCnt[wkKey] = (wkSessionCnt[wkKey] || 0) + 1;
+        if (wkSessionCnt[wkKey] === 2) {
+          activeWeeksDone += 1;
+          ACTIVE_WEEKS_N.forEach(function (n) {
+            if (activeWeeksDone === n) award('activewk-' + n, s, '跨计划累计达成 ' + activeWeeksDone + ' 个活跃训练周');
+          });
+        }
+      }
     });
 
     M.count = list.length;
@@ -304,6 +457,16 @@
     M.cycle = cycleDone;
     M.cardio = Math.round(cardioNow);
     M.bwreps = Math.round(bwRepsNow);
+    M['zone-push'] = zonePush;
+    M['zone-pull'] = zonePull;
+    M['zone-lower'] = zoneLower;
+    M.balance = balanceMax;
+    M.exadd = maxExAdd;
+    M.addstreak = maxAddStreak;
+    M.bwset = bwSetMax;
+    M.exdiv = exDivCount;
+    M.equipdiv = equipDivCount;
+    M.activewk = activeWeeksDone;
     LIFT_ORDER.forEach(function (k) {
       M['lift-' + k] = liftMax[k];
       M['bw-' + k] = bwRatioMax[k];
@@ -384,6 +547,8 @@
       visibleNext: visibleNext,
       metrics: M,
       events: events,
+      planContext: opts.planContext || null,
+      topAddEx: topAddEx || '',
       total: ds.length,
       earnedCount: ds.filter(function (d) { return earned[d.id]; }).length
     };
@@ -438,16 +603,20 @@
     bw_strength: 1,
     club: 1,
     cycle: 1,
+    muscle: 1,
+    mastery: 1,
+    explore: 1,
+    rhythm: 1,
     count: 1,
     cardio: 1,
     bodyweight: 1
   };
 
   /**
-   * 为「目标 / 已点亮」界面提供做过减法的展示数据：
+   * 为「目标 / 已点亮」界面提供做过减法且多维融合的展示数据：
    *  - volumeTrivia：趣味吨位对照降级为顶部 1 行轻量点缀，不占徽章格子；
-   *  - litPeak：仅保留核心高含金量系列，且同系列只展示当前达成的最高一档（若未填体重则以主项重量最高档平滑兜底）；
-   *  - nextTargets：仅保留核心系列的紧邻下一档挑战（最多 6 枚），一屏可读完。
+   *  - litPeak：仅保留核心与多维高含金量系列，同系列只展示已达成的最高一档；
+   *  - nextTargets：结合当前训练计划与进度，跨维度精选 6–7 条下一步解锁事件（肌群/精进/力量/探索/周期/节奏），避免单维度堆叠。
    */
   function curateWall(state, opts) {
     opts = opts || {};
@@ -456,6 +625,7 @@
     var earned = st.earned || {};
     var prog = st.prog || {};
     var metrics = st.metrics || {};
+    var pCtx = opts.planContext || st.planContext || null;
 
     var volumeTrivia = buildVolumeTrivia(metrics.volume);
 
@@ -474,7 +644,6 @@
       var d = byId[id], e = earned[id];
       if (!d || !e) return;
       var keep = !!CORE_WALL_GROUPS[d.group];
-      // 未触发相对体重档位的主项（例如未填体重），用该主项的绝对重量最高档兜底，避免力量荣誉空白
       if (!keep && d.group === 'strength' && d.m && d.m.indexOf('lift-') === 0) {
         var lk = d.m.slice(5);
         if (!bwEarnedLift[lk]) keep = true;
@@ -500,7 +669,7 @@
         seq: item.earned.seq || 0,
         tier: item.def.tier || 0,
         tiersCleared: seriesCount[sk] || 1,
-        warm: item.def.group === 'bw_strength' || item.def.group === 'club' || item.def.group === 'cycle'
+        warm: item.def.group === 'bw_strength' || item.def.group === 'club' || item.def.group === 'cycle' || item.def.group === 'muscle'
       };
     }).sort(function (a, b) {
       var ra = groupRank(a.group), rb = groupRank(b.group);
@@ -509,19 +678,61 @@
       return (b.tier || 0) - (a.tier || 0);
     });
 
-    // 2) 下一步挑战（核心系列紧邻下一档，去掉趣味吨位/加重/单次容量/单月次数等噪音）
+    // 2) 多维下一步解锁：贴合当前训练计划，按进度 + 计划相关度打分，并保证跨维度均衡不堆叠
     var hasBWMetric = LIFT_ORDER.some(function (k) { return Number(metrics['bw-' + k]) > 0; });
-    var nextTargets = (st.visibleNext || []).filter(function (d) {
-      if (CORE_WALL_GROUPS[d.group]) return true;
-      if (!hasBWMetric && d.group === 'strength') return true;
-      return false;
-    }).sort(function (a, b) {
-      var pa = prog[a.id] ? prog[a.id].pct : 0;
-      var pb = prog[b.id] ? prog[b.id].pct : 0;
-      if ((pb > 0) !== (pa > 0)) return pb > 0 ? 1 : -1;
-      if (pb !== pa) return pb - pa;
+    var rawNext = (st.visibleNext || []).filter(function (d) {
+      var isCore = !!CORE_WALL_GROUPS[d.group] || (!hasBWMetric && d.group === 'strength');
+      if (!isCore) return false;
+      var p = prog[d.id];
+      var v = p ? Number(p.v) || 0 : 0;
+      // 与当前计划无关且 0 进度的专项（如纯力量计划用户 0 有氧记录），不硬塞进下一步列表
+      if (pCtx && v === 0) {
+        if (d.group === 'cardio' && !pCtx.cardio) return false;
+        if ((d.group === 'bodyweight' || d.m === 'bwset') && !pCtx.bodyweight) return false;
+        if ((d.group === 'bw_strength' || d.group === 'club' || d.group === 'strength') && !pCtx.barbellLifts) return false;
+      }
+      return true;
+    });
+
+    function relevanceScore(d) {
+      var p = prog[d.id];
+      var pct = p ? (Number(p.pct) || 0) : 0;
+      var score = pct * 1.45 + (pct > 0 ? 0.35 : 0);
+      if (pCtx) {
+        if (d.group === 'cardio' && pCtx.cardio) score += 0.35;
+        if ((d.group === 'bodyweight' || d.m === 'bwset') && pCtx.bodyweight) score += 0.3;
+        if ((d.group === 'bw_strength' || d.group === 'club') && pCtx.barbellLifts) score += 0.25;
+        if (d.m === 'zone-lower' && pCtx.lower) score += 0.22;
+        if (d.m === 'zone-push' && pCtx.push) score += 0.2;
+        if (d.m === 'zone-pull' && pCtx.pull) score += 0.2;
+        if (d.m === 'balance' && pCtx.push && pCtx.pull && pCtx.lower) score += 0.32;
+      }
+      if (d.group === 'mastery' || d.group === 'explore' || d.group === 'rhythm' || d.group === 'cycle') score += 0.18;
+      return score;
+    }
+
+    var ranked = rawNext.slice().sort(function (a, b) {
+      var sb = relevanceScore(b), sa = relevanceScore(a);
+      if (Math.abs(sb - sa) > 1e-6) return sb - sa;
       return groupRank(b.group) - groupRank(a.group);
-    }).slice(0, Number(opts.maxNext) || 6);
+    });
+
+    // 跨维度均衡挑选：每个大类先最多露 1 条，第二轮补足至 maxNext（默认 7 条），保证多维新鲜感
+    var maxNext = Number(opts.maxNext) || 7;
+    var nextTargets = [], picked = {}, groupUsed = {};
+    function takePass(capPerGroup) {
+      for (var i = 0; i < ranked.length && nextTargets.length < maxNext; i++) {
+        var d = ranked[i];
+        if (picked[d.id]) continue;
+        var gKey = (d.group === 'strength') ? 'bw_strength' : d.group;
+        if ((groupUsed[gKey] || 0) >= capPerGroup) continue;
+        picked[d.id] = 1;
+        groupUsed[gKey] = (groupUsed[gKey] || 0) + 1;
+        nextTargets.push(d);
+      }
+    }
+    takePass(1);
+    takePass(2);
 
     return {
       volumeTrivia: volumeTrivia,

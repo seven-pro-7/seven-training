@@ -30,7 +30,6 @@ Page({
     const pStamps = Goals.computePeriodStamps(db, lt);
     const surp = Goals.computeSurprises(db, lt);
     const cyc = Goals.computeCycleStamps(db, lt);
-    const challenge = Goals.getPinnedChallenge(db, lt);
     const mths = Monthly.months(db);
     const month = mths.length ? Monthly.build(db, mths[0], {}) : null;
     const week = vm.weeks[0] || null;
@@ -46,7 +45,7 @@ Page({
     (pStamps.stamps || []).forEach((p) => {
       litCards.push({
         id: p.id, e: p.e, title: p.title, desc: p.desc,
-        sub: '月度达成 · ' + (p.date ? p.date.slice(5).replace('-', '月') + '日' : ''),
+        sub: (p.tier === 'primary' ? '月度满贯' : '月度达标') + ' · ' + (p.date ? p.date.slice(5).replace('-', '月') + '日' : ''),
         warm: true
       });
     });
@@ -72,6 +71,8 @@ Page({
       return { id: d.id, e: d.e, title: d.title, sub, pct };
     });
 
+    const wkP = periods.week;
+    const moP = periods.month;
     const bento = {
       weekLabel: week ? GZ.weekText(week.week, db.params) : '',
       week: week ? week.week : 0,
@@ -84,14 +85,13 @@ Page({
       ym: month ? month.ym : '',
       days: month ? month.days : 0,
       tons: month ? month.volumeText : '',
-      weekGoalHero: periods.week.achieved ? '本周达成' : (periods.week.pct + '%'),
-      weekGoalSub: periods.week.title + ' · ' + periods.month.label + ' ' + periods.month.pct + '%'
+      weekGoalHero: wkP.achieved ? '本周满勤' : (wkP.secondaryAchieved ? '本周达标' : (wkP.current + ' / ' + wkP.target)),
+      weekGoalSub: '本周 ' + wkP.current + '/' + wkP.target + ' 练 · ' + moP.label + ' ' + moP.current + '/' + moP.target
     };
 
     const goalsHub = {
-      week: periods.week,
-      month: periods.month,
-      challenge,
+      week: wkP,
+      month: moP,
       nextTargets,
       volumeTrivia: curated.volumeTrivia,
       litCards,
@@ -101,62 +101,6 @@ Page({
   },
   openGoalsTab() { this.setData({ tab: 1, gtab: 0 }); },
   onGTab(e) { this.setData({ gtab: Number(e.currentTarget.dataset.g) === 1 ? 1 : 0 }); },
-  swapPeriod(e) {
-    const scope = e.currentTarget.dataset.scope === 'month' ? 'month' : 'week';
-    const db = store.load();
-    const lt = Goals.collectLifetime(db);
-    const periods = Goals.computePeriodChallenges(db, lt);
-    const cur = periods && periods[scope];
-    if (!cur || !cur.alternatives || cur.alternatives.length < 2) return;
-    const alts = cur.alternatives;
-    const labels = alts.map((a) => a.title + (a.active ? '（当前）' : ''));
-    if (cur.isCustom) labels.push('恢复系统自动推荐');
-    wx.showActionSheet({
-      itemList: labels,
-      success: (res) => {
-        if (cur.isCustom && res.tapIndex === alts.length) {
-          GZ.clearPeriodChallenge(db, scope);
-          store.save(db);
-          this.refresh();
-          wx.showToast({ title: '已恢复自动推荐', icon: 'none' });
-          return;
-        }
-        const picked = alts[res.tapIndex];
-        if (!picked) return;
-        GZ.setPeriodChallenge(db, scope, { key: picked.key, kind: picked.kind, target: picked.target });
-        store.save(db);
-        this.refresh();
-        wx.showToast({ title: '已切换' + (scope === 'month' ? '本月' : '本周') + '挑战', icon: 'none' });
-      }
-    });
-  },
-  pickChallenge() {
-    const db = store.load();
-    const lt = Goals.collectLifetime(db);
-    const recs = Goals.recommendChallenges(db, lt);
-    const cur = Goals.getPinnedChallenge(db, lt);
-    const labels = recs.map((r) => r.title + '（' + r.pct + '%）');
-    if (cur) labels.push('暂不设定标杆');
-    if (!labels.length) { wx.showToast({ title: '先记录几次训练再挑标杆', icon: 'none' }); return; }
-    wx.showActionSheet({
-      itemList: labels,
-      success: (res) => {
-        if (cur && res.tapIndex === recs.length) {
-          GZ.clearPinnedGoals(db);
-          store.save(db);
-          this.refresh();
-          wx.showToast({ title: '已取消挑战标杆', icon: 'none' });
-          return;
-        }
-        const picked = recs[res.tapIndex];
-        if (!picked || !picked.spec) return;
-        GZ.setPinnedGoal(db, picked.spec);
-        store.save(db);
-        this.refresh();
-        wx.showToast({ title: '已设标杆：' + picked.title, icon: 'none' });
-      }
-    });
-  },
   onTab(e) { this.setData({ tab: Number(e.currentTarget.dataset.t) }); },
   toggle(e) { const id = e.currentTarget.dataset.id; this.setData({ ['open.' + id]: !this.data.open[id] }); },
   edit(e) {

@@ -64,11 +64,20 @@
 .gtab-btn { flex: 1; text-align: center; padding: 14rpx 0; border-radius: 999rpx; font-size: 26rpx; font-weight: 600; color: var(--label2); }
 .gtab-btn.on { background: var(--card); color: var(--label); box-shadow: 0 2rpx 8rpx rgba(20, 20, 20, 0.08); }
 .pc-card { display: flex; flex-direction: column; gap: 12rpx; margin-bottom: 18rpx; padding: 28rpx 32rpx; border-radius: 48rpx; background: var(--card); border: 2rpx solid var(--line); }
-.pc-card.is-done { background: var(--card); border-color: var(--mint-border); }
-.pc-card.is-done .gb-fill { background: var(--mint-deep); }
-.pc-card.is-done .gb-pct { color: var(--mint-deep); }
+.pc-card.is-done, .pc-card.is-sec-done { background: var(--card); border-color: var(--mint-border); }
+.pc-card.is-done .gb-fill, .pc-card.is-sec-done .gb-fill { background: var(--mint-deep); }
+.pc-card.is-done .gb-pct, .pc-card.is-sec-done .gb-pct { color: var(--mint-deep); }
 .pc-card.is-quiet { background: var(--card); }
 .pc-done { font-size: 22rpx; font-weight: 700; color: var(--mint-deep); background: var(--mint-soft); padding: 6rpx 16rpx; border-radius: 999rpx; }
+.pc-done.is-full { background: var(--mint-deep); color: var(--card); }
+.pc-count { font-size: 26rpx; font-weight: 700; color: var(--label); }
+.gb-track.is-dual { position: relative; overflow: visible; height: 14rpx; }
+.gb-tick { position: absolute; top: 50%; width: 22rpx; height: 22rpx; border-radius: 50%; transform: translate(-50%, -50%); background: var(--card); border: 4rpx solid var(--line); box-sizing: border-box; }
+.gb-tick.is-hit { border-color: var(--mint-deep); background: var(--mint-deep); box-shadow: 0 0 0 4rpx var(--card); }
+.pc-tiers { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 4rpx; }
+.pc-tier-item { font-size: 24rpx; font-weight: 600; color: var(--label2); }
+.pc-tier-item.is-hit { color: var(--mint-deep); }
+.pc-tier-item.is-main { font-weight: 700; }
 .next-row { display: flex; align-items: center; gap: 18rpx; padding: 18rpx 0; border-top: 1rpx solid var(--sep); }
 .next-e { font-size: 38rpx; }
 .next-b { flex: 1; display: flex; flex-direction: column; gap: 6rpx; min-width: 0; }

@@ -60,56 +60,42 @@
     </view>
 
     <view wx:if="{{gtab === 0}}">
-      <view class="pc-card {{goalsHub.week.achieved ? 'is-done' : ''}}">
+      <view class="pc-card {{goalsHub.week.achieved ? 'is-done' : (goalsHub.week.secondaryAchieved ? 'is-sec-done' : '')}}">
         <view class="gb-top">
-          <text class="bento-k"><text class="bento-dot {{goalsHub.week.achieved ? 'sage' : ''}}"></text>{{goalsHub.week.label}} · {{goalsHub.week.rangeText}}</text>
-          <text class="gb-action" wx:if="{{!goalsHub.week.achieved && goalsHub.week.alternatives.length > 1}}" data-scope="week" bindtap="swapPeriod">换一个</text>
-          <text class="pc-done" wx:elif="{{goalsHub.week.achieved}}">已达成</text>
+          <text class="bento-k"><text class="bento-dot {{(goalsHub.week.achieved || goalsHub.week.secondaryAchieved) ? 'sage' : ''}}"></text>{{goalsHub.week.label}} · {{goalsHub.week.rangeText}}</text>
+          <text class="pc-done is-full" wx:if="{{goalsHub.week.achieved}}">{{goalsHub.week.primary.label}}</text>
+          <text class="pc-done" wx:elif="{{goalsHub.week.secondaryAchieved}}">{{goalsHub.week.secondary.label}}</text>
+          <text class="pc-count num" wx:else>{{goalsHub.week.current}} / {{goalsHub.week.primary.target}} 练</text>
         </view>
-        <view class="gb-row">
-          <text class="gb-title">{{goalsHub.week.e}} {{goalsHub.week.title}}</text>
-          <text class="gb-pct num">{{goalsHub.week.achieved ? '已达成' : (goalsHub.week.pct + '%')}}</text>
+        <view class="gb-track is-dual">
+          <view class="gb-fill" style="width:{{goalsHub.week.pct}}%"></view>
+          <view class="gb-tick {{goalsHub.week.secondary.achieved ? 'is-hit' : ''}}" style="left:{{goalsHub.week.secondary.pctPos}}%"></view>
         </view>
-        <view class="gb-track"><view class="gb-fill" style="width:{{goalsHub.week.pct}}%"></view></view>
-        <text class="bento-sub">{{goalsHub.week.progressText}}</text>
+        <view class="pc-tiers">
+          <text class="pc-tier-item {{goalsHub.week.secondary.achieved ? 'is-hit' : ''}}">{{goalsHub.week.secondary.achieved ? '✓ ' : ''}}次目标 · {{goalsHub.week.secondary.targetText}}</text>
+          <text class="pc-tier-item {{goalsHub.week.primary.achieved ? 'is-hit is-main' : ''}}">{{goalsHub.week.primary.achieved ? '✓ ' : ''}}主目标 · {{goalsHub.week.primary.targetText}}</text>
+        </view>
       </view>
 
-      <view class="pc-card {{goalsHub.month.achieved ? 'is-done' : ''}}">
+      <view class="pc-card {{goalsHub.month.achieved ? 'is-done' : (goalsHub.month.secondaryAchieved ? 'is-sec-done' : '')}}">
         <view class="gb-top">
-          <text class="bento-k"><text class="bento-dot {{goalsHub.month.achieved ? 'sage' : 'amber'}}"></text>{{goalsHub.month.label}} · {{goalsHub.month.rangeText}}</text>
-          <text class="gb-action" wx:if="{{!goalsHub.month.achieved && goalsHub.month.alternatives.length > 1}}" data-scope="month" bindtap="swapPeriod">换一个</text>
-          <text class="pc-done" wx:elif="{{goalsHub.month.achieved}}">已达成</text>
+          <text class="bento-k"><text class="bento-dot {{(goalsHub.month.achieved || goalsHub.month.secondaryAchieved) ? 'sage' : 'amber'}}"></text>{{goalsHub.month.label}} · {{goalsHub.month.rangeText}}</text>
+          <text class="pc-done is-full" wx:if="{{goalsHub.month.achieved}}">{{goalsHub.month.primary.label}}</text>
+          <text class="pc-done" wx:elif="{{goalsHub.month.secondaryAchieved}}">{{goalsHub.month.secondary.label}}</text>
+          <text class="pc-count num" wx:else>{{goalsHub.month.current}} / {{goalsHub.month.primary.target}} 练</text>
         </view>
-        <view class="gb-row">
-          <text class="gb-title">{{goalsHub.month.e}} {{goalsHub.month.title}}</text>
-          <text class="gb-pct num">{{goalsHub.month.achieved ? '已达成' : (goalsHub.month.pct + '%')}}</text>
+        <view class="gb-track is-dual">
+          <view class="gb-fill" style="width:{{goalsHub.month.pct}}%"></view>
+          <view class="gb-tick {{goalsHub.month.secondary.achieved ? 'is-hit' : ''}}" style="left:{{goalsHub.month.secondary.pctPos}}%"></view>
         </view>
-        <view class="gb-track"><view class="gb-fill" style="width:{{goalsHub.month.pct}}%"></view></view>
-        <text class="bento-sub">{{goalsHub.month.progressText}}</text>
-      </view>
-
-      <view class="pc-card" wx:if="{{goalsHub.challenge}}" bindtap="pickChallenge">
-        <view class="gb-top">
-          <text class="bento-k"><text class="bento-dot {{goalsHub.challenge.achieved ? 'sage' : ''}}"></text>{{goalsHub.challenge.achieved ? '长期标杆 · 已达成' : '长期标杆'}}</text>
-          <text class="gb-action">{{goalsHub.challenge.achieved ? '换新标杆' : '调整'}}</text>
+        <view class="pc-tiers">
+          <text class="pc-tier-item {{goalsHub.month.secondary.achieved ? 'is-hit' : ''}}">{{goalsHub.month.secondary.achieved ? '✓ ' : ''}}次目标 · {{goalsHub.month.secondary.targetText}}</text>
+          <text class="pc-tier-item {{goalsHub.month.primary.achieved ? 'is-hit is-main' : ''}}">{{goalsHub.month.primary.achieved ? '✓ ' : ''}}主目标 · {{goalsHub.month.primary.targetText}}</text>
         </view>
-        <view class="gb-row">
-          <text class="gb-title">{{goalsHub.challenge.title}}</text>
-          <text class="gb-pct num" wx:if="{{goalsHub.challenge.target > 0}}">{{goalsHub.challenge.pct}}%</text>
-        </view>
-        <view class="gb-track" wx:if="{{goalsHub.challenge.target > 0}}"><view class="gb-fill" style="width:{{goalsHub.challenge.pct}}%"></view></view>
-        <text class="bento-sub">{{goalsHub.challenge.progressText}}</text>
-      </view>
-      <view class="pc-card is-quiet" wx:else bindtap="pickChallenge">
-        <view class="gb-top">
-          <text class="bento-k"><text class="bento-dot"></text>长期标杆 · 可选</text>
-          <text class="gb-action">挑一个</text>
-        </view>
-        <text class="bento-sub">无期限、只记历史最高纪录，随时可换可取消。</text>
       </view>
 
       <view class="card" wx:if="{{goalsHub.nextTargets.length}}">
-        <view class="card-title"><text class="t">下一步解锁</text><text class="cap">核心系列下一档</text></view>
+        <view class="card-title"><text class="t">下一步解锁</text></view>
         <view class="next-row" wx:for="{{goalsHub.nextTargets}}" wx:key="id">
           <text class="next-e">{{item.e}}</text>
           <view class="next-b">

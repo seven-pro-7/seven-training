@@ -629,6 +629,16 @@ var WEB_SCRIPT = `(async function () {
   if (gtabBtns.length !== 2) throw new Error('目标页应有「目标挑战 / 已点亮」2 个 Tab');
   if (!gtabBtns[0].classList.contains('on')) throw new Error('目标页应默认优先选中「目标挑战」Tab');
   if (document.querySelectorAll('.pc-card').length < 2) throw new Error('目标挑战 Tab 应展示本周与本月两张自动挑战卡');
+  if (document.querySelectorAll('.pc-tick').length < 2 || document.querySelectorAll('.pc-tiers').length < 2) {
+    throw new Error('周/月挑战卡应渲染主次目标双节点进度条与双档提示');
+  }
+  var hubText0 = q('.goals-hub').textContent || '';
+  if (/完不成无损失|无任何损失|自然翻篇|长期标杆/.test(hubText0)) {
+    throw new Error('目标挑战 Tab 不应保留解释性废话或手动长期标杆卡片');
+  }
+  if (document.querySelectorAll('.wall-n').length < 5) {
+    throw new Error('下一步解锁应展示丰富多维待解锁目标');
+  }
   if (document.documentElement.scrollWidth > window.innerWidth + 1) {
     throw new Error('目标挑战 Tab 出现横向溢出');
   }
