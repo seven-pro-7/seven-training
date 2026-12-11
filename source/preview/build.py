@@ -238,7 +238,7 @@ side = """
   </ul>
   <div>手机打开此链接 → 分享 → <b>添加到主屏幕</b>，即可全屏使用。</div>
   <div style="margin-top:14px">
-  <span class="tag">个人资料与设置 → 我的</span><span class="tag">今天练什么 → 训练</span><span class="tag">计划总览 → 训练</span><span class="tag">图表与日志 → 数据</span><span class="tag">计划库 → 工具</span>
+  <span class="tag">个人资料与设置 → 我的</span><span class="tag">今天练什么 → 今天</span><span class="tag">计划总览 → 计划</span><span class="tag">图表与日志 → 趋势</span><span class="tag">计划库 → 计划</span>
   </div>
 </div>
 """

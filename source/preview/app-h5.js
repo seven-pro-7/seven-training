@@ -546,7 +546,7 @@
     train: { day: null, draft: null, recordId: null, deload: undefined, date: GZ.today(), bw: '', note: '', result: null, createdAt: null },
     edit: null,
     view: { pid: null },
-    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '', from: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
+    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
     onboard: { step: 1, force: false, returnTab: '' }
   };
   function gateOnboard() { return false; }
@@ -2192,7 +2192,7 @@
       case 'rest': beginRest(Number(ds.rest), ds.name); return false;
       case 'cancelEdit': clearOpenChrome(); t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.focusKey = ''; return true;
       case 'submit': submit(); return false;
-      case 'overview': leaveTrainTab(); S.tab = 'plan'; S.plan.view = ''; S.plan.from = 'train'; S.plan.slot = null; S.plan.detail = null; S.stats.ex = null; render(); return false;
+      case 'overview': leaveTrainTab(); S.tab = 'plan'; S.plan.view = ''; S.plan.slot = null; S.plan.detail = null; S.stats.ex = null; render(); return false;
       case 'opendetail':
         leaveTrainTab();
         var curOpen = GZ.activeProgram(load());
@@ -3012,7 +3012,6 @@
     if (p.view === 'browse') return renderPlanBrowse();
     var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle }), h = '';
     var live = !cur || cur.status === 'active', holding = cur && cur.status === 'paused';
-    h += '<div class="lib-back" data-act="overviewback">‹ 训练</div><div class="pg-title">计划总览</div>';
     h += planStatusCard(cur);
     h += '<div class="list plan-lib-entry"><div class="cell tap" data-act="openlib" role="button"><span class="flex1">计划库</span><span class="chev">›</span></div></div>';
     if (live) {
@@ -3024,7 +3023,7 @@
           : '<div class="prog"><div class="row between"><span class="cap">本轮进度（' + vm.weeksPerCycle + ' 周 / 轮）</span><span class="cap"><span class="num strong">' + vm.cycleDone + '</span> / ' + vm.cyclePlanned + ' 次 · ' + vm.cycleProgress + '%</span></div>' +
             '<div class="bar"><div class="bar-in" style="width:' + vm.cycleProgress + '%"></div></div><span class="cap total-cap">累计已完成 ' + vm.done + ' 次训练</span></div></div>');
     } else {
-      h += '<div class="card hold-card"><div class="hold-t">' + (holding ? '已暂停' : '已结束') + '</div><div class="hold-s">' + (holding ? '训练进度停在这里。要继续或结束，请到工具里的计划库打开这套计划。' : '这套计划已结束，下面是当时的记录。') + '</div></div>';
+      h += '<div class="card hold-card"><div class="hold-t">' + (holding ? '已暂停' : '已结束') + '</div><div class="hold-s">' + (holding ? '训练进度停在这里。要继续或结束，请到计划库打开这套计划。' : '这套计划已结束，下面是当时的记录。') + '</div></div>';
     }
     var wide = vm.days.length > 4;
     var matTitle = vm.continuous
@@ -3312,7 +3311,6 @@
     if (act === 'go') { if (!goTrain(ds.day)) return false; return true; }
     if (act === 'exopen') { closeSheets(); S.stats.ex = ds.name; S.stats._subIn = true; return true; }
     if (act === 'exclose') { S.stats.ex = null; return true; }
-    if (act === 'overviewback') { S.tab = 'train'; p.from = ''; p.slot = null; p.detail = null; S.stats.ex = null; render(); return false; }
     if (act === 'openplan') { S.tab = 'plan'; p.view = ''; p.slot = null; p.detail = null; render(); return false; }
     if (act === 'openlib') { p.view = 'lib'; return true; }
     if (act === 'libback') { p.view = ''; if (S.tab === 'tools') S.tab = 'plan'; return true; }
@@ -3372,7 +3370,7 @@
         if (!def) { toast('没有这套计划'); return; }
         var tune = (S.plan.tune || {})[ds.id];
         if (tune) def.params = Object.assign({}, def.params, tune);
-        GZ.startProgram(dbn, def); save(dbn); if (S.plan.tune) delete S.plan.tune[ds.id]; resetTrain(); S.plan.view = ''; S.plan.from = 'train'; S.tab = 'plan'; toast('已开始 ' + def.name); render();
+        GZ.startProgram(dbn, def); save(dbn); if (S.plan.tune) delete S.plan.tune[ds.id]; resetTrain(); S.plan.view = ''; S.tab = 'plan'; toast('已开始 ' + def.name); render();
       });
       return false;
     }
@@ -5413,9 +5411,10 @@
     if (tb) tb.style.display = '';
     var title = TABS.filter(function (t) { return t.id === S.tab; })[0].title;
     var isLib = S.tab === 'settings' && S.settings.view === 'lib';
-    var toolsBrowse = S.tab === 'tools' && S.plan.view === 'browse';
-    document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : toolsBrowse ? '计划详情' : title;
-    var bigTitle = S.tab === 'train' || S.tab === 'plan' || S.tab === 'settings' || isLib || toolsBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
+    var planLib = !subpage && S.tab === 'plan' && S.plan.view === 'lib';
+    var planBrowse = !subpage && (S.tab === 'plan' || S.tab === 'tools') && S.plan.view === 'browse';
+    document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : planLib ? '计划库' : planBrowse ? '计划详情' : title;
+    var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
     var shareHtml = S.review.share ? renderShareModal() : '';
     var badgeCardHtml = S.review.badgeCard ? renderBadgeCardModal() : '';
     var goalSheetHtml = S.review.goalSheet ? renderGoalSheet() : '';

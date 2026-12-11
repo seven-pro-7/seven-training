@@ -432,6 +432,45 @@ var WEB_SCRIPT = `(async function () {
   }
   click('[data-tab=plan]');
   await wait(120);
+  if (q('#body .lib-back') || q('[data-act=overviewback]')) {
+    throw new Error('计划一级 Tab 不应有归属训练的返回按钮');
+  }
+  var planTitle = q('.pg-plan .pg-title');
+  if (!planTitle || planTitle.textContent.trim() !== '计划') {
+    throw new Error('计划一级 Tab 标题应为「计划」，实际：' + (planTitle && planTitle.textContent));
+  }
+  await swipeBack();
+  if (!q('.pg-plan') || !q('.tb-item[data-tab=plan].on')) {
+    throw new Error('计划一级 Tab 右滑不应回退到今天');
+  }
+  window.dispatchEvent(new PopStateEvent('popstate', { state: { sevenDepth: 0 } }));
+  await wait(80);
+  if (!q('.pg-plan') || !q('.tb-item[data-tab=plan].on')) {
+    throw new Error('计划一级 Tab 触发 popstate 不应回退到今天');
+  }
+  // 验证计划 -> 计划库 -> 计划详情逐级返回回到计划一级 Tab，且停在计划不回今天
+  click('[data-act=openlib]');
+  await wait(100);
+  if (q('#navTitle').textContent.trim() !== '计划库') {
+    throw new Error('计划库页 navTitle 应为「计划库」，实际：' + q('#navTitle').textContent);
+  }
+  var firstBrowse = q('[data-act=browse]');
+  if (!firstBrowse) throw new Error('计划库缺少可查看的计划卡片');
+  firstBrowse.click();
+  await wait(100);
+  if (q('#navTitle').textContent.trim() !== '计划详情') {
+    throw new Error('计划详情页 navTitle 应为「计划详情」，实际：' + q('#navTitle').textContent);
+  }
+  window.history.back();
+  await wait(120);
+  if (!q('.pg-plan') || q('#navTitle').textContent.trim() !== '计划库') {
+    throw new Error('计划详情 history.back() 应回到计划库');
+  }
+  window.history.back();
+  await wait(120);
+  if (!q('.pg-plan') || !q('.tb-item[data-tab=plan].on') || q('#body .lib-back')) {
+    throw new Error('计划库 history.back() 应回到计划一级 Tab 且无返回按钮');
+  }
   var doneCell = q('.gcell.done');
   if (!doneCell) throw new Error('计划矩阵缺少已完成日格');
   var cdEl = doneCell.querySelector('.cd');
