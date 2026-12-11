@@ -190,11 +190,11 @@ Page({
     } catch (err) { wx.showToast({ title: 'JSON 格式不正确', icon: 'none' }); }
   },
   clearRecords() {
-    wx.showModal({ title: '清空全部训练记录？', content: '参数与动作配置保留，记录无法恢复。建议先导出备份。', confirmColor: '#FF3B30',
+    wx.showModal({ title: '清空全部训练记录？', content: '参数与动作配置保留，记录无法恢复。建议先导出备份。', confirmColor: '#C83E3B',
       success: (r) => { if (r.confirm) this.mutate((db) => { GZ.clearRecords(db); }, '已清空'); } });
   },
   restore() {
-    wx.showModal({ title: '恢复初始示例？', content: '参数、计划配置与记录将重置为初始示例状态（含第 1 周示例记录）。', confirmColor: '#FF3B30',
+    wx.showModal({ title: '恢复初始示例？', content: '参数、计划配置与记录将重置为初始示例状态（含第 1 周示例记录）。', confirmColor: '#C83E3B',
       success: (r) => { if (r.confirm) { store.reset(true); this.refresh(); wx.showToast({ title: '已恢复', icon: 'none' }); } } });
   }
 });

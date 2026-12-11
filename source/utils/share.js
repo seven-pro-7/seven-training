@@ -533,7 +533,7 @@
   function loadImage(src) { return new Promise(function (resolve) { if (!src || typeof Image === 'undefined') return resolve(null); var i = new Image(); i.onload = function () { resolve(i); }; i.onerror = function () { resolve(null); }; i.src = src; }); }
   // 日 / 周 / 月海报共用 Apple Health 圆角卡片。输出 PNG 与预览同源，高度随内容增长。
   function secLabel(ctx, y, txt, muted) {
-    rounded(ctx, 64, y + 4, 6, 30, 3, '#C55A32');
+    rounded(ctx, 64, y + 4, 6, 30, 3, '#E06A3C');
     text(ctx, txt, 84, y, 26, muted, 650);
   }
   function ellipsis(ctx, str, width) {
@@ -562,19 +562,19 @@
     var warm = theme === 'warm';
     return {
       warm: warm,
-      bg: warm ? '#F5EFE8' : '#EEF2EE',
-      ink: '#1C1C1E',
-      muted: warm ? '#6A5344' : '#3E5344',
-      faint: warm ? '#A89280' : '#7E8E80',
+      bg: '#F8F8F8',
+      ink: '#141414',
+      muted: '#6B7280',
+      faint: '#9CA3AF',
       card: '#FFFFFF',
-      line: warm ? 'rgba(90,60,30,0.10)' : 'rgba(30,50,35,0.10)',
-      shadow: warm ? 'rgba(80,40,10,0.12)' : 'rgba(20,40,24,0.12)',
-      accent: warm ? '#C45C28' : '#2E6B45',
-      chip: warm ? '#F4E0D0' : '#E3EFE4',
-      chipInk: warm ? '#8A3E16' : '#1E5A34',
-      soft: warm ? '#FBF6F1' : '#F3F6F3',
-      down: '#8A5A32',
-      tier: { T1: warm ? '#C45C28' : '#E65A00', T2: '#2E6B45', T3: '#5C6B8A', C: '#5C6B8A' }
+      line: '#E8E8EE',
+      shadow: 'rgba(20,20,20,0.06)',
+      accent: warm ? '#E06A3C' : '#2D8A5B',
+      chip: warm ? '#FCEEE7' : '#E3F4EB',
+      chipInk: warm ? '#B84A20' : '#2D8A5B',
+      soft: '#F3F3F4',
+      down: '#B84A20',
+      tier: { T1: '#2D8A5B', T2: '#8CCFA9', T3: '#CBD0D8', C: '#3B6E9C' }
     };
   }
   var PW = 1080, PX = 56, PGAP = 20, PIN = 1080 - 112, PR = 28;
@@ -616,7 +616,7 @@
     if (!label) return { w: 0, h: 0 };
     font(ctx, 26, 650);
     var tw = ctx.measureText(String(label)).width, w = Math.ceil(tw) + 36, h = 46;
-    fillRound(ctx, x, y, w, h, 23, tone === 'down' ? '#F3E6DC' : pal.chip);
+    fillRound(ctx, x, y, w, h, 23, tone === 'down' ? '#FCEEE7' : pal.chip);
     text(ctx, label, x + 18, y + 10, 26, tone === 'down' ? pal.down : pal.chipInk, 650);
     return { w: w, h: h };
   }
@@ -765,8 +765,8 @@
     paper: '#F8F8F8',
     ink: '#141414',
     mint: '#5BB887',
-    mintMid: '#B5DFC7',
-    mintSoft: '#E2F2E9',
+    mintMid: '#8CCFA9',
+    mintSoft: '#E3F4EB',
     mintBorder: '#CBE5D6',
     rust: '#E06A3C',
     muted: '#6B7280',

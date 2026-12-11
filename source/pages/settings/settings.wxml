@@ -13,7 +13,7 @@
       <text class="flex1">个性签名</text>
       <input class="f-in wide" maxlength="48" value="{{profile.signature}}" data-k="signature" bindblur="onProfile" placeholder="可选" placeholder-class="ph" />
     </view>
-    <view class="cell"><text class="flex1">卡片公开当天体重</text><switch checked="{{profile.showWeight}}" color="#34C759" bindchange="onProfileWeight" /></view>
+    <view class="cell"><text class="flex1">卡片公开当天体重</text><switch checked="{{profile.showWeight}}" color="#141414" bindchange="onProfileWeight" /></view>
   </view>
   <view class="sec-f">昵称会出现在日战报、周报和月报海报上。体重默认隐藏。</view>
 
@@ -60,7 +60,7 @@
       <view class="seg-i {{p.ruleMode === 'excel' ? 'on' : ''}}" data-v="excel" bindtap="onMode">严格按表格</view>
     </view>
     <view class="list" wx:if="{{p.ruleMode === 'full'}}">
-      <view class="cell"><text class="flex1">按末组次数自适应加重</text><switch checked="{{p.adaptive !== false}}" color="#34C759" bindchange="onAdaptive" /></view>
+      <view class="cell"><text class="flex1">按末组次数自适应加重</text><switch checked="{{p.adaptive !== false}}" color="#141414" bindchange="onAdaptive" /></view>
     </view>
     <view class="sec-f">{{ruleNote}}</view>
   </block>
@@ -76,7 +76,7 @@
   <view class="list">
     <view class="cell" wx:if="{{!isGz && isWave}}"><text class="flex1">计划总周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周</text></view>
     <view class="cell" wx:if="{{!isGz && !isWave}}"><text class="flex1">每轮周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周 / 轮</text></view>
-    <view class="cell" wx:if="{{isGz}}"><text class="flex1">减载周</text><switch checked="{{p.deloadEnabled}}" color="#34C759" bindchange="onDeload" /></view>
+    <view class="cell" wx:if="{{isGz}}"><text class="flex1">减载周</text><switch checked="{{p.deloadEnabled}}" color="#141414" bindchange="onDeload" /></view>
     <view class="cell" wx:if="{{isGz && p.deloadEnabled}}"><text class="flex1">每</text><input class="f-in num" type="number" value="{{p.deloadEvery}}" data-k="deloadEvery" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周减载</text></view>
   </view>
   <view class="sec-f" wx:if="{{isGz}}">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换{{p.deloadEnabled ? '；每 ' + p.deloadEvery + ' 周减载一次（T1 −50%、T2 −40%、T3 少 1 组，不影响进阶）' : '；当前不安排减载周'}}。</view>

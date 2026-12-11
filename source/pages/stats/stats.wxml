@@ -26,9 +26,9 @@
     <view class="tip" wx:if="{{cur.sampleTip}}">{{cur.sampleTip}}</view>
     <view class="tip" wx:elif="{{cur.vs1RM !== null && cur.vs1RM > 3}}">已超过录入 1RM {{cur.vs1RM}}%，可以在设置里更新 1RM</view>
     <view class="legend">
-      <view class="lg"><view class="sw" style="background: #FF6B1A"></view>e1RM</view>
-      <view class="lg"><view class="sw dash" style="border-color: #0A84FF"></view>回归趋势</view>
-      <view class="lg"><view class="sw dash" style="border-color: #C7C7CC"></view>录入 1RM</view>
+      <view class="lg"><view class="sw" style="background: #2D8A5B"></view>e1RM</view>
+      <view class="lg"><view class="sw dash" style="border-color: #E06A3C"></view>回归趋势</view>
+      <view class="lg"><view class="sw dash" style="border-color: #CBD0D8"></view>录入 1RM</view>
     </view>
   </view>
 
