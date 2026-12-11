@@ -1027,6 +1027,15 @@
   }
 
   /**
+   * 获取指定周期（week / month）的可切换候选挑战列表。
+   */
+  function periodAlternatives(db, scope, lifetime, nowDate) {
+    var sc = scope === 'month' ? 'month' : 'week';
+    var res = computePeriodChallenges(db, lifetime, nowDate);
+    return (res && res[sc] && Array.isArray(res[sc].alternatives)) ? res[sc].alternatives : [];
+  }
+
+  /**
    * 历史月度挑战达成印章：只记录真实达成的月份；未达成月份自然翻篇，不留任何失败痕迹。
    */
   function computePeriodStamps(db, lifetime) {
@@ -1272,6 +1281,7 @@
     computeCycleStamps: computeCycleStamps,
     computePeriodChallenges: computePeriodChallenges,
     computePeriodStamps: computePeriodStamps,
+    periodAlternatives: periodAlternatives,
     weekRangeOf: weekRangeOf,
     monthRangeOf: monthRangeOf,
     todayShanghai: todayShanghai,

@@ -3671,7 +3671,7 @@
 
   // ================= 多设备同步：合并 =================
   /** 配置部分（参数、四天动作、自定义动作库、个人基线）——任何一项变化都会刷新 cfgAt */
-  function cfgPart(db) { return JSON.stringify([db.params, db.days, db.customLib || [], db.exerciseBaselines || {}, db.goals || { pinned: [] }, db.daysVersion, db.programs || null, db.activeProgramId || null, db.onboarding || null]); }
+  function cfgPart(db) { return JSON.stringify([db.params, db.days, db.customLib || [], db.exerciseBaselines || {}, normalizeGoals(db.goals), db.daysVersion, db.programs || null, db.activeProgramId || null, db.onboarding || null]); }
   /** 保存前调用：配置有变化就记下修改时间，同步时据此判断以哪台设备的配置为准 */
   function stampConfig(prevDb, db) {
     if (!prevDb || cfgPart(prevDb) !== cfgPart(db)) db.cfgAt = Date.now();
@@ -3707,7 +3707,7 @@
     if (!out.onboarding) { var o2 = cfgSrc === a ? b : a; out.onboarding = o2.onboarding; }
     // 旧客户端没有基线字段时保留另一方，避免一次同步把个人基线冲掉
     if (!out.exerciseBaselines) { var b2 = cfgSrc === a ? b : a; out.exerciseBaselines = (b2 && b2.exerciseBaselines) || {}; }
-    if (!out.goals) { var g2 = cfgSrc === a ? b : a; out.goals = (g2 && g2.goals) || { pinned: [] }; }
+    if (!out.goals) { var g2 = cfgSrc === a ? b : a; out.goals = normalizeGoals(g2 && g2.goals); }
     return normalize(out);
   }
   /** 两份数据内容是否一致（忽略记录顺序），用于决定要不要写回本机 / 推送云端 */

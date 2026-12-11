@@ -503,9 +503,16 @@ function testPeriodChallengesAndCuration() {
   var pBefore = Goals.computePeriodChallenges(db, null, '2026-12-07');
   assert.ok(pBefore.week.alternatives.length >= 2, '稳定期提供至少 2 个不同维度备选');
   assert.ok(pBefore.month.alternatives.length >= 2, '稳定期提供至少 2 个月度备选');
+  assert.deepStrictEqual(Goals.periodAlternatives(db, 'week', null, '2026-12-07'), pBefore.week.alternatives, 'periodAlternatives 导出与周候选一致');
 
   // 用户主动切本周为「完成 2 次训练」
   GZ.setPeriodChallenge(db, 'week', { key: pBefore.week.key, kind: 'sessions', target: 2 });
+  // 云同步合并兼容：旧客户端不含 periodOverrides 时不抹掉新客户端的周期偏好
+  var legacyRemote = JSON.parse(JSON.stringify(db));
+  delete legacyRemote.goals;
+  legacyRemote.cfgAt = (db.cfgAt || 0) + 1000;
+  var synced = GZ.mergeDb(db, legacyRemote);
+  assert.strictEqual(synced.goals.periodOverrides.week.target, 2, '同步合并保留已有 periodOverrides');
   // 切换计划不得覆盖或丢失周期偏好
   GZ.startProgram(db, GZ.templateDef(db, 'sl5x5'));
   var pAfterPlanSwitch = Goals.computePeriodChallenges(db, null, '2026-12-07');
