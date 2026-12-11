@@ -563,8 +563,7 @@
 .app .plan-ro .btn-small { margin-left: auto; }
 
 /* 弹层停在导航下方，底部让出标签栏。关闭按钮和上方遮罩都落在可点区域内。 */
-.app { --chrome-top: 47px; }
-@media (max-width: 760px) { .app { --chrome-top: 0px; } }
+.app { --chrome-top: 0px; }
 .app #body .mask {
   top: calc(var(--chrome-top) + var(--navh));
   right: 0;

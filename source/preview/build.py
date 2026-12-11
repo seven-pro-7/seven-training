@@ -49,21 +49,27 @@ for name in ['train', 'plan', 'stats', 'review', 'me']:
 
 shell_css = """
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg, #F8F8F8); font-family: var(--font-sans, Inter, "Noto Sans SC", ui-sans-serif, system-ui, "PingFang SC", "Helvetica Neue", sans-serif); overflow: hidden; }
-body { display: block; }
+html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg, #F8F8F8); overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+body { margin: 0; padding: 0; position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; background: var(--bg, #F8F8F8); font-family: var(--font-sans, Inter, "Noto Sans SC", ui-sans-serif, system-ui, "PingFang SC", "Helvetica Neue", sans-serif); overflow: hidden; overscroll-behavior: none; touch-action: pan-y; display: block; }
 .side { display: none; width: 300px; color: var(--ink-2, #6B7280); font-size: 14px; line-height: 1.7; }
 .side h1 { color: var(--ink, #141414); font-size: 28px; margin: 0 0 4px; letter-spacing: -0.5px; }
 .side h1 span { color: var(--mint-deep, #2D8A5B); }
 .side b { color: var(--ink, #141414); font-weight: 600; }
 .side ul { padding-left: 18px; margin: 12px 0 18px; }
 .side .tag { display: inline-block; background: var(--card, #FFFFFF); border: 1px solid var(--line, #E8E8EE); border-radius: 8px; padding: 2px 8px; margin: 3px 4px 3px 0; font-size: 12px; color: var(--ink-2, #6B7280); }
-.phone { width: 100%; height: 100%; height: 100dvh; border-radius: 0; padding: 0; box-shadow: none; background: none; }
-.app { position: relative; width: 100%; height: 100%; border-radius: 0; overflow: hidden; display: flex; flex-direction: column; }
+.phone { width: 100%; max-width: 480px; height: 100%; height: 100dvh; margin: 0 auto; border-radius: 0; padding: 0; box-shadow: none; background: var(--bg, #F8F8F8); overflow: hidden; }
+.app { position: relative; width: 100%; height: 100%; border-radius: 0; overflow: hidden; contain: layout; display: flex; flex-direction: column; background: var(--bg, #F8F8F8); overscroll-behavior: none; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.app input, .app textarea, .app select, .app [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.app img, .app svg { -webkit-user-drag: none; }
+@media (min-width: 520px) {
+  html, body { background: #EFEFF2; }
+  .phone { box-shadow: 0 0 0 1px var(--line, #E8E8EE), 0 12px 48px rgba(20, 20, 20, 0.08); }
+}
 .status, .capsule { display: none; }
 .nav { position: relative; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(248, 248, 248, 0.94); color: var(--ink, #141414); font-size: 17px; font-weight: 600; z-index: 5; }
 .capsule { position: absolute; right: 8px; top: 7px; width: 87px; height: 31px; border-radius: 16px; border: 0.5px solid var(--line, #E8E8EE); display: none; align-items: center; justify-content: space-around; color: var(--ink, #141414); font-size: 14px; background: rgba(255, 255, 255, 0.78); }
 .capsule i { width: 0.5px; height: 18px; background: var(--line, #E8E8EE); }
-#body { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; background: var(--bg, #F8F8F8); }
+#body { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: none; touch-action: pan-y; scrollbar-width: none; -webkit-overflow-scrolling: touch; background: var(--bg, #F8F8F8); }
 #body::-webkit-scrollbar { display: none; }
 .tabbar { flex-shrink: 0; display: flex; padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); background: var(--card, #FFFFFF); border-top: 1px solid var(--line, #E8E8EE); }
 .phone .tabbar { padding-bottom: 0; }
@@ -244,7 +250,7 @@ side = """
 """
 
 head = """<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#F8F8F8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -404,7 +410,7 @@ css.append(r"""
 .app .lib-more { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--label); }
 .app .lib-back { font-size: 15px; color: var(--ink); font-weight: 500; margin: 0 0 4px; }
 .app .lib-entry { display: flex; align-items: center; font-size: 16px; font-weight: 600; color: var(--label); }
-.app .chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 8px; }
+.app .chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 8px; touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
 .app .chip-row::-webkit-scrollbar { display: none; }
 .app .chip { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--fill); color: var(--label); font-size: 13px; font-weight: 600; }
 .app .chip.on { background: var(--ink); color: #FFFFFF; }
