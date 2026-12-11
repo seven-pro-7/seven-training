@@ -567,6 +567,9 @@
     } else if (hl.upgrades.length) {
       lines1.push('今日加重：' + hl.upgrades.map(function (u) { return u.text; }).slice(0, 3).join('；') + '。');
     }
+    if (hl.periodDone) {
+      lines1.push('达成' + hl.periodDone.label + '：' + hl.periodDone.title + '（' + hl.periodDone.progressText + '）。');
+    }
     if (hl.challengeDone && hl.challenge) {
       lines1.push('达成挑战标杆：' + hl.challenge.title + '（' + hl.challenge.progressText + '）。');
     }
@@ -644,12 +647,16 @@
       var gm = Goals.computeSessionMoment(db, sess.rec.id, { badgeState: badges });
       highlights.challenge = gm.challenge;
       highlights.challengeDone = gm.challengeDone;
+      highlights.periodChallenges = gm.periodChallenges || null;
+      highlights.periodDone = gm.periodDone || null;
       highlights.newSurprises = gm.newSurprises || [];
       highlights.newCycleStamp = gm.newCycleStamp || null;
       highlights.socialStamp = gm.socialStamp || null;
     } else {
       highlights.challenge = null;
       highlights.challengeDone = false;
+      highlights.periodChallenges = null;
+      highlights.periodDone = null;
       highlights.newSurprises = [];
       highlights.newCycleStamp = null;
       highlights.socialStamp = null;

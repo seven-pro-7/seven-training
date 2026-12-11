@@ -626,6 +626,444 @@
   }
 
   /**
+   * 上海时区自然日 / 自然周（周一至周日）/ 自然月工具（纯计算）。
+   */
+  function todayShanghai(dateInput) {
+    if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) return dateInput;
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      var y = '', m = '', d = '';
+      parts.forEach(function (p) {
+        if (p.type === 'year') y = p.value;
+        if (p.type === 'month') m = p.value;
+        if (p.type === 'day') d = p.value;
+      });
+      if (y && m && d) return y + '-' + m + '-' + d;
+    } catch (e) {}
+    var now = new Date();
+    var mm = String(now.getMonth() + 1); if (mm.length < 2) mm = '0' + mm;
+    var dd = String(now.getDate()); if (dd.length < 2) dd = '0' + dd;
+    return now.getFullYear() + '-' + mm + '-' + dd;
+  }
+
+  function parseYMD(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    if (!m) return null;
+    return { y: +m[1], m: +m[2], d: +m[3], ms: Date.UTC(+m[1], +m[2] - 1, +m[3]) };
+  }
+
+  function fmtYMD(ms) {
+    var dt = new Date(ms);
+    var y = dt.getUTCFullYear();
+    var m = String(dt.getUTCMonth() + 1); if (m.length < 2) m = '0' + m;
+    var d = String(dt.getUTCDate()); if (d.length < 2) d = '0' + d;
+    return y + '-' + m + '-' + d;
+  }
+
+  function addDays(dateStr, delta) {
+    var p = parseYMD(dateStr);
+    if (!p) return dateStr;
+    return fmtYMD(p.ms + delta * 86400000);
+  }
+
+  function weekRangeOf(dateStr) {
+    var p = parseYMD(dateStr);
+    if (!p) return { key: '', monday: '', sunday: '', label: '本周挑战', rangeText: '' };
+    var dow = (new Date(p.ms).getUTCDay() + 6) % 7; // 0=Mon .. 6=Sun
+    var monMs = p.ms - dow * 86400000;
+    var sunMs = monMs + 6 * 86400000;
+    // ISO week number via Thursday of this week
+    var thu = new Date(monMs + 3 * 86400000);
+    var isoYear = thu.getUTCFullYear();
+    var jan4 = Date.UTC(isoYear, 0, 4);
+    var jan4Dow = (new Date(jan4).getUTCDay() + 6) % 7;
+    var wk1Mon = jan4 - jan4Dow * 86400000;
+    var wkNo = Math.floor((monMs - wk1Mon) / (7 * 86400000)) + 1;
+    var wkStr = wkNo < 10 ? ('0' + wkNo) : String(wkNo);
+    var mon = fmtYMD(monMs), sun = fmtYMD(sunMs);
+    return {
+      key: isoYear + '-W' + wkStr,
+      monday: mon,
+      sunday: sun,
+      label: '本周挑战',
+      rangeText: mon.slice(5).replace('-', '/') + '–' + sun.slice(5).replace('-', '/')
+    };
+  }
+
+  function monthRangeOf(dateStr) {
+    var p = parseYMD(dateStr);
+    if (!p) return { key: '', year: 0, month: 0, day: 1, daysInMonth: 30, start: '', end: '', label: '本月挑战' };
+    var daysInMonth = new Date(Date.UTC(p.y, p.m, 0)).getUTCDate();
+    var ym = dateStr.slice(0, 7);
+    var ddEnd = daysInMonth < 10 ? ('0' + daysInMonth) : String(daysInMonth);
+    return {
+      key: ym,
+      year: p.y,
+      month: p.m,
+      day: p.d,
+      daysInMonth: daysInMonth,
+      start: ym + '-01',
+      end: ym + '-' + ddEnd,
+      label: p.m + '月挑战'
+    };
+  }
+
+  function hashStr(s) {
+    var h = 2166136261;
+    var str = String(s || '');
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h;
+  }
+
+  function roundStep(val, step) {
+    step = step || 1;
+    return Math.ceil(val / step) * step;
+  }
+
+  function planProfile(db) {
+    var days = (db && Array.isArray(db.days)) ? db.days : [];
+    var planDays = Math.max(2, Math.min(6, days.length || 4));
+    var cardioSlots = 0, weightedSlots = 0;
+    days.forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        var eq = GZ && GZ.equipOf ? GZ.equipOf(s.name, s.equip) : (s.equip || '');
+        if (eq === '有氧' || s.inputMode === 'cardio') cardioSlots++;
+        else if (eq !== '自重') weightedSlots++;
+      });
+    });
+    return { planDays: planDays, hasCardio: cardioSlots > 0, hasWeighted: weightedSlots > 0 };
+  }
+
+  function fmtPeriodValue(kind, val) {
+    if (kind === 'sessions') return Math.round(val) + ' 练';
+    if (kind === 'adds') return Math.round(val) + ' 项加重';
+    if (kind === 'cardio') return Math.round(val) + ' 分钟';
+    if (kind === 'volume') {
+      if (val >= 1000) return r1(val / 1000) + ' t';
+      return Math.round(val) + ' kg';
+    }
+    return String(r1(val));
+  }
+
+  function periodSpecTitle(kind, target) {
+    if (kind === 'sessions') return '完成 ' + Math.round(target) + ' 次训练';
+    if (kind === 'volume') return '累计容量 ' + (target >= 1000 ? (r1(target / 1000) + ' t') : (Math.round(target) + ' kg'));
+    if (kind === 'adds') return '推进 ' + Math.round(target) + ' 项加重';
+    if (kind === 'cardio') return '累计有氧 ' + Math.round(target) + ' 分钟';
+    return '阶段挑战';
+  }
+
+  function periodSpecIcon(kind) {
+    if (kind === 'sessions') return '🎯';
+    if (kind === 'volume') return '⚡';
+    if (kind === 'adds') return '📈';
+    if (kind === 'cardio') return '🫀';
+    return '🎯';
+  }
+
+  /**
+   * 为指定周或月生成「跳一跳够得着」的候选列表（严格仅读取本周期之前的历史，周期内目标稳定不漂移）。
+   */
+  function buildPeriodCandidates(db, lifetime, scope, dateStr) {
+    lifetime = lifetime || collectLifetime(db);
+    var prof = planProfile(db);
+    var sessions = lifetime.sessions || [];
+    var out = [], seen = {};
+    function pushCand(kind, target, reason) {
+      target = kind === 'volume' ? Math.round(target) : Math.round(target);
+      if (!(target > 0) || seen[kind]) return;
+      seen[kind] = 1;
+      out.push({
+        kind: kind,
+        target: target,
+        title: periodSpecTitle(kind, target),
+        e: periodSpecIcon(kind),
+        reason: reason || ''
+      });
+    }
+
+    if (scope === 'week') {
+      var wk = weekRangeOf(dateStr);
+      var winStart = addDays(wk.monday, -28);
+      var byWk = {};
+      sessions.forEach(function (s) {
+        if (s.date >= winStart && s.date < wk.monday) {
+          var k = weekRangeOf(s.date).key;
+          if (!byWk[k]) byWk[k] = { sessions: 0, volume: 0, adds: 0, cardio: 0 };
+          byWk[k].sessions += 1;
+          byWk[k].volume += Number(s.volume) || 0;
+          byWk[k].adds += Number(s.adds) || 0;
+          byWk[k].cardio += Number(s.cardioMins) || 0;
+        }
+      });
+      var wkKeys = Object.keys(byWk);
+      var activeWeeks = wkKeys.length;
+
+      if (activeWeeks === 0) {
+        var starter = Math.max(2, Math.min(3, Math.ceil(prof.planDays * 0.75)));
+        pushCand('sessions', starter, '贴合当前计划的轻松起步节奏');
+        if (prof.hasCardio) pushCand('cardio', 50, '本计划有氧节奏');
+        if (prof.hasWeighted) pushCand('adds', 2, '本周尝试推进 2 项加重');
+      } else {
+        var sumS = 0, sumV = 0, sumA = 0, sumC = 0;
+        wkKeys.forEach(function (k) {
+          sumS += byWk[k].sessions;
+          sumV += byWk[k].volume;
+          sumA += byWk[k].adds;
+          sumC += byWk[k].cardio;
+        });
+        var avgS = sumS / activeWeeks;
+        var avgV = sumV / activeWeeks;
+        var avgA = sumA / activeWeeks;
+        var avgC = sumC / activeWeeks;
+
+        var tgtS = Math.max(2, Math.min(prof.planDays, Math.round(avgS + 0.35)));
+        pushCand('sessions', tgtS, '按近 4 周频率温和设定');
+
+        if (avgV >= 1000) {
+          var vStep = avgV >= 10000 ? 1000 : (avgV >= 4000 ? 500 : 200);
+          var tgtV = Math.max(1000, roundStep(avgV * 1.08, vStep));
+          pushCand('volume', tgtV, '较近 4 周均量温和上浮约 8%');
+        }
+        if (avgA >= 1.5) {
+          var tgtA = Math.max(2, Math.min(12, Math.round(avgA * 1.15)));
+          pushCand('adds', tgtA, '按近期加重节奏设定的小挑战');
+        }
+        if (prof.hasCardio || avgC >= 20) {
+          var tgtC = Math.max(30, roundStep(Math.max(30, avgC) * 1.1, 10));
+          pushCand('cardio', tgtC, '稳态心肺耐力积累');
+        }
+      }
+      return { period: wk, activeHistory: activeWeeks, candidates: out };
+    }
+
+    // scope === 'month'
+    var mo = monthRangeOf(dateStr);
+    // 计算本月有效起步日：一旦本月已有第 1 练即固定，确保月内目标永不跳动；月末新开也按剩余周数封顶
+    var firstDayInMonth = 0;
+    sessions.forEach(function (s) {
+      if (s.date >= mo.start && s.date <= mo.end) {
+        var dNum = parseInt(s.date.slice(8, 10), 10) || 1;
+        if (!firstDayInMonth || dNum < firstDayInMonth) firstDayInMonth = dNum;
+      }
+    });
+    var anchorDay = firstDayInMonth || mo.day || 1;
+    var availDays = Math.max(1, mo.daysInMonth - anchorDay + 1);
+    var availWeeks = Math.max(0.5, Math.min(4.3, availDays / 7));
+    var scale = Math.min(1, availWeeks / 4);
+
+    // 读取前 3 个自然月的历史
+    var byMo = {};
+    var prevStart = addDays(mo.start, -95);
+    sessions.forEach(function (s) {
+      if (s.date >= prevStart && s.date < mo.start) {
+        var k = s.date.slice(0, 7);
+        if (!byMo[k]) byMo[k] = { sessions: 0, volume: 0, adds: 0, cardio: 0 };
+        byMo[k].sessions += 1;
+        byMo[k].volume += Number(s.volume) || 0;
+        byMo[k].adds += Number(s.adds) || 0;
+        byMo[k].cardio += Number(s.cardioMins) || 0;
+      }
+    });
+    var moKeys = Object.keys(byMo);
+    var activeMonths = moKeys.length;
+    var maxFeasible = Math.max(1, Math.min(prof.planDays * 4, Math.ceil(prof.planDays * availWeeks)));
+    if (availDays <= 5 && firstDayInMonth === 0) maxFeasible = Math.min(maxFeasible, Math.max(1, Math.min(2, availDays)));
+
+    if (activeMonths === 0) {
+      var baseMonthS = Math.round(Math.max(2, prof.planDays * 0.75) * Math.min(4, Math.max(1, availWeeks)));
+      var starterM = Math.max(1, Math.min(maxFeasible, baseMonthS));
+      pushCand('sessions', starterM, availWeeks < 3.5 ? '按本月剩余时间贴心校准' : '贴合当前计划的月度节奏');
+      if (prof.hasCardio) pushCand('cardio', Math.max(40, roundStep(160 * scale, 20)), '本计划月度有氧积累');
+      if (prof.hasWeighted) pushCand('adds', Math.max(2, Math.round(6 * scale)), '本月稳步推进加重');
+    } else {
+      var mSumS = 0, mSumV = 0, mSumA = 0, mSumC = 0;
+      moKeys.forEach(function (k) {
+        mSumS += byMo[k].sessions;
+        mSumV += byMo[k].volume;
+        mSumA += byMo[k].adds;
+        mSumC += byMo[k].cardio;
+      });
+      var mAvgS = mSumS / activeMonths;
+      var mAvgV = mSumV / activeMonths;
+      var mAvgA = mSumA / activeMonths;
+      var mAvgC = mSumC / activeMonths;
+
+      var tgtMS = Math.max(1, Math.min(maxFeasible, Math.round(Math.max(2, mAvgS * 1.08) * scale)));
+      pushCand('sessions', tgtMS, '基于近期月度出勤温和上浮');
+
+      if (mAvgV >= 3000) {
+        var mvStep = mAvgV >= 30000 ? 2000 : 1000;
+        var tgtMV = Math.max(2000, roundStep(mAvgV * 1.08 * scale, mvStep));
+        pushCand('volume', tgtMV, '较近期月均容量温和提升约 8%');
+      }
+      if (mAvgA >= 4) {
+        var tgtMA = Math.max(2, Math.round(mAvgA * 1.12 * scale));
+        pushCand('adds', tgtMA, '按近期加重节奏设定的月度目标');
+      }
+      if (prof.hasCardio || mAvgC >= 60) {
+        var tgtMC = Math.max(40, roundStep(Math.max(80, mAvgC) * 1.1 * scale, 20));
+        pushCand('cardio', tgtMC, '月度有氧耐力进阶');
+      }
+    }
+
+    return { period: mo, activeHistory: activeMonths, candidates: out };
+  }
+
+  function pickAutoCandidate(pack, scope) {
+    var cands = pack.candidates || [];
+    if (!cands.length) return { kind: 'sessions', target: scope === 'week' ? 2 : 6, title: periodSpecTitle('sessions', scope === 'week' ? 2 : 6), e: '🎯', reason: '轻松起步' };
+    // 新手期（历史活跃周期少）默认给最直观的「训练次数」零负担入门
+    var minHist = scope === 'week' ? 2 : 1;
+    if (pack.activeHistory < minHist || cands.length === 1) return cands[0];
+    // 稳定期像 Apple Watch 一样按周期 key 确定性轮换不同维度
+    var idx = hashStr(scope + ':' + pack.period.key) % Math.min(cands.length, 3);
+    return cands[idx] || cands[0];
+  }
+
+  function evaluatePeriodSpec(scope, period, spec, sessionsInPeriod, opts) {
+    opts = opts || {};
+    var kind = spec.kind || 'sessions';
+    var target = Number(spec.target) || 1;
+    var sum = 0, achievedDate = '', unlockedInSession = false;
+    var sorted = sessionsInPeriod.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.seq || 0) - (b.seq || 0);
+    });
+
+    sorted.forEach(function (s) {
+      var delta = kind === 'sessions' ? 1
+        : kind === 'volume' ? (Number(s.volume) || 0)
+        : kind === 'adds' ? (Number(s.adds) || 0)
+        : (Number(s.cardioMins) || 0);
+      var before = sum;
+      sum += delta;
+      if (before < target && sum >= target) {
+        if (!achievedDate) achievedDate = s.date;
+        if (opts.recordId && s.id === opts.recordId) unlockedInSession = true;
+      }
+    });
+
+    var achieved = sum >= target;
+    var pct = target > 0 ? Math.min(100, Math.round((sum / target) * 100)) : 0;
+    var remain = Math.max(0, r1(target - sum));
+    var valueText = fmtPeriodValue(kind, sum);
+    var targetText = fmtPeriodValue(kind, target);
+    var remainText = fmtPeriodValue(kind, remain);
+    var title = periodSpecTitle(kind, target);
+    var progressText = achieved
+      ? ('已达成 · ' + valueText)
+      : (sum > 0 ? ('已完成 ' + valueText + ' · 还差 ' + remainText) : '自动追踪中 · 完不成无任何损失');
+
+    return {
+      id: scope + ':' + period.key + ':' + kind + ':' + target,
+      scope: scope,
+      key: period.key,
+      label: period.label,
+      rangeText: period.rangeText || (period.month ? (period.year + '年' + period.month + '月') : ''),
+      kind: kind,
+      e: periodSpecIcon(kind),
+      title: title,
+      current: r1(sum),
+      target: target,
+      pct: pct,
+      remain: remain,
+      achieved: achieved,
+      achievedDate: achievedDate,
+      unlockedInSession: unlockedInSession,
+      valueText: valueText,
+      targetText: targetText,
+      progressText: progressText,
+      isCustom: !!opts.isCustom
+    };
+  }
+
+  /**
+   * 计算当前周与当前月的自动挑战（Apple Watch 式润物细无声：默认自动开启，零配置、完不成无损失）。
+   */
+  function computePeriodChallenges(db, lifetime, nowDate, opts) {
+    lifetime = lifetime || collectLifetime(db);
+    opts = opts || {};
+    var dateStr = todayShanghai(nowDate);
+    var goals = GZ && GZ.normalizeGoals ? GZ.normalizeGoals(db && db.goals) : { pinned: [], periodOverrides: { week: null, month: null } };
+    var po = goals.periodOverrides || { week: null, month: null };
+    var allSessions = lifetime.sessions || [];
+
+    function evalScope(scope) {
+      var pack = buildPeriodCandidates(db, lifetime, scope, dateStr);
+      var period = pack.period;
+      var ov = po[scope];
+      var isCustom = !!(ov && ov.key === period.key);
+      var chosen = isCustom ? ov : pickAutoCandidate(pack, scope);
+      var inPeriod = allSessions.filter(function (s) {
+        if (scope === 'week') return s.date >= period.monday && s.date <= period.sunday;
+        return s.date >= period.start && s.date <= period.end;
+      });
+      var ev = evaluatePeriodSpec(scope, period, chosen, inPeriod, { recordId: opts.recordId, isCustom: isCustom });
+      ev.alternatives = pack.candidates.map(function (c) {
+        return {
+          key: period.key,
+          kind: c.kind,
+          target: c.target,
+          title: c.title,
+          e: c.e,
+          reason: c.reason,
+          active: c.kind === chosen.kind && Number(c.target) === Number(chosen.target)
+        };
+      });
+      return ev;
+    }
+
+    return {
+      date: dateStr,
+      week: evalScope('week'),
+      month: evalScope('month')
+    };
+  }
+
+  /**
+   * 历史月度挑战达成印章：只记录真实达成的月份；未达成月份自然翻篇，不留任何失败痕迹。
+   */
+  function computePeriodStamps(db, lifetime) {
+    lifetime = lifetime || collectLifetime(db);
+    var goals = GZ && GZ.normalizeGoals ? GZ.normalizeGoals(db && db.goals) : { periodOverrides: { month: null } };
+    var poMonth = goals.periodOverrides && goals.periodOverrides.month;
+    var allSessions = lifetime.sessions || [];
+    var monthsMap = {};
+    allSessions.forEach(function (s) {
+      var ym = s.date.slice(0, 7);
+      (monthsMap[ym] = monthsMap[ym] || []).push(s);
+    });
+    var yms = Object.keys(monthsMap).sort();
+    var stamps = [];
+    yms.forEach(function (ym) {
+      var sampleDate = ym + '-15';
+      var pack = buildPeriodCandidates(db, lifetime, 'month', sampleDate);
+      var isCustom = !!(poMonth && poMonth.key === ym);
+      var chosen = isCustom ? poMonth : pickAutoCandidate(pack, 'month');
+      var ev = evaluatePeriodSpec('month', pack.period, chosen, monthsMap[ym], { isCustom: isCustom });
+      if (ev.achieved) {
+        stamps.push({
+          id: 'pm-' + ym,
+          kind: 'period',
+          scope: 'month',
+          key: ym,
+          e: '🗓️',
+          title: pack.period.month + '月挑战达成',
+          desc: ev.title + ' · ' + ev.valueText,
+          date: ev.achievedDate || monthsMap[ym][monthsMap[ym].length - 1].date
+        });
+      }
+    });
+    return { count: stamps.length, stamps: stamps };
+  }
+
+  /**
    * 一次训练的高光事件与社交印章收敛：
    * 永远只挑 1 件最值得高兴的事包装，普通训练日温和兜底、绝不硬凑。
    */
@@ -635,6 +1073,16 @@
     var surprises = computeSurprises(db, lifetime);
     var cycles = computeCycleStamps(db, lifetime);
     var badgeState = opts.badgeState || (Share && Share.badgeState ? Share.badgeState(db) : null);
+
+    var sessObj = null;
+    if (recordId) {
+      for (var si = 0; si < lifetime.sessions.length; si++) {
+        if (lifetime.sessions[si].id === recordId) { sessObj = lifetime.sessions[si]; break; }
+      }
+    }
+    var periods = computePeriodChallenges(db, lifetime, sessObj ? sessObj.date : null, { recordId: recordId });
+    var periodDone = (periods.month && periods.month.unlockedInSession) ? periods.month
+      : ((periods.week && periods.week.unlockedInSession) ? periods.week : null);
 
     var challenge = getPinnedChallenge(db, lifetime, { recordId: recordId });
     var newSurprises = (recordId && surprises.bySession[recordId]) ? surprises.bySession[recordId] : [];
@@ -647,15 +1095,33 @@
       }).filter(Boolean);
     }
 
-    // 社交战报 P1 封面印章（优先级：挑战达成 > 隐藏惊喜 > 周期通关 > 硬核里程碑）
+    // 社交战报 P1 封面印章（优先级：月挑战达成 > 长期标杆达成 > 周挑战达成 > 隐藏惊喜 > 周期通关 > 里程碑）
     var socialStamp = null;
-    if (challenge && challenge.unlockedInSession) {
+    if (periods.month && periods.month.unlockedInSession) {
+      socialStamp = {
+        kind: 'period',
+        scope: 'month',
+        tag: periods.month.label + '达成',
+        e: '🗓️',
+        title: periods.month.title,
+        desc: periods.month.progressText
+      };
+    } else if (challenge && challenge.unlockedInSession) {
       socialStamp = {
         kind: 'challenge',
-        tag: '挑战达成',
+        tag: '挑战标杆达成',
         e: '🏆',
         title: challenge.title,
         desc: challenge.progressText
+      };
+    } else if (periods.week && periods.week.unlockedInSession) {
+      socialStamp = {
+        kind: 'period',
+        scope: 'week',
+        tag: '本周挑战达成',
+        e: '🎯',
+        title: periods.week.title,
+        desc: periods.week.progressText
       };
     } else if (newSurprises.length) {
       var sp0 = newSurprises[0];
@@ -688,6 +1154,8 @@
     return {
       challenge: challenge,
       challengeDone: !!(challenge && challenge.unlockedInSession),
+      periodChallenges: periods,
+      periodDone: periodDone,
       newSurprises: newSurprises,
       newCycleStamp: newCycleStamp,
       socialStamp: socialStamp,
@@ -802,6 +1270,11 @@
     collectLifetime: collectLifetime,
     computeSurprises: computeSurprises,
     computeCycleStamps: computeCycleStamps,
+    computePeriodChallenges: computePeriodChallenges,
+    computePeriodStamps: computePeriodStamps,
+    weekRangeOf: weekRangeOf,
+    monthRangeOf: monthRangeOf,
+    todayShanghai: todayShanghai,
     evaluateGoal: evaluateGoal,
     getPinnedChallenge: getPinnedChallenge,
     recommendChallenges: recommendChallenges,

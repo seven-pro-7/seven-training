@@ -618,6 +618,11 @@ Page({
       leadHint: lead ? (lead.added && lead.nextWeight && lead.nextWeight > lead.currentWeight ? ('加重 → 下次 ' + GZ.fmtW(lead.nextWeight) + ' kg') : (lead.deltaFromStart > 0 ? ('较起点 +' + GZ.fmtW(lead.deltaFromStart) + ' kg') : '已记入走势')) : '',
       leadAdded: !!(lead && lead.added),
       socialStamp: rc && rc.highlights ? rc.highlights.socialStamp : null,
+      activePeriod: (function () {
+        const pc = rc && rc.highlights ? rc.highlights.periodChallenges : null;
+        if (!pc) return null;
+        return (pc.week && !pc.week.achieved) ? pc.week : (pc.month || pc.week || null);
+      })(),
       challenge: rc && rc.highlights && rc.highlights.challenge && rc.highlights.challenge.target > 0 ? rc.highlights.challenge : null,
       newBadge: rc && rc.highlights && rc.highlights.newBadges && rc.highlights.newBadges[0] ? rc.highlights.newBadges[0] : null,
       nextGoal: rc && rc.highlights && rc.highlights.nextGoal && rc.highlights.nextGoal.pct >= 85 ? rc.highlights.nextGoal : null,
@@ -649,6 +654,14 @@ Page({
     this.refresh();
   },
   gotoStats() { this.setData({ result: null }); wx.switchTab({ url: '/pages/stats/stats' }); },
+  gotoGoals(e) {
+    const gtab = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gtab) === 1 ? 1 : 0;
+    const appInst = getApp();
+    if (appInst && appInst.globalData) appInst.globalData.reviewJump = { tab: 1, gtab };
+    this.setData({ result: null });
+    if (wx.showTabBar) wx.showTabBar({ animation: false });
+    wx.switchTab({ url: '/pages/review/review' });
+  },
   openShare(e) {
     const id = e.currentTarget.dataset.id;
     this.setData({ result: null, share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });

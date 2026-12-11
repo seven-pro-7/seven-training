@@ -862,6 +862,29 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-review .gb-pct { font-size: 15px; font-weight: 700; color: #C45C28; }
 .pg-review .gb-track { width: 100%; height: 5px; border-radius: 499.5px; background: rgba(30, 50, 35, 0.08); overflow: hidden; }
 .pg-review .gb-fill { height: 100%; border-radius: 499.5px; background: #C45C28; }
+.pg-review .goals-tabs { display: flex; gap: 6px; margin: 2px 0 10px; padding: 4px; border-radius: 14px; background: rgba(30, 50, 35, 0.06); }
+.pg-review .gtab-btn { flex: 1; text-align: center; padding: 7px 0; border-radius: 11px; font-size: 13px; font-weight: 600; color: #526356; }
+.pg-review .gtab-btn.on { background: #FFFFFF; color: #1E2421; box-shadow: 0 2px 7px rgba(20, 40, 24, 0.08); }
+.pg-review .pc-card { display: flex; flex-direction: column; gap: 6px; margin-bottom: 9px; padding: 13px 14px; border-radius: 16px; background: #FFFFFF; border: 0.5px solid rgba(30, 50, 35, 0.08); }
+.pg-review .pc-card.is-done { background: #F3F8F4; border-color: rgba(46, 107, 69, 0.22); }
+.pg-review .pc-card.is-done .gb-fill { background: #2E6B45; }
+.pg-review .pc-card.is-done .gb-pct { color: #2E6B45; }
+.pg-review .pc-card.is-quiet { background: rgba(255, 255, 255, 0.72); }
+.pg-review .pc-done { font-size: 11px; font-weight: 700; color: #1E5A34; background: #E3EFE4; padding: 3px 8px; border-radius: 499.5px; }
+.pg-review .next-row { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 0.5px solid rgba(0, 0, 0, 0.06); }
+.pg-review .next-e { font-size: 22px; }
+.pg-review .next-b { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pg-review .next-t { font-size: 15px; font-weight: 600; color: #1E2421; }
+.pg-review .next-s { font-size: 13px; color: #6B786F; }
+.pg-review .trivia-pill { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; padding: 9px 11px; border-radius: 12px; background: rgba(255, 255, 255, 0.8); font-size: 13px; color: #3E5344; }
+.pg-review .trivia-e { font-size: 15px; }
+.pg-review .lit-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-review .lit-card { width: calc(50% - 4px); box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 11px; border-radius: 14px; background: #FFFFFF; }
+.pg-review .lit-card.is-warm { background: #FFF9F4; border: 0.5px solid rgba(196, 92, 40, 0.18); }
+.pg-review .lit-e { font-size: 22px; }
+.pg-review .lit-t { font-size: 15px; font-weight: 700; color: #1E2421; }
+.pg-review .lit-sub { font-size: 11px; font-weight: 600; color: #35482E; }
+.pg-review .lit-d { font-size: 11px; color: #6B786F; line-height: 1.4; }
 .pg-settings .sec-h:first-child { padding-top: 4px; }
 .pg-settings .f-in { width: 70px; height: 28px; text-align: right; font-size: 17px; color: var(--label); background: transparent; }
 .pg-settings .f-in.num { width: 80px; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: #F3F3F4; text-align: right; font-size: 17px; font-weight: 600; color: #141414; box-sizing: border-box; }
@@ -1714,6 +1737,79 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   width: 100%; min-height: 40px; border: 0; border-radius: 12px;
   background: transparent; color: var(--label2); font-size: 13px; font-weight: 600;
 }
+
+/* ===== 目标页双 Tab · 周/月自动挑战 · 趣味点缀条 ===== */
+.app .fin-goal.is-tap {
+  width: 100%; text-align: left; cursor: pointer; font-family: inherit;
+  transition: transform 0.14s ease;
+}
+.app .fin-goal.is-tap:active { transform: scale(0.985); }
+
+.app .goals-hub { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; }
+.app .goals-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  margin: 2px 0 12px; padding: 4px; border-radius: 16px;
+  background: rgba(30, 50, 35, 0.06);
+}
+.app .gtab-btn {
+  min-height: 36px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--label2);
+  font-size: 15px; font-weight: 600; font-family: inherit;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.app .gtab-btn.on {
+  background: #FFFFFF; color: var(--label);
+  box-shadow: 0 2px 8px rgba(20, 40, 24, 0.08);
+}
+
+.app .pc-stack { display: flex; flex-direction: column; gap: 10px; }
+.app .pc-card {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 15px 16px; border-radius: 20px;
+  background: #FFFFFF; border: 1px solid rgba(30, 50, 35, 0.08);
+  box-shadow: 0 6px 18px rgba(20, 40, 24, 0.05);
+}
+.app .pc-card.is-done {
+  background: linear-gradient(135deg, #F3F8F4 0%, #FFFFFF 100%);
+  border-color: rgba(46, 107, 69, 0.22);
+}
+.app .pc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app .pc-k { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #3E5344; }
+.app .pc-swap {
+  min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: rgba(30, 50, 35, 0.06); color: #24362A;
+  font-size: 13px; font-weight: 600; font-family: inherit;
+}
+.app .pc-swap:active { background: rgba(30, 50, 35, 0.12); }
+.app .pc-done-tag {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px;
+  border-radius: 999px; background: #E3EFE4; color: #1E5A34;
+  font-size: 13px; font-weight: 700;
+}
+.app .pc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.app .pc-title {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 17px; font-weight: 700; color: var(--label); letter-spacing: -0.02em;
+}
+.app .pc-e { font-size: 17px; line-height: 1; }
+.app .pc-pct { font-size: 15px; font-weight: 700; color: #C45C28; white-space: nowrap; }
+.app .pc-card.is-done .pc-pct { color: #2E6B45; }
+.app .pc-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(30, 50, 35, 0.08); overflow: hidden; }
+.app .pc-track > span {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #C45C28 0%, #E67E45 100%);
+}
+.app .pc-card.is-done .pc-track > span { background: #2E6B45; }
+.app .pc-sub { font-size: 13px; color: var(--label2); line-height: 1.4; }
+
+.app .trivia-pill {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 12px; padding: 10px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(30, 50, 35, 0.07);
+  font-size: 13px; color: #3E5344; line-height: 1.45;
+}
+.app .trivia-e { font-size: 17px; line-height: 1; flex: 0 0 auto; }
+.app .trivia-t { font-weight: 500; }
 
 
 .app { --font-caption: 11px; --font-footnote: 13px; --font-body: 15px; --font-headline: 17px; --font-title: 22px; --font-heading: 28px; --font-display: 34px; --font-input: 16px; }
@@ -6304,7 +6400,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   /** 空白档案默认无记录。withSeed 为 true 时才写入表格样例（设置里的「恢复 Excel 默认」）。 */
   function defaults(withSeed) {
-    return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [] }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
+    return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [], periodOverrides: { week: null, month: null } }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
   }
 
   /**
@@ -6342,6 +6438,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
     return null;
   }
+  function normalizePeriodOverride(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var key = String(raw.key || '').trim().slice(0, 16);
+    var kind = String(raw.kind || '').trim();
+    var target = Math.round((Number(raw.target) || 0) * 10) / 10;
+    if (!key) return null;
+    if (['sessions', 'volume', 'adds', 'cardio'].indexOf(kind) < 0) return null;
+    if (!(target > 0 && target <= 1000000)) return null;
+    return { key: key, kind: kind, target: target };
+  }
   function normalizeGoals(raw) {
     var src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     var list = Array.isArray(src.pinned) ? src.pinned : [];
@@ -6353,19 +6459,42 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       seen[norm.id] = 1;
       out.push(norm);
     });
-    return { pinned: out };
+    var po = src.periodOverrides && typeof src.periodOverrides === 'object' ? src.periodOverrides : {};
+    return {
+      pinned: out,
+      periodOverrides: {
+        week: normalizePeriodOverride(po.week),
+        month: normalizePeriodOverride(po.month)
+      }
+    };
   }
   function setPinnedGoal(db, goal) {
     if (!db) return null;
-    if (!goal) { db.goals = { pinned: [] }; return null; }
+    var cur = normalizeGoals(db.goals);
+    if (!goal) { db.goals = { pinned: [], periodOverrides: cur.periodOverrides }; return null; }
     var norm = normalizeGoalItem(goal);
     if (!norm) return null;
-    db.goals = { pinned: [norm] };
+    db.goals = { pinned: [norm], periodOverrides: cur.periodOverrides };
     return norm;
   }
   function clearPinnedGoals(db) {
     if (!db) return;
-    db.goals = { pinned: [] };
+    var cur = normalizeGoals(db.goals);
+    db.goals = { pinned: [], periodOverrides: cur.periodOverrides };
+  }
+  function setPeriodChallenge(db, scope, spec) {
+    if (!db || (scope !== 'week' && scope !== 'month')) return null;
+    var cur = normalizeGoals(db.goals);
+    var norm = spec ? normalizePeriodOverride(spec) : null;
+    cur.periodOverrides[scope] = norm;
+    db.goals = cur;
+    return norm;
+  }
+  function clearPeriodChallenge(db, scope) {
+    if (!db || (scope !== 'week' && scope !== 'month')) return;
+    var cur = normalizeGoals(db.goals);
+    cur.periodOverrides[scope] = null;
+    db.goals = cur;
   }
 
   // ================= 新用户切入：资料 + 训练方向（档案层，可上云） =================
@@ -10342,7 +10471,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
-    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals,
+    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
@@ -10987,7 +11116,141 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return sorted[(h + (Number(variant) || 0)) % sorted.length];
   }
 
-  return { GROUPS: GROUPS, defs: defs, compute: compute, pickOne: pickOne, groupRank: groupRank };
+  // ---------- 展示层精选（去杂、同系列峰值收敛、趣味吨位降级为点缀） ----------
+  var TRIVIA_REFS = [
+    { tons: 7300, unit: '座', name: '埃菲尔铁塔', e: '🗼' },
+    { tons: 277, unit: '架', name: '空客 A380', e: '🛫' },
+    { tons: 150, unit: '头', name: '成年蓝鲸', e: '🐋' },
+    { tons: 41, unit: '架', name: '波音 737', e: '✈️' },
+    { tons: 12, unit: '辆', name: '城市公交车', e: '🚌' },
+    { tons: 5, unit: '头', name: '成年非洲象', e: '🐘' },
+    { tons: 1.5, unit: '辆', name: '家用轿车', e: '🚗' }
+  ];
+
+  function buildVolumeTrivia(totalTons) {
+    var t = r1(Number(totalTons) || 0);
+    if (!(t > 0)) return null;
+    for (var i = 0; i < TRIVIA_REFS.length; i++) {
+      var ref = TRIVIA_REFS[i];
+      if (t >= ref.tons) {
+        var cnt = r1(t / ref.tons);
+        var cntStr = cnt >= 10 ? String(Math.round(cnt)) : String(cnt);
+        return {
+          tons: t,
+          e: ref.e,
+          refName: ref.name,
+          count: cnt,
+          text: '累计已举起 ' + t + ' 吨 · 约 ' + cntStr + ' ' + ref.unit + ref.name
+        };
+      }
+    }
+    return {
+      tons: t,
+      e: '🏋️',
+      refName: '',
+      count: 0,
+      text: '累计已举起 ' + t + ' 吨 · 力量正在一点点累积'
+    };
+  }
+
+  var CORE_WALL_GROUPS = {
+    bw_strength: 1,
+    club: 1,
+    cycle: 1,
+    count: 1,
+    cardio: 1,
+    bodyweight: 1
+  };
+
+  /**
+   * 为「目标 / 已点亮」界面提供做过减法的展示数据：
+   *  - volumeTrivia：趣味吨位对照降级为顶部 1 行轻量点缀，不占徽章格子；
+   *  - litPeak：仅保留核心高含金量系列，且同系列只展示当前达成的最高一档（若未填体重则以主项重量最高档平滑兜底）；
+   *  - nextTargets：仅保留核心系列的紧邻下一档挑战（最多 6 枚），一屏可读完。
+   */
+  function curateWall(state, opts) {
+    opts = opts || {};
+    var st = state || {};
+    var byId = st.byId || {};
+    var earned = st.earned || {};
+    var prog = st.prog || {};
+    var metrics = st.metrics || {};
+
+    var volumeTrivia = buildVolumeTrivia(metrics.volume);
+
+    // 1) 已点亮峰值收敛：同 series 仅保留 tier 最高的那一枚
+    var bwEarnedLift = {};
+    Object.keys(earned).forEach(function (id) {
+      var d = byId[id];
+      if (d && d.group === 'bw_strength' && d.m && d.m.indexOf('bw-') === 0) {
+        bwEarnedLift[d.m.slice(3)] = 1;
+      }
+    });
+
+    var peakBySeries = {};
+    var seriesCount = {};
+    Object.keys(earned).forEach(function (id) {
+      var d = byId[id], e = earned[id];
+      if (!d || !e) return;
+      var keep = !!CORE_WALL_GROUPS[d.group];
+      // 未触发相对体重档位的主项（例如未填体重），用该主项的绝对重量最高档兜底，避免力量荣誉空白
+      if (!keep && d.group === 'strength' && d.m && d.m.indexOf('lift-') === 0) {
+        var lk = d.m.slice(5);
+        if (!bwEarnedLift[lk]) keep = true;
+      }
+      if (!keep) return;
+      var sk = d.series || d.m || d.group;
+      seriesCount[sk] = (seriesCount[sk] || 0) + 1;
+      if (!peakBySeries[sk] || d.tier > peakBySeries[sk].def.tier) {
+        peakBySeries[sk] = { def: d, earned: e };
+      }
+    });
+
+    var litPeak = Object.keys(peakBySeries).map(function (sk) {
+      var item = peakBySeries[sk];
+      return {
+        id: item.def.id,
+        group: item.def.group,
+        series: sk,
+        e: item.def.e,
+        title: item.def.title,
+        desc: item.earned.fact || item.def.desc,
+        date: item.earned.date || '',
+        seq: item.earned.seq || 0,
+        tier: item.def.tier || 0,
+        tiersCleared: seriesCount[sk] || 1,
+        warm: item.def.group === 'bw_strength' || item.def.group === 'club' || item.def.group === 'cycle'
+      };
+    }).sort(function (a, b) {
+      var ra = groupRank(a.group), rb = groupRank(b.group);
+      if (rb !== ra) return rb - ra;
+      if (b.date !== a.date) return b.date < a.date ? -1 : 1;
+      return (b.tier || 0) - (a.tier || 0);
+    });
+
+    // 2) 下一步挑战（核心系列紧邻下一档，去掉趣味吨位/加重/单次容量/单月次数等噪音）
+    var hasBWMetric = LIFT_ORDER.some(function (k) { return Number(metrics['bw-' + k]) > 0; });
+    var nextTargets = (st.visibleNext || []).filter(function (d) {
+      if (CORE_WALL_GROUPS[d.group]) return true;
+      if (!hasBWMetric && d.group === 'strength') return true;
+      return false;
+    }).sort(function (a, b) {
+      var pa = prog[a.id] ? prog[a.id].pct : 0;
+      var pb = prog[b.id] ? prog[b.id].pct : 0;
+      if ((pb > 0) !== (pa > 0)) return pb > 0 ? 1 : -1;
+      if (pb !== pa) return pb - pa;
+      return groupRank(b.group) - groupRank(a.group);
+    }).slice(0, Number(opts.maxNext) || 6);
+
+    return {
+      volumeTrivia: volumeTrivia,
+      litPeak: litPeak,
+      litCount: litPeak.length,
+      nextTargets: nextTargets
+    };
+  }
+
+  return { GROUPS: GROUPS, defs: defs, compute: compute, pickOne: pickOne, groupRank: groupRank, curateWall: curateWall, buildVolumeTrivia: buildVolumeTrivia };
 });
 </script>
 <script>/* 目标、隐藏惊喜与周期印章：纯计算模块，不读写存储、不联网，供 Web 与小程序共用。
@@ -11618,6 +11881,444 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
 
   /**
+   * 上海时区自然日 / 自然周（周一至周日）/ 自然月工具（纯计算）。
+   */
+  function todayShanghai(dateInput) {
+    if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) return dateInput;
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      var y = '', m = '', d = '';
+      parts.forEach(function (p) {
+        if (p.type === 'year') y = p.value;
+        if (p.type === 'month') m = p.value;
+        if (p.type === 'day') d = p.value;
+      });
+      if (y && m && d) return y + '-' + m + '-' + d;
+    } catch (e) {}
+    var now = new Date();
+    var mm = String(now.getMonth() + 1); if (mm.length < 2) mm = '0' + mm;
+    var dd = String(now.getDate()); if (dd.length < 2) dd = '0' + dd;
+    return now.getFullYear() + '-' + mm + '-' + dd;
+  }
+
+  function parseYMD(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    if (!m) return null;
+    return { y: +m[1], m: +m[2], d: +m[3], ms: Date.UTC(+m[1], +m[2] - 1, +m[3]) };
+  }
+
+  function fmtYMD(ms) {
+    var dt = new Date(ms);
+    var y = dt.getUTCFullYear();
+    var m = String(dt.getUTCMonth() + 1); if (m.length < 2) m = '0' + m;
+    var d = String(dt.getUTCDate()); if (d.length < 2) d = '0' + d;
+    return y + '-' + m + '-' + d;
+  }
+
+  function addDays(dateStr, delta) {
+    var p = parseYMD(dateStr);
+    if (!p) return dateStr;
+    return fmtYMD(p.ms + delta * 86400000);
+  }
+
+  function weekRangeOf(dateStr) {
+    var p = parseYMD(dateStr);
+    if (!p) return { key: '', monday: '', sunday: '', label: '本周挑战', rangeText: '' };
+    var dow = (new Date(p.ms).getUTCDay() + 6) % 7; // 0=Mon .. 6=Sun
+    var monMs = p.ms - dow * 86400000;
+    var sunMs = monMs + 6 * 86400000;
+    // ISO week number via Thursday of this week
+    var thu = new Date(monMs + 3 * 86400000);
+    var isoYear = thu.getUTCFullYear();
+    var jan4 = Date.UTC(isoYear, 0, 4);
+    var jan4Dow = (new Date(jan4).getUTCDay() + 6) % 7;
+    var wk1Mon = jan4 - jan4Dow * 86400000;
+    var wkNo = Math.floor((monMs - wk1Mon) / (7 * 86400000)) + 1;
+    var wkStr = wkNo < 10 ? ('0' + wkNo) : String(wkNo);
+    var mon = fmtYMD(monMs), sun = fmtYMD(sunMs);
+    return {
+      key: isoYear + '-W' + wkStr,
+      monday: mon,
+      sunday: sun,
+      label: '本周挑战',
+      rangeText: mon.slice(5).replace('-', '/') + '–' + sun.slice(5).replace('-', '/')
+    };
+  }
+
+  function monthRangeOf(dateStr) {
+    var p = parseYMD(dateStr);
+    if (!p) return { key: '', year: 0, month: 0, day: 1, daysInMonth: 30, start: '', end: '', label: '本月挑战' };
+    var daysInMonth = new Date(Date.UTC(p.y, p.m, 0)).getUTCDate();
+    var ym = dateStr.slice(0, 7);
+    var ddEnd = daysInMonth < 10 ? ('0' + daysInMonth) : String(daysInMonth);
+    return {
+      key: ym,
+      year: p.y,
+      month: p.m,
+      day: p.d,
+      daysInMonth: daysInMonth,
+      start: ym + '-01',
+      end: ym + '-' + ddEnd,
+      label: p.m + '月挑战'
+    };
+  }
+
+  function hashStr(s) {
+    var h = 2166136261;
+    var str = String(s || '');
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h;
+  }
+
+  function roundStep(val, step) {
+    step = step || 1;
+    return Math.ceil(val / step) * step;
+  }
+
+  function planProfile(db) {
+    var days = (db && Array.isArray(db.days)) ? db.days : [];
+    var planDays = Math.max(2, Math.min(6, days.length || 4));
+    var cardioSlots = 0, weightedSlots = 0;
+    days.forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        var eq = GZ && GZ.equipOf ? GZ.equipOf(s.name, s.equip) : (s.equip || '');
+        if (eq === '有氧' || s.inputMode === 'cardio') cardioSlots++;
+        else if (eq !== '自重') weightedSlots++;
+      });
+    });
+    return { planDays: planDays, hasCardio: cardioSlots > 0, hasWeighted: weightedSlots > 0 };
+  }
+
+  function fmtPeriodValue(kind, val) {
+    if (kind === 'sessions') return Math.round(val) + ' 练';
+    if (kind === 'adds') return Math.round(val) + ' 项加重';
+    if (kind === 'cardio') return Math.round(val) + ' 分钟';
+    if (kind === 'volume') {
+      if (val >= 1000) return r1(val / 1000) + ' t';
+      return Math.round(val) + ' kg';
+    }
+    return String(r1(val));
+  }
+
+  function periodSpecTitle(kind, target) {
+    if (kind === 'sessions') return '完成 ' + Math.round(target) + ' 次训练';
+    if (kind === 'volume') return '累计容量 ' + (target >= 1000 ? (r1(target / 1000) + ' t') : (Math.round(target) + ' kg'));
+    if (kind === 'adds') return '推进 ' + Math.round(target) + ' 项加重';
+    if (kind === 'cardio') return '累计有氧 ' + Math.round(target) + ' 分钟';
+    return '阶段挑战';
+  }
+
+  function periodSpecIcon(kind) {
+    if (kind === 'sessions') return '🎯';
+    if (kind === 'volume') return '⚡';
+    if (kind === 'adds') return '📈';
+    if (kind === 'cardio') return '🫀';
+    return '🎯';
+  }
+
+  /**
+   * 为指定周或月生成「跳一跳够得着」的候选列表（严格仅读取本周期之前的历史，周期内目标稳定不漂移）。
+   */
+  function buildPeriodCandidates(db, lifetime, scope, dateStr) {
+    lifetime = lifetime || collectLifetime(db);
+    var prof = planProfile(db);
+    var sessions = lifetime.sessions || [];
+    var out = [], seen = {};
+    function pushCand(kind, target, reason) {
+      target = kind === 'volume' ? Math.round(target) : Math.round(target);
+      if (!(target > 0) || seen[kind]) return;
+      seen[kind] = 1;
+      out.push({
+        kind: kind,
+        target: target,
+        title: periodSpecTitle(kind, target),
+        e: periodSpecIcon(kind),
+        reason: reason || ''
+      });
+    }
+
+    if (scope === 'week') {
+      var wk = weekRangeOf(dateStr);
+      var winStart = addDays(wk.monday, -28);
+      var byWk = {};
+      sessions.forEach(function (s) {
+        if (s.date >= winStart && s.date < wk.monday) {
+          var k = weekRangeOf(s.date).key;
+          if (!byWk[k]) byWk[k] = { sessions: 0, volume: 0, adds: 0, cardio: 0 };
+          byWk[k].sessions += 1;
+          byWk[k].volume += Number(s.volume) || 0;
+          byWk[k].adds += Number(s.adds) || 0;
+          byWk[k].cardio += Number(s.cardioMins) || 0;
+        }
+      });
+      var wkKeys = Object.keys(byWk);
+      var activeWeeks = wkKeys.length;
+
+      if (activeWeeks === 0) {
+        var starter = Math.max(2, Math.min(3, Math.ceil(prof.planDays * 0.75)));
+        pushCand('sessions', starter, '贴合当前计划的轻松起步节奏');
+        if (prof.hasCardio) pushCand('cardio', 50, '本计划有氧节奏');
+        if (prof.hasWeighted) pushCand('adds', 2, '本周尝试推进 2 项加重');
+      } else {
+        var sumS = 0, sumV = 0, sumA = 0, sumC = 0;
+        wkKeys.forEach(function (k) {
+          sumS += byWk[k].sessions;
+          sumV += byWk[k].volume;
+          sumA += byWk[k].adds;
+          sumC += byWk[k].cardio;
+        });
+        var avgS = sumS / activeWeeks;
+        var avgV = sumV / activeWeeks;
+        var avgA = sumA / activeWeeks;
+        var avgC = sumC / activeWeeks;
+
+        var tgtS = Math.max(2, Math.min(prof.planDays, Math.round(avgS + 0.35)));
+        pushCand('sessions', tgtS, '按近 4 周频率温和设定');
+
+        if (avgV >= 1000) {
+          var vStep = avgV >= 10000 ? 1000 : (avgV >= 4000 ? 500 : 200);
+          var tgtV = Math.max(1000, roundStep(avgV * 1.08, vStep));
+          pushCand('volume', tgtV, '较近 4 周均量温和上浮约 8%');
+        }
+        if (avgA >= 1.5) {
+          var tgtA = Math.max(2, Math.min(12, Math.round(avgA * 1.15)));
+          pushCand('adds', tgtA, '按近期加重节奏设定的小挑战');
+        }
+        if (prof.hasCardio || avgC >= 20) {
+          var tgtC = Math.max(30, roundStep(Math.max(30, avgC) * 1.1, 10));
+          pushCand('cardio', tgtC, '稳态心肺耐力积累');
+        }
+      }
+      return { period: wk, activeHistory: activeWeeks, candidates: out };
+    }
+
+    // scope === 'month'
+    var mo = monthRangeOf(dateStr);
+    // 计算本月有效起步日：一旦本月已有第 1 练即固定，确保月内目标永不跳动；月末新开也按剩余周数封顶
+    var firstDayInMonth = 0;
+    sessions.forEach(function (s) {
+      if (s.date >= mo.start && s.date <= mo.end) {
+        var dNum = parseInt(s.date.slice(8, 10), 10) || 1;
+        if (!firstDayInMonth || dNum < firstDayInMonth) firstDayInMonth = dNum;
+      }
+    });
+    var anchorDay = firstDayInMonth || mo.day || 1;
+    var availDays = Math.max(1, mo.daysInMonth - anchorDay + 1);
+    var availWeeks = Math.max(0.5, Math.min(4.3, availDays / 7));
+    var scale = Math.min(1, availWeeks / 4);
+
+    // 读取前 3 个自然月的历史
+    var byMo = {};
+    var prevStart = addDays(mo.start, -95);
+    sessions.forEach(function (s) {
+      if (s.date >= prevStart && s.date < mo.start) {
+        var k = s.date.slice(0, 7);
+        if (!byMo[k]) byMo[k] = { sessions: 0, volume: 0, adds: 0, cardio: 0 };
+        byMo[k].sessions += 1;
+        byMo[k].volume += Number(s.volume) || 0;
+        byMo[k].adds += Number(s.adds) || 0;
+        byMo[k].cardio += Number(s.cardioMins) || 0;
+      }
+    });
+    var moKeys = Object.keys(byMo);
+    var activeMonths = moKeys.length;
+    var maxFeasible = Math.max(1, Math.min(prof.planDays * 4, Math.ceil(prof.planDays * availWeeks)));
+    if (availDays <= 5 && firstDayInMonth === 0) maxFeasible = Math.min(maxFeasible, Math.max(1, Math.min(2, availDays)));
+
+    if (activeMonths === 0) {
+      var baseMonthS = Math.round(Math.max(2, prof.planDays * 0.75) * Math.min(4, Math.max(1, availWeeks)));
+      var starterM = Math.max(1, Math.min(maxFeasible, baseMonthS));
+      pushCand('sessions', starterM, availWeeks < 3.5 ? '按本月剩余时间贴心校准' : '贴合当前计划的月度节奏');
+      if (prof.hasCardio) pushCand('cardio', Math.max(40, roundStep(160 * scale, 20)), '本计划月度有氧积累');
+      if (prof.hasWeighted) pushCand('adds', Math.max(2, Math.round(6 * scale)), '本月稳步推进加重');
+    } else {
+      var mSumS = 0, mSumV = 0, mSumA = 0, mSumC = 0;
+      moKeys.forEach(function (k) {
+        mSumS += byMo[k].sessions;
+        mSumV += byMo[k].volume;
+        mSumA += byMo[k].adds;
+        mSumC += byMo[k].cardio;
+      });
+      var mAvgS = mSumS / activeMonths;
+      var mAvgV = mSumV / activeMonths;
+      var mAvgA = mSumA / activeMonths;
+      var mAvgC = mSumC / activeMonths;
+
+      var tgtMS = Math.max(1, Math.min(maxFeasible, Math.round(Math.max(2, mAvgS * 1.08) * scale)));
+      pushCand('sessions', tgtMS, '基于近期月度出勤温和上浮');
+
+      if (mAvgV >= 3000) {
+        var mvStep = mAvgV >= 30000 ? 2000 : 1000;
+        var tgtMV = Math.max(2000, roundStep(mAvgV * 1.08 * scale, mvStep));
+        pushCand('volume', tgtMV, '较近期月均容量温和提升约 8%');
+      }
+      if (mAvgA >= 4) {
+        var tgtMA = Math.max(2, Math.round(mAvgA * 1.12 * scale));
+        pushCand('adds', tgtMA, '按近期加重节奏设定的月度目标');
+      }
+      if (prof.hasCardio || mAvgC >= 60) {
+        var tgtMC = Math.max(40, roundStep(Math.max(80, mAvgC) * 1.1 * scale, 20));
+        pushCand('cardio', tgtMC, '月度有氧耐力进阶');
+      }
+    }
+
+    return { period: mo, activeHistory: activeMonths, candidates: out };
+  }
+
+  function pickAutoCandidate(pack, scope) {
+    var cands = pack.candidates || [];
+    if (!cands.length) return { kind: 'sessions', target: scope === 'week' ? 2 : 6, title: periodSpecTitle('sessions', scope === 'week' ? 2 : 6), e: '🎯', reason: '轻松起步' };
+    // 新手期（历史活跃周期少）默认给最直观的「训练次数」零负担入门
+    var minHist = scope === 'week' ? 2 : 1;
+    if (pack.activeHistory < minHist || cands.length === 1) return cands[0];
+    // 稳定期像 Apple Watch 一样按周期 key 确定性轮换不同维度
+    var idx = hashStr(scope + ':' + pack.period.key) % Math.min(cands.length, 3);
+    return cands[idx] || cands[0];
+  }
+
+  function evaluatePeriodSpec(scope, period, spec, sessionsInPeriod, opts) {
+    opts = opts || {};
+    var kind = spec.kind || 'sessions';
+    var target = Number(spec.target) || 1;
+    var sum = 0, achievedDate = '', unlockedInSession = false;
+    var sorted = sessionsInPeriod.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.seq || 0) - (b.seq || 0);
+    });
+
+    sorted.forEach(function (s) {
+      var delta = kind === 'sessions' ? 1
+        : kind === 'volume' ? (Number(s.volume) || 0)
+        : kind === 'adds' ? (Number(s.adds) || 0)
+        : (Number(s.cardioMins) || 0);
+      var before = sum;
+      sum += delta;
+      if (before < target && sum >= target) {
+        if (!achievedDate) achievedDate = s.date;
+        if (opts.recordId && s.id === opts.recordId) unlockedInSession = true;
+      }
+    });
+
+    var achieved = sum >= target;
+    var pct = target > 0 ? Math.min(100, Math.round((sum / target) * 100)) : 0;
+    var remain = Math.max(0, r1(target - sum));
+    var valueText = fmtPeriodValue(kind, sum);
+    var targetText = fmtPeriodValue(kind, target);
+    var remainText = fmtPeriodValue(kind, remain);
+    var title = periodSpecTitle(kind, target);
+    var progressText = achieved
+      ? ('已达成 · ' + valueText)
+      : (sum > 0 ? ('已完成 ' + valueText + ' · 还差 ' + remainText) : '自动追踪中 · 完不成无任何损失');
+
+    return {
+      id: scope + ':' + period.key + ':' + kind + ':' + target,
+      scope: scope,
+      key: period.key,
+      label: period.label,
+      rangeText: period.rangeText || (period.month ? (period.year + '年' + period.month + '月') : ''),
+      kind: kind,
+      e: periodSpecIcon(kind),
+      title: title,
+      current: r1(sum),
+      target: target,
+      pct: pct,
+      remain: remain,
+      achieved: achieved,
+      achievedDate: achievedDate,
+      unlockedInSession: unlockedInSession,
+      valueText: valueText,
+      targetText: targetText,
+      progressText: progressText,
+      isCustom: !!opts.isCustom
+    };
+  }
+
+  /**
+   * 计算当前周与当前月的自动挑战（Apple Watch 式润物细无声：默认自动开启，零配置、完不成无损失）。
+   */
+  function computePeriodChallenges(db, lifetime, nowDate, opts) {
+    lifetime = lifetime || collectLifetime(db);
+    opts = opts || {};
+    var dateStr = todayShanghai(nowDate);
+    var goals = GZ && GZ.normalizeGoals ? GZ.normalizeGoals(db && db.goals) : { pinned: [], periodOverrides: { week: null, month: null } };
+    var po = goals.periodOverrides || { week: null, month: null };
+    var allSessions = lifetime.sessions || [];
+
+    function evalScope(scope) {
+      var pack = buildPeriodCandidates(db, lifetime, scope, dateStr);
+      var period = pack.period;
+      var ov = po[scope];
+      var isCustom = !!(ov && ov.key === period.key);
+      var chosen = isCustom ? ov : pickAutoCandidate(pack, scope);
+      var inPeriod = allSessions.filter(function (s) {
+        if (scope === 'week') return s.date >= period.monday && s.date <= period.sunday;
+        return s.date >= period.start && s.date <= period.end;
+      });
+      var ev = evaluatePeriodSpec(scope, period, chosen, inPeriod, { recordId: opts.recordId, isCustom: isCustom });
+      ev.alternatives = pack.candidates.map(function (c) {
+        return {
+          key: period.key,
+          kind: c.kind,
+          target: c.target,
+          title: c.title,
+          e: c.e,
+          reason: c.reason,
+          active: c.kind === chosen.kind && Number(c.target) === Number(chosen.target)
+        };
+      });
+      return ev;
+    }
+
+    return {
+      date: dateStr,
+      week: evalScope('week'),
+      month: evalScope('month')
+    };
+  }
+
+  /**
+   * 历史月度挑战达成印章：只记录真实达成的月份；未达成月份自然翻篇，不留任何失败痕迹。
+   */
+  function computePeriodStamps(db, lifetime) {
+    lifetime = lifetime || collectLifetime(db);
+    var goals = GZ && GZ.normalizeGoals ? GZ.normalizeGoals(db && db.goals) : { periodOverrides: { month: null } };
+    var poMonth = goals.periodOverrides && goals.periodOverrides.month;
+    var allSessions = lifetime.sessions || [];
+    var monthsMap = {};
+    allSessions.forEach(function (s) {
+      var ym = s.date.slice(0, 7);
+      (monthsMap[ym] = monthsMap[ym] || []).push(s);
+    });
+    var yms = Object.keys(monthsMap).sort();
+    var stamps = [];
+    yms.forEach(function (ym) {
+      var sampleDate = ym + '-15';
+      var pack = buildPeriodCandidates(db, lifetime, 'month', sampleDate);
+      var isCustom = !!(poMonth && poMonth.key === ym);
+      var chosen = isCustom ? poMonth : pickAutoCandidate(pack, 'month');
+      var ev = evaluatePeriodSpec('month', pack.period, chosen, monthsMap[ym], { isCustom: isCustom });
+      if (ev.achieved) {
+        stamps.push({
+          id: 'pm-' + ym,
+          kind: 'period',
+          scope: 'month',
+          key: ym,
+          e: '🗓️',
+          title: pack.period.month + '月挑战达成',
+          desc: ev.title + ' · ' + ev.valueText,
+          date: ev.achievedDate || monthsMap[ym][monthsMap[ym].length - 1].date
+        });
+      }
+    });
+    return { count: stamps.length, stamps: stamps };
+  }
+
+  /**
    * 一次训练的高光事件与社交印章收敛：
    * 永远只挑 1 件最值得高兴的事包装，普通训练日温和兜底、绝不硬凑。
    */
@@ -11627,6 +12328,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var surprises = computeSurprises(db, lifetime);
     var cycles = computeCycleStamps(db, lifetime);
     var badgeState = opts.badgeState || (Share && Share.badgeState ? Share.badgeState(db) : null);
+
+    var sessObj = null;
+    if (recordId) {
+      for (var si = 0; si < lifetime.sessions.length; si++) {
+        if (lifetime.sessions[si].id === recordId) { sessObj = lifetime.sessions[si]; break; }
+      }
+    }
+    var periods = computePeriodChallenges(db, lifetime, sessObj ? sessObj.date : null, { recordId: recordId });
+    var periodDone = (periods.month && periods.month.unlockedInSession) ? periods.month
+      : ((periods.week && periods.week.unlockedInSession) ? periods.week : null);
 
     var challenge = getPinnedChallenge(db, lifetime, { recordId: recordId });
     var newSurprises = (recordId && surprises.bySession[recordId]) ? surprises.bySession[recordId] : [];
@@ -11639,15 +12350,33 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       }).filter(Boolean);
     }
 
-    // 社交战报 P1 封面印章（优先级：挑战达成 > 隐藏惊喜 > 周期通关 > 硬核里程碑）
+    // 社交战报 P1 封面印章（优先级：月挑战达成 > 长期标杆达成 > 周挑战达成 > 隐藏惊喜 > 周期通关 > 里程碑）
     var socialStamp = null;
-    if (challenge && challenge.unlockedInSession) {
+    if (periods.month && periods.month.unlockedInSession) {
+      socialStamp = {
+        kind: 'period',
+        scope: 'month',
+        tag: periods.month.label + '达成',
+        e: '🗓️',
+        title: periods.month.title,
+        desc: periods.month.progressText
+      };
+    } else if (challenge && challenge.unlockedInSession) {
       socialStamp = {
         kind: 'challenge',
-        tag: '挑战达成',
+        tag: '挑战标杆达成',
         e: '🏆',
         title: challenge.title,
         desc: challenge.progressText
+      };
+    } else if (periods.week && periods.week.unlockedInSession) {
+      socialStamp = {
+        kind: 'period',
+        scope: 'week',
+        tag: '本周挑战达成',
+        e: '🎯',
+        title: periods.week.title,
+        desc: periods.week.progressText
       };
     } else if (newSurprises.length) {
       var sp0 = newSurprises[0];
@@ -11680,6 +12409,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return {
       challenge: challenge,
       challengeDone: !!(challenge && challenge.unlockedInSession),
+      periodChallenges: periods,
+      periodDone: periodDone,
       newSurprises: newSurprises,
       newCycleStamp: newCycleStamp,
       socialStamp: socialStamp,
@@ -11794,6 +12525,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     collectLifetime: collectLifetime,
     computeSurprises: computeSurprises,
     computeCycleStamps: computeCycleStamps,
+    computePeriodChallenges: computePeriodChallenges,
+    computePeriodStamps: computePeriodStamps,
+    weekRangeOf: weekRangeOf,
+    monthRangeOf: monthRangeOf,
+    todayShanghai: todayShanghai,
     evaluateGoal: evaluateGoal,
     getPinnedChallenge: getPinnedChallenge,
     recommendChallenges: recommendChallenges,
@@ -14252,6 +14988,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     } else if (hl.upgrades.length) {
       lines1.push('今日加重：' + hl.upgrades.map(function (u) { return u.text; }).slice(0, 3).join('；') + '。');
     }
+    if (hl.periodDone) {
+      lines1.push('达成' + hl.periodDone.label + '：' + hl.periodDone.title + '（' + hl.periodDone.progressText + '）。');
+    }
     if (hl.challengeDone && hl.challenge) {
       lines1.push('达成挑战标杆：' + hl.challenge.title + '（' + hl.challenge.progressText + '）。');
     }
@@ -14329,12 +15068,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var gm = Goals.computeSessionMoment(db, sess.rec.id, { badgeState: badges });
       highlights.challenge = gm.challenge;
       highlights.challengeDone = gm.challengeDone;
+      highlights.periodChallenges = gm.periodChallenges || null;
+      highlights.periodDone = gm.periodDone || null;
       highlights.newSurprises = gm.newSurprises || [];
       highlights.newCycleStamp = gm.newCycleStamp || null;
       highlights.socialStamp = gm.socialStamp || null;
     } else {
       highlights.challenge = null;
       highlights.challengeDone = false;
+      highlights.periodChallenges = null;
+      highlights.periodDone = null;
       highlights.newSurprises = [];
       highlights.newCycleStamp = null;
       highlights.socialStamp = null;
@@ -18443,7 +19186,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     train: { day: null, draft: null, recordId: null, deload: undefined, date: GZ.today(), bw: '', note: '', result: null, createdAt: null },
     edit: null,
     view: { pid: null },
-    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '', from: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
+    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '', from: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
     onboard: { step: 1, force: false, returnTab: '' }
   };
   function gateOnboard() { return false; }
@@ -20099,6 +20842,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (t._celTimer) { clearTimeout(t._celTimer); t._celTimer = null; }
         t.result = null; t.celebrate = null; return true;
       case 'gotoStats': leaveTrainTab(); t.result = null; S.tab = 'stats'; S.data.seg = 0; return true;
+      case 'gotoGoals': leaveTrainTab(); t.result = null; S.tab = 'stats'; S.data.seg = 2; S.data.gtab = Number(ds.gtab) === 1 ? 1 : 0; return true;
     }
   }
   function shDate(ms) {
@@ -20315,22 +21059,29 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (rc && rc.highlights) {
       var stmp = rc.highlights.socialStamp;
       var ch = rc.highlights.challenge;
+      var pc = rc.highlights.periodChallenges;
       var nb = rc.highlights.newBadges && rc.highlights.newBadges[0];
       var ng = rc.highlights.nextGoal;
       if (stmp) {
-        var isWarm = stmp.kind === 'challenge' || stmp.kind === 'surprise';
-        goalBlock = '<div class="fin-goal is-unlocked' + (isWarm ? ' is-warm' : '') + '"><div class="fin-goal-top"><span class="fin-goal-k">' + esc(stmp.tag || '训练纪念') + '</span><span class="fin-goal-pct">已点亮</span></div><div class="fin-goal-t">' + (stmp.e ? '<span class="fin-goal-e" aria-hidden="true">' + esc(stmp.e) + '</span> ' : '') + esc(stmp.title) + '</div>' + (stmp.desc ? '<div class="fin-goal-s">' + esc(stmp.desc) + '</div>' : '') + '</div>';
+        var isWarm = stmp.kind === 'challenge' || stmp.kind === 'surprise' || stmp.kind === 'period';
+        var toTab = (stmp.kind === 'surprise' || stmp.kind === 'cycle' || stmp.kind === 'badge') ? '1' : '0';
+        goalBlock = '<button type="button" class="fin-goal is-tap is-unlocked' + (isWarm ? ' is-warm' : '') + '" data-act="gotoGoals" data-gtab="' + toTab + '"><div class="fin-goal-top"><span class="fin-goal-k">' + esc(stmp.tag || '训练纪念') + '</span><span class="fin-goal-pct">已点亮 ›</span></div><div class="fin-goal-t">' + (stmp.e ? '<span class="fin-goal-e" aria-hidden="true">' + esc(stmp.e) + '</span> ' : '') + esc(stmp.title) + '</div>' + (stmp.desc ? '<div class="fin-goal-s">' + esc(stmp.desc) + '</div>' : '') + '</button>';
       } else if (nb) {
-        goalBlock = '<div class="fin-goal is-unlocked"><div class="fin-goal-top"><span class="fin-goal-k">新解锁里程碑</span><span class="fin-goal-pct">已点亮</span></div><div class="fin-goal-t">' + esc(nb.title) + '</div>' + (nb.desc ? '<div class="fin-goal-s">' + esc(nb.desc) + '</div>' : '') + '</div>';
+        goalBlock = '<button type="button" class="fin-goal is-tap is-unlocked" data-act="gotoGoals" data-gtab="1"><div class="fin-goal-top"><span class="fin-goal-k">新解锁荣誉</span><span class="fin-goal-pct">去看看 ›</span></div><div class="fin-goal-t">' + esc(nb.title) + '</div>' + (nb.desc ? '<div class="fin-goal-s">' + esc(nb.desc) + '</div>' : '') + '</button>';
+      } else if (pc && (pc.week || pc.month)) {
+        var activeP = (pc.week && !pc.week.achieved) ? pc.week : (pc.month || pc.week);
+        goalBlock = '<button type="button" class="fin-goal is-tap' + (activeP.achieved ? ' is-unlocked' : '') + '" data-act="gotoGoals" data-gtab="0"><div class="fin-goal-top"><span class="fin-goal-k">' + esc(activeP.label + ' · ' + activeP.title) + '</span><span class="fin-goal-pct num">' + (activeP.achieved ? '已达成 ›' : (activeP.pct + '% ›')) + '</span></div>' +
+          '<div class="fin-goal-track"><span style="width:' + Math.max(6, Math.min(100, activeP.pct)) + '%"></span></div>' +
+          '<div class="fin-goal-s">' + esc(activeP.progressText) + '</div></button>';
       } else if (ch && ch.target > 0) {
         var deltaTag = ch.deltaInSession > 0 ? (' · 本次推进 +' + GZ.fmtW(ch.deltaInSession) + ' ' + ch.unit) : '';
-        goalBlock = '<div class="fin-goal"><div class="fin-goal-top"><span class="fin-goal-k">挑战标杆 · ' + esc(ch.title) + '</span><span class="fin-goal-pct num">' + ch.pct + '%</span></div>' +
+        goalBlock = '<button type="button" class="fin-goal is-tap" data-act="gotoGoals" data-gtab="0"><div class="fin-goal-top"><span class="fin-goal-k">挑战标杆 · ' + esc(ch.title) + '</span><span class="fin-goal-pct num">' + ch.pct + '% ›</span></div>' +
           '<div class="fin-goal-track"><span style="width:' + Math.max(6, Math.min(100, ch.pct)) + '%"></span></div>' +
-          '<div class="fin-goal-s">' + esc(ch.progressText + deltaTag) + '</div></div>';
+          '<div class="fin-goal-s">' + esc(ch.progressText + deltaTag) + '</div></button>';
       } else if (ng && ng.pct >= 85) {
-        goalBlock = '<div class="fin-goal"><div class="fin-goal-top"><span class="fin-goal-k">即将解锁 · ' + esc(ng.title) + '</span><span class="fin-goal-pct num">' + ng.pct + '%</span></div>' +
+        goalBlock = '<button type="button" class="fin-goal is-tap" data-act="gotoGoals" data-gtab="0"><div class="fin-goal-top"><span class="fin-goal-k">即将解锁 · ' + esc(ng.title) + '</span><span class="fin-goal-pct num">' + ng.pct + '% ›</span></div>' +
           '<div class="fin-goal-track"><span style="width:' + Math.max(6, Math.min(100, ng.pct)) + '%"></span></div>' +
-          '<div class="fin-goal-s">' + esc(ng.summary) + '</div></div>';
+          '<div class="fin-goal-s">' + esc(ng.summary) + '</div></button>';
       }
     }
 
@@ -21603,51 +22354,27 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   // ================= 趋势：趋势（图表） / 复盘（记录 + 小结合并） =================
   function renderReportCards() {
-    var db = viewDb(), rootDb = load(), bs = Share.badgeState(rootDb);
+    var db = viewDb(), rootDb = load();
     var mths = Monthly.months(db);
     var month = mths.length ? Monthly.build(db, mths[0], {}) : null;
     var lt = Goals ? Goals.collectLifetime(rootDb) : null;
-    var surp = Goals ? Goals.computeSurprises(rootDb, lt) : { count: 0, list: [] };
-    var cyc = Goals ? Goals.computeCycleStamps(rootDb, lt) : { count: 0, stamps: [] };
-    var ch = Goals ? Goals.getPinnedChallenge(rootDb, lt) : null;
-    var totalLit = (bs.earnedCount || 0) + (surp.count || 0) + (cyc.count || 0);
-    var recent = Object.keys(bs.earned || {}).map(function (id) { return bs.earned[id]; })
-      .sort(function (a, b) { return String(b.date || '') < String(a.date || '') ? -1 : 1; })
-      .slice(0, 3).map(function (e) { var d = bs.byId[e.id]; return d ? d.e : ''; }).filter(Boolean);
-    if (surp.list && surp.list.length && recent.length < 3) {
-      recent.unshift(surp.list[surp.list.length - 1].e);
-      recent = recent.slice(0, 3);
-    }
+    var periods = Goals ? Goals.computePeriodChallenges(rootDb, lt) : null;
     var monthCard = month
       ? '<button type="button" class="bento-card" data-act="monthopen" data-ym="' + month.ym + '">' +
         '<span class="bento-k"><i class="bento-dot sage"></i>月度报告</span>' +
         '<span class="bento-hero">' + esc(month.mon) + '</span>' +
         '<span class="bento-sub">' + month.days + ' 天 · ' + esc(month.volumeText) + ' t</span></button>'
       : '<div class="bento-card bento-quiet"><span class="bento-k"><i class="bento-dot sage"></i>月度报告</span><span class="bento-sub">暂无本月训练</span></div>';
-    var wallSub = surp.count > 0
-      ? '<span class="bento-sub">含 ' + surp.count + ' 枚意外惊喜' + (cyc.count > 0 ? (' · ' + cyc.count + ' 轮通关') : '') + '</span>'
-      : (recent.length ? '<span class="bento-em">' + recent.map(function (e) { return '<span aria-hidden="true">' + esc(e) + '</span>'; }).join('') + '</span>' : '<span class="bento-sub">训练会慢慢点亮它们</span>');
-    var wallCard = '<button type="button" class="bento-card" data-act="wallopen">' +
-      '<span class="bento-k"><i class="bento-dot amber"></i>成就与惊喜</span>' +
-      '<span class="bento-hero">' + totalLit + '<span class="bento-unit"> 枚</span></span>' +
-      wallSub + '</button>';
-    var goalCard = '';
-    if (Goals) {
-      if (ch) {
-        goalCard = '<div class="bento-card bento-week goal-bento' + (ch.achieved ? ' is-done' : '') + '">' +
-          '<div class="gb-top"><span class="bento-k"><i class="bento-dot' + (ch.achieved ? ' sage' : '') + '"></i>' + (ch.achieved ? '挑战标杆 · 已达成' : '挑战标杆') + '</span>' +
-          '<button type="button" class="gb-btn" data-act="goalopen">' + (ch.achieved ? '换新标杆' : '调整') + '</button></div>' +
-          '<div class="gb-title-row"><span class="gb-title">' + esc(ch.title) + '</span><span class="gb-pct num">' + (ch.target > 0 ? (ch.pct + '%') : '') + '</span></div>' +
-          (ch.target > 0 ? '<div class="gb-track"><span style="width:' + Math.max(4, Math.min(100, ch.pct)) + '%"></span></div>' : '') +
-          '<span class="bento-sub">' + esc(ch.progressText) + '</span></div>';
-      } else {
-        goalCard = '<div class="bento-card bento-week bento-quiet goal-bento is-empty">' +
-          '<div class="gb-top"><span class="bento-k"><i class="bento-dot"></i>挑战标杆 · 可选</span>' +
-          '<button type="button" class="gb-btn" data-act="goalopen">挑一个</button></div>' +
-          '<span class="bento-sub">想给自己立一个无期限的硬核靶子？按历史最高记录只升不降，纯粹锦上添花。</span></div>';
-      }
-    }
-    return '<div class="bento recap-bento">' + goalCard + monthCard + wallCard + '</div>';
+
+    var goalHero = periods && periods.week ? (periods.week.achieved ? '本周达成' : (periods.week.pct + '%')) : '去看看';
+    var goalSub = periods && periods.week
+      ? (periods.week.title + (periods.month ? (' · ' + periods.month.label + ' ' + periods.month.pct + '%') : ''))
+      : '查看本周与本月挑战';
+    var goalEntry = '<button type="button" class="bento-card" data-act="opengoals" data-gtab="0">' +
+      '<span class="bento-k"><i class="bento-dot amber"></i>目标与成就</span>' +
+      '<span class="bento-hero' + (periods && periods.week && periods.week.achieved ? ' sm' : '') + '">' + esc(goalHero) + '</span>' +
+      '<span class="bento-sub">' + esc(goalSub) + '</span></button>';
+    return '<div class="bento recap-bento">' + monthCard + goalEntry + '</div>';
   }
   var RECAP_ICON = { info: 'i', up: '↑', warn: '!', tip: '→', trend: '↗' };
   function renderRecap() {
@@ -21741,15 +22468,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function renderData() {
     if (S.stats.ex) return renderExerciseSheet(S.data.seg === 1 ? '复盘' : '趋势');
-    if (S.review.wall) return renderBadgeWall();
-    var h = planBar();
-    h += seg([{ html: '趋势' }, { html: '复盘' }], S.data.seg, 'dseg');
+    var h = S.data.seg === 2 ? '' : planBar();
+    h += seg([{ html: '趋势' }, { html: '复盘' }, { html: '目标' }], S.data.seg, 'dseg');
     if (S.data.seg === 0) h += renderStats(true);
-    else h += renderRecap();
+    else if (S.data.seg === 1) h += renderRecap();
+    else h += renderGoalsHub();
     return h;
   }
   function dataAct(act, ds, el) {
     if (act === 'dseg') { S.data.seg = Number(ds.i); return true; }
+    if (act === 'gtab') { S.data.gtab = Number(ds.i) === 1 ? 1 : 0; return true; }
     var r = statsAct(act, ds, el); if (r !== undefined) return r;
     return reviewAct(act, ds, el);
   }
@@ -21786,8 +22514,45 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (r.share) { r.share.style = saveShareStyle(ds.style); }
       return true;
     }
-    if (act === 'wallopen') { closeSheets(); r.wall = true; r._subIn = true; return true; }
+    if (act === 'gtab') { S.data.gtab = Number(ds.i) === 1 ? 1 : 0; return true; }
+    if (act === 'wallopen' || act === 'opengoals') {
+      closeSheets();
+      S.tab = 'stats';
+      S.data.seg = 2;
+      S.data.gtab = act === 'wallopen' ? 1 : (Number(ds.gtab) === 1 ? 1 : 0);
+      return true;
+    }
     if (act === 'wallclose') { r.wall = false; r.badgeCard = null; return true; }
+    if (act === 'periodopen') {
+      if (!Goals) return false;
+      r.periodSheet = { scope: ds.scope === 'month' ? 'month' : 'week' };
+      return true;
+    }
+    if (act === 'periodclose') { r.periodSheet = null; return true; }
+    if (act === 'periodpick') {
+      if (!Goals || !r.periodSheet) return false;
+      var scP = r.periodSheet.scope;
+      var dbP = load(), ltP = Goals.collectLifetime(dbP);
+      var perP = Goals.computePeriodChallenges(dbP, ltP);
+      var itemP = perP && perP[scP];
+      var alt = itemP && itemP.alternatives && itemP.alternatives[Number(ds.i)];
+      if (!alt) return false;
+      GZ.setPeriodChallenge(dbP, scP, { key: alt.key, kind: alt.kind, target: alt.target });
+      save(dbP);
+      r.periodSheet = null;
+      toast('已切换' + (scP === 'month' ? '本月' : '本周') + '挑战');
+      return true;
+    }
+    if (act === 'periodreset') {
+      if (!r.periodSheet) return false;
+      var scR = r.periodSheet.scope;
+      var dbR = load();
+      GZ.clearPeriodChallenge(dbR, scR);
+      save(dbR);
+      r.periodSheet = null;
+      toast('已恢复自动推荐');
+      return true;
+    }
     if (act === 'bcardopen') {
       var dbB = load();
       var itemB = findBadgeCardItem(dbB, ds.kind, ds.id);
@@ -22062,91 +22827,166 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (!cs) return null;
       return { kind: 'cycle', tag: '周期通关', e: cs.e, title: cs.title, desc: cs.desc, date: cs.endDate, seq: 0, fact: cs.startDate + ' → ' + cs.endDate + ' · ' + cs.desc, profile: prof };
     }
+    if (kind === 'period' && Goals) {
+      var pst = Goals.computePeriodStamps(rootDb);
+      var ps = pst.stamps.filter(function (x) { return x.id === id; })[0];
+      if (!ps) return null;
+      return { kind: 'period', tag: '月度达成', e: ps.e, title: ps.title, desc: ps.desc, date: ps.date, seq: 0, fact: ps.desc, profile: prof };
+    }
     var st = Share.badgeState(rootDb);
     var d = st.byId && st.byId[id];
     var e = st.earned && st.earned[id];
     if (!d || !e) return null;
     return { kind: 'badge', tag: '成就纪念', e: d.e, title: d.title, desc: d.desc, date: e.date, seq: e.seq || 0, fact: e.fact || d.desc, profile: prof };
   }
-  function renderBadgeWall() {
+  function renderPeriodCard(item) {
+    if (!item) return '';
+    var hasAlts = item.alternatives && item.alternatives.length > 1;
+    var pctTxt = item.achieved ? '已达成' : (item.pct + '%');
+    return '<div class="pc-card' + (item.achieved ? ' is-done' : '') + '">' +
+      '<div class="pc-top">' +
+        '<span class="pc-k"><i class="bento-dot' + (item.achieved ? ' sage' : (item.scope === 'month' ? ' amber' : '')) + '"></i>' + esc(item.label) + (item.rangeText ? (' · ' + esc(item.rangeText)) : '') + '</span>' +
+        (hasAlts && !item.achieved ? '<button type="button" class="pc-swap" data-act="periodopen" data-scope="' + esc(item.scope) + '">换一个</button>' : (item.achieved ? '<span class="pc-done-tag">已达成</span>' : '')) +
+      '</div>' +
+      '<div class="pc-main">' +
+        '<span class="pc-title"><span class="pc-e" aria-hidden="true">' + esc(item.e) + '</span>' + esc(item.title) + '</span>' +
+        '<span class="pc-pct num">' + esc(pctTxt) + '</span>' +
+      '</div>' +
+      '<div class="pc-track"><span style="width:' + Math.max(4, Math.min(100, item.pct)) + '%"></span></div>' +
+      '<div class="pc-sub">' + esc(item.progressText) + '</div>' +
+    '</div>';
+  }
+  function renderGoalsHub() {
     var rootDb = load();
     var st = Share.badgeState(rootDb);
+    var curated = Badges && Badges.curateWall ? Badges.curateWall(st) : { volumeTrivia: null, litPeak: [], litCount: 0, nextTargets: st.visibleNext || [] };
     var lt = Goals ? Goals.collectLifetime(rootDb) : null;
+    var periods = Goals ? Goals.computePeriodChallenges(rootDb, lt) : null;
+    var pStamps = Goals ? Goals.computePeriodStamps(rootDb, lt) : { count: 0, stamps: [] };
     var surp = Goals ? Goals.computeSurprises(rootDb, lt) : { count: 0, list: [] };
     var cyc = Goals ? Goals.computeCycleStamps(rootDb, lt) : { count: 0, stamps: [] };
-    var totalLit = (st.earnedCount || 0) + (surp.count || 0) + (cyc.count || 0);
-    var enter = S.review._subIn ? ' qm-enter' : '';
-    S.review._subIn = false;
+    var ch = Goals ? Goals.getPinnedChallenge(rootDb, lt) : null;
 
-    // 1) 已点亮的荣誉与隐藏惊喜（按达成日期倒序，点按任意一枚可导出 3:4 单卡纪念海报）
     var litCards = [];
-    Object.keys(st.earned || {}).forEach(function (id) {
-      var d = st.byId[id], e = st.earned[id];
-      if (!d || !e) return;
-      litCards.push({ kind: 'badge', id: d.id, e: d.e, title: d.title, desc: e.fact || d.desc, date: e.date || '', seq: e.seq || 0, count: e.count || 1, warm: d.group === 'bw_strength' || d.group === 'club' });
+    (curated.litPeak || []).forEach(function (c) {
+      litCards.push({
+        kind: 'badge', id: c.id, e: c.e, title: c.title, desc: c.desc,
+        date: c.date, seq: c.seq, warm: !!c.warm,
+        badgeTag: c.tiersCleared > 1 ? ('已跃 ' + c.tiersCleared + ' 阶') : ''
+      });
+    });
+    (pStamps.stamps || []).forEach(function (p) {
+      litCards.push({
+        kind: 'period', id: p.id, e: p.e, title: p.title, desc: p.desc,
+        date: p.date || '', seq: 0, warm: true, badgeTag: '月度达成'
+      });
     });
     (surp.list || []).forEach(function (s) {
-      litCards.push({ kind: 'surprise', id: s.id, e: s.e, title: s.title, desc: s.desc, date: s.date || '', seq: s.seq || 0, count: 1, warm: true, badgeTag: '惊喜' });
+      litCards.push({
+        kind: 'surprise', id: s.id, e: s.e, title: s.title, desc: s.desc,
+        date: s.date || '', seq: s.seq || 0, warm: true, badgeTag: '惊喜'
+      });
+    });
+    (cyc.stamps || []).forEach(function (c) {
+      litCards.push({
+        kind: 'cycle', id: c.id, e: c.e, title: c.title, desc: c.desc,
+        date: c.endDate || '', seq: 0, warm: true, badgeTag: '周期通关'
+      });
     });
     litCards.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return (b.seq || 0) - (a.seq || 0);
     });
 
-    var litBlock = litCards.length
-      ? '<div class="wall-g"><div class="wall-gt">已点亮的荣誉' + (surp.count > 0 ? '与惊喜' : '') + '<span class="wall-gc">点按生成纪念卡</span></div><div class="wall-grid">' +
-        litCards.map(function (c) {
-          var sub = c.date ? c.date.slice(5).replace('-', '月') + '日' + (c.count > 1 ? ' · ×' + c.count : '') : '已点亮';
-          return '<button type="button" class="wall-b on is-tap' + (c.warm ? ' wall-surp' : '') + '" data-act="bcardopen" data-kind="' + esc(c.kind) + '" data-id="' + esc(c.id) + '">' +
-            '<span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span>' +
-            '<b>' + esc(c.title) + '</b><i>' + esc(c.badgeTag ? (c.badgeTag + ' · ' + sub) : sub) + '</i>' +
-            '<span class="wall-d">' + esc(c.desc) + '</span></button>';
-        }).join('') + '</div></div>'
-      : '<div class="wall-g"><div class="wall-lit-empty">完成第一次训练后，这里会慢慢亮起你的荣誉、周期通关印章与意外惊喜。</div></div>';
+    var gtab = S.data.gtab === 1 ? 1 : 0;
+    var h = '<div class="goals-hub">';
+    h += '<div class="goals-tabs" role="tablist" aria-label="目标与已点亮切换">' +
+      '<button type="button" role="tab" aria-selected="' + (gtab === 0 ? 'true' : 'false') + '" class="gtab-btn' + (gtab === 0 ? ' on' : '') + '" data-act="gtab" data-i="0">目标挑战</button>' +
+      '<button type="button" role="tab" aria-selected="' + (gtab === 1 ? 'true' : 'false') + '" class="gtab-btn' + (gtab === 1 ? ' on' : '') + '" data-act="gtab" data-i="1">已点亮' + (litCards.length > 0 ? (' · ' + litCards.length) : '') + '</button>' +
+    '</div>';
 
-    var cycleBlock = cyc.stamps && cyc.stamps.length
-      ? '<div class="wall-g"><div class="wall-gt">周期通关印章<span class="wall-gc num">' + cyc.count + ' 轮</span></div><div class="wall-cycles">' +
-        cyc.stamps.slice().reverse().map(function (c) {
-          return '<button type="button" class="wall-cyc is-tap" data-act="bcardopen" data-kind="cycle" data-id="' + esc(c.id) + '"><span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span><div class="wall-cyc-b"><b>' + esc(c.title) + '</b><i>' + esc(c.startDate + ' → ' + c.endDate) + '</i><span>' + esc(c.desc) + '</span></div></button>';
-        }).join('') + '</div></div>'
+    if (gtab === 0) {
+      // Tab 1（优先展示）：本周/本月自动挑战 + 长期挑战标杆 + 精选下一步解锁
+      if (periods) {
+        h += '<div class="wall-g"><div class="wall-gt">阶段挑战<span class="wall-gc">自动开启 · 完不成无损失</span></div>' +
+          '<div class="pc-stack">' + renderPeriodCard(periods.week) + renderPeriodCard(periods.month) + '</div></div>';
+      }
+
+      if (Goals) {
+        var benchHtml = ch
+          ? '<div class="bento-card bento-week goal-bento' + (ch.achieved ? ' is-done' : '') + '">' +
+              '<div class="gb-top"><span class="bento-k"><i class="bento-dot' + (ch.achieved ? ' sage' : '') + '"></i>' + (ch.achieved ? '长期标杆 · 已达成' : '长期标杆') + '</span>' +
+              '<button type="button" class="gb-btn" data-act="goalopen">' + (ch.achieved ? '换新标杆' : '调整') + '</button></div>' +
+              '<div class="gb-title-row"><span class="gb-title">' + esc(ch.title) + '</span><span class="gb-pct num">' + (ch.target > 0 ? (ch.pct + '%') : '') + '</span></div>' +
+              (ch.target > 0 ? '<div class="gb-track"><span style="width:' + Math.max(4, Math.min(100, ch.pct)) + '%"></span></div>' : '') +
+              '<span class="bento-sub">' + esc(ch.progressText) + '</span></div>'
+          : '<div class="bento-card bento-week bento-quiet goal-bento is-empty">' +
+              '<div class="gb-top"><span class="bento-k"><i class="bento-dot"></i>长期标杆 · 可选</span>' +
+              '<button type="button" class="gb-btn" data-act="goalopen">挑一个</button></div>' +
+              '<span class="bento-sub">无期限、只记历史最高纪录，想立一个硬核靶子时随时开启。</span></div>';
+        h += '<div class="wall-g">' + benchHtml + '</div>';
+      }
+
+      var nextList = curated.nextTargets || [];
+      if (nextList.length) {
+        h += '<div class="wall-g"><div class="wall-gt">下一步解锁<span class="wall-gc">核心系列下一档</span></div><div class="wall-near">' +
+          nextList.map(function (d) {
+            var p = st.prog[d.id];
+            var pct = p ? Math.round((p.pct || 0) * 100) : 0;
+            var sub = p && p.v > 0 ? fmtProg(p) : d.desc;
+            return '<div class="wall-n"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><div class="wall-nt"><b>' + esc(d.title) + '</b><i>' + esc(sub) + '</i>' +
+              (pct > 0 ? '<span class="wall-bar"><span style="width:' + Math.max(4, pct) + '%"></span></span>' : '') +
+              '</div><span class="wall-pct num">' + (pct > 0 ? (pct + '%') : '待开启') + '</span></div>';
+          }).join('') + '</div></div>';
+      }
+      h += '<p class="ss-hint">本周与本月挑战会根据你的真实训练节奏自动刷新；未达成会自然翻篇，没有任何惩罚。所有长期进度按历史最高水位只升不降。</p>';
+    } else {
+      // Tab 2：已点亮（大减法：同系列只亮最高档 + 趣味吨位改为顶部 1 行点缀）
+      if (curated.volumeTrivia) {
+        h += '<div class="trivia-pill"><span class="trivia-e" aria-hidden="true">' + esc(curated.volumeTrivia.e) + '</span><span class="trivia-t">' + esc(curated.volumeTrivia.text) + '</span></div>';
+      }
+      if (litCards.length) {
+        h += '<div class="wall-g"><div class="wall-gt">精选荣誉' + (surp.count > 0 ? '与惊喜' : '') + '<span class="wall-gc">点按生成纪念卡</span></div><div class="wall-grid">' +
+          litCards.map(function (c) {
+            var dateStr = c.date ? c.date.slice(5).replace('-', '月') + '日' : '已点亮';
+            var sub = c.badgeTag ? (c.badgeTag + ' · ' + dateStr) : dateStr;
+            return '<button type="button" class="wall-b on is-tap' + (c.warm ? ' wall-surp' : '') + '" data-act="bcardopen" data-kind="' + esc(c.kind) + '" data-id="' + esc(c.id) + '">' +
+              '<span class="wall-e" aria-hidden="true">' + esc(c.e) + '</span>' +
+              '<b>' + esc(c.title) + '</b><i>' + esc(sub) + '</i>' +
+              '<span class="wall-d">' + esc(c.desc) + '</span></button>';
+          }).join('') + '</div></div>';
+      } else {
+        h += '<div class="wall-g"><div class="wall-lit-empty">完成第一次训练后，这里会慢慢亮起你的核心荣誉、月度达成印章与意外惊喜。</div></div>';
+      }
+      h += '<p class="ss-hint">同系列荣誉只展示你已达成的最高一档，保持清爽耐看；点按任意一枚可生成 3:4 纪念卡。</p>';
+    }
+
+    h += '</div>';
+    return h;
+  }
+  function renderPeriodSheet() {
+    var ps = S.review.periodSheet;
+    if (!ps || !Goals) return '';
+    var rootDb = load(), lt = Goals.collectLifetime(rootDb);
+    var per = Goals.computePeriodChallenges(rootDb, lt);
+    var item = per && per[ps.scope];
+    if (!item) return '';
+    var scopeName = ps.scope === 'month' ? '本月挑战' : '本周挑战';
+    var alts = (item.alternatives || []).map(function (a, i) {
+      return '<button type="button" class="gs-rec' + (a.active ? ' on' : '') + '" data-act="periodpick" data-i="' + i + '">' +
+        '<div class="gs-rec-top"><span class="gs-rec-t">' + esc(a.e + ' ' + a.title) + '</span><span class="gs-rec-pct">' + (a.active ? '当前' : '切换') + '</span></div>' +
+        (a.reason ? '<div class="gs-rec-s">' + esc(a.reason) + '</div>' : '') +
+      '</button>';
+    }).join('');
+    var resetBtn = item.isCustom
+      ? '<button type="button" class="gs-clear" data-act="periodreset">恢复系统自动推荐</button>'
       : '';
-
-    var nearItems = (st.nextGoals || []).filter(function (g) {
-      var p = st.prog[g.id];
-      return p && p.pct >= 0.5;
-    }).slice(0, 3);
-    var near = nearItems.map(function (g) {
-      var d = st.byId[g.id], p = st.prog[g.id];
-      return '<div class="wall-n"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><div class="wall-nt"><b>' + esc(d.title) + '</b><i>' + esc(fmtProg(p)) + '</i><span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span></div><span class="wall-pct num">' + Math.round(p.pct * 100) + '%</span></div>';
-    }).join('');
-    var nearBlock = near ? '<div class="wall-g"><div class="wall-gt">顺路快点亮</div><div class="wall-near">' + near + '</div></div>' : '';
-
-    // 2) 挑战图鉴（分阶揭示：每个系列只展示下一档未解锁挑战，藏起遥远高档与全部未触发隐藏惊喜）
-    var WALL_ORDER = ['bw_strength', 'club', 'cycle', 'strength', 'volume', 'session', 'cardio', 'bodyweight', 'progress', 'count', 'streak'];
-    var nextByGroup = {};
-    (st.visibleNext || []).forEach(function (d) {
-      (nextByGroup[d.group] = nextByGroup[d.group] || []).push(d);
-    });
-    var body = Badges.GROUPS.slice().sort(function (a, b) { return WALL_ORDER.indexOf(a.id) - WALL_ORDER.indexOf(b.id); }).map(function (g) {
-      var items = nextByGroup[g.id] || [];
-      if (!items.length) return '';
-      var got = st.defs.filter(function (d) { return d.group === g.id && st.earned[d.id]; }).length;
-      return '<div class="wall-g"><div class="wall-gt">' + esc(g.name) + (got > 0 ? '<span class="wall-gc num">已点亮 ' + got + '</span>' : '<span class="wall-gc">下一档挑战</span>') + '</div><div class="wall-grid">' + items.map(function (d) {
-        var p = st.prog[d.id];
-        var sub = p && p.v > 0 ? fmtProg(p) : '等待点亮';
-        var bar = p && p.pct > 0 ? '<span class="wall-bar"><span style="width:' + Math.max(4, Math.round(p.pct * 100)) + '%"></span></span>' : '';
-        return '<div class="wall-b"><span class="wall-e" aria-hidden="true">' + esc(d.e) + '</span><b>' + esc(d.title) + '</b><i>' + esc(sub) + '</i>' + bar + '<span class="wall-d">' + esc(d.desc) + '</span></div>';
-      }).join('') + '</div></div>';
-    }).join('');
-
-    return '<div class="subpage wall-page' + enter + '">' +
-      subpageTop('wallclose', '趋势', '返回趋势') +
-      '<div class="sub-scroll">' +
-      '<p class="sub-kicker">已点亮 <b class="num">' + totalLit + '</b> 枚成就' + (surp.count > 0 ? (' · 含 ' + surp.count + ' 枚意外惊喜') : '') + '</p>' +
-      '<h1 class="sub-title">成就陈列馆</h1>' +
-      litBlock + cycleBlock + nearBlock + body +
-      '<p class="ss-hint">图鉴按系列只展示下一档挑战；所有进度只记历史最高纪录，绝不倒退。隐藏惊喜只会在真实触发时意外揭晓。</p>' +
-      '</div></div>';
+    return '<div class="mask" data-act="periodclose"><div class="sheet goal-sheet" data-stop="1" role="dialog" aria-modal="true" aria-label="切换' + scopeName + '">' +
+      '<div class="gs-head"><div><div class="gs-title">换一个' + scopeName + '</div><div class="gs-sub">全部按你近期真实水平校准，完不成也没有任何损失</div></div>' +
+      '<button type="button" class="qm-x" data-act="periodclose" aria-label="关闭">×</button></div>' +
+      '<div class="gs-recs">' + alts + '</div>' +
+      resetBtn +
+    '</div></div>';
   }
   function renderBadgeCardModal() {
     var bc = S.review.badgeCard;
@@ -22710,6 +23550,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     S.review.share = null;
     S.review.badgeCard = null;
     S.review.goalSheet = null;
+    S.review.periodSheet = null;
     S.review.returnTo = null;
   }
   function motionReduce() {
@@ -23103,7 +23944,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     paintLitFeedback();
   }
   kickMotion._n = 0;
-  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, bcardopen: 1, bcardclose: 1, bcardtheme: 1, bcardexport: 1, bcardsystem: 1, goalopen: 1, goalclose: 1, goalpick: 1, goalmode: 1, goalex: 1, goaltgt: 1, goalcustom: 1, goalclear: 1 };
+  var SHARE_ACT = { shareopen: 1, shareclose: 1, sharepage: 1, sharestyle: 1, sharekind: 1, sharetheme: 1, funswap: 1, funagain: 1, badgeswap: 1, badgeagain: 1, sharecopy: 1, shareexport: 1, shareexportall: 1, sharesystem: 1, shareprofile: 1, weekopen: 1, weekpick: 1, monthopen: 1, monthpick: 1, wallopen: 1, wallclose: 1, opengoals: 1, gtab: 1, periodopen: 1, periodclose: 1, periodpick: 1, periodreset: 1, bcardopen: 1, bcardclose: 1, bcardtheme: 1, bcardexport: 1, bcardsystem: 1, goalopen: 1, goalclose: 1, goalpick: 1, goalmode: 1, goalex: 1, goaltgt: 1, goalcustom: 1, goalclear: 1 };
   var EDIT_ACT = { editcancel: 1, editsave: 1, eddate: 1, edbw: 1, eddeload: 1, ednote: 1, edskip: 1, edw: 1, edwstep: 1, edwreset: 1, edamrap: 1, edstep: 1, eddone: 1, edreps: 1, edmiss: 1, ed5rm: 1, edset: 1, edsetstep: 1 };
   var EDIT_LIVE_INPUT = { edbw: 1, ednote: 1, edw: 1, edamrap: 1, edreps: 1, ed5rm: 1, edset: 1 };
   function isSubpage() {
@@ -23226,9 +24067,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var shareHtml = S.review.share ? renderShareModal() : '';
     var badgeCardHtml = S.review.badgeCard ? renderBadgeCardModal() : '';
     var goalSheetHtml = S.review.goalSheet ? renderGoalSheet() : '';
+    var periodSheetHtml = S.review.periodSheet ? renderPeriodSheet() : '';
     var shellCls = (PGCLS[S.tab] || ('pg-' + S.tab)) + (trainHome ? ' muse' : '');
     var contentHtml = editing ? renderRecordEditPage() : RENDER[S.tab]();
-    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + contentHtml + '</div>' + shareHtml + badgeCardHtml + goalSheetHtml + '</div>';
+    var pageHtml = '<div class="' + shellCls + '"><div class="page' + (trainHome ? ' muse-page' : '') + '">' + bigTitle + contentHtml + '</div>' + shareHtml + badgeCardHtml + goalSheetHtml + periodSheetHtml + '</div>';
     if (!_ghostDone) {
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
@@ -23481,7 +24323,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     window.addEventListener('beforeunload', flushOpen);
     window.addEventListener('freeze', flushOpen);
     window.addEventListener('online', function () { if (Sync.on()) Sync.run(); });
-    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.stats.ex) drawExercise(); else if (S.tab === 'stats' && !S.review.wall) drawStats(); }, 120); });
+    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.stats.ex) drawExercise(); else if (S.tab === 'stats' && S.data.seg === 0) drawStats(); }, 120); });
     _histDepth = (window.history && window.history.state && typeof window.history.state.sevenDepth === 'number') ? window.history.state.sevenDepth : 0;
     window.addEventListener('popstate', function (e) {
       var stDepth = (e.state && typeof e.state.sevenDepth === 'number') ? e.state.sevenDepth : 0;
