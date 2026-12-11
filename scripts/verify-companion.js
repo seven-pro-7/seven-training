@@ -344,15 +344,18 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   var path = require('path');
   var Coach = require('../source/utils/companion-coach.js');
   var totalTpl = 0;
+  var globalIds = {};
   Object.keys(Coach.POOLS).forEach(function (k) {
     Coach.POOLS[k].forEach(function (item) {
       totalTpl += 1;
+      assert.ok(!globalIds[item.id], '模板 ID 必须全局唯一，发现重复: ' + item.id);
+      globalIds[item.id] = k;
       assert.ok(!/\bT[123]\b/.test(item.text), '模板不应硬编码 T1/T2/T3: ' + item.text);
       var renderedLen = item.text.replace(/\{\w+\}/g, '深蹲').length;
       assert.ok(renderedLen >= 6 && renderedLen <= 32, '渲染后长度应适中: ' + item.text + ' (' + renderedLen + ')');
     });
   });
-  assert.ok(totalTpl >= 80, '文案模板数应 >= 80，实际 ' + totalTpl);
+  assert.ok(totalTpl >= 400, '文案模板数应 >= 400，实际 ' + totalTpl);
 
   var mem = {};
   var picker = Coach.createPicker({ store: { get: function () { return mem; }, set: function (v) { mem = v; } } });
@@ -360,13 +363,88 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   var same = picker.pick('restNormal', '2026-12-10|A1|S1|1|normal', Coach.POOLS.restNormal);
   assert.strictEqual(first.id, same.id, '同上下文重绘必须锁定同一条文案');
 
-  var seenIds = {};
-  seenIds[first.id] = 1;
-  for (var i = 2; i <= 5; i++) {
-    var next = picker.pick('restNormal', '2026-12-10|A1|S1|' + i + '|normal', Coach.POOLS.restNormal);
-    assert.ok(!seenIds[next.id], '连续 5 组休息不应重复已用文案: ' + next.id);
-    seenIds[next.id] = 1;
+  // 全牌堆零重复：模拟连续 35 组常规休息、35 组列表点亮、20 组末 10 秒催上场，均应 0 重复
+  var memDeck = {};
+  var deckPicker = Coach.createPicker({ store: { get: function () { return memDeck; }, set: function (v) { memDeck = v; } } });
+  var lifts = ['杠铃深蹲', '杠铃卧推', '杠铃划船', '站姿推举', '引体向上', '罗马尼亚硬拉', '悬垂举腿'];
+  var seenRest = {}, seenHome = {}, seenUrg = {};
+  for (var idx = 0; idx < 35; idx++) {
+    var lift = lifts[idx % lifts.length];
+    var setDone = (idx % 3) + 1;
+    var rLine = Coach.restLine({
+      date: '2026-12-11', day: 'A1', slotId: 'S' + idx, doneIndex: setDone, nextSet: setDone + 1,
+      totalSets: 5, liftName: lift, targetText: '5', unitWord: '次', urgent: false, picker: deckPicker
+    });
+    assert.ok(!seenRest[rLine.id], '连续 35 组 restNormal 不应重复: ' + rLine.id + ' (' + rLine.text + ')');
+    seenRest[rLine.id] = 1;
+
+    var vmSim = {
+      day: 'A1', dayName: '下肢主导', total: 4, filled: 0, deload: false, locked: false, editing: false,
+      items: [{ slotId: 'H' + idx, name: lift, weightText: '80', equip: '杠铃', done: setDone, sets: 5, logged: false, skip: false }]
+    };
+    var hLine = Coach.homeLine({
+      vm: vmSim, focusItem: vmSim.items[0], started: true, date: '2026-12-11',
+      totalRecords: 5, progRecords: 5, picker: deckPicker
+    });
+    assert.ok(!seenHome[hLine.id], '连续 35 组 homeStartedPartial 不应重复: ' + hLine.id + ' (' + hLine.text + ')');
+    seenHome[hLine.id] = 1;
+
+    if (idx < 20) {
+      var uLine = Coach.restLine({
+        date: '2026-12-11', day: 'A1', slotId: 'U' + idx, doneIndex: setDone, nextSet: setDone + 1,
+        totalSets: 5, liftName: lift, targetText: '5', unitWord: '次', urgent: true, picker: deckPicker
+      });
+      assert.ok(!seenUrg[uLine.id], '连续 20 组 restUrgent 不应重复: ' + uLine.id);
+      seenUrg[uLine.id] = 1;
+    }
   }
+
+  // 动作部位分类校验
+  assert.strictEqual(Coach.inferMovement('杠铃深蹲', false), 'lower');
+  assert.strictEqual(Coach.inferMovement('哑铃上斜卧推', false), 'push');
+  assert.strictEqual(Coach.inferMovement('高位下拉', false), 'pull');
+  assert.strictEqual(Coach.inferMovement('悬垂举腿', false), 'core');
+  assert.strictEqual(Coach.inferMovement('跑步机慢跑', true), 'cardio');
+
+  // 末组 / AMRAP / 切回应用专属路由校验
+  var rLast = Coach.restLine({
+    date: '2026-12-11', day: 'A1', slotId: 'S_LAST', doneIndex: 4, nextSet: 5, totalSets: 5,
+    liftName: '杠铃深蹲', targetText: '5', unitWord: '次', isAmrapNext: false, urgent: false, picker: deckPicker
+  });
+  assert.strictEqual(rLast.bucket, 'restNormalBeforeLast');
+  var rAmrap = Coach.restLine({
+    date: '2026-12-11', day: 'A1', slotId: 'S_AMP', doneIndex: 4, nextSet: 5, totalSets: 5,
+    liftName: '杠铃深蹲', targetText: '3+', unitWord: '次', isAmrapNext: true, urgent: false, picker: deckPicker
+  });
+  assert.strictEqual(rAmrap.bucket, 'restNormalBeforeAmrap');
+  var uAmrap = Coach.restLine({
+    date: '2026-12-11', day: 'A1', slotId: 'S_AMP', doneIndex: 4, nextSet: 5, totalSets: 5,
+    liftName: '杠铃深蹲', targetText: '3+', unitWord: '次', isAmrapNext: true, urgent: true, picker: deckPicker
+  });
+  assert.strictEqual(uAmrap.bucket, 'restUrgentAmrap');
+  var rRet1 = Coach.restLine({
+    date: '2026-12-11', day: 'A1', slotId: 'S_RET', doneIndex: 1, nextSet: 2, totalSets: 5,
+    liftName: '杠铃卧推', targetText: '5', unitWord: '次', urgent: false, returning: true, returnSeq: 1, picker: deckPicker
+  });
+  var rRet2 = Coach.restLine({
+    date: '2026-12-11', day: 'A1', slotId: 'S_RET', doneIndex: 1, nextSet: 2, totalSets: 5,
+    liftName: '杠铃卧推', targetText: '5', unitWord: '次', urgent: false, returning: true, returnSeq: 2, picker: deckPicker
+  });
+  assert.strictEqual(rRet1.bucket, 'restReturn');
+  assert.notStrictEqual(rRet1.id, rRet2.id, '切回应用多次应给不同提示');
+
+  var vmRet = {
+    day: 'A1', dayName: '下肢主导', total: 4, filled: 0, deload: false, locked: false, editing: false,
+    items: [{ slotId: 'A1_1', name: '杠铃深蹲', weightText: '80', equip: '杠铃', done: 2, sets: 5, amrap: true, logged: false, skip: false }]
+  };
+  var hRet1 = Coach.homeLine({ vm: vmRet, focusItem: vmRet.items[0], started: true, returning: true, returnSeq: 1, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
+  var hRet2 = Coach.homeLine({ vm: vmRet, focusItem: vmRet.items[0], started: true, returning: true, returnSeq: 2, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
+  assert.strictEqual(hRet1.bucket, 'homeReturn');
+  assert.notStrictEqual(hRet1.id, hRet2.id, '列表页切回应用多次应给不同提示');
+  var hAmrap = Coach.homeLine({ vm: vmRet, focusItem: Object.assign({}, vmRet.items[0], { done: 4 }), started: true, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
+  assert.strictEqual(hAmrap.bucket, 'homeStartedPartialAmrap');
+  var hLast = Coach.homeLine({ vm: vmRet, focusItem: Object.assign({}, vmRet.items[0], { done: 4, amrap: false }), started: true, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
+  assert.strictEqual(hLast.bucket, 'homeStartedPartialLast');
 
   // 器材边界：自重 / 有氧绝不拼 kg，哑铃带单只
   assert.strictEqual(Coach.loadPhrase({ isBW: true, weightText: '自重' }), '');
@@ -434,6 +512,7 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   assert.ok(appJs.indexOf('Coach.homeLine(') >= 0 && appJs.indexOf('Coach.restLine(') >= 0 && appJs.indexOf('Coach.exerciseLine(') >= 0 && appJs.indexOf('Coach.celebrateLine(') >= 0);
   assert.ok(appJs.indexOf('data-act="celskip"') >= 0 && appJs.indexOf('data-comp-size="L"') >= 0);
   assert.ok(appJs.indexOf('nextDayPreview') >= 0 && appJs.indexOf('preview-pill') >= 0 && appJs.indexOf('下次预告 · ') >= 0);
+  assert.ok(appJs.indexOf('refreshCoachOnReturn') >= 0 && appJs.indexOf('data-amrap=') >= 0 && appJs.indexOf('data-lift=') >= 0);
   assert.ok(viewJs.indexOf('setRestUrgent') >= 0 && viewJs.indexOf("if (viewScene !== 'home') return;") >= 0);
 });
 

@@ -1026,15 +1026,18 @@
       var nextN = index + 1;
       var restUrgent = left > 0 && left <= 10;
       var restUnit = it.inputType === 'cardio' ? '分钟' : '次';
+      var isAmrapNext = !!(SL && SL.isAmrapIndex ? SL.isAmrapIndex(it, index) : (target && target.amrap));
       var restCue = Coach ? Coach.restLine({
         date: t.date, day: vm.day, slotId: it.slotId, doneIndex: index,
-        nextSet: nextN, targetText: target.text, unitWord: restUnit,
-        isCardio: it.inputType === 'cardio', urgent: restUrgent
+        nextSet: nextN, totalSets: it.sets, liftName: it.name,
+        targetText: target.text, unitWord: restUnit,
+        isCardio: it.inputType === 'cardio', isAmrapNext: isAmrapNext,
+        deload: !!vm.deload, urgent: restUrgent
       }) : null;
       if (restCue) {
         h += '<div class="set-coach is-rest' + (restUrgent ? ' is-urgent' : '') + '">' +
           '<div class="set-coach-slot' + (restUrgent ? ' is-urgent' : '') + '" id="companionSlot" data-comp-size="S" data-comp-scene="rest" data-comp-mood="' + (restUrgent ? 'listen' : 'idle') + '" aria-hidden="true"></div>' +
-          '<p class="set-coach-line" data-rest-coach="1" data-day="' + esc(vm.day) + '" data-slot="' + esc(it.slotId) + '" data-done="' + index + '" data-next="' + nextN + '" data-target="' + esc(target.text) + '" data-unit="' + restUnit + '" data-cardio="' + (it.inputType === 'cardio' ? '1' : '0') + '" data-urgent="' + (restUrgent ? '1' : '0') + '">' + esc(restCue.text) + '</p></div>';
+          '<p class="set-coach-line" data-rest-coach="1" data-day="' + esc(vm.day) + '" data-slot="' + esc(it.slotId) + '" data-done="' + index + '" data-next="' + nextN + '" data-sets="' + (it.sets || 0) + '" data-lift="' + esc(it.name) + '" data-target="' + esc(target.text) + '" data-unit="' + restUnit + '" data-cardio="' + (it.inputType === 'cardio' ? '1' : '0') + '" data-amrap="' + (isAmrapNext ? '1' : '0') + '" data-deload="' + (vm.deload ? '1' : '0') + '" data-urgent="' + (restUrgent ? '1' : '0') + '">' + esc(restCue.text) + '</p></div>';
       }
       h += '<p class="rest-kicker">第 ' + index + ' 组已记在本机</p>';
       h += '<div class="rest-clock" aria-live="polite">' + fmtSec(left) + '</div>';
@@ -1765,7 +1768,7 @@
       '<div class="plan-ops"><div class="btn-ghost" data-act="opendetail">打开这套计划</div></div></div></section>';
     return homeShell(false, body, '');
   }
-  function homeCoachPrompt(db, vm, focusItem, started, ready) {
+  function homeCoachPrompt(db, vm, focusItem, started, ready, extra) {
     var recs = (db && db.records || []).filter(function (r) { return r && r.date; });
     var pid = GZ.activePid(db);
     var progRecs = recs.filter(function (r) { return GZ.recPid(r) === pid; });
@@ -1807,7 +1810,9 @@
       trainedToday: trainedToday,
       date: S.train.date || todayStr,
       totalRecords: recs.length, progRecords: progRecs.length,
-      lastDate: lastDate, nextGoal: nextGoal
+      lastDate: lastDate, nextGoal: nextGoal,
+      returning: !!(extra && extra.returning),
+      returnSeq: (extra && extra.returnSeq) || 0
     });
     cue.trainedToday = trainedToday;
     cue.todayRecId = todayRec ? todayRec.id : '';
@@ -2859,9 +2864,13 @@
             slotId: coachEl.dataset.slot || '',
             doneIndex: Number(coachEl.dataset.done) || 0,
             nextSet: Number(coachEl.dataset.next) || 1,
+            totalSets: Number(coachEl.dataset.sets) || 0,
+            liftName: coachEl.dataset.lift || '',
             targetText: coachEl.dataset.target || '',
             unitWord: coachEl.dataset.unit || '次',
             isCardio: coachEl.dataset.cardio === '1',
+            isAmrapNext: coachEl.dataset.amrap === '1',
+            deload: coachEl.dataset.deload === '1',
             urgent: restUrgent
           });
           if (nextCue && nextCue.text) coachEl.textContent = nextCue.text;
@@ -5216,9 +5225,51 @@
       if (s) finishRest(false);
       if (e.target.closest('[data-rest-toggle]')) { rest.open = !rest.open; renderRest(); }
     });
+    var _hiddenAt = 0, _returnSeq = 0;
+    function refreshCoachOnReturn() {
+      if (!Coach || S.tab !== 'train') return;
+      var t = S.train;
+      if (!t || t.celebrate || t.result || (t.swap && t.swap.show)) return;
+      var restEl = document.querySelector('[data-rest-coach="1"]');
+      if (restEl && rest.show && restLeft() > 10) {
+        var rCue = Coach.restLine({
+          date: t.date || shDate(),
+          day: restEl.dataset.day || t.day || '',
+          slotId: restEl.dataset.slot || '',
+          doneIndex: Number(restEl.dataset.done) || 0,
+          nextSet: Number(restEl.dataset.next) || 1,
+          totalSets: Number(restEl.dataset.sets) || 0,
+          liftName: restEl.dataset.lift || '',
+          targetText: restEl.dataset.target || '',
+          unitWord: restEl.dataset.unit || '次',
+          isCardio: restEl.dataset.cardio === '1',
+          isAmrapNext: restEl.dataset.amrap === '1',
+          deload: restEl.dataset.deload === '1',
+          urgent: false,
+          returning: true,
+          returnSeq: _returnSeq
+        });
+        if (rCue && rCue.text) restEl.textContent = rCue.text;
+        return;
+      }
+      if (t.log) return;
+      var guideEl = document.querySelector('.guide-title');
+      if (!guideEl) return;
+      var db = load(), vm = trainVM();
+      if (!vm || vm.locked || vm.editing) return;
+      var started = Home.sessionStarted(vm);
+      var ready = vm.total > 0 && vm.filled === vm.total;
+      if (!started || ready) return;
+      var focusIt = Home.focusItem(vm, t.focus);
+      var hCue = homeCoachPrompt(db, vm, focusIt, started, ready, { returning: true, returnSeq: _returnSeq });
+      if (hCue && hCue.text) guideEl.textContent = hCue.text;
+    }
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') { flushOpen(); return; }
+      if (document.visibilityState === 'hidden') { _hiddenAt = Date.now(); flushOpen(); return; }
+      var awayMs = _hiddenAt ? (Date.now() - _hiddenAt) : 0;
+      _hiddenAt = 0;
       if (rest.show && rest.until) tickRest();
+      if (awayMs >= 20000) { _returnSeq += 1; refreshCoachOnReturn(); }
       var c = Sync.cfg(); if (Sync.on() && (!c.lastAt || Date.now() - c.lastAt > 30000)) Sync.run();
     });
     window.addEventListener('pagehide', flushOpen);
