@@ -19,7 +19,7 @@
       </view>
       <view class="meta-row" wx:if="{{showDeload}}">
         <text class="meta-lbl">减载周</text>
-        <switch checked="{{deload}}" color="#5BB887" bindchange="onDeload" />
+        <switch checked="{{deload}}" color="#141414" bindchange="onDeload" />
       </view>
       <view class="meta-row">
         <text class="meta-lbl">训练备注</text>

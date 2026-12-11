@@ -11,15 +11,15 @@
     "pages/session-edit/session-edit"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#F2F2F7",
+    "navigationBarBackgroundColor": "#F8F8F8",
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "训练计划",
-    "backgroundColor": "#F2F2F7",
+    "backgroundColor": "#F8F8F8",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
-    "color": "#8E8E93",
-    "selectedColor": "#0064D4",
+    "color": "#6B7280",
+    "selectedColor": "#141414",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [

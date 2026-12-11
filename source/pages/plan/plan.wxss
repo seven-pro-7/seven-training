@@ -19,14 +19,16 @@
 .dltag { font-size: 20rpx; color: var(--label2); font-weight: 600; background: var(--fill); border-radius: 8rpx; padding: 0 8rpx; margin-left: 6rpx; }
 .gh { flex: 1; text-align: center; font-size: 26rpx; font-weight: 600; color: var(--label2); }
 .grid-row { margin-bottom: 12rpx; }
-.gcell { position: relative; flex: 1; height: 84rpx; border-radius: 18rpx; background: var(--fill2); display: flex; align-items: center; justify-content: center; }
+.gcell { position: relative; flex: 1; height: 84rpx; border-radius: 24rpx; background: var(--fill); display: flex; align-items: center; justify-content: center; }
 .gcell .cw { font-size: 28rpx; font-weight: 500; color: var(--label2); }
-.gcell.done { background: var(--accent-soft); flex-direction: column; gap: 2rpx; }
+.gcell.done { background: var(--mint-soft); box-shadow: inset 0 0 0 2rpx var(--mint-border); flex-direction: column; gap: 2rpx; }
 .gcell.done .cw { color: var(--label); font-weight: 600; line-height: 1.15; }
-.gcell.done .cd { font-size: 20rpx; font-weight: 400; line-height: 1.1; letter-spacing: 0; color: var(--label2); }
+.gcell.done .cd { font-size: 22rpx; font-weight: 400; line-height: 1.1; letter-spacing: 0; color: var(--label2); }
 .gcell.ready .cw { color: var(--label); }
-.gcell.next { background: var(--card); box-shadow: inset 0 0 0 3rpx #5BB887; }
-.gcell.next .cw { color: #141414; font-weight: 700; }
+.gcell.next { background: var(--card); box-shadow: inset 0 0 0 3rpx var(--rust); }
+.gcell.next .cw { color: var(--label); font-weight: 700; }
+.gcell.is-doing { background: var(--rust-soft); box-shadow: inset 0 0 0 3rpx var(--rust); }
+.gcell.is-doing .cw { color: var(--label); font-weight: 700; }
 .cdot { position: absolute; top: 10rpx; right: 10rpx; width: 12rpx; height: 12rpx; border-radius: 50%; }
 
 .ov-row { position: relative; display: flex; align-items: center; padding: 20rpx 0; }
@@ -44,7 +46,7 @@
 .d-main { flex: 1; margin-left: 16rpx; display: flex; flex-direction: column; font-size: 30rpx; }
 .d-right { display: flex; flex-direction: column; align-items: flex-end; }
 .d-sub { font-size: 24rpx; color: var(--label2); }
-.note-box { margin-top: 20rpx; padding: 24rpx 28rpx; background: var(--card); border-radius: 24rpx; color: var(--label2); font-size: 28rpx; }
+.note-box { margin-top: 20rpx; padding: 24rpx 28rpx; background: var(--card); border: 2rpx solid var(--line); border-radius: 24rpx; color: var(--label2); font-size: 28rpx; }
 
 .rot-tip { font-size: 24rpx; color: var(--label2); line-height: 1.5; margin: -8rpx 0 12rpx; }
 .rot-day { padding: 16rpx 0 6rpx; }
@@ -56,7 +58,7 @@
 .rot-main { flex: 1; margin-left: 16rpx; min-width: 0; }
 .rot-n { font-size: 29rpx; font-weight: 500; display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx; }
 .rot-s { font-size: 22rpx; color: var(--label2); margin-top: 2rpx; line-height: 1.45; }
-.rot-new { font-size: 19rpx; font-weight: 700; color: #fff; background: #0A84FF; border-radius: 8rpx; padding: 0 8rpx; line-height: 30rpx; }
+.rot-new { font-size: 19rpx; font-weight: 700; color: #fff; background: var(--slate-blue); border-radius: 8rpx; padding: 0 8rpx; line-height: 30rpx; }
 .rot-lock { font-size: 19rpx; font-weight: 600; color: var(--label2); background: var(--fill); border-radius: 8rpx; padding: 0 8rpx; line-height: 30rpx; }
 .rot-why-btn { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; padding-top: 20rpx; border-top: 1rpx solid var(--sep); font-size: 28rpx; color: var(--accent); font-weight: 500; }
 .rot-why { margin-top: 12rpx; }

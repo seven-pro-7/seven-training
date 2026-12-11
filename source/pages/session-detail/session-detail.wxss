@@ -13,7 +13,7 @@ page {
 
 .sub-body {
   flex: 1;
-  padding: 20rpx 36rpx 200rpx;
+  padding: 20rpx 40rpx 200rpx;
 }
 
 .sub-title {
@@ -59,7 +59,7 @@ page {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 20rpx 36rpx calc(28rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 40rpx calc(28rpx + env(safe-area-inset-bottom));
   background: #F8F8F8;
   border-top: 1rpx solid #E8E8EE;
 }
