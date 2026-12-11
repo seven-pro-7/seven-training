@@ -120,7 +120,6 @@ Page({
     this.mutate((db) => setPath(db.params, k, v));
     if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(k || '')) syncOpenTargets(null, { allParams: true });
   },
-  onMode(e) { const v = e.currentTarget.dataset.v; this.mutate((db) => { db.params.ruleMode = v; }, v === 'full' ? '已切换：完整三阶规则' : '已切换：严格表格公式'); },
   onDeload(e) { this.mutate((db) => { db.params.deloadEnabled = e.detail.value; }); },
   onAdaptive(e) { this.mutate((db) => { db.params.adaptive = e.detail.value; }, e.detail.value ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重'); },
   onDayTab(e) { this.setData({ dIdx: Number(e.currentTarget.dataset.i) }); },

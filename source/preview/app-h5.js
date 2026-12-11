@@ -4747,8 +4747,8 @@
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
       '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>';
     if (isCurGz) {
-      h += '<div class="sec-h">判定规则</div>' + seg([{ html: '完整三阶', on: P.ruleMode === 'full', data: ' data-v="full"' }, { html: '严格按表格', on: P.ruleMode === 'excel', data: ' data-v="excel"' }], -1, 'mode', 'mode-seg') +
-        (P.ruleMode === 'full' ? '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive !== false ? 'checked' : '') + '><i></i></label></div></div>' : '') +
+      h += '<div class="sec-h">进阶规则</div>' +
+        '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应多档加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive === true ? 'checked' : '') + '><i></i></label></div></div>' +
         '<div class="sec-f">' + GZ.ruleModeNote(P) + '</div>';
     } else {
       var pRules = GZ.progressionRules(curProgId);
@@ -4842,7 +4842,6 @@
         mutate(function (db) { setPath(db.params, ds.k, v); });
         if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(ds.k || '')) syncParamChangeToOpenDraft();
         return true;
-      case 'mode': return mutate(function (db) { db.params.ruleMode = ds.v; }, ds.v === 'full' ? '已切换：完整三阶规则' : '已切换：严格按表格公式');
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
       case 'openlib': st.view = 'lib'; st.q = ''; render(); return false;
       case 'basew':

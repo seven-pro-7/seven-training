@@ -15,7 +15,7 @@ function load() {
     if (db) save(db);
   }
   if (!db) {
-    // 读失败时只用空档案撑住界面，不写入、也不灌入 Excel 样例，避免盖掉还在磁盘上的数据
+    // 读失败时只用空档案撑住界面，不写入、也不灌入示例记录，避免盖掉还在磁盘上的数据
     db = GZ.defaults(!readFailed);
     if (!readFailed) save(db);
   }
