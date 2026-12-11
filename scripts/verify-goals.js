@@ -332,11 +332,14 @@ async function testCycleAndRecap() {
   var appJs = fs.readFileSync(path.join(ROOT, 'source/preview/app-h5.js'), 'utf8');
   assert.ok(appJs.indexOf('renderGoalsHub') >= 0 && appJs.indexOf('目标挑战') >= 0 && appJs.indexOf('已点亮') >= 0, 'Web 已升级为目标挑战优先的双 Tab 目标页');
   assert.ok(appJs.indexOf("html: '目标'") >= 0 && appJs.indexOf('gotoGoals') >= 0, 'Web 已前置为数据一级分段且练后完成页直达');
-  assert.ok(appJs.indexOf('renderGoalSheet') >= 0 && appJs.indexOf('renderPeriodSheet') >= 0, 'Web 已接入长期标杆与周/月切换面板');
+  assert.ok(appJs.indexOf('pc-track is-dual') >= 0 && appJs.indexOf('pc-tiers') >= 0, 'Web 已升级为周/月双节点主次目标进度条');
+  assert.strictEqual(appJs.indexOf('完不成无损失'), -1, 'Web 已彻底清除 AI 味解释文案');
+  assert.strictEqual(appJs.indexOf('长期标杆'), -1, 'Web 已移除手动长期标杆卡片');
 
   var mpReview = fs.readFileSync(path.join(ROOT, 'source/pages/review/review.wxml'), 'utf8');
   assert.strictEqual(mpReview.indexOf('{{bento.badges}}'), -1, '小程序成就卡已去除分母压迫感');
-  assert.ok(mpReview.indexOf('目标挑战') >= 0 && mpReview.indexOf('已点亮') >= 0 && mpReview.indexOf('swapPeriod') >= 0, '小程序已同步双 Tab 与周/月挑战');
+  assert.ok(mpReview.indexOf('目标挑战') >= 0 && mpReview.indexOf('已点亮') >= 0 && mpReview.indexOf('gb-tick') >= 0, '小程序已同步双 Tab 与双节点主次目标');
+  assert.strictEqual(mpReview.indexOf('长期标杆'), -1, '小程序已移除手动长期标杆卡片');
 
   var mpTrain = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
   assert.ok(mpTrain.indexOf('result.socialStamp') >= 0 && mpTrain.indexOf('gotoGoals') >= 0, '小程序完成页已接入单一焦点纪念/目标卡直达');
@@ -471,21 +474,34 @@ function testPhase2CompanionGrowth() {
   ok('二期伙伴静默跨阶（1-365 练 levelUp 去重 + 视觉纪念分层 + 教练文案）通过');
 }
 
-// 10. 三期 UX 升级：Apple Watch 式周/月自动挑战（月末封顶、无损失翻篇、轻量换目标）与成就大减法 curateWall
+// 10. 主次双档周/月挑战 + 多维终身事件下一步解锁
 function testPeriodChallengesAndCuration() {
-  // 10a) 新手：零配置自动开启本周与本月挑战，月末 28 号新开不派发不可能完成的月目标
+  // 10a) 新手：默认 4 练计划（GZCLP），周主目标=4、次目标=3；月主目标=16、次目标=12；月末 28 号按剩余天数合理封顶；零 AI 味文案
   var dbNew = GZ.normalize(GZ.defaults());
+  var perStartMonth = Goals.computePeriodChallenges(dbNew, null, '2026-12-01');
+  assert.strictEqual(perStartMonth.week.primary.target, 4, '4 练计划周主目标为满勤 4 练');
+  assert.strictEqual(perStartMonth.week.secondary.target, 3, '4 练计划周次目标为约 3/4（3 练）');
+  assert.strictEqual(perStartMonth.month.primary.target, 16, '4 练计划月主目标为满勤 16 练');
+  assert.strictEqual(perStartMonth.month.secondary.target, 12, '4 练计划月次目标为约 3/4（12 练）');
+
   var perEndMonth = Goals.computePeriodChallenges(dbNew, null, '2026-12-28');
-  assert.ok(perEndMonth.week && perEndMonth.week.target >= 2 && perEndMonth.week.target <= 4, '新手自动生成温和本周挑战');
-  assert.ok(perEndMonth.month && perEndMonth.month.target <= 3, '月末 28 号新开用户，本月挑战按剩余天数封顶，绝不给天价数字');
-  assert.strictEqual(perEndMonth.week.achieved, false);
-  assert.strictEqual(perEndMonth.week.progressText.indexOf('还剩'), -1, '绝不输出倒计时焦虑文案');
+  assert.ok(perEndMonth.month.primary.target <= 3, '月末 28 号新开用户，本月主目标按剩余天数合理封顶');
+  assert.ok(perEndMonth.month.secondary.target < perEndMonth.month.primary.target, '月次目标严格低于主目标');
+  assert.strictEqual(perEndMonth.week.progressText.indexOf('完不成'), -1, '绝不输出 AI 味免责解释文案');
   assert.strictEqual(perEndMonth.week.progressText.indexOf('失败'), -1, '绝不输出失败文案');
 
-  // 10b) 稳定期 + 周期内目标稳定性 + 达成判定 + 轻量换目标 + 跨周期自动过期无残留
+  // 3 练计划（SL 5x5）验证：周主=3、次=2；月主=12、次=9
+  var db3 = GZ.normalize(GZ.defaults());
+  GZ.startProgram(db3, GZ.templateDef(db3, 'sl5x5'));
+  var per3 = Goals.computePeriodChallenges(db3, null, '2026-12-01');
+  assert.strictEqual(per3.week.primary.target, 3, '3 练计划周主目标为满勤 3 练');
+  assert.strictEqual(per3.week.secondary.target, 2, '3 练计划周次目标为 2/3（2 练）');
+  assert.strictEqual(per3.month.primary.target, 12, '3 练计划月主目标为 12 练');
+  assert.strictEqual(per3.month.secondary.target, 9, '3 练计划月次目标为 9 练');
+
+  // 10b) 双档达标验证：4 练计划中，第 3 练达次目标，第 4 练达主目标（满勤）；多周训练激活多维徽章
   var db = GZ.normalize(GZ.defaults());
   db.params.bodyWeight = 70;
-  // 铺 5 周历史（2026-10-05 ~ 2026-11-29），确保 12 月有历史基线
   var days = ['A1', 'B1', 'A2', 'B2'];
   var histDates = [
     '2026-10-05', '2026-10-07', '2026-10-09', '2026-10-11',
@@ -500,61 +516,64 @@ function testPeriodChallengesAndCuration() {
     GZ.saveRecord(db, { date: dt, day: d, entries: makePassEntries(db, d), createdAt: Date.parse(dt + 'T10:00:00Z') });
   });
 
-  var pBefore = Goals.computePeriodChallenges(db, null, '2026-12-07');
-  assert.ok(pBefore.week.alternatives.length >= 2, '稳定期提供至少 2 个不同维度备选');
-  assert.ok(pBefore.month.alternatives.length >= 2, '稳定期提供至少 2 个月度备选');
-  assert.deepStrictEqual(Goals.periodAlternatives(db, 'week', null, '2026-12-07'), pBefore.week.alternatives, 'periodAlternatives 导出与周候选一致');
+  // 12 月第 1 周完成 3 练 -> 恰好达成周次目标（未满勤）
+  GZ.saveRecord(db, { date: '2026-12-07', day: 'A1', entries: makePassEntries(db, 'A1'), createdAt: Date.parse('2026-12-07T10:00:00Z') });
+  GZ.saveRecord(db, { date: '2026-12-08', day: 'B1', entries: makePassEntries(db, 'B1'), createdAt: Date.parse('2026-12-08T10:00:00Z') });
+  var rec3 = GZ.saveRecord(db, { date: '2026-12-10', day: 'A2', entries: makePassEntries(db, 'A2'), createdAt: Date.parse('2026-12-10T10:00:00Z') });
+  var pSec = Goals.computePeriodChallenges(db, null, '2026-12-10', { recordId: rec3.id });
+  assert.strictEqual(pSec.week.secondaryAchieved, true, '第 3 练达成周次目标');
+  assert.strictEqual(pSec.week.achieved, false, '第 3 练尚未达到 4 练主目标');
+  assert.strictEqual(pSec.week.tier, 'secondary');
+  assert.strictEqual(pSec.week.unlockedTier, 'secondary', '准确识别本次训练冲过次目标线');
 
-  // 用户主动切本周为「完成 2 次训练」
-  GZ.setPeriodChallenge(db, 'week', { key: pBefore.week.key, kind: 'sessions', target: 2 });
-  // 云同步合并兼容：旧客户端不含 periodOverrides 时不抹掉新客户端的周期偏好
-  var legacyRemote = JSON.parse(JSON.stringify(db));
-  delete legacyRemote.goals;
-  legacyRemote.cfgAt = (db.cfgAt || 0) + 1000;
-  var synced = GZ.mergeDb(db, legacyRemote);
-  assert.strictEqual(synced.goals.periodOverrides.week.target, 2, '同步合并保留已有 periodOverrides');
-  // 切换计划不得覆盖或丢失周期偏好
-  GZ.startProgram(db, GZ.templateDef(db, 'sl5x5'));
-  var pAfterPlanSwitch = Goals.computePeriodChallenges(db, null, '2026-12-07');
-  assert.strictEqual(pAfterPlanSwitch.week.kind, 'sessions');
-  assert.strictEqual(pAfterPlanSwitch.week.target, 2);
-  assert.strictEqual(pAfterPlanSwitch.week.isCustom, true);
+  // 第 4 练 -> 达成周主目标（满勤）
+  var rec4 = GZ.saveRecord(db, { date: '2026-12-12', day: 'B2', entries: makePassEntries(db, 'B2'), createdAt: Date.parse('2026-12-12T10:00:00Z') });
+  var pFull = Goals.computePeriodChallenges(db, null, '2026-12-12', { recordId: rec4.id });
+  assert.strictEqual(pFull.week.achieved, true, '第 4 练达成周主目标（满勤）');
+  assert.strictEqual(pFull.week.tier, 'primary');
+  assert.strictEqual(pFull.week.unlockedTier, 'primary', '准确识别本次训练冲过主目标线');
 
-  // 本周完成 2 练 -> 第 2 练刚好解锁本周挑战，且周内目标不变
-  var d0 = db.days[0].id, d1 = db.days[1].id;
-  GZ.saveRecord(db, { date: '2026-12-08', day: d0, entries: makePassEntries(db, d0), createdAt: Date.parse('2026-12-08T10:00:00Z') });
-  var recHit = GZ.saveRecord(db, { date: '2026-12-10', day: d1, entries: makePassEntries(db, d1), createdAt: Date.parse('2026-12-10T10:00:00Z') });
-  var pHit = Goals.computePeriodChallenges(db, null, '2026-12-10', { recordId: recHit.id });
-  assert.strictEqual(pHit.week.achieved, true, '第 2 练达成自定义本周挑战');
-  assert.strictEqual(pHit.week.unlockedInSession, true, '准确识别在本次训练中冲线');
-  assert.strictEqual(pHit.week.target, 2, '周内记录训练后目标保持稳定不漂移');
-
-  // 进入下一周（2026-12-14）：旧周的 override 自动失效翻篇，无任何残留或失败惩罚
+  // 跨周自动归零开启新一轮
   var pNextWeek = Goals.computePeriodChallenges(db, null, '2026-12-14');
-  assert.strictEqual(pNextWeek.week.isCustom, false, '跨周后旧周期覆盖自动失效');
   assert.strictEqual(pNextWeek.week.current, 0, '新一周从 0 干净开始');
+  assert.strictEqual(pNextWeek.week.primary.target, 4);
+  assert.strictEqual(pNextWeek.week.secondary.target, 3);
 
-  // 历史月度印章：只记录达成月份，未达成的 10 月/12 月静默翻篇不留失败记录
+  // 历史月度印章：11 月 12 练达成 16 练计划的次目标（12 练），产出「11月达标」印章
   var pStamps = Goals.computePeriodStamps(db);
-  assert.ok(pStamps.stamps.every(function (s) { return s.scope === 'month' && s.id.indexOf('pm-') === 0; }), '仅输出真实达成的月度印章');
+  var novStamp = pStamps.stamps.filter(function (s) { return s.key === '2026-11'; })[0];
+  assert.ok(novStamp && novStamp.tier === 'secondary', '历史 11 月 12 练准确沉淀为月度达标印章');
 
-  // 10c) 成就墙大减法 curateWall：趣味吨位剥离为单行点缀，同系列仅亮最高档，剔除噪音系列
+  // 10c) 多维成就引擎与按计划智能精选 curateWall
   var st = Share.badgeState(db);
+  assert.ok(st.earned['muscle-push-50'] || st.prog['muscle-push-50'].v > 0, '统计上肢推有效组数');
+  assert.ok(st.earned['muscle-pull-50'] || st.prog['muscle-pull-50'].v > 0, '统计上肢拉有效组数');
+  assert.ok(st.earned['muscle-lower-50'] || st.prog['muscle-lower-50'].v > 0, '统计下肢有效组数');
+  assert.ok(st.earned['balance-30'], '推拉腿各满 30 组解锁均衡发展');
+  assert.ok(st.earned['addstreak-3'], '连续 3 次加重解锁连胜势头');
+  assert.ok(st.earned['activewk-4'], '累计 4 个活跃训练周解锁四周成习');
+  assert.ok(st.earned['exadd-5'], '单动作累计 5 次加重解锁专项精进');
+  assert.ok(st.earned['equipdiv-3'] || st.prog['equipdiv-3'].v >= 2, '统计涉猎器械种类');
+  assert.ok(st.prog['exdiv-8'].v >= 6, '统计涉猎动作数量');
+
   var curated = Badges.curateWall(st);
   assert.ok(curated.volumeTrivia && curated.volumeTrivia.text.indexOf('吨') >= 0, '趣味吨位降级为顶部单行点缀');
-  assert.ok(curated.litPeak.length > 0 && curated.litPeak.length < st.earnedCount, '精选后已点亮数量显著少于原始全量（做到真正减法）');
+  assert.ok(curated.litPeak.length > 0 && curated.litPeak.length < st.earnedCount, '精选后已点亮数量显著少于原始全量');
   var seenSeries = {};
   curated.litPeak.forEach(function (c) {
     assert.ok(!seenSeries[c.series], '同一系列在已点亮墙只保留最高一档：' + c.series);
     seenSeries[c.series] = 1;
     assert.strictEqual(['volume', 'session', 'progress', 'streak'].indexOf(c.group), -1, '趣味吨位与琐碎过程噪音已移出主荣誉网格：' + c.group);
   });
-  assert.ok(curated.nextTargets.length <= 6, '下一步解锁精简在 6 枚以内一屏可读完');
+  assert.ok(curated.nextTargets.length >= 5 && curated.nextTargets.length <= 7, '下一步解锁精选 5~7 枚多维目标');
+  var nextGroups = {};
   curated.nextTargets.forEach(function (d) {
-    assert.strictEqual(['volume', 'session', 'progress', 'streak'].indexOf(d.group), -1, '下一步解锁同样排除趣味吨位与噪音系列');
+    nextGroups[d.group] = (nextGroups[d.group] || 0) + 1;
+    assert.strictEqual(['volume', 'session', 'progress', 'streak'].indexOf(d.group), -1, '下一步解锁不含噪音组');
   });
+  assert.ok(Object.keys(nextGroups).length >= 4, '下一步解锁覆盖至少 4 个不同维度（力量/肌群/精进/探索/节律等）');
 
-  ok('周/月 Apple Watch 式自动挑战（月末封顶 + 无损失翻篇 + 跨计划隔离）与 curateWall 大减法通过');
+  ok('主次双档周/月挑战 + 多维终身事件与智能精选全部通过');
 }
 
 testPhase2CompanionGrowth();

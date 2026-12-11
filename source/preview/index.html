@@ -867,10 +867,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-review .gtab-btn.on { background: #FFFFFF; color: #1E2421; box-shadow: 0 2px 7px rgba(20, 40, 24, 0.08); }
 .pg-review .pc-card { display: flex; flex-direction: column; gap: 6px; margin-bottom: 9px; padding: 13px 14px; border-radius: 16px; background: #FFFFFF; border: 0.5px solid rgba(30, 50, 35, 0.08); }
 .pg-review .pc-card.is-done { background: #F3F8F4; border-color: rgba(46, 107, 69, 0.22); }
-.pg-review .pc-card.is-done .gb-fill { background: #2E6B45; }
-.pg-review .pc-card.is-done .gb-pct { color: #2E6B45; }
+.pg-review .pc-card.is-sec-done { background: #F6FAF7; border-color: rgba(46, 107, 69, 0.16); }
+.pg-review .pc-card.is-done .gb-fill, .pg-review .pc-card.is-sec-done .gb-fill { background: #2E6B45; }
+.pg-review .pc-card.is-done .gb-pct, .pg-review .pc-card.is-sec-done .gb-pct { color: #2E6B45; }
 .pg-review .pc-card.is-quiet { background: rgba(255, 255, 255, 0.72); }
 .pg-review .pc-done { font-size: 11px; font-weight: 700; color: #1E5A34; background: #E3EFE4; padding: 3px 8px; border-radius: 499.5px; }
+.pg-review .pc-done.is-full { background: #2E6B45; color: #FFFFFF; }
+.pg-review .pc-count { font-size: 13px; font-weight: 700; color: var(--label); }
+.pg-review .gb-track.is-dual { position: relative; overflow: visible; height: 7px; }
+.pg-review .gb-tick { position: absolute; top: 50%; width: 11px; height: 11px; border-radius: 50%; transform: translate(-50%, -50%); background: #FFFFFF; border: 2px solid rgba(30, 50, 35, 0.25); box-sizing: border-box; }
+.pg-review .gb-tick.is-hit { border-color: #2E6B45; background: #2E6B45; box-shadow: 0 0 0 2px #FFFFFF; }
+.pg-review .pc-tiers { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.pg-review .pc-tier-item { font-size: 13px; font-weight: 600; color: var(--label2); }
+.pg-review .pc-tier-item.is-hit { color: #2E6B45; }
+.pg-review .pc-tier-item.is-main { font-weight: 700; }
 .pg-review .next-row { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 0.5px solid rgba(0, 0, 0, 0.06); }
 .pg-review .next-e { font-size: 22px; }
 .pg-review .next-b { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -1801,6 +1811,47 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 .app .pc-card.is-done .pc-track > span { background: #2E6B45; }
 .app .pc-sub { font-size: 13px; color: var(--label2); line-height: 1.4; }
+
+.app .pc-card.is-sec-done {
+  background: linear-gradient(135deg, #F6FAF7 0%, #FFFFFF 100%);
+  border-color: rgba(46, 107, 69, 0.16);
+}
+.app .pc-count {
+  font-size: 15px; font-weight: 700; color: var(--label); letter-spacing: -0.01em;
+}
+.app .pc-done-tag.is-full {
+  background: #2E6B45; color: #FFFFFF;
+}
+.app .pc-track.is-dual {
+  position: relative; overflow: visible; height: 8px;
+}
+.app .pc-track.is-dual .pc-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #C45C28 0%, #E67E45 100%);
+}
+.app .pc-card.is-sec-done .pc-track.is-dual .pc-fill,
+.app .pc-card.is-done .pc-track.is-dual .pc-fill {
+  background: #2E6B45;
+}
+.app .pc-tick {
+  position: absolute; top: 50%; width: 12px; height: 12px;
+  border-radius: 50%; transform: translate(-50%, -50%);
+  background: #FFFFFF; border: 2px solid rgba(30, 50, 35, 0.25);
+  box-sizing: border-box;
+}
+.app .pc-tick.is-hit {
+  border-color: #2E6B45; background: #2E6B45;
+  box-shadow: 0 0 0 2px #FFFFFF;
+}
+.app .pc-tiers {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 2px;
+}
+.app .pc-tier-item {
+  font-size: 13px; font-weight: 600; color: var(--label2);
+}
+.app .pc-tier-item.is-hit { color: #2E6B45; }
+.app .pc-tier-item.is-main { font-weight: 700; }
 
 .app .trivia-pill {
   display: flex; align-items: center; gap: 8px;
@@ -10732,6 +10783,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     { id: 'club', name: '三项总和俱乐部', rank: 10 },
     { id: 'cycle', name: '周期通关', rank: 9 },
     { id: 'strength', name: '主项重量', rank: 8 },
+    { id: 'muscle', name: '肌群打磨', rank: 7.5 },
+    { id: 'mastery', name: '动作精进', rank: 7.2 },
+    { id: 'rhythm', name: '阶段节奏', rank: 6.8 },
+    { id: 'explore', name: '多维探索', rank: 6.5 },
     { id: 'volume', name: '累计容量奇观', rank: 7 },
     { id: 'session', name: '单次容量', rank: 6 },
     { id: 'cardio', name: '有氧耐力', rank: 5.5 },
@@ -10779,6 +10834,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var CYCLES_N = [1, 3, 6, 12];
   var CARDIO_MINS = [60, 300, 600, 1500];
   var BW_REPS = [100, 500, 1000, 3000];
+  var ZONE_SETS = [50, 150, 300];
+  var BALANCE_SETS = [30, 100, 250];
+  var EX_ADD_N = [5, 15, 30];
+  var ADD_STREAK_N = [3, 5, 8];
+  var BW_SET_REPS = [8, 12, 15, 20];
+  var EX_DIV_N = [8, 15, 25, 40];
+  var EQUIP_DIV_N = [3, 5];
+  var ACTIVE_WEEKS_N = [4, 12, 26, 52];
 
   function fmtRatio(r) {
     return Number(r).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
@@ -10880,6 +10943,34 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       add('bodyweight', 'bwreps-' + reps, '自重 ' + reps + ' 次', '累计完成自重动作 ' + reps + ' 次发力', '🤸', reps, false, 'bwreps', reps, '次', 'bwreps');
     });
 
+    // 6) 多维长期事件：肌群打磨、全身均衡、单动作精进、连进势头、动作与器械探索、累计活跃周
+    ZONE_SETS.forEach(function (n) {
+      add('muscle', 'muscle-push-' + n, '上肢推 ' + n + ' 组', '上肢推类动作累计完成 ' + n + ' 个有效组', '💪', n, false, 'zone-push', n, '组', 'muscle-push');
+      add('muscle', 'muscle-pull-' + n, '上肢拉 ' + n + ' 组', '上肢拉类动作累计完成 ' + n + ' 个有效组', '🪢', n, false, 'zone-pull', n, '组', 'muscle-pull');
+      add('muscle', 'muscle-lower-' + n, '下肢打磨 ' + n + ' 组', '蹲、铰链与腿部动作累计完成 ' + n + ' 个有效组', '🦵', n, false, 'zone-lower', n, '组', 'muscle-lower');
+    });
+    BALANCE_SETS.forEach(function (n) {
+      add('muscle', 'balance-' + n, '全身均衡 · ' + n + ' 组', '推、拉、下肢三大区均累计达到 ' + n + ' 个有效组', '⚖️', n, false, 'balance', n, '组', 'balance');
+    });
+    EX_ADD_N.forEach(function (n) {
+      add('mastery', 'exadd-' + n, '单动作深耕 ×' + n, '任意单个动作累计实现 ' + n + ' 次加重推进', '🎯', n, false, 'exadd', n, '次', 'exadd');
+    });
+    ADD_STREAK_N.forEach(function (n) {
+      add('mastery', 'addstreak-' + n, '连续 ' + n + ' 练推进', '连续 ' + n + ' 次有效训练均有动作达成加重', '🔥', n, false, 'addstreak', n, '练', 'addstreak');
+    });
+    BW_SET_REPS.forEach(function (n) {
+      add('mastery', 'bwset-' + n, '自重单组 ' + n + ' 次', '任意自重动作单组完成 ' + n + ' 次', '🤸', n, false, 'bwset', n, '次', 'bwset');
+    });
+    EX_DIV_N.forEach(function (n) {
+      add('explore', 'exdiv-' + n, '解锁 ' + n + ' 个动作', '在真实训练中累计练过 ' + n + ' 个不同动作', '🧭', n, false, 'exdiv', n, '个', 'exdiv');
+    });
+    EQUIP_DIV_N.forEach(function (n) {
+      add('explore', 'equipdiv-' + n, '全能器械 ×' + n, '使用过 ' + n + ' 种不同器械类型完成训练', '🧰', n, false, 'equipdiv', n, '种', 'equipdiv');
+    });
+    ACTIVE_WEEKS_N.forEach(function (n) {
+      add('rhythm', 'activewk-' + n, '累计活跃 ' + n + ' 周', '跨计划累计有 ' + n + ' 个自然周完成至少 2 练', '🗓️', n, false, 'activewk', n, '周', 'activewk');
+    });
+
     return out;
   }
 
@@ -10922,6 +11013,24 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var liftMax = { squat: 0, bench: 0, deadlift: 0, ohp: 0 };
     var bwRatioMax = { squat: 0, bench: 0, deadlift: 0, ohp: 0 };
     var clubMax = 0;
+    var zonePush = 0, zonePull = 0, zoneLower = 0, balanceMax = 0;
+    var exAddCounts = {}, maxExAdd = 0, topAddEx = '';
+    var curAddStreak = 0, maxAddStreak = 0, bwSetMax = 0;
+    var seenEx = {}, exDivCount = 0, seenEquip = {}, equipDivCount = 0;
+    var wkSessionCnt = {}, activeWeeksDone = 0;
+    function isoWeekOf(dateStr) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+      if (!m) return '';
+      var ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+      var dow = (new Date(ms).getUTCDay() + 6) % 7;
+      var monMs = ms - dow * 86400000;
+      var thu = new Date(monMs + 3 * 86400000);
+      var y = thu.getUTCFullYear();
+      var jan4 = Date.UTC(y, 0, 4);
+      var wk1 = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86400000;
+      var w = Math.floor((monMs - wk1) / (7 * 86400000)) + 1;
+      return y + '-W' + (w < 10 ? '0' + w : w);
+    }
 
     list.forEach(function (s) {
       var sv = Number(s.volume) || 0;
@@ -11013,6 +11122,101 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           }
         });
       }
+
+      // 多维事件：肌群三区组数与均衡发展
+      var sp = Math.max(0, Number(s.setsPush) || 0);
+      var spl = Math.max(0, Number(s.setsPull) || 0);
+      var sl = Math.max(0, Number(s.setsLower) || 0);
+      if (sp > 0) {
+        var pb0 = zonePush; zonePush += sp;
+        ZONE_SETS.forEach(function (n) { if (pb0 < n && zonePush >= n) award('muscle-push-' + n, s, '上肢推累计完成 ' + zonePush + ' 个有效组'); });
+      }
+      if (spl > 0) {
+        var pl0 = zonePull; zonePull += spl;
+        ZONE_SETS.forEach(function (n) { if (pl0 < n && zonePull >= n) award('muscle-pull-' + n, s, '上肢拉累计完成 ' + zonePull + ' 个有效组'); });
+      }
+      if (sl > 0) {
+        var lb0 = zoneLower; zoneLower += sl;
+        ZONE_SETS.forEach(function (n) { if (lb0 < n && zoneLower >= n) award('muscle-lower-' + n, s, '下肢累计完成 ' + zoneLower + ' 个有效组'); });
+      }
+      var balNow = Math.min(zonePush, zonePull, zoneLower);
+      if (balNow > balanceMax) {
+        var balBefore = balanceMax; balanceMax = balNow;
+        BALANCE_SETS.forEach(function (n) {
+          if (balBefore < n && balanceMax >= n) {
+            award('balance-' + n, s, '推 ' + zonePush + ' / 拉 ' + zonePull + ' / 下肢 ' + zoneLower + ' 组');
+          }
+        });
+      }
+
+      // 单动作深耕（累计加重）与连续推进势头（历史峰值，不倒退）
+      var addedExList = Array.isArray(s.addedExercises) ? s.addedExercises : [];
+      addedExList.forEach(function (exName) {
+        if (!exName) return;
+        exAddCounts[exName] = (exAddCounts[exName] || 0) + 1;
+        if (exAddCounts[exName] > maxExAdd) {
+          var prevEx = maxExAdd;
+          maxExAdd = exAddCounts[exName];
+          topAddEx = exName;
+          EX_ADD_N.forEach(function (n) {
+            if (prevEx < n && maxExAdd >= n) {
+              award('exadd-' + n, s, exName + ' 累计达成 ' + maxExAdd + ' 次加重');
+            }
+          });
+        }
+      });
+      if (!s.deload) {
+        if ((Number(s.adds) || 0) > 0) {
+          curAddStreak += 1;
+          if (curAddStreak > maxAddStreak) {
+            var prevSt = maxAddStreak; maxAddStreak = curAddStreak;
+            ADD_STREAK_N.forEach(function (n) {
+              if (prevSt < n && maxAddStreak >= n) award('addstreak-' + n, s, '连续 ' + maxAddStreak + ' 次有效训练实现加重');
+            });
+          }
+        } else {
+          curAddStreak = 0;
+        }
+      }
+
+      // 自重单组突破
+      var bws = Math.max(0, Number(s.bwMaxSetReps) || 0);
+      if (bws > bwSetMax) {
+        var prevBws = bwSetMax; bwSetMax = bws;
+        BW_SET_REPS.forEach(function (n) {
+          if (prevBws < n && bwSetMax >= n) award('bwset-' + n, s, '自重单组最高完成 ' + bwSetMax + ' 次');
+        });
+      }
+
+      // 动作广度与器械全能
+      (Array.isArray(s.exercises) ? s.exercises : []).forEach(function (exName) {
+        if (!exName || seenEx[exName]) return;
+        seenEx[exName] = 1;
+        exDivCount += 1;
+        EX_DIV_N.forEach(function (n) {
+          if (exDivCount === n) award('exdiv-' + n, s, '已在真实训练中解锁 ' + exDivCount + ' 个不同动作');
+        });
+      });
+      (Array.isArray(s.equips) ? s.equips : []).forEach(function (eqName) {
+        if (!eqName || seenEquip[eqName]) return;
+        seenEquip[eqName] = 1;
+        equipDivCount += 1;
+        EQUIP_DIV_N.forEach(function (n) {
+          if (equipDivCount === n) award('equipdiv-' + n, s, '已体验 ' + Object.keys(seenEquip).join(' / '));
+        });
+      });
+
+      // 跨计划累计活跃周（每周 >= 2 练即记 1 周，跨年累计不中断）
+      var wkKey = isoWeekOf(s.date);
+      if (wkKey) {
+        wkSessionCnt[wkKey] = (wkSessionCnt[wkKey] || 0) + 1;
+        if (wkSessionCnt[wkKey] === 2) {
+          activeWeeksDone += 1;
+          ACTIVE_WEEKS_N.forEach(function (n) {
+            if (activeWeeksDone === n) award('activewk-' + n, s, '跨计划累计达成 ' + activeWeeksDone + ' 个活跃训练周');
+          });
+        }
+      }
     });
 
     M.count = list.length;
@@ -11023,6 +11227,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     M.cycle = cycleDone;
     M.cardio = Math.round(cardioNow);
     M.bwreps = Math.round(bwRepsNow);
+    M['zone-push'] = zonePush;
+    M['zone-pull'] = zonePull;
+    M['zone-lower'] = zoneLower;
+    M.balance = balanceMax;
+    M.exadd = maxExAdd;
+    M.addstreak = maxAddStreak;
+    M.bwset = bwSetMax;
+    M.exdiv = exDivCount;
+    M.equipdiv = equipDivCount;
+    M.activewk = activeWeeksDone;
     LIFT_ORDER.forEach(function (k) {
       M['lift-' + k] = liftMax[k];
       M['bw-' + k] = bwRatioMax[k];
@@ -11103,6 +11317,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       visibleNext: visibleNext,
       metrics: M,
       events: events,
+      planContext: opts.planContext || null,
+      topAddEx: topAddEx || '',
       total: ds.length,
       earnedCount: ds.filter(function (d) { return earned[d.id]; }).length
     };
@@ -11157,16 +11373,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     bw_strength: 1,
     club: 1,
     cycle: 1,
+    muscle: 1,
+    mastery: 1,
+    explore: 1,
+    rhythm: 1,
     count: 1,
     cardio: 1,
     bodyweight: 1
   };
 
   /**
-   * 为「目标 / 已点亮」界面提供做过减法的展示数据：
+   * 为「目标 / 已点亮」界面提供做过减法且多维融合的展示数据：
    *  - volumeTrivia：趣味吨位对照降级为顶部 1 行轻量点缀，不占徽章格子；
-   *  - litPeak：仅保留核心高含金量系列，且同系列只展示当前达成的最高一档（若未填体重则以主项重量最高档平滑兜底）；
-   *  - nextTargets：仅保留核心系列的紧邻下一档挑战（最多 6 枚），一屏可读完。
+   *  - litPeak：仅保留核心与多维高含金量系列，同系列只展示已达成的最高一档；
+   *  - nextTargets：结合当前训练计划与进度，跨维度精选 6–7 条下一步解锁事件（肌群/精进/力量/探索/周期/节奏），避免单维度堆叠。
    */
   function curateWall(state, opts) {
     opts = opts || {};
@@ -11175,6 +11395,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var earned = st.earned || {};
     var prog = st.prog || {};
     var metrics = st.metrics || {};
+    var pCtx = opts.planContext || st.planContext || null;
 
     var volumeTrivia = buildVolumeTrivia(metrics.volume);
 
@@ -11193,7 +11414,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var d = byId[id], e = earned[id];
       if (!d || !e) return;
       var keep = !!CORE_WALL_GROUPS[d.group];
-      // 未触发相对体重档位的主项（例如未填体重），用该主项的绝对重量最高档兜底，避免力量荣誉空白
       if (!keep && d.group === 'strength' && d.m && d.m.indexOf('lift-') === 0) {
         var lk = d.m.slice(5);
         if (!bwEarnedLift[lk]) keep = true;
@@ -11219,7 +11439,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         seq: item.earned.seq || 0,
         tier: item.def.tier || 0,
         tiersCleared: seriesCount[sk] || 1,
-        warm: item.def.group === 'bw_strength' || item.def.group === 'club' || item.def.group === 'cycle'
+        warm: item.def.group === 'bw_strength' || item.def.group === 'club' || item.def.group === 'cycle' || item.def.group === 'muscle'
       };
     }).sort(function (a, b) {
       var ra = groupRank(a.group), rb = groupRank(b.group);
@@ -11228,19 +11448,61 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       return (b.tier || 0) - (a.tier || 0);
     });
 
-    // 2) 下一步挑战（核心系列紧邻下一档，去掉趣味吨位/加重/单次容量/单月次数等噪音）
+    // 2) 多维下一步解锁：贴合当前训练计划，按进度 + 计划相关度打分，并保证跨维度均衡不堆叠
     var hasBWMetric = LIFT_ORDER.some(function (k) { return Number(metrics['bw-' + k]) > 0; });
-    var nextTargets = (st.visibleNext || []).filter(function (d) {
-      if (CORE_WALL_GROUPS[d.group]) return true;
-      if (!hasBWMetric && d.group === 'strength') return true;
-      return false;
-    }).sort(function (a, b) {
-      var pa = prog[a.id] ? prog[a.id].pct : 0;
-      var pb = prog[b.id] ? prog[b.id].pct : 0;
-      if ((pb > 0) !== (pa > 0)) return pb > 0 ? 1 : -1;
-      if (pb !== pa) return pb - pa;
+    var rawNext = (st.visibleNext || []).filter(function (d) {
+      var isCore = !!CORE_WALL_GROUPS[d.group] || (!hasBWMetric && d.group === 'strength');
+      if (!isCore) return false;
+      var p = prog[d.id];
+      var v = p ? Number(p.v) || 0 : 0;
+      // 与当前计划无关且 0 进度的专项（如纯力量计划用户 0 有氧记录），不硬塞进下一步列表
+      if (pCtx && v === 0) {
+        if (d.group === 'cardio' && !pCtx.cardio) return false;
+        if ((d.group === 'bodyweight' || d.m === 'bwset') && !pCtx.bodyweight) return false;
+        if ((d.group === 'bw_strength' || d.group === 'club' || d.group === 'strength') && !pCtx.barbellLifts) return false;
+      }
+      return true;
+    });
+
+    function relevanceScore(d) {
+      var p = prog[d.id];
+      var pct = p ? (Number(p.pct) || 0) : 0;
+      var score = pct * 1.45 + (pct > 0 ? 0.35 : 0);
+      if (pCtx) {
+        if (d.group === 'cardio' && pCtx.cardio) score += 0.35;
+        if ((d.group === 'bodyweight' || d.m === 'bwset') && pCtx.bodyweight) score += 0.3;
+        if ((d.group === 'bw_strength' || d.group === 'club') && pCtx.barbellLifts) score += 0.25;
+        if (d.m === 'zone-lower' && pCtx.lower) score += 0.22;
+        if (d.m === 'zone-push' && pCtx.push) score += 0.2;
+        if (d.m === 'zone-pull' && pCtx.pull) score += 0.2;
+        if (d.m === 'balance' && pCtx.push && pCtx.pull && pCtx.lower) score += 0.32;
+      }
+      if (d.group === 'mastery' || d.group === 'explore' || d.group === 'rhythm' || d.group === 'cycle') score += 0.18;
+      return score;
+    }
+
+    var ranked = rawNext.slice().sort(function (a, b) {
+      var sb = relevanceScore(b), sa = relevanceScore(a);
+      if (Math.abs(sb - sa) > 1e-6) return sb - sa;
       return groupRank(b.group) - groupRank(a.group);
-    }).slice(0, Number(opts.maxNext) || 6);
+    });
+
+    // 跨维度均衡挑选：每个大类先最多露 1 条，第二轮补足至 maxNext（默认 7 条），保证多维新鲜感
+    var maxNext = Number(opts.maxNext) || 7;
+    var nextTargets = [], picked = {}, groupUsed = {};
+    function takePass(capPerGroup) {
+      for (var i = 0; i < ranked.length && nextTargets.length < maxNext; i++) {
+        var d = ranked[i];
+        if (picked[d.id]) continue;
+        var gKey = (d.group === 'strength') ? 'bw_strength' : d.group;
+        if ((groupUsed[gKey] || 0) >= capPerGroup) continue;
+        picked[d.id] = 1;
+        groupUsed[gKey] = (groupUsed[gKey] || 0) + 1;
+        nextTargets.push(d);
+      }
+    }
+    takePass(1);
+    takePass(2);
 
     return {
       volumeTrivia: volumeTrivia,
@@ -12181,11 +12443,53 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return cands[idx] || cands[0];
   }
 
+  function calcSecondaryTarget(primaryTarget) {
+    if (primaryTarget <= 1) return 1;
+    if (primaryTarget === 2) return 1;
+    return Math.max(1, Math.min(primaryTarget - 1, Math.round(primaryTarget * 0.72)));
+  }
+
+  function dualPeriodTargets(db, lifetime, scope, dateStr) {
+    var prof = planProfile(db);
+    var sessions = (lifetime && lifetime.sessions) || [];
+    if (scope === 'week') {
+      var wk = weekRangeOf(dateStr);
+      var primaryW = prof.planDays;
+      var secondaryW = calcSecondaryTarget(primaryW);
+      return { period: wk, primaryTarget: primaryW, secondaryTarget: secondaryW };
+    }
+    var mo = monthRangeOf(dateStr);
+    var firstDayInMonth = 0;
+    sessions.forEach(function (s) {
+      if (s.date >= mo.start && s.date <= mo.end) {
+        var dNum = parseInt(s.date.slice(8, 10), 10) || 1;
+        if (!firstDayInMonth || dNum < firstDayInMonth) firstDayInMonth = dNum;
+      }
+    });
+    var anchorDay = firstDayInMonth || mo.day || 1;
+    var availDays = Math.max(1, mo.daysInMonth - anchorDay + 1);
+    var availWeeks = Math.max(0.5, Math.min(4, availDays / 7));
+    var primaryM = anchorDay <= 7
+      ? prof.planDays * 4
+      : Math.max(2, Math.min(prof.planDays * 4, Math.round(prof.planDays * availWeeks)));
+    if (availDays <= 5 && firstDayInMonth === 0) {
+      primaryM = Math.max(2, Math.min(3, availDays));
+    }
+    var secondaryM = calcSecondaryTarget(primaryM);
+    return { period: mo, primaryTarget: primaryM, secondaryTarget: secondaryM };
+  }
+
   function evaluatePeriodSpec(scope, period, spec, sessionsInPeriod, opts) {
     opts = opts || {};
     var kind = spec.kind || 'sessions';
-    var target = Number(spec.target) || 1;
-    var sum = 0, achievedDate = '', unlockedInSession = false;
+    var target = Math.max(1, Number(spec.target) || 1);
+    var secondaryTarget = kind === 'sessions'
+      ? (Number(spec.secondaryTarget) || calcSecondaryTarget(target))
+      : Math.max(1, Math.round(target * 0.72));
+    if (secondaryTarget >= target && target > 1) secondaryTarget = target - 1;
+
+    var sum = 0, primaryDate = '', secondaryDate = '';
+    var unlockedPrimary = false, unlockedSecondary = false;
     var sorted = sessionsInPeriod.slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       return (a.seq || 0) - (b.seq || 0);
@@ -12198,23 +12502,39 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         : (Number(s.cardioMins) || 0);
       var before = sum;
       sum += delta;
+      if (before < secondaryTarget && sum >= secondaryTarget) {
+        if (!secondaryDate) secondaryDate = s.date;
+        if (opts.recordId && s.id === opts.recordId) unlockedSecondary = true;
+      }
       if (before < target && sum >= target) {
-        if (!achievedDate) achievedDate = s.date;
-        if (opts.recordId && s.id === opts.recordId) unlockedInSession = true;
+        if (!primaryDate) primaryDate = s.date;
+        if (opts.recordId && s.id === opts.recordId) unlockedPrimary = true;
       }
     });
 
     var achieved = sum >= target;
+    var secondaryAchieved = sum >= secondaryTarget;
     var pct = target > 0 ? Math.min(100, Math.round((sum / target) * 100)) : 0;
     var remain = Math.max(0, r1(target - sum));
+    var secRemain = Math.max(0, r1(secondaryTarget - sum));
     var valueText = fmtPeriodValue(kind, sum);
     var targetText = fmtPeriodValue(kind, target);
     var remainText = fmtPeriodValue(kind, remain);
+    var secRemainText = fmtPeriodValue(kind, secRemain);
+    var secTargetText = fmtPeriodValue(kind, secondaryTarget);
     var title = periodSpecTitle(kind, target);
-    var progressText = achieved
-      ? ('已达成 · ' + valueText)
-      : (sum > 0 ? ('已完成 ' + valueText + ' · 还差 ' + remainText) : '自动追踪中 · 完不成无任何损失');
+    var primaryLabel = scope === 'week' ? '本周满勤' : '月度满贯';
+    var secondaryLabel = scope === 'week' ? '本周达标' : '月度达标';
 
+    var progressText = achieved
+      ? (primaryLabel + ' · ' + valueText)
+      : secondaryAchieved
+        ? ('已达次目标 ' + secTargetText + ' · 再差 ' + remainText + ' ' + primaryLabel)
+        : (sum > 0
+          ? ('距次目标还差 ' + secRemainText + ' · 主目标 ' + targetText)
+          : ('次目标 ' + secTargetText + ' · 主目标 ' + targetText));
+
+    var unlockedTier = unlockedPrimary ? 'primary' : (unlockedSecondary ? 'secondary' : '');
     return {
       id: scope + ':' + period.key + ':' + kind + ':' + target,
       scope: scope,
@@ -12222,15 +12542,37 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       label: period.label,
       rangeText: period.rangeText || (period.month ? (period.year + '年' + period.month + '月') : ''),
       kind: kind,
-      e: periodSpecIcon(kind),
+      e: scope === 'month' ? '🗓️' : periodSpecIcon(kind),
       title: title,
       current: r1(sum),
       target: target,
       pct: pct,
       remain: remain,
       achieved: achieved,
-      achievedDate: achievedDate,
-      unlockedInSession: unlockedInSession,
+      secondaryAchieved: secondaryAchieved,
+      tier: achieved ? 'primary' : (secondaryAchieved ? 'secondary' : 'none'),
+      achievedDate: primaryDate || secondaryDate,
+      unlockedInSession: !!(unlockedPrimary || unlockedSecondary),
+      unlockedTier: unlockedTier,
+      primary: {
+        label: primaryLabel,
+        target: target,
+        targetText: targetText,
+        remain: remain,
+        remainText: remainText,
+        achieved: achieved,
+        achievedDate: primaryDate
+      },
+      secondary: {
+        label: secondaryLabel,
+        target: secondaryTarget,
+        targetText: secTargetText,
+        remain: secRemain,
+        remainText: secRemainText,
+        pctPos: target > 0 ? Math.min(92, Math.max(15, Math.round((secondaryTarget / target) * 100))) : 72,
+        achieved: secondaryAchieved,
+        achievedDate: secondaryDate
+      },
       valueText: valueText,
       targetText: targetText,
       progressText: progressText,
@@ -12239,7 +12581,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
 
   /**
-   * 计算当前周与当前月的自动挑战（Apple Watch 式润物细无声：默认自动开启，零配置、完不成无损失）。
+   * 计算当前周与当前月的双档挑战（主目标=完整计划满勤，次目标=约 2/3–3/4 达标）。
    */
   function computePeriodChallenges(db, lifetime, nowDate, opts) {
     lifetime = lifetime || collectLifetime(db);
@@ -12250,11 +12592,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var allSessions = lifetime.sessions || [];
 
     function evalScope(scope) {
+      var dual = dualPeriodTargets(db, lifetime, scope, dateStr);
       var pack = buildPeriodCandidates(db, lifetime, scope, dateStr);
-      var period = pack.period;
+      var period = dual.period;
       var ov = po[scope];
       var isCustom = !!(ov && ov.key === period.key);
-      var chosen = isCustom ? ov : pickAutoCandidate(pack, scope);
+      var chosen = isCustom
+        ? ov
+        : { kind: 'sessions', target: dual.primaryTarget, secondaryTarget: dual.secondaryTarget };
       var inPeriod = allSessions.filter(function (s) {
         if (scope === 'week') return s.date >= period.monday && s.date <= period.sunday;
         return s.date >= period.start && s.date <= period.end;
@@ -12291,7 +12636,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
 
   /**
-   * 历史月度挑战达成印章：只记录真实达成的月份；未达成月份自然翻篇，不留任何失败痕迹。
+   * 历史月度挑战达成印章：主目标满贯与次目标达标均沉淀为月度印章；未达标月份自然翻篇。
    */
   function computePeriodStamps(db, lifetime) {
     lifetime = lifetime || collectLifetime(db);
@@ -12307,19 +12652,21 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var stamps = [];
     yms.forEach(function (ym) {
       var sampleDate = ym + '-15';
-      var pack = buildPeriodCandidates(db, lifetime, 'month', sampleDate);
+      var dual = dualPeriodTargets(db, lifetime, 'month', sampleDate);
       var isCustom = !!(poMonth && poMonth.key === ym);
-      var chosen = isCustom ? poMonth : pickAutoCandidate(pack, 'month');
-      var ev = evaluatePeriodSpec('month', pack.period, chosen, monthsMap[ym], { isCustom: isCustom });
-      if (ev.achieved) {
+      var chosen = isCustom ? poMonth : { kind: 'sessions', target: dual.primaryTarget, secondaryTarget: dual.secondaryTarget };
+      var ev = evaluatePeriodSpec('month', dual.period, chosen, monthsMap[ym], { isCustom: isCustom });
+      if (ev.achieved || ev.secondaryAchieved) {
+        var isFull = ev.achieved;
         stamps.push({
           id: 'pm-' + ym,
           kind: 'period',
           scope: 'month',
+          tier: isFull ? 'primary' : 'secondary',
           key: ym,
-          e: '🗓️',
-          title: pack.period.month + '月挑战达成',
-          desc: ev.title + ' · ' + ev.valueText,
+          e: isFull ? '🏆' : '🗓️',
+          title: dual.period.month + (isFull ? '月满贯' : '月达标'),
+          desc: (isFull ? ('完成 ' + ev.primary.targetText) : ('完成次目标 ' + ev.secondary.targetText)) + ' · 实际 ' + ev.valueText,
           date: ev.achievedDate || monthsMap[ym][monthsMap[ym].length - 1].date
         });
       }
@@ -12359,15 +12706,23 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       }).filter(Boolean);
     }
 
-    // 社交战报 P1 封面印章（优先级：月挑战达成 > 长期标杆达成 > 周挑战达成 > 隐藏惊喜 > 周期通关 > 里程碑）
+    // 社交战报 P1 封面印章（优先级：周期通关 > 月度满贯 > 长期标杆 > 意外惊喜 > 月度达标 > 本周满勤/达标 > 里程碑）
     var socialStamp = null;
-    if (periods.month && periods.month.unlockedInSession) {
+    if (newCycleStamp) {
+      socialStamp = {
+        kind: 'cycle',
+        tag: '周期通关',
+        e: '🏅',
+        title: newCycleStamp.title,
+        desc: newCycleStamp.desc
+      };
+    } else if (periods.month && periods.month.unlockedInSession && periods.month.unlockedTier === 'primary') {
       socialStamp = {
         kind: 'period',
         scope: 'month',
-        tag: periods.month.label + '达成',
-        e: '🗓️',
-        title: periods.month.title,
+        tag: '月度满贯',
+        e: '🏆',
+        title: periods.month.label + ' · ' + periods.month.primary.targetText,
         desc: periods.month.progressText
       };
     } else if (challenge && challenge.unlockedInSession) {
@@ -12378,15 +12733,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         title: challenge.title,
         desc: challenge.progressText
       };
-    } else if (periods.week && periods.week.unlockedInSession) {
-      socialStamp = {
-        kind: 'period',
-        scope: 'week',
-        tag: '本周挑战达成',
-        e: '🎯',
-        title: periods.week.title,
-        desc: periods.week.progressText
-      };
     } else if (newSurprises.length) {
       var sp0 = newSurprises[0];
       socialStamp = {
@@ -12396,13 +12742,24 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         title: sp0.title,
         desc: sp0.desc
       };
-    } else if (newCycleStamp) {
+    } else if (periods.month && periods.month.unlockedInSession) {
       socialStamp = {
-        kind: 'cycle',
-        tag: '周期通关',
-        e: '🏅',
-        title: newCycleStamp.title,
-        desc: newCycleStamp.desc
+        kind: 'period',
+        scope: 'month',
+        tag: '月度达标',
+        e: '🗓️',
+        title: periods.month.label + ' · 次目标 ' + periods.month.secondary.targetText,
+        desc: periods.month.progressText
+      };
+    } else if (periods.week && periods.week.unlockedInSession) {
+      var wFull = periods.week.unlockedTier === 'primary';
+      socialStamp = {
+        kind: 'period',
+        scope: 'week',
+        tag: wFull ? '本周满勤' : '本周达标',
+        e: wFull ? '🏆' : '🎯',
+        title: wFull ? ('本周完成 ' + periods.week.primary.targetText) : ('本周达成次目标 ' + periods.week.secondary.targetText),
+        desc: periods.week.progressText
       };
     } else if (newBadges.length) {
       var nb0 = newBadges[0];
@@ -13090,17 +13447,32 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var weeksPerCycle = Math.max(1, Number(ctx.weeksPerCycle) || 4);
     var weekDaysSeen = {};
     var cycleAwarded = {};
+    var dbRef = ctx.db || null;
+    function zoneOf(name, equip) {
+      var lb = GZ && GZ.libFindIn ? GZ.libFindIn(dbRef, name) : (GZ && GZ.libFind ? GZ.libFind(name) : null);
+      var pat = lb && lb.pattern ? lb.pattern : '';
+      var part = lb && lb.part ? lb.part : '';
+      if (pat === 'squat' || pat === 'hinge' || pat === 'legs' || part.indexOf('下肢') === 0 || part.indexOf('下背') === 0) return 'lower';
+      if (pat === 'hpush' || pat === 'vpush' || pat === 'shoulder' || part === '上肢·伸肘') return 'push';
+      if (pat === 'hpull' || pat === 'vpull' || part === '上肢·屈肘') return 'pull';
+      if (pat === 'cardio' || equip === '有氧') return 'cardio';
+      return 'other';
+    }
 
     rp.sessions.forEach(function (s, i) {
       var ok = s.items.some(function (it) { var e = (s.rec.entries || {})[it.slotId]; return hasEntry(e, s.rec.deload) && it.judgment !== '跳过'; });
       if (!ok || !/^\d{4}-\d{2}-\d{2}$/.test(s.rec.date || '')) return;
       // adds：这次达到加重条件的动作数；lifts：主项这次完成目标（加重/保持/完成）的工作重量，失败或降阶不算
-      var adds = 0, lifts = {}, e1rm = {}, cardioMins = 0, bwReps = 0;
+      var adds = 0, lifts = {}, e1rm = {}, cardioMins = 0, bwReps = 0, bwMaxSetReps = 0;
+      var setsPush = 0, setsPull = 0, setsLower = 0;
+      var exMap = {}, eqMap = {}, addedEx = [];
       var bw = Number(s.rec.bw) > 0 ? Number(s.rec.bw) : fallbackBW;
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
         if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过') return;
         var eq = GZ.equipOf(it.name, it.equip);
+        if (it.name) exMap[it.name] = 1;
+        if (eq) eqMap[eq] = 1;
         var isCardio = it.inputMode === 'cardio' || eq === '有氧';
         if (isCardio) {
           var mins = Math.max(0, Number(it.input != null ? it.input : (e && e.v)) || 0);
@@ -13108,21 +13480,39 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           return;
         }
         var nsets = it.deload ? (it.dSets || it.sets || 1) : (it.sets || 1);
+        var z = zoneOf(it.name, eq);
+        if (z === 'push') setsPush += nsets;
+        else if (z === 'pull') setsPull += nsets;
+        else if (z === 'lower') setsLower += nsets;
         var repsTotal = 0;
-        if (it.deload) repsTotal = nsets * (Number(it.reps) || 0);
-        else if (it.workReps != null && !isNaN(Number(it.workReps))) repsTotal = Number(it.workReps);
-        else if (Array.isArray(e && e.groups) && e.groups.length) {
-          e.groups.forEach(function (g) { repsTotal += Math.max(0, Number(g.reps) || 0); });
+        var bestSet = 0;
+        if (it.deload) { repsTotal = nsets * (Number(it.reps) || 0); bestSet = Number(it.reps) || 0; }
+        else if (it.workReps != null && !isNaN(Number(it.workReps))) {
+          repsTotal = Number(it.workReps);
+          if (Array.isArray(e && e.sets) && e.sets.length) e.sets.forEach(function (v) { bestSet = Math.max(bestSet, Number(v) || 0); });
+          else if (Array.isArray(e && e.groups) && e.groups.length) e.groups.forEach(function (g) { bestSet = Math.max(bestSet, Number(g.reps) || 0); });
+          else bestSet = Math.max(Number(it.input) || 0, Number(it.reps) || 0);
+        } else if (Array.isArray(e && e.groups) && e.groups.length) {
+          e.groups.forEach(function (g) { var gr = Math.max(0, Number(g.reps) || 0); repsTotal += gr; bestSet = Math.max(bestSet, gr); });
         } else if (Array.isArray(e && e.sets) && e.sets.length) {
-          e.sets.forEach(function (v) { repsTotal += Math.max(0, Number(v) || 0); });
+          e.sets.forEach(function (v) { var vr = Math.max(0, Number(v) || 0); repsTotal += vr; bestSet = Math.max(bestSet, vr); });
         } else if (it.tier === 'T2' && !it.inputMode) {
           repsTotal = e && e.v === '完成' ? nsets * (Number(it.reps) || 0) : (Number(it.actualReps) || 0);
+          bestSet = e && e.v === '完成' ? (Number(it.reps) || 0) : Math.round(repsTotal / Math.max(1, nsets));
         } else {
-          repsTotal = Math.max(0, (nsets - 1) * (Number(it.reps) || 0) + (Number(it.input) || 0));
+          var lastR = Number(it.input) || 0;
+          repsTotal = Math.max(0, (nsets - 1) * (Number(it.reps) || 0) + lastR);
+          bestSet = Math.max(lastR, Number(it.reps) || 0);
         }
-        if (eq === '自重') bwReps += Math.max(0, Math.round(repsTotal));
+        if (eq === '自重') {
+          bwReps += Math.max(0, Math.round(repsTotal));
+          bwMaxSetReps = Math.max(bwMaxSetReps, Math.round(bestSet));
+        }
         if (it.deload) return;
-        if (it.judgment === '加重') adds++;
+        if (it.judgment === '加重') {
+          adds++;
+          if (it.name && addedEx.indexOf(it.name) < 0) addedEx.push(it.name);
+        }
         var liftKey = it.lift || CANON_LIFT[it.name] || '';
         var pass = it.judgment === '加重' || it.judgment === '保持' || it.judgment === '完成';
         if (liftKey && pass && eq !== '自重') {
@@ -13165,14 +13555,34 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       out.push({
         id: s.rec.id, date: s.rec.date, day: s.rec.day, week: s.week, order: i,
         volume: sessionVolume(s), adds: adds, lifts: lifts, e1rm: e1rm,
-        cardioMins: Math.round(cardioMins), bwReps: Math.round(bwReps),
+        cardioMins: Math.round(cardioMins), bwReps: Math.round(bwReps), bwMaxSetReps: Math.round(bwMaxSetReps),
+        setsPush: setsPush, setsPull: setsPull, setsLower: setsLower,
+        exercises: Object.keys(exMap), equips: Object.keys(eqMap), addedExercises: addedEx,
         bw: bw, deload: !!s.rec.deload, cycleCompleted: cycleCompleted
       });
     });
     return out;
   }
+  function planContextOf(db) {
+    var ctx = { push: false, pull: false, lower: false, cardio: false, bodyweight: false, barbellLifts: false };
+    (db && db.days || []).forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        var eq = GZ.equipOf(s.name, s.equip);
+        if (eq === '有氧' || s.inputMode === 'cardio') ctx.cardio = true;
+        if (eq === '自重') ctx.bodyweight = true;
+        if (s.lift || CANON_LIFT[s.name]) ctx.barbellLifts = true;
+        var lb = GZ.libFindIn ? GZ.libFindIn(db, s.name) : (GZ.libFind ? GZ.libFind(s.name) : null);
+        var pat = lb && lb.pattern ? lb.pattern : '';
+        var part = lb && lb.part ? lb.part : '';
+        if (pat === 'squat' || pat === 'hinge' || pat === 'legs' || part.indexOf('下肢') === 0) ctx.lower = true;
+        if (pat === 'hpush' || pat === 'vpush' || pat === 'shoulder' || part === '上肢·伸肘') ctx.push = true;
+        if (pat === 'hpull' || pat === 'vpull' || part === '上肢·屈肘') ctx.pull = true;
+      });
+    });
+    return ctx;
+  }
   function badgeStateFrom(db, facts) {
-    return Badges.compute(facts.map(function (f) { return Object.assign({}, f); }), { params: db.params, today: GZ.today() });
+    return Badges.compute(facts.map(function (f) { return Object.assign({}, f); }), { params: db.params, today: GZ.today(), planContext: planContextOf(db) });
   }
   /**
    * 终身口径的有效训练：所有计划（进行中、暂停、已结束）各自回放后合并，按日期先后重新编号。
@@ -13188,7 +13598,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var pParams = (x.active ? (db && db.params) : (snap.params || (db && db.params))) || {};
       var dayIds = pDays.map(function (d) { return d.id; }).filter(Boolean);
       var weeksPerCycle = Math.max(1, Number(pParams.weeksPerCycle) || (p.progression === 'gzclp' ? 8 : 4));
-      validSessions(x.rp, { bodyWeight: fallbackBW, dayIds: dayIds, weeksPerCycle: weeksPerCycle }).forEach(function (f) {
+      validSessions(x.rp, { db: db, bodyWeight: fallbackBW, dayIds: dayIds, weeksPerCycle: weeksPerCycle }).forEach(function (f) {
         f.programId = p.id || '';
         f.createdAt = 0;
         out.push(f);
@@ -22376,13 +22786,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         '<span class="bento-sub">' + month.days + ' 天 · ' + esc(month.volumeText) + ' t</span></button>'
       : '<div class="bento-card bento-quiet"><span class="bento-k"><i class="bento-dot sage"></i>月度报告</span><span class="bento-sub">暂无本月训练</span></div>';
 
-    var goalHero = periods && periods.week ? (periods.week.achieved ? '本周达成' : (periods.week.pct + '%')) : '去看看';
-    var goalSub = periods && periods.week
-      ? (periods.week.title + (periods.month ? (' · ' + periods.month.label + ' ' + periods.month.pct + '%') : ''))
+    var wkP = periods && periods.week;
+    var moP = periods && periods.month;
+    var goalHero = wkP ? (wkP.achieved ? '本周满勤' : (wkP.secondaryAchieved ? '本周达标' : (wkP.current + ' / ' + wkP.target))) : '去看看';
+    var goalSub = wkP
+      ? ('本周 ' + wkP.current + '/' + wkP.target + ' 练' + (moP ? (' · ' + moP.label + ' ' + moP.current + '/' + moP.target) : ''))
       : '查看本周与本月挑战';
     var goalEntry = '<button type="button" class="bento-card" data-act="opengoals" data-gtab="0">' +
       '<span class="bento-k"><i class="bento-dot amber"></i>目标与成就</span>' +
-      '<span class="bento-hero' + (periods && periods.week && periods.week.achieved ? ' sm' : '') + '">' + esc(goalHero) + '</span>' +
+      '<span class="bento-hero' + (wkP && (wkP.achieved || wkP.secondaryAchieved) ? ' sm' : '') + '">' + esc(goalHero) + '</span>' +
       '<span class="bento-sub">' + esc(goalSub) + '</span></button>';
     return '<div class="bento recap-bento">' + monthCard + goalEntry + '</div>';
   }
@@ -22841,7 +23253,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var pst = Goals.computePeriodStamps(rootDb);
       var ps = pst.stamps.filter(function (x) { return x.id === id; })[0];
       if (!ps) return null;
-      return { kind: 'period', tag: '月度达成', e: ps.e, title: ps.title, desc: ps.desc, date: ps.date, seq: 0, fact: ps.desc, profile: prof };
+      return { kind: 'period', tag: ps.tier === 'primary' ? '月度满贯' : '月度达标', e: ps.e, title: ps.title, desc: ps.desc, date: ps.date, seq: 0, fact: ps.desc, profile: prof };
     }
     var st = Share.badgeState(rootDb);
     var d = st.byId && st.byId[id];
@@ -22851,19 +23263,27 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function renderPeriodCard(item) {
     if (!item) return '';
-    var hasAlts = item.alternatives && item.alternatives.length > 1;
-    var pctTxt = item.achieved ? '已达成' : (item.pct + '%');
-    return '<div class="pc-card' + (item.achieved ? ' is-done' : '') + '">' +
+    var pri = item.primary || { label: '主目标', target: item.target, targetText: item.targetText, achieved: item.achieved };
+    var sec = item.secondary || { label: '次目标', target: Math.max(1, Math.round(item.target * 0.72)), targetText: '', pctPos: 72, achieved: item.secondaryAchieved };
+    var statusBadge = item.achieved
+      ? '<span class="pc-done-tag is-full">' + esc(pri.label) + '</span>'
+      : (item.secondaryAchieved
+        ? '<span class="pc-done-tag">' + esc(sec.label) + '</span>'
+        : '<span class="pc-count num">' + esc(item.current + ' / ' + pri.target + ' 练') + '</span>');
+    var fillW = item.current > 0 ? Math.max(6, Math.min(100, item.pct)) : 0;
+    return '<div class="pc-card' + (item.achieved ? ' is-done' : (item.secondaryAchieved ? ' is-sec-done' : '')) + '">' +
       '<div class="pc-top">' +
-        '<span class="pc-k"><i class="bento-dot' + (item.achieved ? ' sage' : (item.scope === 'month' ? ' amber' : '')) + '"></i>' + esc(item.label) + (item.rangeText ? (' · ' + esc(item.rangeText)) : '') + '</span>' +
-        (hasAlts && !item.achieved ? '<button type="button" class="pc-swap" data-act="periodopen" data-scope="' + esc(item.scope) + '">换一个</button>' : (item.achieved ? '<span class="pc-done-tag">已达成</span>' : '')) +
+        '<span class="pc-k"><i class="bento-dot' + ((item.achieved || item.secondaryAchieved) ? ' sage' : (item.scope === 'month' ? ' amber' : '')) + '"></i>' + esc(item.label) + (item.rangeText ? (' · ' + esc(item.rangeText)) : '') + '</span>' +
+        statusBadge +
       '</div>' +
-      '<div class="pc-main">' +
-        '<span class="pc-title"><span class="pc-e" aria-hidden="true">' + esc(item.e) + '</span>' + esc(item.title) + '</span>' +
-        '<span class="pc-pct num">' + esc(pctTxt) + '</span>' +
+      '<div class="pc-track is-dual">' +
+        '<span class="pc-fill" style="width:' + fillW + '%"></span>' +
+        '<i class="pc-tick' + (sec.achieved ? ' is-hit' : '') + '" style="left:' + sec.pctPos + '%" aria-hidden="true"></i>' +
       '</div>' +
-      '<div class="pc-track"><span style="width:' + Math.max(4, Math.min(100, item.pct)) + '%"></span></div>' +
-      '<div class="pc-sub">' + esc(item.progressText) + '</div>' +
+      '<div class="pc-tiers">' +
+        '<span class="pc-tier-item' + (sec.achieved ? ' is-hit' : '') + '">' + (sec.achieved ? '✓ ' : '') + '次目标 · ' + esc(sec.targetText) + '</span>' +
+        '<span class="pc-tier-item' + (pri.achieved ? ' is-hit is-main' : '') + '">' + (pri.achieved ? '✓ ' : '') + '主目标 · ' + esc(pri.targetText) + '</span>' +
+      '</div>' +
     '</div>';
   }
   function renderGoalsHub() {
@@ -22875,7 +23295,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var pStamps = Goals ? Goals.computePeriodStamps(rootDb, lt) : { count: 0, stamps: [] };
     var surp = Goals ? Goals.computeSurprises(rootDb, lt) : { count: 0, list: [] };
     var cyc = Goals ? Goals.computeCycleStamps(rootDb, lt) : { count: 0, stamps: [] };
-    var ch = Goals ? Goals.getPinnedChallenge(rootDb, lt) : null;
 
     var litCards = [];
     (curated.litPeak || []).forEach(function (c) {
@@ -22888,7 +23307,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     (pStamps.stamps || []).forEach(function (p) {
       litCards.push({
         kind: 'period', id: p.id, e: p.e, title: p.title, desc: p.desc,
-        date: p.date || '', seq: 0, warm: true, badgeTag: '月度达成'
+        date: p.date || '', seq: 0, warm: true, badgeTag: p.tier === 'primary' ? '月度满贯' : '月度达标'
       });
     });
     (surp.list || []).forEach(function (s) {
@@ -22916,30 +23335,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     '</div>';
 
     if (gtab === 0) {
-      // Tab 1（优先展示）：本周/本月自动挑战 + 长期挑战标杆 + 精选下一步解锁
       if (periods) {
-        h += '<div class="wall-g"><div class="wall-gt">阶段挑战<span class="wall-gc">自动开启 · 完不成无损失</span></div>' +
+        h += '<div class="wall-g"><div class="wall-gt">阶段挑战</div>' +
           '<div class="pc-stack">' + renderPeriodCard(periods.week) + renderPeriodCard(periods.month) + '</div></div>';
-      }
-
-      if (Goals) {
-        var benchHtml = ch
-          ? '<div class="bento-card bento-week goal-bento' + (ch.achieved ? ' is-done' : '') + '">' +
-              '<div class="gb-top"><span class="bento-k"><i class="bento-dot' + (ch.achieved ? ' sage' : '') + '"></i>' + (ch.achieved ? '长期标杆 · 已达成' : '长期标杆') + '</span>' +
-              '<button type="button" class="gb-btn" data-act="goalopen">' + (ch.achieved ? '换新标杆' : '调整') + '</button></div>' +
-              '<div class="gb-title-row"><span class="gb-title">' + esc(ch.title) + '</span><span class="gb-pct num">' + (ch.target > 0 ? (ch.pct + '%') : '') + '</span></div>' +
-              (ch.target > 0 ? '<div class="gb-track"><span style="width:' + Math.max(4, Math.min(100, ch.pct)) + '%"></span></div>' : '') +
-              '<span class="bento-sub">' + esc(ch.progressText) + '</span></div>'
-          : '<div class="bento-card bento-week bento-quiet goal-bento is-empty">' +
-              '<div class="gb-top"><span class="bento-k"><i class="bento-dot"></i>长期标杆 · 可选</span>' +
-              '<button type="button" class="gb-btn" data-act="goalopen">挑一个</button></div>' +
-              '<span class="bento-sub">无期限、只记历史最高纪录，想立一个硬核靶子时随时开启。</span></div>';
-        h += '<div class="wall-g">' + benchHtml + '</div>';
       }
 
       var nextList = curated.nextTargets || [];
       if (nextList.length) {
-        h += '<div class="wall-g"><div class="wall-gt">下一步解锁<span class="wall-gc">核心系列下一档</span></div><div class="wall-near">' +
+        h += '<div class="wall-g"><div class="wall-gt">下一步解锁</div><div class="wall-near">' +
           nextList.map(function (d) {
             var p = st.prog[d.id];
             var pct = p ? Math.round((p.pct || 0) * 100) : 0;
@@ -22949,9 +23352,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
               '</div><span class="wall-pct num">' + (pct > 0 ? (pct + '%') : '待开启') + '</span></div>';
           }).join('') + '</div></div>';
       }
-      h += '<p class="ss-hint">本周与本月挑战会根据你的真实训练节奏自动刷新；未达成会自然翻篇，没有任何惩罚。所有长期进度按历史最高水位只升不降。</p>';
     } else {
-      // Tab 2：已点亮（大减法：同系列只亮最高档 + 趣味吨位改为顶部 1 行点缀）
       if (curated.volumeTrivia) {
         h += '<div class="trivia-pill"><span class="trivia-e" aria-hidden="true">' + esc(curated.volumeTrivia.e) + '</span><span class="trivia-t">' + esc(curated.volumeTrivia.text) + '</span></div>';
       }
@@ -22966,9 +23367,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
               '<span class="wall-d">' + esc(c.desc) + '</span></button>';
           }).join('') + '</div></div>';
       } else {
-        h += '<div class="wall-g"><div class="wall-lit-empty">完成第一次训练后，这里会慢慢亮起你的核心荣誉、月度达成印章与意外惊喜。</div></div>';
+        h += '<div class="wall-g"><div class="wall-lit-empty">完成第一次训练后，这里会慢慢亮起你的荣誉与惊喜。</div></div>';
       }
-      h += '<p class="ss-hint">同系列荣誉只展示你已达成的最高一档，保持清爽耐看；点按任意一枚可生成 3:4 纪念卡。</p>';
     }
 
     h += '</div>';

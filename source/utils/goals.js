@@ -926,11 +926,53 @@
     return cands[idx] || cands[0];
   }
 
+  function calcSecondaryTarget(primaryTarget) {
+    if (primaryTarget <= 1) return 1;
+    if (primaryTarget === 2) return 1;
+    return Math.max(1, Math.min(primaryTarget - 1, Math.round(primaryTarget * 0.72)));
+  }
+
+  function dualPeriodTargets(db, lifetime, scope, dateStr) {
+    var prof = planProfile(db);
+    var sessions = (lifetime && lifetime.sessions) || [];
+    if (scope === 'week') {
+      var wk = weekRangeOf(dateStr);
+      var primaryW = prof.planDays;
+      var secondaryW = calcSecondaryTarget(primaryW);
+      return { period: wk, primaryTarget: primaryW, secondaryTarget: secondaryW };
+    }
+    var mo = monthRangeOf(dateStr);
+    var firstDayInMonth = 0;
+    sessions.forEach(function (s) {
+      if (s.date >= mo.start && s.date <= mo.end) {
+        var dNum = parseInt(s.date.slice(8, 10), 10) || 1;
+        if (!firstDayInMonth || dNum < firstDayInMonth) firstDayInMonth = dNum;
+      }
+    });
+    var anchorDay = firstDayInMonth || mo.day || 1;
+    var availDays = Math.max(1, mo.daysInMonth - anchorDay + 1);
+    var availWeeks = Math.max(0.5, Math.min(4, availDays / 7));
+    var primaryM = anchorDay <= 7
+      ? prof.planDays * 4
+      : Math.max(2, Math.min(prof.planDays * 4, Math.round(prof.planDays * availWeeks)));
+    if (availDays <= 5 && firstDayInMonth === 0) {
+      primaryM = Math.max(2, Math.min(3, availDays));
+    }
+    var secondaryM = calcSecondaryTarget(primaryM);
+    return { period: mo, primaryTarget: primaryM, secondaryTarget: secondaryM };
+  }
+
   function evaluatePeriodSpec(scope, period, spec, sessionsInPeriod, opts) {
     opts = opts || {};
     var kind = spec.kind || 'sessions';
-    var target = Number(spec.target) || 1;
-    var sum = 0, achievedDate = '', unlockedInSession = false;
+    var target = Math.max(1, Number(spec.target) || 1);
+    var secondaryTarget = kind === 'sessions'
+      ? (Number(spec.secondaryTarget) || calcSecondaryTarget(target))
+      : Math.max(1, Math.round(target * 0.72));
+    if (secondaryTarget >= target && target > 1) secondaryTarget = target - 1;
+
+    var sum = 0, primaryDate = '', secondaryDate = '';
+    var unlockedPrimary = false, unlockedSecondary = false;
     var sorted = sessionsInPeriod.slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       return (a.seq || 0) - (b.seq || 0);
@@ -943,23 +985,39 @@
         : (Number(s.cardioMins) || 0);
       var before = sum;
       sum += delta;
+      if (before < secondaryTarget && sum >= secondaryTarget) {
+        if (!secondaryDate) secondaryDate = s.date;
+        if (opts.recordId && s.id === opts.recordId) unlockedSecondary = true;
+      }
       if (before < target && sum >= target) {
-        if (!achievedDate) achievedDate = s.date;
-        if (opts.recordId && s.id === opts.recordId) unlockedInSession = true;
+        if (!primaryDate) primaryDate = s.date;
+        if (opts.recordId && s.id === opts.recordId) unlockedPrimary = true;
       }
     });
 
     var achieved = sum >= target;
+    var secondaryAchieved = sum >= secondaryTarget;
     var pct = target > 0 ? Math.min(100, Math.round((sum / target) * 100)) : 0;
     var remain = Math.max(0, r1(target - sum));
+    var secRemain = Math.max(0, r1(secondaryTarget - sum));
     var valueText = fmtPeriodValue(kind, sum);
     var targetText = fmtPeriodValue(kind, target);
     var remainText = fmtPeriodValue(kind, remain);
+    var secRemainText = fmtPeriodValue(kind, secRemain);
+    var secTargetText = fmtPeriodValue(kind, secondaryTarget);
     var title = periodSpecTitle(kind, target);
-    var progressText = achieved
-      ? ('已达成 · ' + valueText)
-      : (sum > 0 ? ('已完成 ' + valueText + ' · 还差 ' + remainText) : '自动追踪中 · 完不成无任何损失');
+    var primaryLabel = scope === 'week' ? '本周满勤' : '月度满贯';
+    var secondaryLabel = scope === 'week' ? '本周达标' : '月度达标';
 
+    var progressText = achieved
+      ? (primaryLabel + ' · ' + valueText)
+      : secondaryAchieved
+        ? ('已达次目标 ' + secTargetText + ' · 再差 ' + remainText + ' ' + primaryLabel)
+        : (sum > 0
+          ? ('距次目标还差 ' + secRemainText + ' · 主目标 ' + targetText)
+          : ('次目标 ' + secTargetText + ' · 主目标 ' + targetText));
+
+    var unlockedTier = unlockedPrimary ? 'primary' : (unlockedSecondary ? 'secondary' : '');
     return {
       id: scope + ':' + period.key + ':' + kind + ':' + target,
       scope: scope,
@@ -967,15 +1025,37 @@
       label: period.label,
       rangeText: period.rangeText || (period.month ? (period.year + '年' + period.month + '月') : ''),
       kind: kind,
-      e: periodSpecIcon(kind),
+      e: scope === 'month' ? '🗓️' : periodSpecIcon(kind),
       title: title,
       current: r1(sum),
       target: target,
       pct: pct,
       remain: remain,
       achieved: achieved,
-      achievedDate: achievedDate,
-      unlockedInSession: unlockedInSession,
+      secondaryAchieved: secondaryAchieved,
+      tier: achieved ? 'primary' : (secondaryAchieved ? 'secondary' : 'none'),
+      achievedDate: primaryDate || secondaryDate,
+      unlockedInSession: !!(unlockedPrimary || unlockedSecondary),
+      unlockedTier: unlockedTier,
+      primary: {
+        label: primaryLabel,
+        target: target,
+        targetText: targetText,
+        remain: remain,
+        remainText: remainText,
+        achieved: achieved,
+        achievedDate: primaryDate
+      },
+      secondary: {
+        label: secondaryLabel,
+        target: secondaryTarget,
+        targetText: secTargetText,
+        remain: secRemain,
+        remainText: secRemainText,
+        pctPos: target > 0 ? Math.min(92, Math.max(15, Math.round((secondaryTarget / target) * 100))) : 72,
+        achieved: secondaryAchieved,
+        achievedDate: secondaryDate
+      },
       valueText: valueText,
       targetText: targetText,
       progressText: progressText,
@@ -984,7 +1064,7 @@
   }
 
   /**
-   * 计算当前周与当前月的自动挑战（Apple Watch 式润物细无声：默认自动开启，零配置、完不成无损失）。
+   * 计算当前周与当前月的双档挑战（主目标=完整计划满勤，次目标=约 2/3–3/4 达标）。
    */
   function computePeriodChallenges(db, lifetime, nowDate, opts) {
     lifetime = lifetime || collectLifetime(db);
@@ -995,11 +1075,14 @@
     var allSessions = lifetime.sessions || [];
 
     function evalScope(scope) {
+      var dual = dualPeriodTargets(db, lifetime, scope, dateStr);
       var pack = buildPeriodCandidates(db, lifetime, scope, dateStr);
-      var period = pack.period;
+      var period = dual.period;
       var ov = po[scope];
       var isCustom = !!(ov && ov.key === period.key);
-      var chosen = isCustom ? ov : pickAutoCandidate(pack, scope);
+      var chosen = isCustom
+        ? ov
+        : { kind: 'sessions', target: dual.primaryTarget, secondaryTarget: dual.secondaryTarget };
       var inPeriod = allSessions.filter(function (s) {
         if (scope === 'week') return s.date >= period.monday && s.date <= period.sunday;
         return s.date >= period.start && s.date <= period.end;
@@ -1036,7 +1119,7 @@
   }
 
   /**
-   * 历史月度挑战达成印章：只记录真实达成的月份；未达成月份自然翻篇，不留任何失败痕迹。
+   * 历史月度挑战达成印章：主目标满贯与次目标达标均沉淀为月度印章；未达标月份自然翻篇。
    */
   function computePeriodStamps(db, lifetime) {
     lifetime = lifetime || collectLifetime(db);
@@ -1052,19 +1135,21 @@
     var stamps = [];
     yms.forEach(function (ym) {
       var sampleDate = ym + '-15';
-      var pack = buildPeriodCandidates(db, lifetime, 'month', sampleDate);
+      var dual = dualPeriodTargets(db, lifetime, 'month', sampleDate);
       var isCustom = !!(poMonth && poMonth.key === ym);
-      var chosen = isCustom ? poMonth : pickAutoCandidate(pack, 'month');
-      var ev = evaluatePeriodSpec('month', pack.period, chosen, monthsMap[ym], { isCustom: isCustom });
-      if (ev.achieved) {
+      var chosen = isCustom ? poMonth : { kind: 'sessions', target: dual.primaryTarget, secondaryTarget: dual.secondaryTarget };
+      var ev = evaluatePeriodSpec('month', dual.period, chosen, monthsMap[ym], { isCustom: isCustom });
+      if (ev.achieved || ev.secondaryAchieved) {
+        var isFull = ev.achieved;
         stamps.push({
           id: 'pm-' + ym,
           kind: 'period',
           scope: 'month',
+          tier: isFull ? 'primary' : 'secondary',
           key: ym,
-          e: '🗓️',
-          title: pack.period.month + '月挑战达成',
-          desc: ev.title + ' · ' + ev.valueText,
+          e: isFull ? '🏆' : '🗓️',
+          title: dual.period.month + (isFull ? '月满贯' : '月达标'),
+          desc: (isFull ? ('完成 ' + ev.primary.targetText) : ('完成次目标 ' + ev.secondary.targetText)) + ' · 实际 ' + ev.valueText,
           date: ev.achievedDate || monthsMap[ym][monthsMap[ym].length - 1].date
         });
       }
@@ -1104,15 +1189,23 @@
       }).filter(Boolean);
     }
 
-    // 社交战报 P1 封面印章（优先级：月挑战达成 > 长期标杆达成 > 周挑战达成 > 隐藏惊喜 > 周期通关 > 里程碑）
+    // 社交战报 P1 封面印章（优先级：周期通关 > 月度满贯 > 长期标杆 > 意外惊喜 > 月度达标 > 本周满勤/达标 > 里程碑）
     var socialStamp = null;
-    if (periods.month && periods.month.unlockedInSession) {
+    if (newCycleStamp) {
+      socialStamp = {
+        kind: 'cycle',
+        tag: '周期通关',
+        e: '🏅',
+        title: newCycleStamp.title,
+        desc: newCycleStamp.desc
+      };
+    } else if (periods.month && periods.month.unlockedInSession && periods.month.unlockedTier === 'primary') {
       socialStamp = {
         kind: 'period',
         scope: 'month',
-        tag: periods.month.label + '达成',
-        e: '🗓️',
-        title: periods.month.title,
+        tag: '月度满贯',
+        e: '🏆',
+        title: periods.month.label + ' · ' + periods.month.primary.targetText,
         desc: periods.month.progressText
       };
     } else if (challenge && challenge.unlockedInSession) {
@@ -1123,15 +1216,6 @@
         title: challenge.title,
         desc: challenge.progressText
       };
-    } else if (periods.week && periods.week.unlockedInSession) {
-      socialStamp = {
-        kind: 'period',
-        scope: 'week',
-        tag: '本周挑战达成',
-        e: '🎯',
-        title: periods.week.title,
-        desc: periods.week.progressText
-      };
     } else if (newSurprises.length) {
       var sp0 = newSurprises[0];
       socialStamp = {
@@ -1141,13 +1225,24 @@
         title: sp0.title,
         desc: sp0.desc
       };
-    } else if (newCycleStamp) {
+    } else if (periods.month && periods.month.unlockedInSession) {
       socialStamp = {
-        kind: 'cycle',
-        tag: '周期通关',
-        e: '🏅',
-        title: newCycleStamp.title,
-        desc: newCycleStamp.desc
+        kind: 'period',
+        scope: 'month',
+        tag: '月度达标',
+        e: '🗓️',
+        title: periods.month.label + ' · 次目标 ' + periods.month.secondary.targetText,
+        desc: periods.month.progressText
+      };
+    } else if (periods.week && periods.week.unlockedInSession) {
+      var wFull = periods.week.unlockedTier === 'primary';
+      socialStamp = {
+        kind: 'period',
+        scope: 'week',
+        tag: wFull ? '本周满勤' : '本周达标',
+        e: wFull ? '🏆' : '🎯',
+        title: wFull ? ('本周完成 ' + periods.week.primary.targetText) : ('本周达成次目标 ' + periods.week.secondary.targetText),
+        desc: periods.week.progressText
       };
     } else if (newBadges.length) {
       var nb0 = newBadges[0];

@@ -752,6 +752,47 @@
 .app .pc-card.is-done .pc-track > span { background: #2E6B45; }
 .app .pc-sub { font-size: 13px; color: var(--label2); line-height: 1.4; }
 
+.app .pc-card.is-sec-done {
+  background: linear-gradient(135deg, #F6FAF7 0%, #FFFFFF 100%);
+  border-color: rgba(46, 107, 69, 0.16);
+}
+.app .pc-count {
+  font-size: 14px; font-weight: 700; color: var(--label); letter-spacing: -0.01em;
+}
+.app .pc-done-tag.is-full {
+  background: #2E6B45; color: #FFFFFF;
+}
+.app .pc-track.is-dual {
+  position: relative; overflow: visible; height: 8px;
+}
+.app .pc-track.is-dual .pc-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #C45C28 0%, #E67E45 100%);
+}
+.app .pc-card.is-sec-done .pc-track.is-dual .pc-fill,
+.app .pc-card.is-done .pc-track.is-dual .pc-fill {
+  background: #2E6B45;
+}
+.app .pc-tick {
+  position: absolute; top: 50%; width: 12px; height: 12px;
+  border-radius: 50%; transform: translate(-50%, -50%);
+  background: #FFFFFF; border: 2px solid rgba(30, 50, 35, 0.25);
+  box-sizing: border-box;
+}
+.app .pc-tick.is-hit {
+  border-color: #2E6B45; background: #2E6B45;
+  box-shadow: 0 0 0 2px #FFFFFF;
+}
+.app .pc-tiers {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 2px;
+}
+.app .pc-tier-item {
+  font-size: 12px; font-weight: 600; color: var(--label2);
+}
+.app .pc-tier-item.is-hit { color: #2E6B45; }
+.app .pc-tier-item.is-main { font-weight: 700; }
+
 .app .trivia-pill {
   display: flex; align-items: center; gap: 8px;
   margin: 0 0 12px; padding: 10px 14px; border-radius: 14px;

@@ -298,17 +298,32 @@
     var weeksPerCycle = Math.max(1, Number(ctx.weeksPerCycle) || 4);
     var weekDaysSeen = {};
     var cycleAwarded = {};
+    var dbRef = ctx.db || null;
+    function zoneOf(name, equip) {
+      var lb = GZ && GZ.libFindIn ? GZ.libFindIn(dbRef, name) : (GZ && GZ.libFind ? GZ.libFind(name) : null);
+      var pat = lb && lb.pattern ? lb.pattern : '';
+      var part = lb && lb.part ? lb.part : '';
+      if (pat === 'squat' || pat === 'hinge' || pat === 'legs' || part.indexOf('下肢') === 0 || part.indexOf('下背') === 0) return 'lower';
+      if (pat === 'hpush' || pat === 'vpush' || pat === 'shoulder' || part === '上肢·伸肘') return 'push';
+      if (pat === 'hpull' || pat === 'vpull' || part === '上肢·屈肘') return 'pull';
+      if (pat === 'cardio' || equip === '有氧') return 'cardio';
+      return 'other';
+    }
 
     rp.sessions.forEach(function (s, i) {
       var ok = s.items.some(function (it) { var e = (s.rec.entries || {})[it.slotId]; return hasEntry(e, s.rec.deload) && it.judgment !== '跳过'; });
       if (!ok || !/^\d{4}-\d{2}-\d{2}$/.test(s.rec.date || '')) return;
       // adds：这次达到加重条件的动作数；lifts：主项这次完成目标（加重/保持/完成）的工作重量，失败或降阶不算
-      var adds = 0, lifts = {}, e1rm = {}, cardioMins = 0, bwReps = 0;
+      var adds = 0, lifts = {}, e1rm = {}, cardioMins = 0, bwReps = 0, bwMaxSetReps = 0;
+      var setsPush = 0, setsPull = 0, setsLower = 0;
+      var exMap = {}, eqMap = {}, addedEx = [];
       var bw = Number(s.rec.bw) > 0 ? Number(s.rec.bw) : fallbackBW;
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
         if (!hasEntry(e, s.rec.deload) || it.judgment === '跳过') return;
         var eq = GZ.equipOf(it.name, it.equip);
+        if (it.name) exMap[it.name] = 1;
+        if (eq) eqMap[eq] = 1;
         var isCardio = it.inputMode === 'cardio' || eq === '有氧';
         if (isCardio) {
           var mins = Math.max(0, Number(it.input != null ? it.input : (e && e.v)) || 0);
@@ -316,21 +331,39 @@
           return;
         }
         var nsets = it.deload ? (it.dSets || it.sets || 1) : (it.sets || 1);
+        var z = zoneOf(it.name, eq);
+        if (z === 'push') setsPush += nsets;
+        else if (z === 'pull') setsPull += nsets;
+        else if (z === 'lower') setsLower += nsets;
         var repsTotal = 0;
-        if (it.deload) repsTotal = nsets * (Number(it.reps) || 0);
-        else if (it.workReps != null && !isNaN(Number(it.workReps))) repsTotal = Number(it.workReps);
-        else if (Array.isArray(e && e.groups) && e.groups.length) {
-          e.groups.forEach(function (g) { repsTotal += Math.max(0, Number(g.reps) || 0); });
+        var bestSet = 0;
+        if (it.deload) { repsTotal = nsets * (Number(it.reps) || 0); bestSet = Number(it.reps) || 0; }
+        else if (it.workReps != null && !isNaN(Number(it.workReps))) {
+          repsTotal = Number(it.workReps);
+          if (Array.isArray(e && e.sets) && e.sets.length) e.sets.forEach(function (v) { bestSet = Math.max(bestSet, Number(v) || 0); });
+          else if (Array.isArray(e && e.groups) && e.groups.length) e.groups.forEach(function (g) { bestSet = Math.max(bestSet, Number(g.reps) || 0); });
+          else bestSet = Math.max(Number(it.input) || 0, Number(it.reps) || 0);
+        } else if (Array.isArray(e && e.groups) && e.groups.length) {
+          e.groups.forEach(function (g) { var gr = Math.max(0, Number(g.reps) || 0); repsTotal += gr; bestSet = Math.max(bestSet, gr); });
         } else if (Array.isArray(e && e.sets) && e.sets.length) {
-          e.sets.forEach(function (v) { repsTotal += Math.max(0, Number(v) || 0); });
+          e.sets.forEach(function (v) { var vr = Math.max(0, Number(v) || 0); repsTotal += vr; bestSet = Math.max(bestSet, vr); });
         } else if (it.tier === 'T2' && !it.inputMode) {
           repsTotal = e && e.v === '完成' ? nsets * (Number(it.reps) || 0) : (Number(it.actualReps) || 0);
+          bestSet = e && e.v === '完成' ? (Number(it.reps) || 0) : Math.round(repsTotal / Math.max(1, nsets));
         } else {
-          repsTotal = Math.max(0, (nsets - 1) * (Number(it.reps) || 0) + (Number(it.input) || 0));
+          var lastR = Number(it.input) || 0;
+          repsTotal = Math.max(0, (nsets - 1) * (Number(it.reps) || 0) + lastR);
+          bestSet = Math.max(lastR, Number(it.reps) || 0);
         }
-        if (eq === '自重') bwReps += Math.max(0, Math.round(repsTotal));
+        if (eq === '自重') {
+          bwReps += Math.max(0, Math.round(repsTotal));
+          bwMaxSetReps = Math.max(bwMaxSetReps, Math.round(bestSet));
+        }
         if (it.deload) return;
-        if (it.judgment === '加重') adds++;
+        if (it.judgment === '加重') {
+          adds++;
+          if (it.name && addedEx.indexOf(it.name) < 0) addedEx.push(it.name);
+        }
         var liftKey = it.lift || CANON_LIFT[it.name] || '';
         var pass = it.judgment === '加重' || it.judgment === '保持' || it.judgment === '完成';
         if (liftKey && pass && eq !== '自重') {
@@ -373,14 +406,34 @@
       out.push({
         id: s.rec.id, date: s.rec.date, day: s.rec.day, week: s.week, order: i,
         volume: sessionVolume(s), adds: adds, lifts: lifts, e1rm: e1rm,
-        cardioMins: Math.round(cardioMins), bwReps: Math.round(bwReps),
+        cardioMins: Math.round(cardioMins), bwReps: Math.round(bwReps), bwMaxSetReps: Math.round(bwMaxSetReps),
+        setsPush: setsPush, setsPull: setsPull, setsLower: setsLower,
+        exercises: Object.keys(exMap), equips: Object.keys(eqMap), addedExercises: addedEx,
         bw: bw, deload: !!s.rec.deload, cycleCompleted: cycleCompleted
       });
     });
     return out;
   }
+  function planContextOf(db) {
+    var ctx = { push: false, pull: false, lower: false, cardio: false, bodyweight: false, barbellLifts: false };
+    (db && db.days || []).forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        var eq = GZ.equipOf(s.name, s.equip);
+        if (eq === '有氧' || s.inputMode === 'cardio') ctx.cardio = true;
+        if (eq === '自重') ctx.bodyweight = true;
+        if (s.lift || CANON_LIFT[s.name]) ctx.barbellLifts = true;
+        var lb = GZ.libFindIn ? GZ.libFindIn(db, s.name) : (GZ.libFind ? GZ.libFind(s.name) : null);
+        var pat = lb && lb.pattern ? lb.pattern : '';
+        var part = lb && lb.part ? lb.part : '';
+        if (pat === 'squat' || pat === 'hinge' || pat === 'legs' || part.indexOf('下肢') === 0) ctx.lower = true;
+        if (pat === 'hpush' || pat === 'vpush' || pat === 'shoulder' || part === '上肢·伸肘') ctx.push = true;
+        if (pat === 'hpull' || pat === 'vpull' || part === '上肢·屈肘') ctx.pull = true;
+      });
+    });
+    return ctx;
+  }
   function badgeStateFrom(db, facts) {
-    return Badges.compute(facts.map(function (f) { return Object.assign({}, f); }), { params: db.params, today: GZ.today() });
+    return Badges.compute(facts.map(function (f) { return Object.assign({}, f); }), { params: db.params, today: GZ.today(), planContext: planContextOf(db) });
   }
   /**
    * 终身口径的有效训练：所有计划（进行中、暂停、已结束）各自回放后合并，按日期先后重新编号。
@@ -396,7 +449,7 @@
       var pParams = (x.active ? (db && db.params) : (snap.params || (db && db.params))) || {};
       var dayIds = pDays.map(function (d) { return d.id; }).filter(Boolean);
       var weeksPerCycle = Math.max(1, Number(pParams.weeksPerCycle) || (p.progression === 'gzclp' ? 8 : 4));
-      validSessions(x.rp, { bodyWeight: fallbackBW, dayIds: dayIds, weeksPerCycle: weeksPerCycle }).forEach(function (f) {
+      validSessions(x.rp, { db: db, bodyWeight: fallbackBW, dayIds: dayIds, weeksPerCycle: weeksPerCycle }).forEach(function (f) {
         f.programId = p.id || '';
         f.createdAt = 0;
         out.push(f);
