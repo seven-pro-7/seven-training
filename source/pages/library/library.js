@@ -44,7 +44,7 @@ Page({
   onDel(e) {
     const name = e.currentTarget.dataset.name;
     wx.showModal({
-      title: '删除「' + name + '」？', content: '已经练过的记录会保留；正在使用它的训练位置仍按原名显示。', confirmColor: '#FF3B30',
+      title: '删除「' + name + '」？', content: '已经练过的记录会保留；正在使用它的训练位置仍按原名显示。', confirmColor: '#C83E3B',
       success: (r) => { if (!r.confirm) return; const db = store.load(); GZ.removeCustomEx(db, name); store.save(db); this.refresh(); }
     });
   },

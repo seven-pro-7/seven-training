@@ -111,7 +111,7 @@ Page({
   del(e) {
     const id = e.currentTarget.dataset.id;
     wx.showModal({
-      title: '删除这次训练？', content: '删除后，之后所有训练的重量与阶段会按规则重新推算。', confirmColor: '#FF3B30',
+      title: '删除这次训练？', content: '删除后，之后所有训练的重量与阶段会按规则重新推算。', confirmColor: '#C83E3B',
       success: (r) => { if (!r.confirm) return; const db = store.load(); GZ.deleteRecord(db, id); store.save(db); this.refresh(); wx.showToast({ title: '已删除', icon: 'none' }); }
     });
   },

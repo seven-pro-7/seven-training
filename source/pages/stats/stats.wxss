@@ -1,11 +1,11 @@
 .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 20rpx; margin-bottom: 24rpx; }
-.kpi { background: var(--card); border-radius: 32rpx; padding: 26rpx 28rpx; display: flex; flex-direction: column; }
-.k-l { font-size: 26rpx; font-weight: 600; color: var(--label2); }
+.kpi { background: var(--card); border: 2rpx solid var(--line); border-radius: 32rpx; padding: 26rpx 28rpx; display: flex; flex-direction: column; }
+.k-l { font-size: 24rpx; font-weight: 600; color: var(--label2); }
 .kv { font-size: 56rpx; font-weight: 700; line-height: 1.2; letter-spacing: -1rpx; }
 .ku { font-size: 28rpx; color: var(--label2); margin-left: 6rpx; font-weight: 500; }
 .ks { font-size: 24rpx; color: var(--label2); }
 .kbar { height: 8rpx; background: var(--fill); border-radius: 8rpx; margin-top: 14rpx; overflow: hidden; }
-.kin { height: 100%; background: var(--accent); border-radius: 8rpx; }
+.kin { height: 100%; background: var(--mint-deep); border-radius: 8rpx; }
 
 .hero { display: flex; align-items: baseline; margin: 2rpx 0 16rpx; }
 .hero-v { font-size: 76rpx; font-weight: 700; letter-spacing: -2rpx; line-height: 1.1; }

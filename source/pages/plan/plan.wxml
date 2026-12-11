@@ -50,9 +50,9 @@
       </view>
     </view>
     <view class="legend">
-      <view class="lg"><view class="sw" style="background: #FF6B1A"></view>已完成 · 圆点为判定</view>
-      <view class="lg"><view class="sw" style="box-shadow: inset 0 0 0 2px #FF6B1A"></view>下一次</view>
-      <view class="lg"><view class="sw" style="background: #E5E5EA"></view>每次加重的推演</view>
+      <view class="lg"><view class="sw" style="background: #2D8A5B"></view>已完成 · 圆点为判定</view>
+      <view class="lg"><view class="sw" style="box-shadow: inset 0 0 0 2px #E06A3C"></view>下一次</view>
+      <view class="lg"><view class="sw" style="background: #CBD0D8"></view>每次加重的推演</view>
     </view>
   </view>
 
