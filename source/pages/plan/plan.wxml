@@ -3,7 +3,7 @@
   <view class="card next-card">
     <view class="row">
       <view class="flex1">
-        <text class="cap">下一次训练</text>
+        <text class="cap">{{vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练'}}</text>
         <view class="next-t"><text class="num accent">{{vm.next.day}}</text> {{vm.next.name}}</view>
         <text class="cap">{{vm.next.weekText}}{{vm.next.deload ? ' · 减载周' : ''}}</text>
       </view>

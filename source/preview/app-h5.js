@@ -623,7 +623,7 @@
     if (!t.draft) t.draft = t.recordId ? GZ.blankDraft(db, t.day) : (t.drafts[t.day] || GZ.blankDraft(db, t.day));
     if (!t.recordId) t.drafts[t.day] = t.draft;
     if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
-    return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload });
+    return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload, date: t.date || shDate() });
   }
   function entry(slot) { var d = S.train.draft; return d[slot] || (d[slot] = { v: null, done: 0 }); }
 
@@ -1033,13 +1033,14 @@
     var index = (en.groups || []).length;
     var target = SL.targetOf(it, Math.min(index, it.sets - 1));
     var pending = en.pending || SL.defaultPending(en, it);
-    var stamp = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day);
+    var stamp = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
     var enter = t._detailIn ? ' qm-enter' : '';
     t._detailIn = false;
     var h = '<div class="set-screen' + enter + ' screen-' + screen + '">';
     h += '<div class="set-wash" aria-hidden="true"></div>';
     var backAct = screen === 'correct' ? 'logwork' : 'logback';
-    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : '返回今日列表');
+    var listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
+    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText);
     h += '<div class="set-top"><button type="button" class="back-btn" data-act="' + backAct + '" aria-label="' + backLabel + '">' + BACK + '</button>';
     h += '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button></div>';
     h += '<div class="set-scroll">';
@@ -1095,8 +1096,8 @@
       }
       h += '</div><div class="log-bottom">';
       if (nxt) h += '<button type="button" class="home-cta" data-act="lognext" data-slot="' + nxt.slotId + '">下一动作 · ' + esc(Home.shortLift(nxt.name)) + '</button>';
-      else h += '<button type="button" class="home-cta" data-act="logback">返回今日列表</button>';
-      if (nxt) h += '<button type="button" class="text-link" data-act="logback">返回今日列表</button>';
+      else h += '<button type="button" class="home-cta" data-act="logback">' + listBackText + '</button>';
+      if (nxt) h += '<button type="button" class="text-link" data-act="logback">' + listBackText + '</button>';
       h += '</div>';
     } else if (screen === 'correct') {
       var ci = t.log.correct || 0;
@@ -1808,7 +1809,8 @@
       return {
         text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
           : (vm.editing ? Home.guidePrompt({ editing: true, name: focusItem && focusItem.name })
-          : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。')),
+          : (ready ? (vm.isNextWeek ? '下周这一练的动作都记好了。' : '今天的动作都记好了。')
+          : (vm.isNextWeek ? '本周训练已完成，下面展示下周的训练安排。' : '练完一组，再点亮对应组。'))),
         mood: 'idle'
       };
     }
@@ -1857,7 +1859,9 @@
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
-    h += '<div class="session-context"><p class="when-line">' + esc(Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day)) + '</p></div>';
+    var stampText = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
+    h += '<div class="session-context' + (vm.isNextWeek ? ' is-next-week' : '') + '"><p class="when-line">' + esc(stampText) + '</p>' +
+      (vm.isNextWeek ? '<span class="next-week-pill">本周已完成</span>' : '') + '</div>';
     if (vm.locked && vm.lockedInfo) {
       var L = vm.lockedInfo;
       h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">本周 ' + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
@@ -2524,10 +2528,12 @@
     var t = S.train, sw = t.swap, lib = swapLib(), cat = sw.category, h = '';
     var enter = t._subIn ? ' qm-enter' : '';
     t._subIn = false;
+    var vm = trainVM();
     var backLabel = t.log ? '记组' : '今天';
+    var backAria = t.log ? '返回记组页' : (vm && vm.isNextWeek ? '返回下周列表' : '返回今日列表');
     var rightAct = sw.isSub ? '<button type="button" class="sub-top-act" data-act="swaprestore">恢复 ' + esc(sw.planName) + '</button>' : '';
     h += '<div class="subpage swap-page' + enter + '">' +
-      subpageTop('closeswap', backLabel, t.log ? '返回记组页' : '返回今日列表', rightAct) +
+      subpageTop('closeswap', backLabel, backAria, rightAct) +
       '<div class="sub-scroll' + (sw.sel ? ' has-foot' : '') + '">' +
       '<p class="sub-kicker">' + esc(cat.label) + ' · 当前 ' + esc(sw.curName) + (sw.planName !== sw.curName ? '（原 ' + esc(sw.planName) + '）' : '') + '</p>' +
       '<h1 class="sub-title">更换动作</h1>' +
@@ -3038,12 +3044,12 @@
     if (S.stats.ex) return renderExerciseSheet('计划');
     if (p.view === 'lib') return renderPlanLib();
     if (p.view === 'browse') return renderPlanBrowse();
-    var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle }), h = '';
+    var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle, date: shDate() }), h = '';
     var live = !cur || cur.status === 'active', holding = cur && cur.status === 'paused';
     h += planStatusCard(cur);
     h += '<div class="list plan-lib-entry"><div class="cell tap" data-act="openlib" role="button"><span class="flex1">计划库</span><span class="chev">›</span></div></div>';
     if (live) {
-      h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">下一次训练</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
+      h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">' + (vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练') + '</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
         '<span class="cap">' + vm.next.weekText + (vm.next.deload ? ' · 减载周' : '') + '</span></div><div class="go-btn" data-act="go" data-day="' + vm.next.day + '">去训练</div></div>' +
         (vm.continuous
           ? '<div class="prog"><div class="row between"><span class="cap">第 ' + vm.next.week + ' 周进度</span><span class="cap"><span class="num strong">' + vm.weekDone + '</span> / ' + vm.weekPlanned + ' 次 · ' + vm.weekProgress + '%</span></div>' +

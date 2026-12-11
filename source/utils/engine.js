@@ -2439,6 +2439,35 @@
     }
     return '';
   }
+  function calendarWeekBounds(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return null;
+    var ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    var dow = (new Date(ms).getUTCDay() + 6) % 7;
+    var mon = new Date(ms - dow * 86400000);
+    var sun = new Date(ms + (6 - dow) * 86400000);
+    var fmt = function (d) {
+      var mm = d.getUTCMonth() + 1, dd = d.getUTCDate();
+      return d.getUTCFullYear() + '-' + (mm < 10 ? '0' + mm : mm) + '-' + (dd < 10 ? '0' + dd : dd);
+    };
+    return { monday: fmt(mon), sunday: fmt(sun) };
+  }
+
+  /** 判断目标计划周是否为「本周训练全部完成后提前展示的下周训练」 */
+  function isNextWeekSession(db, full, week, dateStr) {
+    if (!db || !full || !db.days || !db.days.length || !(week > 1)) return false;
+    var cal = calendarWeekBounds(dateStr || today());
+    if (!cal) return false;
+    var prevSessions = full.sessions.filter(function (s) { return s.week === week - 1; });
+    if (prevSessions.length < db.days.length) return false;
+    var inCal = function (s) {
+      return !!(s && s.rec && s.rec.date && s.rec.date >= cal.monday && s.rec.date <= cal.sunday);
+    };
+    var prevInCal = prevSessions.filter(inCal).length;
+    var curCalDone = full.sessions.filter(inCal).length;
+    return prevInCal >= Math.ceil(db.days.length / 2) || curCalDone >= db.days.length;
+  }
+
   function buildTrain(db, opts) {
     opts = opts || {};
     var P = db.params, rp = replay(db, { untilId: opts.recordId || null });
@@ -2539,10 +2568,12 @@
       else if (curProg.id === 'w531') deloadTip = '第 4 周减载 · 40% / 50% / 60% 恢复周';
       else deloadTip = '减载周 · 降低工作负荷，促进身体恢复';
     }
+    var isNextWeek = !opts.recordId && !locked && isNextWeekSession(db, full, week, opts.date || today());
     return {
       progression: curProg.id, progressionName: curProg.name, continuous: continuous,
       day: dayId, dayName: day.name, week: week, totalWeeks: P.totalWeeks, recommended: rec.day,
       cycle: continuous ? 1 : cyc.cycle, weekInCycle: continuous ? week : cyc.wc, weeksPerCycle: cyc.N, weekText: weekText(week, P),
+      isNextWeek: isNextWeek,
       deload: deload, deloadSuggest: deloadSuggest, deloadTip: deloadTip, items: items, filled: filled, total: total,
       days: round.days.map(function (d) { return { id: d.id, name: d.name, done: d.done, rec: !d.done && d.id === rec.day }; }),
       round: { week: round.week, done: round.done, total: round.total, leftText: round.leftText, left: round.left.length, nextWeek: round.week + 1, nextWeekText: weekText(round.week + 1, P), pct: Math.round(round.done / round.total * 100) },
@@ -2647,7 +2678,8 @@
       weekDone: weekDone, weekPlanned: nd, weekProgress: weekProgress,
       cycleDone: cycDone, cyclePlanned: cycPlanned, cycleProgress: Math.min(100, Math.round(cycDone / cycPlanned * 100)),
       next: { day: rec.day, week: rec.week, name: dayById(db, rec.day).name, deload: isDeloadWeek(rec.week, P),
-        cycle: isGZ ? 1 : recCyc.cycle, weekInCycle: isGZ ? rec.week : recCyc.wc, weekText: weekText(rec.week, P) } };
+        cycle: isGZ ? 1 : recCyc.cycle, weekInCycle: isGZ ? rec.week : recCyc.wc, weekText: weekText(rec.week, P),
+        isNextWeek: isNextWeekSession(db, rp, rec.week, opts.date || today()) } };
   }
 
   // ---------- 视图模型：某一轮的动作编排（计划页展示 / 结算提示 / 设置页预览共用） ----------

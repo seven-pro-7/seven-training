@@ -94,8 +94,8 @@
     </view>
     <view class="log-bottom" wx:elif="{{log.screen === 'done'}}">
       <button class="home-cta" wx:if="{{log.nextSlot}}" data-slot="{{log.nextSlot}}" bindtap="logNext">{{log.nextLabel}}</button>
-      <button class="home-cta" wx:else bindtap="logBack">返回今日列表</button>
-      <view class="text-link" wx:if="{{log.nextSlot}}" bindtap="logBack">返回今日列表</view>
+      <button class="home-cta" wx:else bindtap="logBack">{{log.listBackText || '返回今日列表'}}</button>
+      <view class="text-link" wx:if="{{log.nextSlot}}" bindtap="logBack">{{log.listBackText || '返回今日列表'}}</view>
     </view>
     <view class="log-bottom" wx:elif="{{log.screen === 'correct'}}">
       <button class="home-cta" bindtap="logCorrectSave" disabled="{{!log.corCanSave}}">保存更正</button>
@@ -123,9 +123,10 @@
         <text class="guide-title">{{home.prompt}}</text>
       </view>
       <view class="training-block">
-      <view class="session-context">
+      <view class="session-context {{home.isNextWeek ? 'is-next-week' : ''}}">
         <text class="when-line">{{home.stamp}}</text>
-        <text class="session-position">第 {{home.index}} / {{home.total}} 个动作</text>
+        <text class="next-week-pill" wx:if="{{home.isNextWeek}}">本周已完成</text>
+        <text class="session-position" wx:else>第 {{home.index}} / {{home.total}} 个动作</text>
       </view>
 
       <view class="card locked" wx:if="{{vm.locked && vm.lockedInfo}}">
