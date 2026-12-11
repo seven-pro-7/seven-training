@@ -36,7 +36,9 @@
         <text class="block-label">更正次数</text>
         <view class="rep-step">
           <view class="st-btn" data-k="r" data-d="-1" bindtap="corStep">−</view>
-          <input class="st-val num {{log.corReps === '' ? 'is-empty' : ''}}" type="number" value="{{log.corReps}}" placeholder="{{log.repsPh}}" placeholder-class="num-ph" bindinput="onCorReps" />
+          <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.corRepIdx}}" bindchange="onCorReps">
+            <view class="st-val st-select num {{log.corReps === '' ? 'is-empty' : ''}}">{{log.corReps === '' ? log.repsPh : log.corReps}}<text class="st-chev">▾</text></view>
+          </picker>
           <view class="st-btn" data-k="r" data-d="1" bindtap="corStep">+</view>
         </view>
         <text class="st-unit">{{log.repsUnit}}</text>
@@ -73,7 +75,9 @@
       <text class="target">{{log.target}}</text>
       <view class="rep-step">
         <view class="st-btn" data-k="r" data-d="-1" bindtap="logStep">−</view>
-        <input class="st-val num {{log.reps === '' ? 'is-empty' : ''}}" type="number" value="{{log.reps}}" placeholder="{{log.repsPh}}" placeholder-class="num-ph" bindinput="onLogReps" />
+        <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
+          <view class="st-val st-select num {{log.reps === '' ? 'is-empty' : ''}}">{{log.reps === '' ? log.repsPh : log.reps}}<text class="st-chev">▾</text></view>
+        </picker>
         <view class="st-btn" data-k="r" data-d="1" bindtap="logStep">+</view>
       </view>
       <text class="st-unit">{{log.repsUnit}}</text>

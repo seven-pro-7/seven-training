@@ -830,8 +830,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .set-screen .st-btn, .pg-train .rest-skip, .pg-train .text-link { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
 .pg-train .set-screen .st-btn { width: 44px; height: 44px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E8E8EE; box-shadow: 0 1px 2px rgba(20,20,20,0.04); color: #141414; font-size: 22px; font-weight: 500; box-sizing: border-box; flex-shrink: 0; }
 .pg-train .set-screen .st-val { width: 176px; max-width: calc(100% - 116px); height: 72px; padding: 0 14px; border: 0; border-radius: 20px; background: #F3F3F4; text-align: center; font-size: 40px; font-weight: 700; color: #141414; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.pg-train .set-screen .st-picker { display: flex; justify-content: center; max-width: calc(100% - 116px); }
+.pg-train .set-screen .st-val.st-select { display: flex; align-items: center; justify-content: center; gap: 8px; width: 156px; max-width: 100%; border: 1px solid #E5E8E6; background: #FFFFFF; box-shadow: 0 1px 2px rgba(20, 20, 20, 0.05); }
+.pg-train .set-screen .st-val.st-select .st-chev { font-size: 14px; font-weight: 500; color: #6B7280; }
 .pg-train .set-screen .st-val.wide { width: 204px; font-size: 36px; }
-.pg-train .set-screen .st-val.is-empty { font-size: 15px; font-weight: 400; }
+.pg-train .set-screen .st-val.is-empty { font-size: 15px; font-weight: 500; color: #8A9490; }
 .pg-train .set-screen .st-unit { display: block; margin-top: 8px; text-align: center; font-size: 14px; color: #6B7280; }
 .pg-train .correct-panel { margin-top: 12px; padding: 14px 14px 12px; background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 20px; box-sizing: border-box; }
 .pg-train .correct-panel .block-label { margin-bottom: 10px; text-align: left; font-size: 13px; font-weight: 500; color: #6B7280; }
@@ -2601,6 +2604,30 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-log .set-screen .st-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 1px 2px rgba(20,20,20,.06); font-size: 22px; line-height: 1; color: #141414; }
 .app.on-log .rep-step { max-width: 100%; }
 .app.on-log .set-screen .st-val { box-sizing: border-box; width: 5.6ch; min-width: 72px; max-width: calc(100% - 124px); height: 64px; min-height: 64px; padding: 0; border: 0; background: transparent; text-align: center; font-size: 56px; font-weight: 700; line-height: 64px; letter-spacing: -0.045em; color: #141414; font-variant-numeric: tabular-nums; overflow: visible; }
+.app.on-log .set-screen .st-val.st-select {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 144px;
+  min-width: 120px;
+  max-width: calc(100% - 124px);
+  padding: 0 34px 0 16px;
+  border: 1px solid #E5E8E6;
+  border-radius: 18px;
+  background: #FFFFFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%236B7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.05);
+  font-size: 44px;
+  line-height: 62px;
+  letter-spacing: -0.04em;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
+.app.on-log .set-screen .st-val.st-select.is-empty {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #8A9490;
+}
 .app.on-log .log-bottom { position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--kb, 0px); width: auto; max-width: 480px; margin: 0 auto; transform: none; box-sizing: border-box; padding: 8px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(248,248,248,0), #F8F8F8 24%); pointer-events: none; }
 .app.on-log .log-bottom.rest-controls { pointer-events: auto; }
 .app.on-log .log-bottom .home-cta,
@@ -2626,6 +2653,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 @media (max-height: 680px) {
   .app.on-log .big-kg { font-size: 44px; }
   .app.on-log .set-screen .st-val { font-size: 44px; height: 52px; min-height: 52px; line-height: 52px; }
+  .app.on-log .set-screen .st-val.st-select { font-size: 38px; height: 52px; min-height: 52px; line-height: 50px; }
+  .app.on-log .set-screen .st-val.st-select.is-empty { font-size: 15px; }
   .app.on-log .rest-clock { font-size: 52px; margin: 10px 0 8px; }
   .app.on-log .set-coach { margin: 0 0 2px; gap: 2px; }
   .app.on-log .set-coach-slot { width: 52px; height: 46px; }
@@ -2921,25 +2950,40 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   padding: 8px 0 4px;
 }
 .app.on-train .qm-actual label { display: block; margin: 0 0 2px; font-size: 12px; line-height: 1.4; font-weight: 400; color: #6B7280; }
-.app.on-train .qm-entry { display: flex; align-items: baseline; gap: 6px; }
-.app.on-train .qm-entry input {
-  width: 52px;
-  min-width: 52px;
+.app.on-train .qm-entry { display: flex; align-items: center; gap: 6px; }
+.app.on-train .qm-entry input,
+.app.on-train .qm-entry select {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 102px;
+  min-width: 92px;
+  max-width: 102px;
   height: 44px;
   min-height: 44px;
-  border: 0;
-  border-bottom: 1px solid #B9C4BE;
-  border-radius: 0;
-  background: none;
-  text-align: right;
-  padding: 0 0 2px;
+  border: 1px solid #D9E0DB;
+  border-radius: 12px;
+  background: #F8FAF9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%236B7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center;
+  text-align: center;
+  text-align-last: center;
+  padding: 0 26px 0 8px;
   color: #141414;
-  font-size: 36px;
+  font-size: 26px;
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
+  line-height: 42px;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  caret-color: #141414;
+  cursor: pointer;
+}
+.app.on-train .qm-entry select.is-empty {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #8A9490;
+}
+@media (max-width: 360px) {
+  .app.on-train .qm-actual { margin-left: 18px; gap: 10px; }
+  .app.on-train .qm-entry select { width: 94px; max-width: 94px; }
+  .app.on-train .qm-confirm { min-width: 104px; padding: 0 12px; }
 }
 .app.on-train .qm-entry input::placeholder { color: #A6AFAB; font-weight: 400; opacity: 1; }
 .app.on-train .qm-entry small { font-size: 12px; font-weight: 400; color: #6B7280; }
@@ -3035,20 +3079,31 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app .qm-miss-foot { margin: 10px 0 0; }
 .app .qm-miss-row { display: flex; align-items: center; gap: 10px; min-height: 51px; border-top: 1px solid #EDF0EE; font-size: 13px; }
 .app .qm-miss-target { margin-left: auto; font-size: 12px; color: #6B7280; }
-.app .qm-miss-row input {
-  width: 64px;
+.app .qm-miss-row input,
+.app .qm-miss-row select {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 88px;
+  min-width: 88px;
+  max-width: 88px;
   height: 44px;
   min-height: 44px;
-  padding: 0;
+  padding: 0 26px 0 10px;
   text-align: center;
-  border: 0;
-  border-bottom: 1px solid #D9E0DB;
-  border-radius: 0;
-  background: none;
+  text-align-last: center;
+  border: 1px solid #D9E0DB;
+  border-radius: 12px;
+  background: #F8FAF9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%236B7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
   color: #141414;
-  font-size: 25px;
+  font-size: 22px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.app .qm-miss-row select.is-empty {
+  font-size: 14px;
+  font-weight: 500;
+  color: #8A9490;
 }
 .app .qm-miss-row input::placeholder { color: #A6AFAB; font-weight: 400; }
 .app .qm-miss-row small { font-size: 12px; color: #6B7280; }
@@ -19529,13 +19584,24 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var idx = gate >= 0 ? gate : Math.min(done, Math.max(0, (it.sets || 1) - 1));
     return '<div class="qm-train"><p class="qm-stage-label">第 ' + (idx + 1) + ' 组目标</p><div class="qm-instrument"><p class="qm-goal"><strong>' + esc(goalLabel(it, idx)) + '</strong><small>' + unitWord(it) + '</small></p>' + setButtons(it) + '</div></div>';
   }
+  function repSelectOptions(value, isCardio, placeholder) {
+    var cap = SL.repCap(isCardio ? 'cardio' : 'amrap');
+    var cur = value == null ? '' : String(value).trim();
+    var ph = placeholder || (isCardio ? '选择分钟' : '选择次数');
+    var h = '<option value=""' + (cur === '' ? ' selected' : '') + '>' + esc(ph) + '</option>';
+    for (var n = 0; n <= cap; n++) {
+      var s = String(n);
+      h += '<option value="' + s + '"' + (cur === s ? ' selected' : '') + '>' + s + '</option>';
+    }
+    return h;
+  }
   function actualBlock(it, mode) {
     var buf = (S.train.gates && S.train.gates[it.slotId]) || '';
     var empty = String(buf).trim() === '';
     var dis = empty ? ' disabled' : '';
-    var ph = it.isCardio ? '填写分钟' : '填写次数';
+    var ph = it.isCardio ? '选择分钟' : '选择次数';
     var slotCls = 'qm-actual-slot' + (mode === 'arm' ? ' qm-arm' : ' is-on') + (mode === 'closing' ? ' is-closing' : '');
-    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><input id="qm-actual" class="num" inputmode="numeric" autocomplete="off" data-act="qreps" data-slot="' + it.slotId + '" value="' + esc(buf) + '" placeholder="' + ph + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div>' +
+    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><select id="qm-actual" class="num qm-select' + (empty ? ' is-empty' : '') + '" data-act="qreps" data-slot="' + it.slotId + '" aria-label="实际次数">' + repSelectOptions(buf, it.isCardio, ph) + '</select><small>' + unitWord(it) + '</small></div></div>' +
       '<button type="button" class="qm-confirm' + (empty ? '' : ' is-ready') + '" data-act="qmconfirm" data-slot="' + it.slotId + '"' + dis + '>记下末组</button></div></div></div></div>';
   }
   function resultRow(it) {
@@ -19661,9 +19727,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var values = (S.train.miss && S.train.miss.slot === it.slotId && S.train.miss.values) || missValues(it);
     var ready = values.every(function (v) { return String(v).trim() !== ''; });
     var rows = '';
-    var missPh = it.isCardio ? '分钟' : '次数';
+    var missPh = '选择';
     for (var i = 0; i < it.sets; i++) {
-      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><input class="num" inputmode="numeric" autocomplete="off" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + esc(values[i]) + '" placeholder="' + missPh + '" aria-label="第 ' + (i + 1) + ' 组实际次数"><small>' + unitWord(it) + '</small></div>';
+      var vEmpty = String(values[i] == null ? '' : values[i]).trim() === '';
+      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><select class="num qm-select' + (vEmpty ? ' is-empty' : '') + '" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" aria-label="第 ' + (i + 1) + ' 组实际次数">' + repSelectOptions(values[i], it.isCardio, missPh) + '</select><small>' + unitWord(it) + '</small></div>';
     }
     var missArm = !!S.train._missIn;
     S.train._missIn = false;
@@ -19839,7 +19906,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += '<p class="block-label">第 ' + (gateIdx + 1) + ' 组目标 ' + esc(goalLabel(it, gateIdx)) + ' ' + unitWord(it) + '</p>';
-      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><input id="gate-actual" class="num" inputmode="numeric" autocomplete="off" data-act="gatereps" data-slot="' + it.slotId + '" value="' + esc(rawGate) + '" placeholder="' + (it.isCardio ? '填写分钟' : '填写次数') + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div></div>';
+      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><select id="gate-actual" class="num qm-select' + (gateOk ? '' : ' is-empty') + '" data-act="gatereps" data-slot="' + it.slotId + '" aria-label="实际次数">' + repSelectOptions(rawGate, it.isCardio, it.isCardio ? '选择分钟' : '选择次数') + '</select><small>' + unitWord(it) + '</small></div></div></div>';
       h += '<p class="hint">未记的组按目标补齐。末组按你填的实际记下，不会预填目标。</p>';
       h += '</div><div class="log-bottom">';
       h += '<button type="button" class="home-cta" data-act="gateconfirm" data-slot="' + it.slotId + '"' + (gateOk ? '' : ' disabled') + '>记下末组</button>';
@@ -20476,9 +20543,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function stepperHtml(act, value, unit) {
     var empty = value == null || String(value).trim() === '';
     var isWeight = act === 'logw' || act === 'corw';
-    var mode = isWeight ? 'decimal' : 'numeric';
-    var cls = isWeight ? 'st-val wide num' : 'st-val num';
-    var ph = isWeight ? ' ' : (unit === '分钟' ? '填写分钟' : '填写次数');
+    if (!isWeight) {
+      var isCardio = unit === '分钟';
+      var ph = isCardio ? '选择分钟' : '选择次数';
+      var sCls = 'st-val st-select num' + (empty ? ' is-empty' : '');
+      return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
+        '<select class="' + sCls + '" data-act="' + act + '" aria-label="' + esc(unit) + '">' + repSelectOptions(empty ? '' : value, isCardio, ph) + '</select>' +
+        '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
+    }
+    var mode = 'decimal';
+    var cls = 'st-val wide num';
+    var ph = ' ';
     return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
       '<input class="' + cls + '" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '" placeholder="' + ph + '" aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
@@ -20690,17 +20765,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       case 'qreps':
         if (!t.gates) t.gates = {};
         t.gates[ds.slot] = el.value;
+        var confirmEmpty = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', confirmEmpty);
         var confirmBtn = document.querySelector('.qm-confirm[data-slot="' + ds.slot + '"]');
         if (confirmBtn) {
-          var confirmEmpty = String(el.value).trim() === '';
           confirmBtn.disabled = confirmEmpty;
           confirmBtn.classList.toggle('is-ready', !confirmEmpty);
         }
         return false;
       case 'gatereps':
         if (t.log) t.log.gateReps = el.value;
+        var gateEmptyNow = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', gateEmptyNow);
         var gateBtn = document.querySelector('[data-act=gateconfirm]');
-        if (gateBtn) gateBtn.disabled = String(el.value).trim() === '';
+        if (gateBtn) gateBtn.disabled = gateEmptyNow;
         return false;
       case 'qmall': return completeAll(ds.slot, 'list');
       case 'logtarget':
@@ -20714,6 +20792,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       case 'qmiss':
         if (!t.miss || t.miss.slot !== ds.slot) openMiss(ds.slot);
         t.miss.values[Number(ds.i)] = el.value;
+        el.classList.toggle('is-empty', String(el.value).trim() === '');
         if (!t.missBuffer) t.missBuffer = {};
         t.missBuffer[ds.slot] = t.miss.values.slice();
         var missBtn = document.querySelector('.qm-miss-save');
@@ -20802,14 +20881,18 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       case 'logstep': return logStep(ds);
       case 'logreps':
         logField('reps', el.value);
+        var logEmptyNow = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', logEmptyNow);
         var saveBtn = document.querySelector('[data-act=logsave]');
-        if (saveBtn) saveBtn.disabled = String(el.value).trim() === '';
+        if (saveBtn) saveBtn.disabled = logEmptyNow;
         return false;
       case 'logw': return logField('weight', el.value);
       case 'correps':
         logCorrectField('reps', el.value);
+        var corEmptyNow = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', corEmptyNow);
         var corSaveBtn = document.querySelector('[data-act=logcorrectsave]');
-        if (corSaveBtn) corSaveBtn.disabled = String(el.value).trim() === '';
+        if (corSaveBtn) corSaveBtn.disabled = corEmptyNow;
         return false;
       case 'corw': return logCorrectField('weight', el.value);
       case 'logdot': return onLogDot(Number(ds.i));

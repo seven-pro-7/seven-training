@@ -811,13 +811,24 @@
     var idx = gate >= 0 ? gate : Math.min(done, Math.max(0, (it.sets || 1) - 1));
     return '<div class="qm-train"><p class="qm-stage-label">第 ' + (idx + 1) + ' 组目标</p><div class="qm-instrument"><p class="qm-goal"><strong>' + esc(goalLabel(it, idx)) + '</strong><small>' + unitWord(it) + '</small></p>' + setButtons(it) + '</div></div>';
   }
+  function repSelectOptions(value, isCardio, placeholder) {
+    var cap = SL.repCap(isCardio ? 'cardio' : 'amrap');
+    var cur = value == null ? '' : String(value).trim();
+    var ph = placeholder || (isCardio ? '选择分钟' : '选择次数');
+    var h = '<option value=""' + (cur === '' ? ' selected' : '') + '>' + esc(ph) + '</option>';
+    for (var n = 0; n <= cap; n++) {
+      var s = String(n);
+      h += '<option value="' + s + '"' + (cur === s ? ' selected' : '') + '>' + s + '</option>';
+    }
+    return h;
+  }
   function actualBlock(it, mode) {
     var buf = (S.train.gates && S.train.gates[it.slotId]) || '';
     var empty = String(buf).trim() === '';
     var dis = empty ? ' disabled' : '';
-    var ph = it.isCardio ? '填写分钟' : '填写次数';
+    var ph = it.isCardio ? '选择分钟' : '选择次数';
     var slotCls = 'qm-actual-slot' + (mode === 'arm' ? ' qm-arm' : ' is-on') + (mode === 'closing' ? ' is-closing' : '');
-    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><input id="qm-actual" class="num" inputmode="numeric" autocomplete="off" data-act="qreps" data-slot="' + it.slotId + '" value="' + esc(buf) + '" placeholder="' + ph + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div>' +
+    return '<div class="' + slotCls + '"><div class="qm-actual-clip"><div class="qm-actual-pad"><div class="qm-actual"><div class="qm-actual-field"><label for="qm-actual">实际次数</label><div class="qm-entry"><select id="qm-actual" class="num qm-select' + (empty ? ' is-empty' : '') + '" data-act="qreps" data-slot="' + it.slotId + '" aria-label="实际次数">' + repSelectOptions(buf, it.isCardio, ph) + '</select><small>' + unitWord(it) + '</small></div></div>' +
       '<button type="button" class="qm-confirm' + (empty ? '' : ' is-ready') + '" data-act="qmconfirm" data-slot="' + it.slotId + '"' + dis + '>记下末组</button></div></div></div></div>';
   }
   function resultRow(it) {
@@ -943,9 +954,10 @@
     var values = (S.train.miss && S.train.miss.slot === it.slotId && S.train.miss.values) || missValues(it);
     var ready = values.every(function (v) { return String(v).trim() !== ''; });
     var rows = '';
-    var missPh = it.isCardio ? '分钟' : '次数';
+    var missPh = '选择';
     for (var i = 0; i < it.sets; i++) {
-      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><input class="num" inputmode="numeric" autocomplete="off" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" value="' + esc(values[i]) + '" placeholder="' + missPh + '" aria-label="第 ' + (i + 1) + ' 组实际次数"><small>' + unitWord(it) + '</small></div>';
+      var vEmpty = String(values[i] == null ? '' : values[i]).trim() === '';
+      rows += '<div class="qm-miss-row"><span>第 ' + (i + 1) + ' 组</span><span class="qm-miss-target">目标 ' + esc(goalLabel(it, i)) + '</span><select class="num qm-select' + (vEmpty ? ' is-empty' : '') + '" data-act="qmiss" data-slot="' + it.slotId + '" data-i="' + i + '" aria-label="第 ' + (i + 1) + ' 组实际次数">' + repSelectOptions(values[i], it.isCardio, missPh) + '</select><small>' + unitWord(it) + '</small></div>';
     }
     var missArm = !!S.train._missIn;
     S.train._missIn = false;
@@ -1121,7 +1133,7 @@
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += '<p class="block-label">第 ' + (gateIdx + 1) + ' 组目标 ' + esc(goalLabel(it, gateIdx)) + ' ' + unitWord(it) + '</p>';
-      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><input id="gate-actual" class="num" inputmode="numeric" autocomplete="off" data-act="gatereps" data-slot="' + it.slotId + '" value="' + esc(rawGate) + '" placeholder="' + (it.isCardio ? '填写分钟' : '填写次数') + '" aria-label="实际次数"><small>' + unitWord(it) + '</small></div></div></div>';
+      h += '<div class="qm-actual detail"><div class="qm-actual-field"><label for="gate-actual">实际次数</label><div class="qm-entry"><select id="gate-actual" class="num qm-select' + (gateOk ? '' : ' is-empty') + '" data-act="gatereps" data-slot="' + it.slotId + '" aria-label="实际次数">' + repSelectOptions(rawGate, it.isCardio, it.isCardio ? '选择分钟' : '选择次数') + '</select><small>' + unitWord(it) + '</small></div></div></div>';
       h += '<p class="hint">未记的组按目标补齐。末组按你填的实际记下，不会预填目标。</p>';
       h += '</div><div class="log-bottom">';
       h += '<button type="button" class="home-cta" data-act="gateconfirm" data-slot="' + it.slotId + '"' + (gateOk ? '' : ' disabled') + '>记下末组</button>';
@@ -1758,9 +1770,17 @@
   function stepperHtml(act, value, unit) {
     var empty = value == null || String(value).trim() === '';
     var isWeight = act === 'logw' || act === 'corw';
-    var mode = isWeight ? 'decimal' : 'numeric';
-    var cls = isWeight ? 'st-val wide num' : 'st-val num';
-    var ph = isWeight ? ' ' : (unit === '分钟' ? '填写分钟' : '填写次数');
+    if (!isWeight) {
+      var isCardio = unit === '分钟';
+      var ph = isCardio ? '选择分钟' : '选择次数';
+      var sCls = 'st-val st-select num' + (empty ? ' is-empty' : '');
+      return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
+        '<select class="' + sCls + '" data-act="' + act + '" aria-label="' + esc(unit) + '">' + repSelectOptions(empty ? '' : value, isCardio, ph) + '</select>' +
+        '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
+    }
+    var mode = 'decimal';
+    var cls = 'st-val wide num';
+    var ph = ' ';
     return '<div class="rep-step"><button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="-1" aria-label="减少">−</button>' +
       '<input class="' + cls + '" inputmode="' + mode + '" data-act="' + act + '" value="' + (empty ? '' : esc(value)) + '" placeholder="' + ph + '" aria-label="' + esc(unit) + '">' +
       '<button type="button" class="st-btn" data-act="logstep" data-k="' + act + '" data-d="1" aria-label="增加">+</button></div><p class="st-unit">' + esc(unit) + '</p>';
@@ -1972,17 +1992,20 @@
       case 'qreps':
         if (!t.gates) t.gates = {};
         t.gates[ds.slot] = el.value;
+        var confirmEmpty = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', confirmEmpty);
         var confirmBtn = document.querySelector('.qm-confirm[data-slot="' + ds.slot + '"]');
         if (confirmBtn) {
-          var confirmEmpty = String(el.value).trim() === '';
           confirmBtn.disabled = confirmEmpty;
           confirmBtn.classList.toggle('is-ready', !confirmEmpty);
         }
         return false;
       case 'gatereps':
         if (t.log) t.log.gateReps = el.value;
+        var gateEmptyNow = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', gateEmptyNow);
         var gateBtn = document.querySelector('[data-act=gateconfirm]');
-        if (gateBtn) gateBtn.disabled = String(el.value).trim() === '';
+        if (gateBtn) gateBtn.disabled = gateEmptyNow;
         return false;
       case 'qmall': return completeAll(ds.slot, 'list');
       case 'logtarget':
@@ -1996,6 +2019,7 @@
       case 'qmiss':
         if (!t.miss || t.miss.slot !== ds.slot) openMiss(ds.slot);
         t.miss.values[Number(ds.i)] = el.value;
+        el.classList.toggle('is-empty', String(el.value).trim() === '');
         if (!t.missBuffer) t.missBuffer = {};
         t.missBuffer[ds.slot] = t.miss.values.slice();
         var missBtn = document.querySelector('.qm-miss-save');
@@ -2084,14 +2108,18 @@
       case 'logstep': return logStep(ds);
       case 'logreps':
         logField('reps', el.value);
+        var logEmptyNow = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', logEmptyNow);
         var saveBtn = document.querySelector('[data-act=logsave]');
-        if (saveBtn) saveBtn.disabled = String(el.value).trim() === '';
+        if (saveBtn) saveBtn.disabled = logEmptyNow;
         return false;
       case 'logw': return logField('weight', el.value);
       case 'correps':
         logCorrectField('reps', el.value);
+        var corEmptyNow = String(el.value).trim() === '';
+        el.classList.toggle('is-empty', corEmptyNow);
         var corSaveBtn = document.querySelector('[data-act=logcorrectsave]');
-        if (corSaveBtn) corSaveBtn.disabled = String(el.value).trim() === '';
+        if (corSaveBtn) corSaveBtn.disabled = corEmptyNow;
         return false;
       case 'corw': return logCorrectField('weight', el.value);
       case 'logdot': return onLogDot(Number(ds.i));

@@ -277,8 +277,11 @@
 .set-screen .st-btn, .rest-skip, .text-link { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
 .set-screen .st-btn { width: 44px; height: 44px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E8E8EE; box-shadow: 0 1px 2px rgba(20,20,20,0.04); color: #141414; font-size: 22px; font-weight: 500; box-sizing: border-box; flex-shrink: 0; }
 .set-screen .st-val { width: 176px; max-width: calc(100% - 116px); height: 72px; padding: 0 14px; border: 0; border-radius: 20px; background: #F3F3F4; text-align: center; font-size: 40px; font-weight: 700; color: #141414; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.set-screen .st-picker { display: flex; justify-content: center; max-width: calc(100% - 116px); }
+.set-screen .st-val.st-select { display: flex; align-items: center; justify-content: center; gap: 8px; width: 156px; max-width: 100%; border: 1px solid #E5E8E6; background: #FFFFFF; box-shadow: 0 1px 2px rgba(20, 20, 20, 0.05); }
+.set-screen .st-val.st-select .st-chev { font-size: 14px; font-weight: 500; color: #6B7280; }
 .set-screen .st-val.wide { width: 204px; font-size: 36px; }
-.set-screen .st-val.is-empty { font-size: 15px; font-weight: 400; }
+.set-screen .st-val.is-empty { font-size: 15px; font-weight: 500; color: #8A9490; }
 .set-screen .st-unit { display: block; margin-top: 8px; text-align: center; font-size: 14px; color: #6B7280; }
 .correct-panel { margin-top: 12px; padding: 14px 14px 12px; background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 20px; box-sizing: border-box; }
 .correct-panel .block-label { margin-bottom: 10px; text-align: left; font-size: 13px; font-weight: 500; color: #6B7280; }
