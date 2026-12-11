@@ -5721,6 +5721,52 @@
       if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
       else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
     });
+    (function lockAppGestures() {
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) {
+        document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener('wheel', function (e) {
+        if (e.ctrlKey) e.preventDefault();
+      }, { passive: false });
+      var tStart = null;
+      document.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+          tStart = null;
+          return;
+        }
+        if (e.touches && e.touches.length === 1) {
+          tStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, target: e.target };
+        }
+      }, { passive: false });
+      document.addEventListener('touchmove', function (e) {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+          return;
+        }
+        if (!tStart || !e.touches || !e.touches.length) return;
+        var target = tStart.target;
+        if (target && target.closest && target.closest('.chip-row, .share-art')) return;
+        var dx = e.touches[0].clientX - tStart.x;
+        var dy = e.touches[0].clientY - tStart.y;
+        var appEl = document.querySelector('.app');
+        if (appEl && parentBack() && tStart.x - appEl.getBoundingClientRect().left <= 44 && dx > 0 && Math.abs(dx) > Math.abs(dy)) {
+          return;
+        }
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 4) {
+          e.preventDefault();
+          return;
+        }
+        if (appEl && appEl.classList.contains('on-train') && !appEl.classList.contains('on-log') && !appEl.classList.contains('on-finish') && !appEl.classList.contains('on-subpage') && !document.querySelector('.mask')) {
+          var hs = document.querySelector('.app.on-train .home-scroll');
+          if (!hs || hs.scrollHeight <= hs.clientHeight + 1) {
+            e.preventDefault();
+          }
+        }
+      }, { passive: false });
+      document.addEventListener('touchend', function () { tStart = null; }, { passive: true });
+      document.addEventListener('touchcancel', function () { tStart = null; }, { passive: true });
+    })();
     (function bindSheetDrag() {
       var drag = null;
       document.addEventListener('pointerdown', function (e) {
