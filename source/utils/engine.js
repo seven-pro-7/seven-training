@@ -200,6 +200,15 @@
   ].map(function (r) { return { tier: r[0], name: r[1], part: r[2], equip: r[3], desc: r[4], base: r[5], ratio: r[6], inc: r[7] }; });
 
   var LIB_ALIAS = Object.assign(Object.create(null), { '早安式体前屈': '杠铃早安式' });
+  var OLD_NAME = Object.create(null);
+  Object.keys(LIB_ALIAS).forEach(function (key) { OLD_NAME[LIB_ALIAS[key]] = key; });
+  // 查询时兼容两个名字，不改写旧记录、已暂停的计划或备份中的键。
+  function libValue(map, name) {
+    if (!map) return;
+    if (Object.prototype.hasOwnProperty.call(map, name)) return map[name];
+    var alternate = LIB_ALIAS[name] || OLD_NAME[name];
+    if (alternate) return map[alternate];
+  }
   function libFind(name) {
     var key = LIB_ALIAS[name] || name;
     for (var i = 0; i < LIB.length; i++) if (LIB[i].name === key) return LIB[i];
@@ -1247,7 +1256,7 @@
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧') return { weight: 0, unit: '分钟', text: '—', source: 'cardio', sourceLabel: '', equip: equip, inc: 0, note: '记分钟，不记重量' };
     if (opts.preferLast !== false && equip !== '自重') {
-      var last = lastWeights(opts.rp || replay(db))[name];
+      var last = libValue(lastWeights(opts.rp || replay(db)), name);
       if (last !== undefined && last !== null) {
         return { weight: fix(last), unit: unitOf(equip), text: fmtW(last), source: 'last', sourceLabel: REC_SOURCE_LABEL.last, equip: equip, inc: (lb && lb.inc) || 0,
           note: '沿用上次 ' + fmtW(last) + ' kg' };
@@ -1255,7 +1264,7 @@
     }
     var baseMode = opts.baselineMode || 'all';
     if (equip !== '自重' && baseMode !== 'none') {
-      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      var base = libValue(db.exerciseBaselines, name);
       if (base && base.lastWeight > 0 && (baseMode !== 'manual' || base.source === 'manual')) {
         return { weight: fix(base.lastWeight), unit: unitOf(equip), text: fmtW(base.lastWeight), source: 'baseline', sourceLabel: REC_SOURCE_LABEL.baseline, equip: equip, inc: (lb && lb.inc) || 0,
           note: '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '') };
@@ -3302,11 +3311,12 @@
   function libRow(db, x, cur, tierHint) {
     var rc = recommendWeight(db, x.name, tierHint || x.tier || 'T3', { preferLast: false });
     var pat = patternOfPart(x.part);
-    return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === cur,
+    return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === (LIB_ALIAS[cur] || cur),
       last: '', rec: rc.text, recUnit: rc.unit, recNote: rc.note, isBW: x.equip === '自重' };
   }
   function matchQuery(x, q) {
     if (!q) return true;
+    if (OLD_NAME[x.name] && OLD_NAME[x.name].indexOf(q) >= 0) return true;
     return x.name.indexOf(q) >= 0 || (x.part || '').indexOf(q) >= 0 || (x.equip || '').indexOf(q) >= 0 || patternOfPart(x.part).label.indexOf(q) >= 0 || (x.desc || '').indexOf(q) >= 0;
   }
   function inPlanCategory(x, cat, fit) {
@@ -3356,7 +3366,8 @@
       return matchQuery(x, q);
     }).map(function (x) {
       var row = libRow(db, x, cur, cat && cat.locked ? 'T1' : (x.tier || 'T3'));
-      row.last = lastW[x.name] !== undefined ? fmtW(lastW[x.name]) : '';
+      var last = libValue(lastW, x.name);
+      row.last = last !== undefined ? fmtW(last) : '';
       return row;
     });
     if (cat && cat.names) {
@@ -3943,7 +3954,7 @@
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧' || equip === '自重') return 0;
     if (opts.allowManualBaseline) {
-      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      var base = libValue(db.exerciseBaselines, name);
       if (base && base.source === 'manual' && base.lastWeight > 0) return fix(base.lastWeight);
     }
     var m = weightFromBase(db.params, lb, opts.pct, { minWeight: opts.minWeight, equip: equip });
@@ -4476,7 +4487,7 @@
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
-    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
+    setBaseline: setBaseline, baselineList: baselineList, libValue: libValue, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
     libAll: libAll, libUnique: libUnique, libFindIn: libFindIn, LIB_ALIAS: LIB_ALIAS, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,

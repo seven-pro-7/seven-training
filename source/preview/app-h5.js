@@ -4746,7 +4746,7 @@
     var item = GZ.libFindIn(db, name), guide = window.GZExerciseGuide.get(name, item);
     // 与动作库列表一致，展示基线或模型建议，不覆盖计划槽位重量。
     var rec = GZ.recommendWeight(db, name, item && item.tier, { preferLast: false });
-    var base = db.exerciseBaselines && db.exerciseBaselines[name];
+    var base = GZ.libValue(db.exerciseBaselines, name);
     var weighted = rec.equip !== '自重' && rec.equip !== '有氧';
     var weight = weighted ? '<div class="list lib-weights">' +
       '<div class="cell"><span class="flex1">推荐重量</span><b class="num">' + esc(rec.text + ' ' + rec.unit) + '</b></div>' +

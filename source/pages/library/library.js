@@ -11,7 +11,8 @@ function filter(key, label, choices, value) {
 }
 
 function detail(row, baselines) {
-  const base = baselines.find((x) => x.name === row.name);
+  const base = baselines.find((x) => x.name === row.name) ||
+    baselines.find((x) => GZ.LIB_ALIAS[x.name] === row.name);
   return { row, guide: Guide.detail(row.name, row), weight: base ? base.weightText : '' };
 }
 
