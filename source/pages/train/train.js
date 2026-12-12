@@ -100,7 +100,7 @@ Page({
     const s = this.swapState;
     if (!s || !s.show || !s.slotId || s.curName) return;
     const db = this.db();
-    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     const it = (vm.items || []).find((x) => x.slotId === s.slotId);
     if (!it) { this.swapState = null; return; }
     const ctx = GZ.swapContext(db, this.day, s.slotId);
@@ -139,7 +139,7 @@ Page({
     if (!this.draft) this.draft = this.drafts[this.day] || GZ.blankDraft(db, this.day);
     this.drafts[this.day] = this.draft;
     if (this.deload === undefined && this.deloads && this.deloads[this.day]) this.deload = true;
-    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     const items = vm.items || [];
     let focus = this.focus;
     if (!focus || !items.some((x) => x.slotId === focus)) {
@@ -169,9 +169,11 @@ Page({
     const home = {
       prompt: Home.guidePrompt({
         dayName: vm.dayName, name: curItem && curItem.name, done: curItem && curItem.done, sets: curItem && curItem.sets,
-        logged: loggedCur, skipped: curItem && curItem.skip, ready: ready, started: started, editing: vm.editing
+        logged: loggedCur, skipped: curItem && curItem.skip, ready: ready, started: started, editing: vm.editing,
+        isNextWeek: !!vm.isNextWeek
       }),
-      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day),
+      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
+      isNextWeek: !!vm.isNextWeek,
       index: pos.index, total: pos.total, started: started, ready: ready,
       mode: mode,
       cta: Home.ctaLabel({ ready: false, editing: vm.editing, started: started, name: curItem && curItem.name }),
@@ -644,7 +646,7 @@ Page({
   },
   finishIfReady() {
     if (this.recordId || this._saving || this.saveFail || (this.data && this.data.result)) return;
-    const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     if (vm.locked || !(vm.total > 0 && vm.filled === vm.total)) return;
     this.save();
   },
@@ -734,15 +736,17 @@ Page({
     const corRepsVal = bag.reps != null ? bag.reps : g.reps;
     const repIdx = showReps !== '' && showReps != null ? Math.max(0, Math.min(cap, Number(showReps) || 0)) : Math.max(0, Math.min(cap, Number(target.reps) || 0));
     const corRepIdx = corRepsVal !== '' && corRepsVal != null ? Math.max(0, Math.min(cap, Number(corRepsVal) || 0)) : 0;
+    const listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
     return {
       screen, slot: it.slotId, name: it.name, scheme: Home.schemeLine(it), badge: it.badge || '',
-      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day),
+      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
       showWeight: !it.isBW && !it.isCardio,
       weight: pending.weight, unit: it.unitText || 'kg',
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
       collapsedIndex: index > 0 ? index - 1 : 0,
-      backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : '返回今日列表'),
+      backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText),
+      listBackText: listBackText,
       target: iconHint ? '末组请填实际次数' : ('目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次')),
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
       iconHint: iconHint,
@@ -762,7 +766,7 @@ Page({
       showUndo: ci === groups.length - 1,
       failTitle: '第 ' + (fail.index + 1) + ' 组还没有记到本机',
       failKeep: (fail.weight != null ? fail.weight : '') + ' kg × ' + fail.reps + ' 次',
-      nextLabel: nxt ? ('下一动作 · ' + Home.shortLift(nxt.name)) : '返回今日列表',
+      nextLabel: nxt ? ('下一动作 · ' + Home.shortLift(nxt.name)) : listBackText,
       nextSlot: nxt ? nxt.slotId : '',
       engineJudgment: p ? p.judgment : '',
       engineNext: p ? ('下次 ' + p.nextWeight + ' kg · ' + p.nextStage) : '',

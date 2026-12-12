@@ -164,6 +164,9 @@
 .guide-title { display: block; margin: 6px 36px 0; font-size: 14px; font-weight: 400; line-height: 1.4; color: #141414; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .training-block { margin-top: 32px; }
 .session-context { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; }
+.session-context.is-next-week { align-items: center; }
+.session-context.is-next-week .when-line { color: #2D8A5B; font-weight: 600; }
+.next-week-pill { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: rgba(91, 184, 135, 0.14); color: #2D8A5B; font-size: 11px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
 .when-line, .session-position { font-size: 12px; font-weight: 400; color: #6B7280; line-height: 1.4; }
 .ex { border-radius: 24px; margin-bottom: 5px; }
 .ex.current { background: #fff; box-shadow: 0 1px 2px rgba(20,20,20,0.06), 0 8px 20px rgba(20,20,20,0.04); }
