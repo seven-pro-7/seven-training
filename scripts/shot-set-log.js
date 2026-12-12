@@ -42,13 +42,15 @@ async function cdp(wsUrl) {
 async function main() {
   var server = serve();
   await new Promise(function (r) { server.listen(PORT, '127.0.0.1', r); });
-  var chrome = spawn('google-chrome', ['--headless=new', '--disable-gpu', '--no-sandbox', '--user-data-dir=/tmp/seven-setlog', '--remote-debugging-port=9344', 'about:blank'], { stdio: 'ignore' });
+  var chrome = spawn('google-chrome', ['--headless=new', '--disable-gpu', '--no-sandbox', '--user-data-dir=/tmp/seven-setlog-' + Date.now(), '--remote-debugging-port=9344', 'about:blank'], { stdio: 'ignore' });
   var ver = null;
   for (var i = 0; i < 30; i++) { await sleep(200); try { ver = await fetch('http://127.0.0.1:9344/json/version').then(function (r) { return r.json(); }); break; } catch (e) {} }
   if (!ver) throw new Error('no chrome');
   var b = await cdp(ver.webSocketDebuggerUrl);
+  process.on('exit', function () { chrome.kill(); });
   async function tab(w, h) {
-    var t = await b.send('Target.createTarget', { url: 'about:blank' });
+    var context = await b.send('Target.createBrowserContext');
+    var t = await b.send('Target.createTarget', { url: 'about:blank', browserContextId: context.result.browserContextId });
     var a = await b.send('Target.attachToTarget', { targetId: t.result.targetId, flatten: true });
     var s = a.result.sessionId;
     await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, s);
@@ -64,6 +66,8 @@ async function main() {
     return msg.result.result.value;
   }
   async function chromeOk(s, where) {
+    var stage = await ev(s, `!!document.querySelector('.ex-log-guide .ex-stage svg')`);
+    if (stage !== (where === 'work' || where === 'amrap')) throw new Error(where + ' 图解显示状态不对');
     var info = await ev(s, `(function(){var b=document.querySelector('.set-top .back-btn'); var g=document.querySelector('.set-top .gear-btn'); if(!b||!g) return 'missing'; var box=b.getBoundingClientRect(), gear=g.getBoundingClientRect(); var hit=document.elementFromPoint(box.left+box.width/2, box.top+box.height/2); var dots=[].map.call(document.querySelectorAll('.set-path .dot'), function(el){return el.textContent.trim();}).filter(Boolean); return JSON.stringify({w:Math.round(box.width),h:Math.round(box.height),overlap:box.right>gear.left-4,hit:!!(hit&&hit.closest&&hit.closest('.back-btn')),dots:dots.join(',')});})()`);
     console.log(where, info);
     var o = JSON.parse(info);
@@ -73,48 +77,50 @@ async function main() {
     var pic = await b.send('Page.captureScreenshot', { format: 'png' }, s);
     fs.writeFileSync(path.join(OUT, name), Buffer.from(pic.result.data, 'base64'));
   }
-  if (process.argv[2] === 'short') {
-    async function freshOnly(w, h, file) {
-      var p = await tab(w, h);
-      var cleared = await b.send('Storage.clearDataForOrigin', { origin: 'http://127.0.0.1:' + PORT, storageTypes: 'all' });
-      console.log('clear', JSON.stringify(cleared.result || cleared.error || cleared));
-      await b.send('Page.reload', {}, p.s);
-      await sleep(1600);
-      console.log(file, await ev(p.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} for (var n=0;n<8;n++){ var b=document.querySelector('.home-cta'); if(b && b.getAttribute('data-act')==='startlog'){ b.click(); await wait(300); if(document.querySelector('.set-screen')) return document.querySelector('.set-screen').className+' | '+document.querySelector('.home-cta').textContent; } await wait(250);} return 'home '+(document.querySelector('.home-cta')||{}).textContent;})()`));
-      var gap = await ev(p.s, `(function(){var body=document.getElementById('body'); var last=document.querySelector('.rep-panel'); var cta=document.querySelector('.log-bottom .home-cta'); if(!last||!cta) return 'missing'; body.scrollTop=body.scrollHeight; var a=last.getBoundingClientRect(), c=cta.getBoundingClientRect(); return JSON.stringify({gap:Math.round(c.top-a.bottom), ctaBottom:Math.round(c.bottom), vh:innerHeight, overlap:a.bottom>c.top+1});})()`);
-      console.log(file, gap);
-      await shot(p.s, file);
+  async function openWork(s) {
+    await ev(s, `if (document.querySelector('.ex-stage')) throw Error('首页不显示图解');
+      document.querySelector('.qm-item [data-act=qmopen]').click()`);
+    await sleep(350);
+    await ev(s, `if (!document.querySelector('.screen-work .ex-stage') || document.querySelector('#companionSlot')) throw Error('未进入记组图解');
+      if (getComputedStyle(document.querySelector('.tabbar')).display !== 'none') throw Error('记组页不该有底栏')`);
+  }
+  async function shortScreens() {
+    for (const width of [390,360]) {
+      const p = await tab(width,640);
+      await openWork(p.s);
+      const gap = await ev(p.s, `(() => {
+        const box = key => document.querySelector(key).getBoundingClientRect();
+        const cta = box('.log-bottom .home-cta');
+        if (box('.ex-stage').height !== 136 || cta.bottom > innerHeight) throw Error('矮屏布局异常');
+        return cta.top - box('.rep-panel').bottom;
+      })()`);
+      if (gap < 0) throw Error('矮屏次数面板与主按钮重叠');
+      console.log(width, 'gap', gap);
+      await shot(p.s, 'log-work-' + width + 'x640.png');
+      await b.send('Target.closeTarget', {targetId:p.id});
     }
-    await freshOnly(390, 640, 'log-work-390x640.png');
-    await freshOnly(360, 640, 'log-work-360x640.png');
+  }
+  if (process.argv[2] === 'short') {
+    await shortScreens();
     b.close(); chrome.kill(); server.close();
     return;
   }
-  var page = await tab(390, 844);
-  var open = `(async function(){
-    function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
-    function text(sel){var el=document.querySelector(sel); return el?el.textContent.replace(/\\s+/g,' ').trim():'';}
-    window.__errs=[];
-    window.addEventListener('error', function(e){ window.__errs.push(String(e.message)); });
-    await wait(800);
-    var seen=[];
-    for (var n=0;n<6;n++) {
-      var b=document.querySelector('.home-cta');
-      seen.push(b?b.getAttribute('data-act')+':'+text('.home-cta'):'none');
-      if (b && (b.getAttribute('data-act')==='startlog' || text('.home-cta').indexOf('开始')===0 || text('.home-cta').indexOf('继续')===0)) b.click();
-      await wait(500);
-      if (document.querySelector('.set-screen')) {
-        if (document.querySelector('#companionSlot')) throw new Error('记组页不该有伙伴');
-        var tab=document.querySelector('.tabbar');
-        if (tab && getComputedStyle(tab).display!=='none') throw new Error('记组页不该有底栏');
-        return text('.set-name')+' | '+text('.home-cta');
-      }
-    }
-    throw new Error('没有进入记组 '+seen.join(' > ')+' errs '+window.__errs.join('|'));
-  })()`;
-  console.log('work', await ev(page.s, open));
+  var page = await tab(390,844);
+  await openWork(page.s);
   await chromeOk(page.s, 'work');
+  await ev(page.s, `document.querySelector('[data-ex-slow]').click();document.querySelector('[data-ex-play]').click()`);
+  var paused = await ev(page.s, `document.querySelector('.ex-figure svg').innerHTML`);
+  await sleep(250);
+  if (!await ev(page.s, `document.querySelector('[data-ex-slow]').getAttribute('aria-pressed')==='true' && document.querySelector('[data-ex-play]').textContent==='播放'`) ||
+      paused !== await ev(page.s, `document.querySelector('.ex-figure svg').innerHTML`)) throw new Error('暂停或慢放失效');
+  await ev(page.s, `document.querySelector('.ex-figure').click();document.querySelector('[data-ex-slow]').click()`);
+  await sleep(710);
+  if (paused === await ev(page.s, `document.querySelector('.ex-figure svg').innerHTML`)) throw new Error('未恢复播放');
   await shot(page.s, 'log-work-390x844.png');
+  await b.send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]}, page.s);
+  await sleep(100);
+  if (!await ev(page.s, `document.querySelector('[data-ex-play]').hidden && !!document.querySelector('.ex-figure g[opacity=".2"]')`)) throw new Error('减弱动态未显示双影');
+  await b.send('Emulation.setEmulatedMedia', {features:[]}, page.s);
   console.log('commit1', await ev(page.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} document.querySelector('[data-act=logsave]').click(); await wait(200); return document.querySelector('.rest-kicker').textContent; })()`));
   await chromeOk(page.s, 'rest');
   await shot(page.s, 'log-rest-390x844.png');
@@ -132,7 +138,7 @@ async function main() {
   console.log('amrap', await ev(page.s, `document.body.innerText.indexOf('末组')>=0 ? 'yes '+document.querySelector('.home-cta').textContent : document.querySelector('.home-cta').textContent`));
   await chromeOk(page.s, 'amrap');
   await shot(page.s, 'log-amrap-390x844.png');
-  await ev(page.s, `window.__SEVEN_FAIL_OPEN=true; document.querySelector('[data-act=logsave]').click()`);
+  await ev(page.s, `var reps=document.querySelector('[data-act=logreps]'); reps.value='5';reps.dispatchEvent(new Event('change',{bubbles:true}));window.__SEVEN_FAIL_OPEN=true; document.querySelector('[data-act=logsave]').click()`);
   await sleep(200);
   console.log('fail', await ev(page.s, `document.querySelector('.set-name').textContent`));
   await chromeOk(page.s, 'fail');
@@ -143,25 +149,16 @@ async function main() {
   console.log('before reload', beforeReload);
   await b.send('Page.reload', {}, page.s);
   await sleep(1600);
-  console.log('reopen', await ev(page.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} for (var n=0;n<8;n++){ var b=document.querySelector('.home-cta'); if(b) b.click(); await wait(400); if(document.querySelector('.set-screen')) return 'in'; } return 'home '+(document.querySelector('.home-cta')||{}).textContent; })()`));
+  if (!await ev(page.s, `!!document.querySelector('.set-screen')`)) {
+    await ev(page.s, `document.querySelector('[data-act=qmopen][data-slot=A1_1]').click()`);
+    await sleep(400);
+  }
   console.log('after reload', await ev(page.s, `(function(){var open=JSON.parse(localStorage.getItem('training_open_v1')||'null'); var rec=JSON.parse(localStorage.getItem('training_db_v1')||'{}'); var groups=open&&open.drafts&&open.drafts.A1&&open.drafts.A1.A1_1&&open.drafts.A1.A1_1.groups; return JSON.stringify({groups:groups&&groups.length, records:(rec.records||[]).length, screen:document.querySelector('.done-kicker')?document.querySelector('.done-kicker').textContent:(document.querySelector('.path-cap')||{}).textContent, rows:document.querySelectorAll('.set-log-row').length});})()`));
   console.log('done screen', await ev(page.s, `(function(){var k=document.querySelector('.done-kicker'), c=document.querySelector('.home-cta'), j=document.querySelector('.engine-j'); return (k?k.textContent:'')+' | '+(c?c.textContent:'')+' | '+(j?j.textContent:'');})()`));
   await chromeOk(page.s, 'done');
   await shot(page.s, 'log-done-390x844.png');
   await b.send('Target.closeTarget', { targetId: page.id });
-  async function freshWork(w, h, file) {
-    var p = await tab(w, h);
-    await b.send('Storage.clearDataForOrigin', { origin: 'http://127.0.0.1:' + PORT, storageTypes: 'all' }, p.s);
-    await b.send('Page.reload', {}, p.s);
-    await sleep(1600);
-    console.log(file, 'open', await ev(p.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} for (var n=0;n<8;n++){ var b=document.querySelector('.home-cta'); if(b && b.getAttribute('data-act')==='startlog'){ b.click(); await wait(300); if(document.querySelector('.set-screen')) return document.querySelector('.set-name').textContent; } await wait(300);} return 'no '+(document.querySelector('.home-cta')||{}).textContent;})()`));
-    var gap = await ev(p.s, `(function(){var body=document.getElementById('body'); var last=document.querySelector('.rep-panel'); var cta=document.querySelector('.log-bottom .home-cta'); var links=document.querySelector('.log-bottom .home-links')||document.querySelector('.text-link'); if(!last||!cta) return 'missing '+document.querySelector('.set-name').textContent; body.scrollTop=body.scrollHeight; var a=last.getBoundingClientRect(), c=cta.getBoundingClientRect(); var lb=links?links.getBoundingClientRect():c; return JSON.stringify({gap:Math.round(c.top-a.bottom), ctaTop:Math.round(c.top), ctaBottom:Math.round(c.bottom), linksBottom:Math.round(lb.bottom), vh:window.innerHeight, overlap:a.bottom>c.top+1, name:document.querySelector('.set-name').textContent, cta:cta.textContent});})()`);
-    console.log(file, gap);
-    await shot(p.s, file);
-    await b.send('Target.closeTarget', { targetId: p.id });
-  }
-  await freshWork(390, 640, 'log-work-390x640.png');
-  await freshWork(360, 640, 'log-work-360x640.png');
+  await shortScreens();
   b.close(); chrome.kill(); server.close();
   console.log('shots ok');
 }

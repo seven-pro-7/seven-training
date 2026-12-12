@@ -486,19 +486,22 @@
   gap: 4px;
   font-size: var(--fs-sub);
 }
-.app.on-log .screen-work .set-scroll {
-  padding-bottom: calc(144px + var(--kb, 0px) + env(safe-area-inset-bottom));
+/* 展开要点或已有多组记录时，滚动区止于按钮上沿，不让内容透到主按钮下面。 */
+.app.on-log #body:has(.screen-work) {
+  margin-bottom: calc(126px + var(--kb, 0px) + env(safe-area-inset-bottom));
 }
+.app.on-log .screen-work .set-scroll { padding-bottom: 16px; }
+.app.on-log .screen-work .rep-panel .st-unit { display: none; }
+.app.on-log .screen-work .set-log { margin-bottom: 8px; }
 .app.on-log .screen-work .set-name { overflow-wrap: anywhere; }
 .app.on-log .screen-work .weight-row { margin-top: 12px; }
 .app.on-log .screen-work .set-path { margin-top: 12px; }
 /* 矮屏将两个操作并排，次数单位已在目标行给出。 */
 @media (max-height: 760px) {
-  .app.on-log .screen-work .set-scroll {
-    padding-top: 0;
-    padding-bottom: calc(88px + var(--kb, 0px) + env(safe-area-inset-bottom));
+  .app.on-log #body:has(.screen-work) {
+    margin-bottom: calc(74px + var(--kb, 0px) + env(safe-area-inset-bottom));
   }
-  .app.on-log .screen-work .rep-panel .st-unit { display: none; }
+  .app.on-log .screen-work .set-scroll { padding-top: 0; }
   .app.on-log .screen-work .log-bottom { display: flex; align-items: center; gap: 12px; }
   .app.on-log .screen-work .home-cta { flex: 1; }
   .app.on-log .screen-work .more-wrap { flex: none; margin: 0; }
