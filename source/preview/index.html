@@ -468,6 +468,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .jtag { font-size: 12px; font-weight: 600; }
 
 
+.guide-thumb { flex-shrink: 0; width: 60px; height: 52px; margin-right: 8px; border-radius: 12px; background: var(--fill2); }
+.guide-name { font-size: 15px; font-weight: 600; word-break: break-all; }
+.guide-name .equip-tag { margin-left: 4px; vertical-align: middle; font-size: 11px; }
+.guide-part { font-size: 13px; color: var(--label2); margin-top: 2px; }
+.guide-figure { display: block; width: 100%; height: 160px; margin-bottom: 12px; border-radius: 16px; background: var(--card); }
+.guide-reference { font-size: 13px; color: var(--label2); margin: 8px 0; }
+.guide-line { display: flex; gap: 12px; margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.guide-label { flex-shrink: 0; color: var(--label2); font-weight: 500; }
+.guide-cues { margin-top: 12px; padding-top: 4px; border-top: 0.5px solid var(--line); }
+
+
 .sess-list { display: flex; flex-direction: column; }
 .sess-row { display: flex; align-items: flex-start; gap: 8px; padding: 10px 0; min-height: 44px; box-sizing: border-box; }
 .sess-row + .sess-row { border-top: 0.5px solid var(--sep); }
@@ -763,6 +774,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .set-screen .gear-btn { position: static; }
 .pg-train .set-screen .back-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 28px; }
 .pg-train .set-scroll { padding: 12px 24px 180px; }
+.pg-train .log-work-scroll { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
+.pg-train .log-guide { margin-top: 12px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.pg-train .log-figure { width: 48%; height: 112px; max-height: 16vh; flex-shrink: 0; }
+.pg-train .log-equip { font-size: 13px; color: var(--label2); }
+.pg-train .log-tips-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 600; }
+.pg-train .log-arrow { width: 6px; height: 6px; border-bottom: 1px solid var(--ink); border-right: 1px solid var(--ink); transform: rotate(45deg); }
+.pg-train .log-arrow.open { transform: rotate(225deg); }
+.pg-train .log-guide .guide-cues { padding-bottom: 8px; }
 .pg-train .set-name { display: block; margin-top: 8px; font-size: 18px; font-weight: 700; }
 .pg-train .set-scheme, .pg-train .set-meta, .pg-train .path-cap, .pg-train .hint, .pg-train .rest-suggest, .pg-train .block-label, .pg-train .rest-name, .pg-train .rest-next { display: block; font-size: 13px; color: #6B7280; line-height: 1.4; }
 .pg-train .big-kg { font-size: 52px; font-weight: 700; letter-spacing: -0.04em; }
@@ -1068,17 +1087,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-settings .rot-lock-btn { flex-shrink: 0; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 499.5px; color: var(--label2); background: var(--fill); }
 .pg-settings .rot-lock-btn.on { color: #fff; background: var(--ink-2); }
 .pg-settings .search { display: flex; align-items: center; background: var(--fill); border-radius: 10px; padding: 0 10px; height: 36px; margin-bottom: 10px; }
+.pg-settings .lib-search { border-radius: 12px; padding: 0 12px; height: 44px; margin-bottom: 8px; }
 .pg-settings .search-ic { color: var(--label2); font-size: 16px; margin-right: 5px; }
 .pg-settings .search-in { flex: 1; font-size: 15px; color: var(--label); }
-.pg-settings .seg-n { font-size: 10px; color: var(--label2); margin-left: 3px; font-weight: 500; }
-.pg-settings .tier-tip { padding-top: 0; margin-top: -4px; margin-bottom: 6px; }
-.pg-settings .lib-row { align-items: flex-start; padding-top: 11px; padding-bottom: 11px; }
-.pg-settings .lib-n { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 5px; }
-.pg-settings .lib-t { height: 15px; font-size: 9px; padding: 0 4px; }
-.pg-settings .lib-c { font-size: 10px; color: var(--blue); }
-.pg-settings .lib-s { font-size: 12px; color: var(--label2); margin-top: 1px; }
-.pg-settings .lib-d { font-size: 12px; color: var(--label3); margin-top: 1px; }
-.pg-settings .lib-del { font-size: 13px; color: var(--red); padding: 2px 0 2px 12px; }
+.pg-settings .lib-filters { display: flex; gap: 8px; margin-bottom: 12px; }
+.pg-settings .lib-filter { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; box-sizing: border-box; }
+.pg-settings .lib-filter.active { font-weight: 600; border-color: var(--ink); }
+.pg-settings .lib-filter text { max-width: 75%; text-align: center; }
+.pg-settings .lib-arrow { width: 5px; height: 5px; border-right: 1px solid var(--label2); border-bottom: 1px solid var(--label2); transform: rotate(45deg); }
+.pg-settings .lib-row { padding: 12px; }
+.pg-settings .lib-guide-sheet { padding-bottom: 0; }
+.pg-settings .lib-weight { margin-top: 16px; }
+.pg-settings .lib-weight .f-in { min-height: 44px; }
+.pg-settings .lib-add, .pg-settings .lib-del { font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.pg-settings .lib-del { color: var(--red); margin-left: 4px; }
 .pg-settings .add-btn { margin-top: 16px; }
 .pg-settings .f-l { width: 60px; color: var(--label); }
 .pg-settings .f-v { flex: 1; text-align: right; font-size: 15px; color: var(--label); }
@@ -2506,6 +2528,50 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .set-name { margin: 8px 0 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
 .set-scheme { margin: 3px 0 0; font-size: 13px; color: #6B7280; }
 .app.on-log .set-screen .set-scheme { margin-top: 3px; }
+.app.on-log .ex-log-guide {
+  --stage-height: 196px;
+  margin-top: 12px;
+}
+/* 与右侧播放控件共用底行，展开后正文随页面滚动。 */
+.ex-log-guide .ex-tips { margin-top: -44px; }
+.ex-log-guide .ex-tips summary {
+  position: relative;
+  width: fit-content;
+  padding: 0 12px 0 16px;
+  gap: 4px;
+  font-size: var(--fs-sub);
+}
+/* 展开要点或已有多组记录时，滚动区止于按钮上沿，不让内容透到主按钮下面。 */
+.app.on-log #body:has(.screen-work) {
+  margin-bottom: calc(126px + var(--kb, 0px) + env(safe-area-inset-bottom));
+}
+.app.on-log .screen-work .set-scroll { padding-bottom: 16px; }
+.app.on-log .screen-work .rep-panel .st-unit { display: none; }
+.app.on-log .screen-work .set-log { margin-bottom: 8px; }
+.app.on-log .screen-work .set-name { overflow-wrap: anywhere; }
+.app.on-log .screen-work .weight-row { margin-top: 12px; }
+.app.on-log .screen-work .set-path { margin-top: 12px; }
+/* 矮屏将两个操作并排，次数单位已在目标行给出。 */
+@media (max-height: 760px) {
+  .app.on-log #body:has(.screen-work) {
+    margin-bottom: calc(74px + var(--kb, 0px) + env(safe-area-inset-bottom));
+  }
+  .app.on-log .screen-work .set-scroll { padding-top: 0; }
+  .app.on-log .screen-work .log-bottom { display: flex; align-items: center; gap: 12px; }
+  .app.on-log .screen-work .home-cta { flex: 1; }
+  .app.on-log .screen-work .more-wrap { flex: none; margin: 0; }
+  .app.on-log .screen-work .more-btn { min-width: 0; padding: 0 4px; }
+  .app.on-log .screen-work .more-btn svg { display: none; }
+}
+@media (max-height: 680px) {
+  .app.on-log .ex-log-guide {
+    --stage-height: 136px;
+    margin-top: 8px;
+  }
+  .app.on-log .ex-log-guide .ex-figure { bottom: 12px; }
+  .app.on-log .screen-work .weight-row { margin-top: 4px; }
+  .app.on-log .screen-work .set-path { margin-top: 8px; }
+}
 .app.on-log .set-screen .hint { margin-top: 8px; }
 .app.on-log .set-screen .rest-kicker,
 .app.on-log .set-screen .done-kicker,
@@ -4017,6 +4083,208 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   background: #5BB887;
 }
 
+/* 动作库与换动作共享静态缩略图；整行可点，删除是独立按钮。 */
+.app .cell.lib-row {
+  align-items: center;
+  padding: 0;
+}
+.lib-open {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px 16px;
+  text-align: left;
+  line-height: 1.4;
+  background: transparent;
+}
+.lib-open:active,
+.app .lib-row.sel { background: var(--fill2); }
+.app .lib-open:focus-visible,
+.app .ex-guide summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.ex-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+#libList .ex-thumb { width: 52px; height: 52px; }
+.ex-thumb svg,
+.ex-figure svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lib-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.app .lib-row .lib-n {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--fs-body);
+}
+.lib-n b { font-weight: 600; }
+.app .lib-row .lib-s,
+.app .lib-row .lib-rec {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+.lib-open > svg { flex: none; color: var(--ink-2); }
+.app .lib-row .lib-del {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px 0 8px;
+  color: var(--danger);
+  background: transparent;
+  font-size: var(--fs-sub);
+}
+.app .lib-row .lib-del:active { background: var(--danger-soft); }
+.app .lib-open .lib-cur,
+.app .lib-open .lib-ck { flex: none; margin: 0; }
+
+/* 动作图解：器械和控件贴边，示范保留完整的 SVG 画幅。 */
+.ex-guide {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+}
+.ex-stage {
+  position: relative;
+  height: var(--stage-height, 220px);
+}
+.ex-figure {
+  position: absolute;
+  inset: 24px 0;
+  cursor: pointer;
+}
+.ex-equipment {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  padding: 4px 8px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+  color: #4B5563;
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ex-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  display: flex;
+}
+.ex-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sub);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ex-controls button[aria-pressed="true"] {
+  background: var(--mint-soft);
+  color: var(--ink);
+}
+.ex-controls button:active { background: var(--fill-active); }
+.ex-guide summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+.ex-guide summary::-webkit-details-marker { display: none; }
+.ex-guide summary > svg { flex: none; color: var(--ink-2); }
+.ex-guide[open] > summary > svg,
+.ex-guide details[open] > summary > svg { transform: rotate(180deg); }
+.ex-cues {
+  padding: 0 16px 16px;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+.ex-reference,
+.ex-cues dl {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.ex-reference { color: var(--ink-2); font-size: var(--fs-sub); }
+.ex-cues dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+.ex-cues dl + dl { margin-top: 12px; }
+.ex-reference + dl { border: 0; }
+.ex-cues dt {
+  color: var(--ink-2);
+  font-size: var(--fs-sub);
+  line-height: 1.8;
+}
+.ex-cues dd { margin: 0; }
+.ex-fold { margin-bottom: 12px; }
+.ex-fold > summary {
+  gap: 12px;
+  padding: 8px 16px;
+  font-size: var(--fs-body);
+}
+.ex-fold[open] .ex-thumb { display: none; }
+.ex-fold .ex-figure { top: 0; }
+.ex-fold small,
+.lib-weights small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+}
+.lib-detail {
+  --stage-height: 272px;
+  overflow-wrap: anywhere;
+}
+.lib-detail .lib-desc {
+  margin: -8px 4px 16px;
+  color: var(--ink-2);
+  font-size: var(--fs-sub);
+}
+.lib-detail h2 {
+  margin: 0 16px 12px;
+  font-size: var(--fs-title);
+}
+.lib-detail .lib-weights { margin: 12px 0 0; }
+.lib-detail .lib-weights .f-in {
+  width: 96px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+}
+@media (max-width: 360px) {
+  .lib-open { gap: 8px; padding: 12px; }
+  .lib-detail { --stage-height: 240px; }
+  .ex-cues dl { column-gap: 8px; }
+}
+
+/* 换动作沿用子页滚动，不受今天页的固定视口限制。 */
+.app.on-train.on-subpage #body { overflow-y: auto; }
+.app .swap-page { flex-shrink: 0; }
 .app .swap-page .lib-list,
 .app .slot-page .lib-list {
   max-height: none;
@@ -4025,19 +4293,59 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 }
 
 .app .swap-page .swap-dock {
-  padding-top: 12px;
+  flex: none;
+  padding-top: 8px;
   border-top: 1px solid #E8E8EE;
-  background: #F8F8F8;
-  max-height: 54vh;
+  background: var(--bg);
+  max-height: 65vh;
   overflow-y: auto;
 }
 
 .app .swap-page .swap-dock .swap-scope {
-  margin-top: 0;
+  margin: 0 0 8px;
 }
-
+.swap-page .swap-dock .swap-rec {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 12px;
+  margin: 0 0 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.swap-dock .ex-stage {
+  flex: none;
+  width: 100px;
+  height: auto;
+}
+.swap-dock .ex-figure { position: static; height: 84px; }
+.swap-dock .ex-controls { position: static; justify-content: center; }
+.swap-dock .swap-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  font-size: var(--fs-body);
+}
+.swap-info .swap-equip,
+.swap-info .swap-rec-n {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+.swap-info .swap-rec-v {
+  margin-top: 8px;
+  font-size: var(--fs-body);
+}
+.swap-dock .sec-f { padding: 0 4px; }
 .app .swap-page .swap-dock .swap-ok {
-  margin-top: 10px;
+  margin-top: 8px;
+}
+@media (max-height: 680px) {
+  .swap-dock .ex-figure { height: 72px; }
+  .swap-page .swap-dock .swap-rec { padding-block: 0; margin-bottom: 4px; }
+  .swap-dock .list { margin-bottom: 4px; }
+  .swap-dock .list .cell { padding-block: 4px; }
+  .swap-dock .sec-f { font-size: var(--fs-meta); }
 }
 
 .app .plan-detail-page .sub-title {
@@ -5935,72 +6243,101 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     ['T1', '站姿实力推', '上肢·垂直推', '杠铃', '主项；站姿推举', 'ohp', 1, 2.5],
     // ---- T2：四大项的变式 + 次级复合动作 ----
     ['T2', '前蹲', '下肢·蹲', '杠铃', '股四头肌与核心；约为深蹲的 82%', 'squat', 0.82, 2.5],
-    ['T2', '杠铃深蹲', '下肢·蹲', '杠铃', '与 T1 同源，中等强度做容量', 'squat', 1, 2.5],
     ['T2', '箱式深蹲', '下肢·蹲', '杠铃', '坐箱停顿，强化底部发力；约为深蹲的 90%', 'squat', 0.9, 2.5],
     ['T2', '泽奇深蹲', '下肢·蹲', '杠铃', '肘托杠深蹲，躯干承重更强；约为深蹲的 80%', 'squat', 0.8, 2.5],
+    ['T2', '史密斯深蹲', '下肢·蹲', '器械', '固定轨道深蹲，稳定性高，适合新手与股四强化；约为深蹲的 90%', 'squat', 0.9, 2.5],
     ['T2', '罗马尼亚硬拉', '下肢·髋铰链', '杠铃', '腘绳肌主导；约为硬拉的 75%', 'deadlift', 0.75, 2.5],
     ['T2', '直腿硬拉', '下肢·髋铰链', '杠铃', '膝关节微屈的髋铰链变式；约为硬拉的 70%', 'deadlift', 0.7, 2.5],
     ['T2', '赤字硬拉', '下肢·髋铰链', '杠铃', '站垫高平台拉，强化起拉段；约为硬拉的 90%', 'deadlift', 0.9, 2.5],
     ['T2', '架上拉', '下肢·髋铰链', '杠铃', '膝上起拉，强化锁定段；约为硬拉的 105%', 'deadlift', 1.05, 2.5],
-    ['T2', '杠铃早安式', '下肢·髋铰链', '杠铃', '髋铰链，腘绳肌与竖脊肌；约为硬拉的 45%', 'deadlift', 0.45, 2.5],
-    ['T2', '早安式体前屈', '下肢·髋铰链', '杠铃', '杠铃早安，腘绳肌与竖脊肌；约为硬拉的 45%', 'deadlift', 0.45, 2.5],
+    ['T2', '相扑硬拉', '下肢·髋铰链', '杠铃', '宽站距窄握距硬拉，髋外展与臀腿参与更高；约为硬拉的 98%', 'deadlift', 0.98, 2.5],
+    ['T2', '六角杠硬拉', '下肢·髋铰链', '杠铃', '中立握六角杠起拉，躯干更直、下背负荷更友好；约为硬拉的 102%', 'deadlift', 1.02, 2.5],
+    ['T2', '哑铃罗马尼亚硬拉', '下肢·髋铰链', '哑铃', '哑铃贴腿下放的髋铰链，活动自由；单只≈硬拉的 30%', 'deadlift', 0.3, 2],
+    ['T2', '杠铃早安式', '下肢·髋铰链', '杠铃', '扛杠屈髋体前屈，强化腘绳肌与竖脊肌；约为硬拉的 45%', 'deadlift', 0.45, 2.5],
     ['T2', '臀推', '下肢·髋伸', '杠铃', '臀大肌主导；可达硬拉的 100%', 'deadlift', 1, 2.5],
     ['T2', '暂停卧推', '上肢·水平推', '杠铃', '触胸停顿1秒，消除反弹借力；约为卧推的 92%', 'bench', 0.92, 2.5],
     ['T2', '窄距卧推', '上肢·水平推', '杠铃', '三头侧重；约为卧推的 85%', 'bench', 0.85, 2.5],
     ['T2', '上斜卧推', '上肢·水平推', '杠铃', '上胸侧重；约为卧推的 80%', 'bench', 0.8, 2.5],
-    ['T2', '杠铃推举', '上肢·垂直推', '杠铃', '坐姿或站姿推举，约为站姿实力推的 110%', 'ohp', 1.1, 2.5],
-    ['T2', '潘德雷划船', '上肢·水平拉', '杠铃', '躯干平行地面，约为卧推的 90%', 'bench', 0.9, 2.5],
-    ['T2', '杠铃划船', '上肢·水平拉', '杠铃', '俯身杠铃划船，约为卧推的 95%', 'bench', 0.95, 2.5],
-    ['T2', 'T杠划船', '上肢·水平拉', '杠铃', '背部厚度，约为卧推的 80%', 'bench', 0.8, 2.5],
+    ['T2', '史密斯卧推', '上肢·水平推', '器械', '固定轨道卧推，无需平衡杠铃，方便力竭安全锁定；约为卧推的 90%', 'bench', 0.9, 2.5],
+    ['T2', '坐姿器械推胸', '上肢·水平推', '器械', '固定轨迹坐姿推胸，专注胸大肌发力；配重约为卧推的 85%', 'bench', 0.85, 5],
+    ['T2', '俯卧撑', '上肢·水平推', '自重', '经典自重水平推，兼顾胸大肌、前束与核心稳定', 'bench', 0, 0],
+    ['T2', '杠铃推举', '上肢·垂直推', '杠铃', '坐姿杠铃推举，靠背稳定躯干强化肩部推力；约为站姿实力推的 110%', 'ohp', 1.1, 2.5],
+    ['T2', '坐姿器械推肩', '上肢·垂直推', '器械', '固定轨迹坐姿推肩，稳定安全；配重约为实力推的 85%', 'ohp', 0.85, 5],
+    ['T2', '站姿哑铃推肩', '上肢·垂直推', '哑铃', '站姿双臂哑铃推举，兼顾核心抗伸展；单只≈实力推的 38%', 'ohp', 0.38, 2],
+    ['T2', '潘德雷划船', '上肢·水平拉', '杠铃', '躯干平行地面、每下回落地面停顿爆发拉起；约为卧推的 90%', 'bench', 0.9, 2.5],
+    ['T2', '杠铃划船', '上肢·水平拉', '杠铃', '45° 俯身正握杠铃划船，发展背部厚度；约为卧推的 95%', 'bench', 0.95, 2.5],
+    ['T2', 'T杠划船', '上肢·水平拉', '杠铃', '窄握对握 T 杠划船，专注中背厚度；约为卧推的 80%', 'bench', 0.8, 2.5],
     ['T2', '胸部支撑划船', '上肢·水平拉', '器械', '胸靠消除腰部借力的水平拉；配重约为卧推的 70%', 'bench', 0.7, 2.5],
-    ['T2', '坐姿哑铃推肩', '上肢·垂直推', '哑铃', '肩部容量；单只≈实力推的 45%', 'ohp', 0.45, 2],
-    ['T2', '阿诺德推举', '上肢·垂直推', '哑铃', '旋转推举，三角肌前中束；单只≈实力推的 38%', 'ohp', 0.38, 2],
+    ['T2', '坐姿哑铃推肩', '上肢·垂直推', '哑铃', '坐姿靠背肩部容量；单只≈实力推的 45%', 'ohp', 0.45, 2],
+    ['T2', '阿诺德推举', '上肢·垂直推', '哑铃', '掌心由内向外旋转推举，三角肌前中束；单只≈实力推的 38%', 'ohp', 0.38, 2],
     ['T2', '哑铃卧推', '上肢·水平推', '哑铃', '活动范围大；单只≈卧推的 38%', 'bench', 0.38, 2],
     ['T2', '上斜哑铃卧推', '上肢·水平推', '哑铃', '上胸容量；单只≈卧推的 30%', 'bench', 0.3, 2],
-    ['T2', '单臂哑铃划船', '上肢·水平拉', '哑铃', '单侧背阔；单只≈卧推的 35%', 'bench', 0.35, 2],
-    ['T2', '引体向上', '上肢·垂直拉', '自重', '垂直拉复合动作；以体重做次数，无外加重量', 'bench', 0, 0],
-    ['T2', '负重引体向上', '上肢·垂直拉', '负重', '外加重量≈卧推的 10%，起步附加体重 5~10%', 'bench', 0.1, 2.5],
-    ['T2', '反握引体向上', '上肢·垂直拉', '自重', '掌心朝内的垂直拉；以体重做次数', 'bench', 0, 0],
-    ['T2', '高位下拉', '上肢·垂直拉', '器械', '垂直拉复合动作；配重约为卧推的 78%', 'bench', 0.78, 2.5],
+    ['T2', '单臂哑铃划船', '上肢·水平拉', '哑铃', '单手扶凳单侧背阔；单只≈卧推的 35%', 'bench', 0.35, 2],
+    ['T2', '哑铃俯身划船', '上肢·水平拉', '哑铃', '双手持哑铃同时俯身划船；单只≈卧推的 32%', 'bench', 0.32, 2],
+    ['T2', '反向划船', '上肢·水平拉', '自重', '低杠仰卧拉胸触杠，新手友好的自重水平拉', 'bench', 0, 0],
+    ['T2', '引体向上', '上肢·垂直拉', '自重', '正握宽距垂直拉复合动作；以体重做次数，无外加重量', 'bench', 0, 0],
+    ['T2', '负重引体向上', '上肢·垂直拉', '负重', '腰挂负重片正握引体；外加重量≈卧推的 10%，起步附加体重 5~10%', 'bench', 0.1, 2.5],
+    ['T2', '反握引体向上', '上肢·垂直拉', '自重', '掌心朝内的反握垂直拉，二头参与更高；以体重做次数', 'bench', 0, 0],
+    ['T2', '助力引体向上', '上肢·垂直拉', '器械', '跪垫辅助引体机（配重越大助力越多）；配重约为卧推的 45%', 'bench', 0.45, 5],
+    ['T2', '高位下拉', '上肢·垂直拉', '器械', '正握宽距垂直拉复合动作；配重约为卧推的 78%', 'bench', 0.78, 2.5],
     ['T2', '对握高位下拉', '上肢·垂直拉', '器械', '中立握垂直拉；配重约为卧推的 72%', 'bench', 0.72, 2.5],
     ['T2', '反握高位下拉', '上肢·垂直拉', '器械', '反握垂直拉，肘部更靠近身体；配重约为卧推的 70%', 'bench', 0.7, 2.5],
-    ['T2', '俯身划船', '上肢·水平拉', '杠铃', '水平拉复合动作；约为卧推的 85%', 'bench', 0.85, 2.5],
-    ['T2', '山羊挺身', '下背·伸髋', '自重', '髋铰链辅助；以体重做次数，需要时再手动加重', 'deadlift', 0, 0],
-    ['T2', '高脚杯深蹲', '下肢·蹲', '哑铃', '深蹲模式变式；单只≈深蹲的 35%', 'squat', 0.35, 2],
-    ['T2', '保加利亚分腿蹲', '下肢·单腿', '哑铃', '单腿蹲变式；单只≈深蹲的 20%', 'squat', 0.2, 2],
-    ['T2', '杠铃弓步', '下肢·单腿', '杠铃', '弓步；约为深蹲的 50%', 'squat', 0.5, 2.5],
+    ['T2', '俯身划船', '上肢·水平拉', '杠铃', '反握/低角度俯身杠铃划船，下背阔参与更高；约为卧推的 85%', 'bench', 0.85, 2.5],
+    ['T2', '山羊挺身', '下背·伸髋', '自重', '45° 罗马椅伸髋辅助；以体重做次数，需要时再手动加重', 'deadlift', 0, 0],
+    ['T2', '高脚杯深蹲', '下肢·蹲', '哑铃', '胸前捧哑铃深蹲变式，躯干直立；单只≈深蹲的 35%', 'squat', 0.35, 2],
+    ['T2', '保加利亚分腿蹲', '下肢·单腿', '哑铃', '后脚垫高单腿蹲变式；单只≈深蹲的 20%', 'squat', 0.2, 2],
+    ['T2', '哑铃分腿蹲', '下肢·单腿', '哑铃', '前后脚原地分腿下蹲，稳定易上手；单只≈深蹲的 24%', 'squat', 0.24, 2],
+    ['T2', '哑铃弓步蹲', '下肢·单腿', '哑铃', '双手持哑铃跨步弓步下蹲；单只≈深蹲的 22%', 'squat', 0.22, 2],
+    ['T2', '杠铃弓步', '下肢·单腿', '杠铃', '背杠跨步弓步蹲；约为深蹲的 50%', 'squat', 0.5, 2.5],
     ['T2', '双杠臂屈伸', '上肢·水平推', '自重', '下胸与三头；以体重做次数', 'bench', 0, 0],
-    ['T2', '负重双杠臂屈伸', '上肢·水平推', '负重', '外加重量≈卧推的 12%', 'bench', 0.12, 2.5],
-    ['T2', '腿举', '下肢·蹲', '器械', '腿部容量；配重约为深蹲的 140%', 'squat', 1.4, 5],
-    ['T2', '哈克深蹲', '下肢·蹲', '器械', '股四头肌容量；配重约为深蹲的 90%', 'squat', 0.9, 5],
-    ['T2', '坐姿划船', '上肢·水平拉', '器械', '背部厚度；配重约为卧推的 70%', 'bench', 0.7, 2.5],
+    ['T2', '负重双杠臂屈伸', '上肢·水平推', '负重', '腰挂负重片双杠臂屈伸；外加重量≈卧推的 12%', 'bench', 0.12, 2.5],
+    ['T2', '腿举', '下肢·蹲', '器械', '45° 倒蹬腿举机；配重约为深蹲的 140%', 'squat', 1.4, 5],
+    ['T2', '哈克深蹲', '下肢·蹲', '器械', '斜靠滑轨哈克深蹲机，股四头肌容量；配重约为深蹲的 90%', 'squat', 0.9, 5],
+    ['T2', '坐姿划船', '上肢·水平拉', '器械', '低位绳索坐姿划船，背部厚度；配重约为卧推的 70%', 'bench', 0.7, 2.5],
     // ---- T3：只放单关节孤立，按 15RM（≈65% 以下）取重。引体、下拉、划船是复合动作，放在 T2 ----
-    ['T3', '直臂下压', '上肢·垂直拉', '器械', '背阔孤立；配重约为卧推的 25%', 'bench', 0.25, 2.5],
-    ['T3', '绳索下压', '上肢·伸肘', '器械', '三头主项；配重约为卧推的 30%', 'bench', 0.3, 2.5],
-    ['T3', '绳索三头屈伸', '上肢·伸肘', '器械', '三头容量；配重约为卧推的 25%', 'bench', 0.25, 2.5],
+    ['T3', '直臂下压', '上肢·垂直拉', '器械', '高位绳索直臂下压，背阔孤立；配重约为卧推的 25%', 'bench', 0.25, 2.5],
+    ['T3', '绳索下压', '上肢·伸肘', '器械', '直杆/V杆高位下压，三头外侧头主项；配重约为卧推的 30%', 'bench', 0.3, 2.5],
+    ['T3', '绳索三头屈伸', '上肢·伸肘', '器械', '麻绳分叉下拉屈伸，底部外展充分收缩三头；配重约为卧推的 25%', 'bench', 0.25, 2.5],
     ['T3', '过头绳索臂屈伸', '上肢·伸肘', '器械', '拉长位练三头长头，增肌优于下压（Maeo 2023）；配重约为卧推的 22%', 'bench', 0.22, 2.5],
     ['T3', '仰卧臂屈伸', '上肢·伸肘', '杠铃', 'EZ 杆仰卧臂屈伸，三头长头；约为卧推的 30%', 'bench', 0.3, 2.5],
-    ['T3', '面拉', '肩·后束', '器械', '肩袖与后束；配重约为卧推的 22%', 'bench', 0.22, 2.5],
-    ['T3', '绳索夹胸', '上肢·水平内收', '器械', '胸大肌孤立；单侧配重约为卧推的 15%', 'bench', 0.15, 2.5],
-    ['T3', '平板哑铃飞鸟', '上肢·水平内收', '哑铃', '胸大肌孤立；单只≈卧推的 16%', 'bench', 0.16, 2],
-    ['T3', '俯卧腿弯举', '下肢·屈膝', '器械', '腘绳肌容量；配重约为深蹲的 30%', 'squat', 0.3, 2.5],
+    ['T3', '哑铃颈后臂屈伸', '上肢·伸肘', '哑铃', '坐姿或站姿过头颈后伸肘，拉长三头长头；单只≈卧推的 18%', 'bench', 0.18, 1],
+    ['T3', '仰卧哑铃臂屈伸', '上肢·伸肘', '哑铃', '仰卧双哑铃耳侧屈伸，手腕压力小；单只≈卧推的 16%', 'bench', 0.16, 1],
+    ['T3', '面拉', '肩·后束', '器械', '龙门架麻绳拉向额头外旋，肩袖与后束；配重约为卧推的 22%', 'bench', 0.22, 2.5],
+    ['T3', '绳索夹胸', '上肢·水平内收', '器械', '龙门架双侧夹胸，胸大肌持续张力；单侧配重约为卧推的 15%', 'bench', 0.15, 2.5],
+    ['T3', '蝴蝶机夹胸', '上肢·水平内收', '器械', '固定轨迹坐姿夹胸，胸大肌孤立收缩；配重约为卧推的 45%', 'bench', 0.45, 5],
+    ['T3', '平板哑铃飞鸟', '上肢·水平内收', '哑铃', '胸大肌拉长位孤立；单只≈卧推的 16%', 'bench', 0.16, 2],
+    ['T3', '俯卧腿弯举', '下肢·屈膝', '器械', '俯卧垫上屈膝，腘绳肌容量；配重约为深蹲的 30%', 'squat', 0.3, 2.5],
     ['T3', '坐姿腿弯举', '下肢·屈膝', '器械', '屈髋位拉长腘绳肌，增肌优于俯卧位（Maeo 2021）；配重约为深蹲的 35%', 'squat', 0.35, 2.5],
     ['T3', '坐姿腿屈伸', '下肢·伸膝', '器械', '股四头肌容量；配重约为深蹲的 40%', 'squat', 0.4, 2.5],
     ['T3', '单腿腿屈伸', '下肢·伸膝', '器械', '单侧股四头肌；配重约为深蹲的 25%', 'squat', 0.25, 2.5],
-    ['T3', '腿外展', '下肢·髋外展', '器械', '臀中肌；配重约为深蹲的 40%', 'squat', 0.4, 5],
-    ['T3', '提踵', '下肢·踝', '器械', '小腿容量；配重约为深蹲的 60%', 'squat', 0.6, 5],
-    ['T3', '腿举提踵', '下肢·踝', '器械', '腿举机提踵；配重约为深蹲的 90%', 'squat', 0.9, 5],
-    ['T3', '杠铃弯举', '上肢·屈肘', '杠铃', '二头主项；约为卧推的 40%', 'bench', 0.4, 2.5],
+    ['T3', '腿外展', '下肢·髋外展', '器械', '坐姿外展机，臀中肌与臀小肌；配重约为深蹲的 40%', 'squat', 0.4, 5],
+    ['T3', '腿内收', '下肢·髋内收', '器械', '坐姿内收机，大腿内侧内收肌群；配重约为深蹲的 40%', 'squat', 0.4, 5],
+    ['T3', '臀桥', '下肢·髋伸', '自重', '仰卧屈膝顶髋，激活与强化臀大肌；以体重做次数', 'deadlift', 0, 0],
+    ['T3', '绳索后踢', '下肢·髋伸', '器械', '低位绳索绑踝向后伸髋，臀大肌孤立；配重约为硬拉的 14%', 'deadlift', 0.14, 2.5],
+    ['T3', '提踵', '下肢·踝', '器械', '站姿提踵机，直膝侧重小腿腓肠肌；配重约为深蹲的 60%', 'squat', 0.6, 5],
+    ['T3', '坐姿提踵', '下肢·踝', '器械', '坐姿屈膝提踵机，侧重小腿比目鱼肌；配重约为深蹲的 45%', 'squat', 0.45, 5],
+    ['T3', '腿举提踵', '下肢·踝', '器械', '腿举机前脚掌蹬伸提踵；配重约为深蹲的 90%', 'squat', 0.9, 5],
+    ['T3', '杠铃弯举', '上肢·屈肘', '杠铃', '站姿直杆二头主项；约为卧推的 40%', 'bench', 0.4, 2.5],
     ['T3', 'EZ杆弯举', '上肢·屈肘', '杠铃', 'EZ 杆半旋握，腕部压力更小；约为卧推的 38%', 'bench', 0.38, 2.5],
-    ['T3', '哑铃弯举', '上肢·屈肘', '哑铃', '二头容量；单只≈卧推的 15%', 'bench', 0.15, 1],
-    ['T3', '锤式弯举', '上肢·屈肘', '哑铃', '肱桡肌与二头；单只≈卧推的 17%', 'bench', 0.17, 1],
-    ['T3', '上斜哑铃弯举', '上肢·屈肘', '哑铃', '肩伸位拉长二头长头；单只≈卧推的 12%', 'bench', 0.12, 1],
+    ['T3', '牧师凳弯举', '上肢·屈肘', '杠铃', '上臂贴斜板锁定防借力，强化二头短头与肱肌；约为卧推的 34%', 'bench', 0.34, 2.5],
+    ['T3', '绳索弯举', '上肢·屈肘', '器械', '低位绳索直杆弯举，全程张力稳定；配重约为卧推的 25%', 'bench', 0.25, 2.5],
+    ['T3', '哑铃弯举', '上肢·屈肘', '哑铃', '站姿交替/同步旋后弯举，二头容量；单只≈卧推的 15%', 'bench', 0.15, 1],
+    ['T3', '锤式弯举', '上肢·屈肘', '哑铃', '对握屈肘，强化肱桡肌与二头；单只≈卧推的 17%', 'bench', 0.17, 1],
+    ['T3', '上斜哑铃弯举', '上肢·屈肘', '哑铃', '仰靠上斜凳肩伸位拉长二头长头；单只≈卧推的 12%', 'bench', 0.12, 1],
     ['T3', '哑铃侧平举', '肩·中束', '哑铃', '三角肌中束；单只≈卧推的 14%', 'bench', 0.14, 1],
-    ['T3', '绳索侧平举', '肩·中束', '器械', '底部仍有张力；单侧配重约为卧推的 7%', 'bench', 0.07, 1.25],
-    ['T3', '反向飞鸟', '肩·后束', '哑铃', '三角肌后束；单只≈卧推的 12%', 'bench', 0.12, 1],
-    ['T3', '哑铃耸肩', '肩·斜方', '哑铃', '斜方肌容量；单只≈硬拉的 30%', 'deadlift', 0.3, 2],
-    ['T3', '卷腹', '核心·屈曲', '自重', '腹直肌；以体重做次数', 'squat', 0, 0],
-    ['T3', '悬垂举腿', '核心·屈髋', '自重', '下腹与髋屈肌；以体重做次数', 'squat', 0, 0],
+    ['T3', '绳索侧平举', '肩·中束', '器械', '低位绳索单侧外展，底部仍有张力；单侧配重约为卧推的 7%', 'bench', 0.07, 1.25],
+    ['T3', '哑铃前平举', '肩·前束', '哑铃', '直臂向前抬至肩高，三角肌前束孤立；单只≈实力推的 16%', 'ohp', 0.16, 1],
+    ['T3', '反向飞鸟', '肩·后束', '哑铃', '俯身哑铃外展，三角肌后束；单只≈卧推的 12%', 'bench', 0.12, 1],
+    ['T3', '蝴蝶机反向飞鸟', '肩·后束', '器械', '面朝靠垫坐姿后展，精准孤立三角肌后束；配重约为卧推的 30%', 'bench', 0.3, 5],
+    ['T3', '哑铃耸肩', '肩·斜方', '哑铃', '双手垂握哑铃垂直耸肩，斜方肌上束；单只≈硬拉的 30%', 'deadlift', 0.3, 2],
+    ['T3', '杠铃耸肩', '肩·斜方', '杠铃', '直杆垂握耸肩，可承更大负荷；约为硬拉的 75%', 'deadlift', 0.75, 2.5],
+    ['T3', '卷腹', '核心·屈曲', '自重', '仰卧卷起肩胛骨，专注腹直肌上段；以体重做次数', 'squat', 0, 0],
+    ['T3', '绳索跪姿卷腹', '核心·屈曲', '器械', '高位麻绳跪姿含胸卷腹，最易渐进负重练腹；配重约为深蹲的 30%', 'squat', 0.3, 2.5],
+    ['T3', '悬垂举腿', '核心·屈髋', '自重', '单杠悬垂收腿卷骨盆，下腹与髋屈肌；以体重做次数', 'squat', 0, 0],
+    ['T3', '仰卧举腿', '核心·屈髋', '自重', '仰卧直腿/微屈膝抬腿，强化下腹与骨盆后倾；以体重做次数', 'squat', 0, 0],
+    ['T3', '健腹轮', '核心·抗伸展', '自重', '跪姿滚轮前推保持腰椎中立，高效核心抗伸展；以体重做次数', 'squat', 0, 0],
+    ['T3', '死虫式', '核心·抗伸展', '自重', '仰卧对侧手脚交替伸展贴地护腰，深层核心稳定；以体重做次数', 'squat', 0, 0],
+    ['T3', '绳索伐木', '核心·旋转', '器械', '中/高位绳索斜向转体拉动，腹斜肌与核心抗旋转；配重约为卧推的 20%', 'bench', 0.2, 2.5],
     // ---- 有氧：健身房稳态有氧，只记分钟，不记重量，不挂 1RM ----
     ['', '跑步机匀速', '有氧·跑步', '有氧', '能完整说话的配速匀速跑；记实际分钟', 'bench', 0, 0],
     ['', '跑步机坡走', '有氧·跑步', '有氧', '加坡度快走，能说话但略喘；记实际分钟', 'bench', 0, 0],
@@ -6010,26 +6347,37 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     ['', '楼梯机', '有氧·台阶', '有氧', '匀速登阶，能说话但略喘；记实际分钟', 'bench', 0, 0]
   ].map(function (r) { return { tier: r[0], name: r[1], part: r[2], equip: r[3], desc: r[4], base: r[5], ratio: r[6], inc: r[7] }; });
 
+  var LIB_ALIAS = Object.assign(Object.create(null), { '早安式体前屈': '杠铃早安式' });
+  var OLD_NAME = Object.create(null);
+  Object.keys(LIB_ALIAS).forEach(function (key) { OLD_NAME[LIB_ALIAS[key]] = key; });
+  // 查询时兼容两个名字，不改写旧记录、已暂停的计划或备份中的键。
+  function libValue(map, name) {
+    if (!map) return;
+    if (Object.prototype.hasOwnProperty.call(map, name)) return map[name];
+    var alternate = LIB_ALIAS[name] || OLD_NAME[name];
+    if (alternate) return map[alternate];
+  }
   function libFind(name) {
-    for (var i = 0; i < LIB.length; i++) if (LIB[i].name === name) return LIB[i];
+    var key = LIB_ALIAS[name] || name;
+    for (var i = 0; i < LIB.length; i++) if (LIB[i].name === key) return LIB[i];
     return null;
   }
-  var PARTS = ['下肢·蹲', '下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·伸膝', '下肢·单腿', '下肢·踝', '下肢·髋外展',
+  var PARTS = ['下肢·蹲', '下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·伸膝', '下肢·单腿', '下肢·踝', '下肢·髋外展', '下肢·髋内收',
     '上肢·水平推', '上肢·水平内收', '上肢·垂直推', '上肢·水平拉', '上肢·垂直拉', '上肢·屈肘', '上肢·伸肘',
-    '肩·中束', '肩·后束', '肩·斜方', '下背·伸髋', '核心·屈曲', '核心·屈髋', '核心',
+    '肩·前束', '肩·中束', '肩·后束', '肩·斜方', '下背·伸髋', '核心·屈曲', '核心·屈髋', '核心·抗伸展', '核心·旋转', '核心',
     '有氧·跑步', '有氧·骑行', '有氧·划船', '有氧·椭圆', '有氧·台阶', '其他'];
   /** 动作库的筛选模式。部位仍保留，用来在同一个模式里再收窄。 */
   var PATTERNS = [
     { id: 'squat', label: '蹲', parts: ['下肢·蹲', '下肢·单腿'] },
     { id: 'hinge', label: '髋铰链', parts: ['下肢·髋铰链', '下肢·髋伸', '下背·伸髋'] },
-    { id: 'legs', label: '腿部孤立', parts: ['下肢·屈膝', '下肢·伸膝', '下肢·踝', '下肢·髋外展'] },
+    { id: 'legs', label: '腿部孤立', parts: ['下肢·屈膝', '下肢·伸膝', '下肢·踝', '下肢·髋外展', '下肢·髋内收'] },
     { id: 'hpush', label: '水平推', parts: ['上肢·水平推', '上肢·水平内收'] },
     { id: 'vpush', label: '垂直推', parts: ['上肢·垂直推'] },
     { id: 'hpull', label: '水平拉', parts: ['上肢·水平拉'] },
     { id: 'vpull', label: '垂直拉', parts: ['上肢·垂直拉'] },
     { id: 'arm', label: '手臂', parts: ['上肢·屈肘', '上肢·伸肘'] },
-    { id: 'shoulder', label: '肩', parts: ['肩·中束', '肩·后束', '肩·斜方'] },
-    { id: 'core', label: '核心', parts: ['核心·屈曲', '核心·屈髋', '核心'] },
+    { id: 'shoulder', label: '肩', parts: ['肩·前束', '肩·中束', '肩·后束', '肩·斜方'] },
+    { id: 'core', label: '核心', parts: ['核心·屈曲', '核心·屈髋', '核心·抗伸展', '核心·旋转', '核心'] },
     { id: 'cardio', label: '有氧', parts: ['有氧·跑步', '有氧·骑行', '有氧·划船', '有氧·椭圆', '有氧·台阶'] },
     { id: 'other', label: '其他', parts: ['其他'] }
   ];
@@ -6071,14 +6419,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return custom.map(function (x) { return stampLib(Object.assign({ custom: true }, x)); }).concat(LIB.map(stampLib));
   }
   function libUnique(db) {
-    var seen = {}, out = [];
+    var seen = Object.create(null), out = [];
     libAll(db).forEach(function (x) { if (seen[x.name]) return; seen[x.name] = 1; out.push(x); });
     return out;
   }
   function libFindIn(db, name) {
     var all = libAll(db);
     for (var i = 0; i < all.length; i++) if (all[i].name === name) return all[i];
-    return null;
+    return LIB_ALIAS[name] ? libFind(name) : null;
   }
   function addCustomEx(db, ex) {
     var name = String(ex.name || '').trim();
@@ -7056,7 +7404,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧') return { weight: 0, unit: '分钟', text: '—', source: 'cardio', sourceLabel: '', equip: equip, inc: 0, note: '记分钟，不记重量' };
     if (opts.preferLast !== false && equip !== '自重') {
-      var last = lastWeights(opts.rp || replay(db))[name];
+      var last = libValue(lastWeights(opts.rp || replay(db)), name);
       if (last !== undefined && last !== null) {
         return { weight: fix(last), unit: unitOf(equip), text: fmtW(last), source: 'last', sourceLabel: REC_SOURCE_LABEL.last, equip: equip, inc: (lb && lb.inc) || 0,
           note: '沿用上次 ' + fmtW(last) + ' kg' };
@@ -7064,7 +7412,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
     var baseMode = opts.baselineMode || 'all';
     if (equip !== '自重' && baseMode !== 'none') {
-      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      var base = libValue(db.exerciseBaselines, name);
       if (base && base.lastWeight > 0 && (baseMode !== 'manual' || base.source === 'manual')) {
         return { weight: fix(base.lastWeight), unit: unitOf(equip), text: fmtW(base.lastWeight), source: 'baseline', sourceLabel: REC_SOURCE_LABEL.baseline, equip: equip, inc: (lb && lb.inc) || 0,
           note: '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '') };
@@ -7194,7 +7542,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
    */
   function loadFactor(name, equip) {
     if (equipOf(name, equip) !== '哑铃') return 1;
-    if (/高脚杯|壶铃/.test(name || '')) return 1;
+    if (/高脚杯|壶铃|哑铃颈后臂屈伸/.test(name || '')) return 1;
     return 2;
   }
   function applyLoadFactor(r) {
@@ -9111,11 +9459,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function libRow(db, x, cur, tierHint) {
     var rc = recommendWeight(db, x.name, tierHint || x.tier || 'T3', { preferLast: false });
     var pat = patternOfPart(x.part);
-    return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === cur,
+    return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === (LIB_ALIAS[cur] || cur),
       last: '', rec: rc.text, recUnit: rc.unit, recNote: rc.note, isBW: x.equip === '自重' };
   }
   function matchQuery(x, q) {
     if (!q) return true;
+    if (OLD_NAME[x.name] && OLD_NAME[x.name].indexOf(q) >= 0) return true;
     return x.name.indexOf(q) >= 0 || (x.part || '').indexOf(q) >= 0 || (x.equip || '').indexOf(q) >= 0 || patternOfPart(x.part).label.indexOf(q) >= 0 || (x.desc || '').indexOf(q) >= 0;
   }
   function inPlanCategory(x, cat, fit) {
@@ -9165,7 +9514,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       return matchQuery(x, q);
     }).map(function (x) {
       var row = libRow(db, x, cur, cat && cat.locked ? 'T1' : (x.tier || 'T3'));
-      row.last = lastW[x.name] !== undefined ? fmtW(lastW[x.name]) : '';
+      var last = libValue(lastW, x.name);
+      row.last = last !== undefined ? fmtW(last) : '';
       return row;
     });
     if (cat && cat.names) {
@@ -9752,7 +10102,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧' || equip === '自重') return 0;
     if (opts.allowManualBaseline) {
-      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      var base = libValue(db.exerciseBaselines, name);
       if (base && base.source === 'manual' && base.lastWeight > 0) return fix(base.lastWeight);
     }
     var m = weightFromBase(db.params, lb, opts.pct, { minWeight: opts.minWeight, equip: equip });
@@ -10285,10 +10635,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
-    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
+    setBaseline: setBaseline, baselineList: baselineList, libValue: libValue, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
-    libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
+    libAll: libAll, libUnique: libUnique, libFindIn: libFindIn, LIB_ALIAS: LIB_ALIAS, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
     cycleOf: cycleOf, cycleLen: cycleLen, cycleStartWeek: cycleStartWeek, weekText: weekText,
     adaptiveUp: adaptiveUp, ADAPT: ADAPT, adjustSlot: adjustSlot, clearSlotAdjust: clearSlotAdjust, sameStimulusSlot: sameStimulusSlot, slotInfo: slotInfo, setNoRotate: setNoRotate, startState: startState, planCycles: planCycles, buildRotation: buildRotation, rotationOn: rotationOn, rotationPool: rotationPool, autoStartWeight: autoStartWeight,
     ROTATION: ROTATION, ROTATION_PRINCIPLES: ROTATION_PRINCIPLES, baseOneRM: baseOneRM, weightFromBase: weightFromBase, slotTargetPct: slotTargetPct, modelWeight: modelWeight, repRangePct: repRangePct, restForSlot: restForSlot, planKeysFor: planKeysFor,
@@ -10299,6 +10649,1437 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     ONBOARD_GENDER: ONBOARD_GENDER, ONBOARD_GOAL: ONBOARD_GOAL, ONBOARD_EXPERIENCE: ONBOARD_EXPERIENCE, ONBOARD_DAYS: ONBOARD_DAYS, ONBOARD_EQUIP: ONBOARD_EQUIP,
     profileReady: profileReady, directionReady: directionReady, onboardingComplete: onboardingComplete, needsOnboarding: needsOnboarding, directionSummary: directionSummary, hasAvatar: hasAvatar
   };
+});
+</script>
+<script>/**
+ * 动作图解与指导数据层（小程序 / H5 共用，零外部依赖）
+ * 为动作库内全部标准动作提供：
+ *  - 具体器械配置（equipLabel）
+ *  - 主/次目标肌群（primary / secondary）
+ *  - 3 条简洁可执行的起势、轨迹与呼吸要点（cues）
+ *  - 关联参数化动态图例引擎的唯一动作键（motionId）与节奏（tempo）
+ * 对自定义动作或历史别名，按别名表与「部位 + 器械」自动智能匹配参考图解。
+ */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./engine'));
+  else root.GZExerciseGuide = factory(root.GZ);
+})(typeof window !== 'undefined' ? window : this, function (GZ) {
+  'use strict';
+
+  var ALIAS = GZ.LIB_ALIAS;
+
+  // [equipLabel, primary[], secondary[], cues[起势, 轨迹, 呼吸], motionId, tempo]
+  var RAW = {
+    // ===== 蹲（下肢·蹲 / 单腿） =====
+    '杠铃深蹲': [
+      '杠铃 · 深蹲架',
+      ['股四头肌', '臀大肌'],
+      ['竖脊肌', '核心'],
+      ['杠铃放稳在上背，双脚与肩同宽或略宽，脚尖微向外。', '屈髋屈膝，蹲到能稳定控制的深度，膝盖对准脚尖。', '下蹲前吸气收紧腹部，蹬地站起时呼气。'],
+      'barbell_back_squat', 3.0
+    ],
+    '前蹲': [
+      '杠铃 · 深蹲架',
+      ['股四头肌', '核心'],
+      ['臀大肌', '上背'],
+      ['杠铃架于锁骨前三角肌沟，手肘高抬向前，躯干保持更直立。', '垂直下蹲至大腿低于水平，全程保持手肘不塌、杠铃居中。', '下蹲前吸气收紧核心，蹬地站起过中段呼气。'],
+      'barbell_front_squat', 3.0
+    ],
+    '箱式深蹲': [
+      '杠铃 · 深蹲架 + 跳箱',
+      ['臀大肌', '股四头肌'],
+      ['腘绳肌', '核心'],
+      ['跳箱置于身后约水平高度，双脚略宽于肩，小腿尽量垂直。', '向后坐髋轻触箱面停顿半秒消除反弹，保持核心张力不松垮。', '触箱稳腹压，爆发蹬地站起时呼气。'],
+      'barbell_box_squat', 3.2
+    ],
+    '泽奇深蹲': [
+      '杠铃 · 深蹲架（肘托）',
+      ['股四头肌', '上背'],
+      ['臀大肌', '核心'],
+      ['将杠铃环抱置于双肘窝内侧，双手合握或护拳贴胸前。', '屈髋屈膝下蹲，双肘尽量置于两膝内侧，上背持续对抗不弓腰。', '下蹲前深吸稳腹，蹬腿顶髋站起时呼气。'],
+      'barbell_zercher_squat', 3.0
+    ],
+    '史密斯深蹲': [
+      '固定器械 · 史密斯机',
+      ['股四头肌', '臀大肌'],
+      ['核心'],
+      ['杠铃放于上背，双脚置于杠铃垂直线前约半脚掌，解锁安全钩。', '沿固定导轨匀速下蹲至大腿平行或略低于地面，膝盖顺脚尖。', '下蹲吸气控制，全脚掌发力推起时呼气。'],
+      'smith_squat', 2.9
+    ],
+    '高脚杯深蹲': [
+      '哑铃 · 胸前捧握',
+      ['股四头肌', '臀大肌'],
+      ['核心', '上背'],
+      ['双手掌心托住单只哑铃上端紧贴胸前，手肘自然下垂。', '躯干挺直下蹲，底部双肘轻靠膝内侧帮助打开髋部。', '下蹲吸气，全脚掌推地站起时呼气。'],
+      'goblet_squat', 2.8
+    ],
+    '腿举': [
+      '固定器械 · 45° 倒蹬机',
+      ['股四头肌', '臀大肌'],
+      ['腘绳肌'],
+      ['臀部与下背紧贴靠垫不离开，双脚稳踩踏板中下部。', '解锁安全锁后屈膝下放至大腿贴近胸腹，底部避免尾骨卷起。', '下放吸气，脚跟与中足发力蹬伸呼气，顶部膝不超伸锁死。'],
+      'leg_press', 2.9
+    ],
+    '哈克深蹲': [
+      '固定器械 · 哈克深蹲机',
+      ['股四头肌'],
+      ['臀大肌'],
+      ['双肩顶紧肩垫、腰背紧贴靠板，双脚略靠下踩稳踏板。', '匀速屈膝下蹲至最深可控幅度，保持下背全程贴板。', '下蹲吸气，股四头发力推起呼气，顶部保留微屈。'],
+      'hack_squat', 2.9
+    ],
+    '保加利亚分腿蹲': [
+      '哑铃 + 平凳（后脚垫高）',
+      ['股四头肌', '臀大肌'],
+      ['臀中肌', '核心'],
+      ['后脚背搭在身后平凳，前脚向前跨出约 2–3 脚掌，双手垂握哑铃。', '躯干微前倾，后膝垂直向下沉至接近地面，前腿主导承重。', '下沉吸气，前脚全脚掌蹬地推起时呼气。'],
+      'bulgarian_split_squat', 2.9
+    ],
+    '哑铃分腿蹲': [
+      '哑铃 · 站姿分腿',
+      ['股四头肌', '臀大肌'],
+      ['核心'],
+      ['前后脚分立呈弓步距离，双脚间距与髋同宽以保左右稳定。', '原地垂直下蹲至后膝轻近地面，前膝与脚尖同向。', '下蹲吸气，前腿发力垂直站起时呼气。'],
+      'dumbbell_split_squat', 2.8
+    ],
+    '哑铃弓步蹲': [
+      '哑铃 · 跨步弓步',
+      ['股四头肌', '臀大肌'],
+      ['臀中肌', '腘绳肌'],
+      ['双手垂握哑铃直立，目视前方收紧核心。', '向前迈出稳健一步并顺势下蹲，双膝约呈 90° 后前脚蹬回原位。', '迈步下蹲吸气，蹬地回位时呼气。'],
+      'dumbbell_lunge', 2.8
+    ],
+    '杠铃弓步': [
+      '杠铃 · 背杠跨步',
+      ['股四头肌', '臀大肌'],
+      ['核心', '腘绳肌'],
+      ['杠铃稳放上背斜方肌，核心收紧保持骨盆中立。', '单脚向前跨步并控制下蹲至后膝接近地面，躯干避免大幅前倒。', '下蹲吸气，前脚发力蹬回站姿时呼气。'],
+      'barbell_lunge', 2.9
+    ],
+
+    // ===== 髋铰链（硬拉 / 臀推 / 伸髋） =====
+    '传统硬拉': [
+      '杠铃 · 地面起拉',
+      ['臀大肌', '腘绳肌'],
+      ['竖脊肌', '背阔肌'],
+      ['双脚与髋同宽、杠铃居中于足背正上方，双手在膝外侧抓杠。', '沉肩收紧背阔、拉直杠铃空隙，蹬地与伸髋同步贴腿直线上拉。', '起拉前深吸稳腹，顶髋锁定站直后呼气，控制贴腿下放。'],
+      'conventional_deadlift', 3.1
+    ],
+    '相扑硬拉': [
+      '杠铃 · 宽站距地面起拉',
+      ['臀大肌', '内收肌'],
+      ['股四头肌', '腘绳肌'],
+      ['双脚宽站、脚尖外展约 45°，双手垂直于肩下方窄距抓杠。', '膝盖向外打开贴近杠铃，躯干更直立，先用双腿向两侧蹬地。', '起拉前稳住腹压，过膝后迅速伸髋锁定呼气。'],
+      'sumo_deadlift', 3.1
+    ],
+    '六角杠硬拉': [
+      '六角杠铃 · 地面起拉',
+      ['股四头肌', '臀大肌'],
+      ['腘绳肌', '斜方肌'],
+      ['双脚立于六角杠中央，双手对握两侧把手，挺胸沉肩。', '重心居中，同步蹬腿伸髋垂直拉起，减少腰椎剪切力。', '起拉前吸气稳核心，站直锁定后呼气下放。'],
+      'trap_bar_deadlift', 3.0
+    ],
+    '罗马尼亚硬拉': [
+      '杠铃 · 高位屈髋',
+      ['腘绳肌', '臀大肌'],
+      ['竖脊肌'],
+      ['站姿持杠于大腿前侧，双膝微屈并全程锁定该角度。', '臀部水平向后推、杠铃紧贴大腿与胫骨下滑至小腿中段感牵拉。', '下放吸气，臀腿发力向前顶髋站直呼气。'],
+      'barbell_rdl', 3.0
+    ],
+    '哑铃罗马尼亚硬拉': [
+      '哑铃 · 贴腿屈髋',
+      ['腘绳肌', '臀大肌'],
+      ['竖脊肌'],
+      ['双手持哑铃贴于大腿前外侧，沉肩锁背、双膝保持微屈。', '向后推髋使躯干前倾，哑铃贴腿下放至膝下感大腿后侧拉长。', '下放吸气，夹臀向前推髋回正时呼气。'],
+      'dumbbell_rdl', 2.9
+    ],
+    '直腿硬拉': [
+      '杠铃 · 高幅髋铰链',
+      ['腘绳肌', '竖脊肌'],
+      ['臀大肌'],
+      ['双脚窄站、膝关节仅保留极微屈，背部全程保持平直中立。', '以髋为轴前屈下放杠铃至最大柔韧幅度，避免弯腰代偿。', '下放吸气，腘绳肌收缩伸髋拉起时呼气。'],
+      'stiff_leg_deadlift', 3.0
+    ],
+    '赤字硬拉': [
+      '杠铃 + 垫高踏板',
+      ['臀大肌', '股四头肌'],
+      ['腘绳肌', '竖脊肌'],
+      ['站在稳固的低踏板上，增加起始屈髋屈膝幅度。', '保持背部平直，脚掌推地，杠铃贴腿上移。', '离地前吸气收紧腹部，站直时呼气。'],
+      'deficit_deadlift', 3.1
+    ],
+    '架上拉': [
+      '杠铃 · 深蹲架安全杆',
+      ['竖脊肌', '斜方肌'],
+      ['臀大肌', '腘绳肌'],
+      ['安全杆调至膝盖附近，贴近杠铃站稳抓杠。', '收紧上背与臀部，伸髋站直，不耸肩或后仰。', '拉起前吸气稳腹，站直后呼气，控制落回安全杆。'],
+      'rack_pull', 2.9
+    ],
+    '杠铃早安式': [
+      '杠铃 · 深蹲架（背杠）',
+      ['腘绳肌', '竖脊肌'],
+      ['臀大肌'],
+      ['杠铃稳放上背，双脚与肩同宽、膝微屈，核心绷紧。', '以髋为轴缓慢向后推臀俯身，至躯干接近水平且后链充分拉伸。', '俯身吸气，伸髋起身回正时呼气。'],
+      'barbell_good_morning', 3.0
+    ],
+    '臀推': [
+      '杠铃 + 平凳 + 护垫',
+      ['臀大肌'],
+      ['腘绳肌', '股四头肌'],
+      ['肩胛骨下缘稳靠凳沿，杠铃垫护棉置于髋折处，小腿顶部垂直。', '收下巴保肋骨下沉，脚跟发力顶髋至躯干与大腿呈水平直线。', '下放吸气，顶髋夹臀停顿 1 秒并呼气。'],
+      'barbell_hip_thrust', 2.8
+    ],
+    '臀桥': [
+      '自重 · 瑜伽垫',
+      ['臀大肌'],
+      ['腘绳肌', '核心'],
+      ['仰卧屈膝，双脚与髋同宽贴地，腰背自然贴近垫面。', '脚跟发力向上顶起骨盆至肩-髋-膝成一直线，避免腰椎过度反弓。', '顶部夹臀停顿呼气，缓慢下放还原吸气。'],
+      'glute_bridge', 2.6
+    ],
+    '绳索后踢': [
+      '龙门架低位 · 脚踝扣带',
+      ['臀大肌'],
+      ['腘绳肌', '核心'],
+      ['低位滑轮绑踝扣，面朝架体扶稳，支撑腿微屈、核心防塌腰。', '臀大肌主动收缩将工作腿向后上方踢伸，骨盆不随动作旋转。', '后踢顶峰呼气停顿，缓慢收腿吸气。'],
+      'cable_kickback', 2.5
+    ],
+    '山羊挺身': [
+      '罗马椅 · 45° 靠垫',
+      ['臀大肌', '竖脊肌'],
+      ['腘绳肌'],
+      ['靠垫上缘卡在大腿根髋折处，双脚勾紧滚垫，双手抱胸。', '以髋关节折叠下俯，起身时夹臀伸髋至身体呈直线即止，不过度后仰。', '下俯吸气，伸髋起身时呼气。'],
+      'back_extension', 2.8
+    ],
+
+    // ===== 腿部孤立（屈膝 / 伸膝 / 内外展 / 踝） =====
+    '坐姿腿弯举': [
+      '固定器械 · 坐姿腿弯举机',
+      ['腘绳肌'],
+      ['腓肠肌'],
+      ['调好靠背使膝关节对齐转轴，压腿垫稳压大腿上方防起身。', '勾脚背向后下方用力屈膝卷到底，感受腘绳肌充分挤压。', '下压屈膝呼气，缓慢回放至大腿后侧拉长吸气。'],
+      'seated_leg_curl', 2.6
+    ],
+    '俯卧腿弯举': [
+      '固定器械 · 俯卧腿弯举机',
+      ['腘绳肌'],
+      ['腓肠肌'],
+      ['俯卧使膝盖刚好探出垫沿，滚垫贴于跟腱上方，髋部全程贴垫。', '屈膝将滚垫卷向臀部，保持骨盆不翘起借力。', '上卷呼气顶峰停顿，控制回放吸气。'],
+      'lying_leg_curl', 2.6
+    ],
+    '坐姿腿屈伸': [
+      '固定器械 · 腿屈伸机',
+      ['股四头肌'],
+      [],
+      ['膝关节对齐器械转轴，滚垫位于脚踝正上方，双手抓稳两侧把手。', '股四头肌发力匀速伸直双膝至顶峰短暂停顿，臀部不离座。', '上抬伸膝呼气，缓慢下放吸气保持张力。'],
+      'leg_extension', 2.6
+    ],
+    '单腿腿屈伸': [
+      '固定器械 · 腿屈伸机（单侧）',
+      ['股四头肌'],
+      [],
+      ['调整靠背与轴心对齐，单脚勾住滚垫，另一侧自然垂放稳定躯干。', '单腿控制伸膝至完全收紧，消除左右腿发力不均。', '伸膝呼气停顿，缓慢下放吸气。'],
+      'single_leg_extension', 2.6
+    ],
+    '腿外展': [
+      '固定器械 · 坐姿髋外展机',
+      ['臀中肌', '臀小肌'],
+      ['臀大肌'],
+      ['坐稳靠背（或略微前倾），大腿外侧紧贴护垫。', '臀部外侧发力将双膝向外推开至最大可控幅度并停顿半秒。', '外展呼气，控制合拢吸气不让配重片撞击。'],
+      'hip_abduction', 2.5
+    ],
+    '腿内收': [
+      '固定器械 · 坐姿髋内收机',
+      ['大腿内收肌'],
+      [],
+      ['坐稳靠背，调整起始开合幅度至内侧轻度拉伸，膝内侧贴垫。', '大腿内侧主动收缩将双腿向中间夹拢。', '夹拢呼气，控制打开吸气。'],
+      'hip_adduction', 2.5
+    ],
+    '提踵': [
+      '固定器械 · 站姿提踵机',
+      ['腓肠肌'],
+      ['比目鱼肌'],
+      ['双肩顶肩垫，前脚掌踩在踏板边缘，膝关节保持伸直或极微屈。', '脚跟下沉充分拉伸小腿后，垂直垫起至最高点停顿 1 秒。', '垫起呼气，缓慢下沉吸气。'],
+      'standing_calf_raise', 2.5
+    ],
+    '坐姿提踵': [
+      '固定器械 · 坐姿提踵机',
+      ['比目鱼肌'],
+      ['腓肠肌'],
+      ['坐稳屈膝约 90°，压垫稳压在膝盖上方大腿远端，前脚掌踩稳踏板。', '脚跟充分下沉拉伸后再匀速垫起到最高点挤压小腿深层。', '垫起呼气，缓慢下放吸气。'],
+      'seated_calf_raise', 2.5
+    ],
+    '腿举提踵': [
+      '固定器械 · 45° 腿举机',
+      ['腓肠肌'],
+      ['比目鱼肌'],
+      ['仅用前脚掌踩在腿举踏板最下沿，保持双膝微屈锁稳不弹跳。', '仅通过踝关节屈伸完成下压拉伸与前蹬顶起。', '前蹬顶起呼气，缓慢回放吸气。'],
+      'leg_press_calf_raise', 2.5
+    ],
+
+    // ===== 水平推（胸 / 水平内收） =====
+    '平板卧推': [
+      '杠铃 · 平板卧推架',
+      ['胸大肌'],
+      ['三角肌前束', '肱三头肌'],
+      ['肩胛骨后缩下沉贴紧凳面，双脚踩实地面，握距略宽于肩。', '手肘约呈 45°–60° 下放杠铃轻触下胸，再沿微弧线推回肩上方。', '下放前吸气稳胸廓，推过中段顺势呼气。'],
+      'barbell_bench_press', 2.9
+    ],
+    '暂停卧推': [
+      '杠铃 · 平板卧推架',
+      ['胸大肌'],
+      ['三角肌前束', '肱三头肌'],
+      ['与常规平板卧推一致起杠稳肩，核心与双脚持续给地面施压。', '杠铃轻触下胸后完全静止停顿 1 秒，严禁弹胸借力后爆发推起。', '停顿期间稳住气息，发力推起过黏着点后呼气。'],
+      'paused_bench_press', 3.2
+    ],
+    '窄距卧推': [
+      '杠铃 · 平板卧推架（窄握）',
+      ['肱三头肌', '胸大肌'],
+      ['三角肌前束'],
+      ['双手握距与肩同宽或略窄，手腕保持中立不后折。', '双肘紧贴身体两侧下放杠铃触下胸，垂直推起伸肘发力。', '下放吸气，发力推起时呼气。'],
+      'close_grip_bench', 2.9
+    ],
+    '上斜卧推': [
+      '杠铃 · 30° 上斜卧推架',
+      ['胸大肌上束'],
+      ['三角肌前束', '肱三头肌'],
+      ['凳背调至 30° 左右，肩胛收紧贴凳，双脚踩稳地面。', '杠铃下放至锁骨下方上胸位置，手肘略内收再垂直推起。', '下放吸气，上推呼气。'],
+      'incline_barbell_bench', 2.9
+    ],
+    '史密斯卧推': [
+      '固定器械 · 史密斯机 + 平凳',
+      ['胸大肌'],
+      ['肱三头肌', '三角肌前束'],
+      ['平凳对准导轨使杠铃垂直落于下胸线，肩胛后缩沉肩解锁。', '沿直线导轨稳定下放至接近胸部，专注胸大肌张力推起。', '下放吸气，推起呼气。'],
+      'smith_bench_press', 2.9
+    ],
+    '坐姿器械推胸': [
+      '固定器械 · 坐姿推胸机',
+      ['胸大肌'],
+      ['三角肌前束', '肱三头肌'],
+      ['调节座椅高度使把手与中下胸平齐，沉肩挺胸靠紧椅背。', '向前平稳推出把手至手臂接近伸直但不耸肩，回放充分拉伸胸肌。', '前推呼气，控制回收吸气。'],
+      'machine_chest_press', 2.7
+    ],
+    '哑铃卧推': [
+      '哑铃 + 平凳',
+      ['胸大肌'],
+      ['三角肌前束', '肱三头肌'],
+      ['仰卧平凳沉肩起弓，双手持哑铃置于胸侧上方，前臂垂直地面。', '弧线下放哑铃至胸侧充分拉伸，再向中心微弧合拢推起。', '下放吸气，推起呼气。'],
+      'dumbbell_bench_press', 2.8
+    ],
+    '上斜哑铃卧推': [
+      '哑铃 + 30° 上斜凳',
+      ['胸大肌上束'],
+      ['三角肌前束', '肱三头肌'],
+      ['凳背调至 30°–45°，肩胛贴凳，手肘微内收约 45°。', '哑铃下放至上胸外侧充分拉伸，向上微弧推起不剧烈碰撞。', '下放吸气，推起呼气。'],
+      'incline_dumbbell_bench', 2.8
+    ],
+    '双杠臂屈伸': [
+      '双杠 · 自重支撑',
+      ['胸大肌下束', '肱三头肌'],
+      ['三角肌前束'],
+      ['直臂撑于双杠，躯干略前倾约 15°–20°，沉肩防耸肩。', '屈肘控制下沉至肩略低于肘（可控深度），再发力推回直臂。', '下沉吸气，撑起呼气。'],
+      'parallel_bar_dips', 2.8
+    ],
+    '负重双杠臂屈伸': [
+      '双杠 + 负重腰带',
+      ['胸大肌下束', '肱三头肌'],
+      ['三角肌前束'],
+      ['腰挂负重片保持静止不摆动，直臂沉肩撑起、躯干微前倾。', '缓慢下沉至上臂接近水平，保持肩前侧舒适稳定后强力推起。', '下沉吸气，推起过中段呼气。'],
+      'weighted_dips', 2.9
+    ],
+    '俯卧撑': [
+      '自重 · 地面',
+      ['胸大肌'],
+      ['肱三头肌', '核心'],
+      ['双手略宽于肩撑地，从头到脚跟呈一条直线，核心与臀部收紧。', '手肘向斜后方约 45° 屈曲下放至胸口贴近地面，再整块推起。', '下放吸气，推起呼气。'],
+      'push_up', 2.5
+    ],
+    '绳索夹胸': [
+      '龙门架 · 双侧滑轮',
+      ['胸大肌'],
+      ['三角肌前束'],
+      ['两脚前后分立稳住重心，躯干微前倾，双肘保持微屈固定角度。', '胸肌主导带动双臂沿圆弧向胸前中线夹拢并挤压停顿。', '夹拢呼气，控制展开至胸大肌拉长吸气。'],
+      'cable_chest_fly', 2.6
+    ],
+    '蝴蝶机夹胸': [
+      '固定器械 · 蝴蝶机',
+      ['胸大肌'],
+      ['三角肌前束'],
+      ['调节座椅使把手与胸中部齐平，挺胸沉肩贴靠背，双肘微屈。', '胸大肌发力将双臂向中线夹拢停顿半秒，避免圆肩前耸。', '夹拢呼气，缓慢打开吸气。'],
+      'pec_deck_fly', 2.6
+    ],
+    '平板哑铃飞鸟': [
+      '哑铃 + 平凳',
+      ['胸大肌'],
+      ['三角肌前束'],
+      ['仰卧平凳，双手掌心相对举起哑铃，双肘保持约 15°–20° 固定微屈。', '向两侧缓缓弧线展开至胸大肌充分拉伸，再像环抱一样收拢。', '展开吸气，合拢呼气。'],
+      'dumbbell_fly', 2.7
+    ],
+
+    // ===== 垂直推（推举 / 推肩） =====
+    '站姿实力推': [
+      '杠铃 · 深蹲架（站姿）',
+      ['三角肌前束', '三角肌中束'],
+      ['肱三头肌', '核心'],
+      ['杠铃托于锁骨前，双手略宽于肩，臀部与核心全程绷紧防后仰。', '头微后让使杠铃垂直上推过头顶，顶部头自然回正锁定于耳后线。', '起推前吸气稳核心，推过头顶锁定呼气。'],
+      'overhead_press', 2.9
+    ],
+    '杠铃推举': [
+      '杠铃 · 高靠背坐姿架',
+      ['三角肌前束', '三角肌中束'],
+      ['肱三头肌'],
+      ['坐姿背部紧贴靠背，双脚踩实，杠铃从下巴/锁骨前起推。', '保持前臂垂直地面，将杠铃垂直推举至头顶上方后控制回落。', '下放吸气，推起呼气。'],
+      'seated_barbell_press', 2.9
+    ],
+    '坐姿器械推肩': [
+      '固定器械 · 坐姿推肩机',
+      ['三角肌前束', '三角肌中束'],
+      ['肱三头肌'],
+      ['调座椅使把手与肩或下巴齐平，背部紧贴靠垫、沉肩挺胸。', '沿固定轨迹平稳向上推举至接近伸直，缓慢回放至肩部拉伸。', '上推呼气，下放吸气。'],
+      'machine_shoulder_press', 2.7
+    ],
+    '坐姿哑铃推肩': [
+      '哑铃 + 高靠背凳',
+      ['三角肌前束', '三角肌中束'],
+      ['肱三头肌'],
+      ['椅背约 80°–85° 贴靠稳固，哑铃举至耳侧，肘部略微前移约 30°。', '垂直向上推起呈微弧靠近而不撞击，回放至耳侧下方保持张力。', '上推呼气，下放吸气。'],
+      'seated_dumbbell_press', 2.7
+    ],
+    '站姿哑铃推肩': [
+      '哑铃 · 站姿',
+      ['三角肌前束', '三角肌中束'],
+      ['核心', '肱三头肌'],
+      ['双脚与肩同宽站立，收紧腹臀防腰部反弓，哑铃置于肩侧。', '双臂同步垂直推举过头，全程保持躯干稳定不借腿力。', '上推呼气，下放吸气。'],
+      'standing_dumbbell_press', 2.7
+    ],
+    '阿诺德推举': [
+      '哑铃 + 高靠背凳（旋转）',
+      ['三角肌前束', '三角肌中束'],
+      ['肱三头肌'],
+      ['起始掌心朝向面部、哑铃置于胸肩前，双肘自然收于身前。', '向上推起的同时顺滑外旋手腕至顶部掌心朝前，下放原路旋回。', '旋推上升呼气，旋回下放吸气。'],
+      'arnold_press', 2.9
+    ],
+
+    // ===== 水平拉（划船） =====
+    '杠铃划船': [
+      '杠铃 · 45° 俯身正握',
+      ['背阔肌', '中斜方/菱形肌'],
+      ['三角肌后束', '肱二头肌'],
+      ['双脚与髋同宽，屈髋俯身约 45°、背部平直，双手正握略宽于肩。', '肘部向后上方拉动，将杠铃拉向脐上/下胸位置并收紧肩胛。', '拉起顶峰呼气，控制下放吸气。'],
+      'barbell_row', 2.8
+    ],
+    '俯身划船': [
+      '杠铃 · 低角度反握俯身',
+      ['背阔肌下段', '菱形肌'],
+      ['肱二头肌', '竖脊肌'],
+      ['俯身角度略低（约 30°–40°），掌心朝前反握与肩同宽。', '手肘紧贴体侧向髋部/下腹方向拉起，强化背阔肌下部收缩。', '上拉呼气，控制下放吸气。'],
+      'underhand_barbell_row', 2.8
+    ],
+    '潘德雷划船': [
+      '杠铃 · 平行地面触地起拉',
+      ['上背', '背阔肌'],
+      ['竖脊肌', '后束'],
+      ['俯身使躯干几乎平行地面，每一下杠铃均完全静止落回地面。', '收紧背阔后爆发拉向胸骨下缘，再有控制地放回地面重新起势。', '起拉前吸气稳核心，爆发上拉呼气。'],
+      'pendlay_row', 2.9
+    ],
+    'T杠划船': [
+      'T 杠地雷管 · V 形对握把',
+      ['中背菱形肌', '背阔肌'],
+      ['三角肌后束', '肱二头肌'],
+      ['跨站杠身两侧，屈髋挺背俯身约 45°，双手紧握对握把手。', '双肘贴近体侧向后拉至胸腹下方，顶部充分夹紧肩胛骨。', '上拉呼气，下放拉伸背部吸气。'],
+      't_bar_row', 2.8
+    ],
+    '胸部支撑划船': [
+      '固定器械 · 胸靠划船机',
+      ['中背', '背阔肌'],
+      ['三角肌后束', '肱二头肌'],
+      ['胸口紧贴前靠垫完全卸除下背借力，双脚踩稳踏板抓把手。', '肩胛骨先后缩再带动手肘后拉，顶峰停留半秒挤压中背。', '后拉呼气，前放拉开肩胛吸气。'],
+      'chest_supported_row', 2.7
+    ],
+    '坐姿划船': [
+      '龙门架低位 · V 形对握把',
+      ['背阔肌', '菱形肌'],
+      ['三角肌后束', '肱二头肌'],
+      ['坐稳微屈双膝蹬住踏板，挺直脊柱不驼背，双手抓 V 把。', '保持躯干稳定，双肘贴身向腹部水平后拉并后缩肩胛。', '后拉呼气，前伸控制吸气。'],
+      'seated_cable_row', 2.7
+    ],
+    '单臂哑铃划船': [
+      '哑铃 + 平凳（单手支撑）',
+      ['背阔肌'],
+      ['菱形肌', '三角肌后束'],
+      ['同侧手与膝稳撑平凳，背部平直平行地面，工作手持哑铃垂放。', '沿微弧将哑铃拉向同侧髋部方向，避免耸肩或大幅转腰借力。', '拉起呼气停顿，缓慢下放拉伸背阔吸气。'],
+      'one_arm_db_row', 2.7
+    ],
+    '哑铃俯身划船': [
+      '哑铃 · 双手持俯身',
+      ['背阔肌', '中背'],
+      ['三角肌后束', '竖脊肌'],
+      ['双脚与髋同宽屈髋俯身约 45°，双手对握或微旋哑铃自然下垂。', '双肘同步向髋侧后上方拉起，挤压肩胛后缓慢下放。', '拉起呼气，下放吸气。'],
+      'dumbbell_bent_row', 2.7
+    ],
+    '反向划船': [
+      '低杠（深蹲架/史密斯）· 自重',
+      ['中背', '背阔肌'],
+      ['三角肌后束', '核心'],
+      ['将杠调至约髋高，仰卧悬吊杠下，头至脚跟保持直线、核心收紧。', '沉肩夹背将胸口拉向杠铃，底部手臂完全伸直控制还原。', '拉胸贴杠呼气，下放吸气。'],
+      'inverted_row', 2.6
+    ],
+
+    // ===== 垂直拉（引体 / 下拉） =====
+    '引体向上': [
+      '单杠 · 宽距正握自重',
+      ['背阔肌'],
+      ['大圆肌', '肱二头肌'],
+      ['双手正握略宽于肩，充分垂悬后先下沉肩胛骨启动。', '双肘向两侧下方发力拉起至下巴过杠，躯干不大幅摆动。', '上拉呼气，缓慢下放至直臂吸气。'],
+      'pull_up', 2.8
+    ],
+    '负重引体向上': [
+      '单杠 + 负重腰带',
+      ['背阔肌'],
+      ['大圆肌', '肱二头肌'],
+      ['腰挂负重片稳住摆动，正握单杠沉肩启动，核心收紧。', '肘部向下发力将上胸拉向单杠，控制全程避免惯性借力。', '拉起呼气，控制下放吸气。'],
+      'weighted_pull_up', 2.9
+    ],
+    '反握引体向上': [
+      '单杠 · 与肩同宽反握',
+      ['背阔肌', '肱二头肌'],
+      ['大圆肌'],
+      ['掌心朝向自己、握距与肩同宽，先沉肩收紧上背。', '手肘贴近身前向下拉动至下巴过杠，感受背阔与二头协同。', '拉起呼气，控制回落吸气。'],
+      'chin_up', 2.8
+    ],
+    '助力引体向上': [
+      '固定器械 · 助力引体机',
+      ['背阔肌'],
+      ['肱二头肌', '菱形肌'],
+      ['选好合适辅助配重（越重助力越大），双膝跪稳托垫、抓稳横杆。', '先沉肩再屈肘上拉至下巴过握把，避免借托垫回弹。', '上拉呼气，缓慢下放吸气。'],
+      'assisted_pull_up', 2.8
+    ],
+    '高位下拉': [
+      '龙门架高位 · 宽距拉杆',
+      ['背阔肌'],
+      ['大圆肌', '肱二头肌'],
+      ['压腿垫固定大腿，正握略宽于肩，躯干微后仰约 10° 保持稳定。', '先沉肩，肘部垂直向下拉至横杆轻近锁骨上方并停顿挤压。', '下拉呼气，控制放回充分拉伸背阔吸气。'],
+      'lat_pulldown', 2.7
+    ],
+    '对握高位下拉': [
+      '龙门架高位 · 中立对握把',
+      ['背阔肌'],
+      ['肱肌', '菱形肌'],
+      ['使用窄距或中距对握把（掌心相对），压腿稳坐挺胸。', '手肘贴近体侧垂直向下拉至上胸位置，专注背阔肌下部收缩。', '下拉呼气，缓慢上放吸气。'],
+      'neutral_lat_pulldown', 2.7
+    ],
+    '反握高位下拉': [
+      '龙门架高位 · 反握直杆',
+      ['背阔肌下段', '肱二头肌'],
+      ['大圆肌'],
+      ['掌心朝向自己、与肩同宽握杆，挺胸微后仰。', '双肘贴近躯干前侧下拉至上胸，顶峰充分夹紧背阔肌。', '下拉呼气，控制还原吸气。'],
+      'underhand_lat_pulldown', 2.7
+    ],
+    '直臂下压': [
+      '龙门架高位 · 直杆/麻绳',
+      ['背阔肌'],
+      ['大圆肌', '核心'],
+      ['面朝龙门架屈髋微俯身，双臂伸直微屈肘于头前上方抓杆。', '保持肘角固定，用背阔肌力量画弧将横杆压至大腿前侧。', '下压呼气停顿，缓慢上抬至腋下充分拉伸吸气。'],
+      'straight_arm_pulldown', 2.6
+    ],
+
+    // ===== 手臂（屈肘 / 伸肘） =====
+    '杠铃弯举': [
+      '杠铃 · 站姿直杆',
+      ['肱二头肌'],
+      ['肱肌', '前臂'],
+      ['双手与肩同宽反握直杆，大臂紧贴体侧，核心绷紧不晃腰。', '仅屈肘将杠铃弧线举至肩前高度并挤压停顿，底部控制下放。', '上举呼气，下放吸气。'],
+      'barbell_curl', 2.5
+    ],
+    'EZ杆弯举': [
+      'EZ 曲杆 · 站姿半旋握',
+      ['肱二头肌'],
+      ['肱肌', '肱桡肌'],
+      ['顺曲杆握位抓握减轻手腕外翻压力，大臂贴近体侧锁定。', '控制屈肘弯举至顶峰收缩，避免手肘大幅前移借力。', '上举呼气，下放吸气。'],
+      'ez_bar_curl', 2.5
+    ],
+    '牧师凳弯举': [
+      'EZ 曲杆 + 牧师凳',
+      ['肱二头肌短头', '肱肌'],
+      ['前臂'],
+      ['腋窝稳贴牧师凳斜垫上缘，双大臂全程贴垫防借力。', '匀速弯举至接近垂直位即止（保持张力），下放至接近伸直。', '弯举呼气，控制下放吸气。'],
+      'preacher_curl', 2.6
+    ],
+    '绳索弯举': [
+      '龙门架低位 · 直杆',
+      ['肱二头肌'],
+      ['肱肌'],
+      ['低位滑轮挂直杆，站距略后保持底部仍有向前拉的持续张力。', '大臂贴体侧固定，平稳屈肘弯举至顶峰停顿。', '上举呼气，控制下放吸气。'],
+      'cable_curl', 2.5
+    ],
+    '哑铃弯举': [
+      '哑铃 · 站姿旋后',
+      ['肱二头肌'],
+      ['肱肌', '前臂'],
+      ['双手垂握哑铃贴体侧，手肘固定不前后甩动。', '屈肘上举时顺势旋后掌心朝肩，充分挤压二头肌峰。', '上举呼气，控制下放吸气。'],
+      'dumbbell_curl', 2.5
+    ],
+    '锤式弯举': [
+      '哑铃 · 站姿对握',
+      ['肱桡肌', '肱肌'],
+      ['肱二头肌'],
+      ['全程保持掌心相对（锤式握法），大臂贴近体侧。', '匀速屈肘将哑铃举至肩前，强化前臂与上臂外侧厚度。', '上举呼气，缓慢下放吸气。'],
+      'hammer_curl', 2.5
+    ],
+    '上斜哑铃弯举': [
+      '哑铃 + 45° 上斜凳',
+      ['肱二头肌长头'],
+      ['肱肌'],
+      ['仰靠 45°–60° 上斜凳，双臂自然垂于躯干后侧（肩伸位）。', '保持手肘稳在身侧后方，仅屈肘弯举以充分刺激拉长位长头。', '弯举呼气，缓慢垂放拉长吸气。'],
+      'incline_dumbbell_curl', 2.6
+    ],
+    '绳索下压': [
+      '龙门架高位 · 直杆/V 杆',
+      ['肱三头肌外侧头', '内侧头'],
+      [],
+      ['微俯身收紧核心，双大臂紧贴体侧夹紧不动，正握直杆或 V 杆。', '仅以肘为轴向下压直手臂至完全伸肘，感受三头收紧。', '下压呼气停顿，回放至小臂略高于水平吸气。'],
+      'cable_bar_pushdown', 2.4
+    ],
+    '绳索三头屈伸': [
+      '龙门架高位 · 麻绳把',
+      ['肱三头肌'],
+      [],
+      ['大臂贴在体侧，双手对握麻绳末端。', '下压接近底部时向两侧分开麻绳，感受上臂后侧收紧。', '下压分绳呼气，缓慢回收吸气。'],
+      'cable_rope_pushdown', 2.5
+    ],
+    '过头绳索臂屈伸': [
+      '龙门架中/低位 · 麻绳把',
+      ['肱三头肌长头'],
+      ['外侧头'],
+      ['背对龙门架弓步站稳，躯干微前倾，双大臂固定在耳侧斜上方。', '保持肘部指向前上方不动，向前上方伸直前臂拉长并收缩长头。', '伸肘呼气，控制屈肘拉长吸气。'],
+      'overhead_cable_extension', 2.6
+    ],
+    '仰卧臂屈伸': [
+      'EZ 曲杆 + 平凳',
+      ['肱三头肌长头'],
+      ['外侧头'],
+      ['仰卧平凳，双手窄握 EZ 杆举于肩略偏后上方以保持续张力。', '大臂角度固定，屈肘将杠铃缓慢下放至额头上方/头顶后侧再伸直。', '下放吸气，伸肘呼气。'],
+      'skull_crusher', 2.6
+    ],
+    '哑铃颈后臂屈伸': [
+      '哑铃 · 过头颈后',
+      ['肱三头肌长头'],
+      ['外侧头'],
+      ['坐姿或站姿收紧核心，双手合捧哑铃举过头顶，双肘朝前微收。', '大臂保持竖直不动，屈肘将哑铃缓降至颈后充分拉长再推直。', '下放吸气，上推呼气。'],
+      'overhead_db_extension', 2.6
+    ],
+    '仰卧哑铃臂屈伸': [
+      '哑铃 + 平凳（对握）',
+      ['肱三头肌长头'],
+      ['外侧头'],
+      ['仰卧平凳，双手对握哑铃举于肩上方，手腕自然中立。', '锁定大臂略向头侧倾斜，屈肘将哑铃下放至双耳两侧后伸直。', '下放吸气，伸肘呼气。'],
+      'lying_db_extension', 2.6
+    ],
+
+    // ===== 肩（前 / 中 / 后束 / 斜方） =====
+    '哑铃侧平举': [
+      '哑铃 · 站姿外展',
+      ['三角肌中束'],
+      ['上斜方肌'],
+      ['双手垂握哑铃，躯干极微前倾、沉肩不耸肩，双肘保持微屈。', '沿肩胛平面（略偏前 20°）向两侧平举至与肩同高，肘略高于腕。', '抬起呼气，缓慢下放吸气保持张力。'],
+      'dumbbell_lateral_raise', 2.5
+    ],
+    '绳索侧平举': [
+      '龙门架低位 · 单手 D 把',
+      ['三角肌中束'],
+      [],
+      ['滑轮调至腕高或低位，侧身站立单手拉把，另一手扶架稳躯干。', '沉肩向体侧弧线外展至肩高，利用绳索在底部提供持续张力。', '侧举呼气，控制下放吸气。'],
+      'cable_lateral_raise', 2.5
+    ],
+    '哑铃前平举': [
+      '哑铃 · 站姿前举',
+      ['三角肌前束'],
+      ['上胸'],
+      ['站姿收紧核心不晃腰，双手持哑铃置于大腿前侧，双肘微屈。', '平稳向前抬起哑铃至与肩齐平，避免借身体后仰惯性。', '上举呼气，缓慢下放吸气。'],
+      'dumbbell_front_raise', 2.5
+    ],
+    '面拉': [
+      '龙门架高位/面高 · 麻绳把',
+      ['三角肌后束', '外旋肌群'],
+      ['中下斜方肌'],
+      ['对握麻绳后退拉紧，沉肩挺胸，双臂伸直于正前方。', '向额头/鼻梁方向后拉同时打开双手并外旋大臂，顶部呈双二头展示状。', '后拉外旋呼气停顿，缓慢放回吸气。'],
+      'face_pull', 2.6
+    ],
+    '反向飞鸟': [
+      '哑铃 · 俯身外展',
+      ['三角肌后束'],
+      ['菱形肌', '中斜方肌'],
+      ['屈髋俯身使躯干接近水平、背部平直，双手垂握哑铃微屈肘。', '后束主导将双臂向两侧弧线扫开至肩高，避免大幅夹背耸肩。', '外展呼气停顿，控制下放吸气。'],
+      'bent_over_reverse_fly', 2.5
+    ],
+    '蝴蝶机反向飞鸟': [
+      '固定器械 · 反向蝴蝶机',
+      ['三角肌后束'],
+      ['菱形肌', '中斜方肌'],
+      ['胸口贴紧靠垫反坐，把手调至肩高，双臂伸直微屈肘前抓。', '沉肩向两侧后弧线打开至与躯干平齐，专注肩后侧收缩。', '后展呼气，控制回放吸气。'],
+      'machine_reverse_fly', 2.5
+    ],
+    '哑铃耸肩': [
+      '哑铃 · 站姿垂直耸肩',
+      ['斜方肌上束'],
+      ['肩胛提肌'],
+      ['双手垂握哑铃置于体侧，直立目视前方，双臂全程伸直。', '垂直向上耸起双肩靠近耳垂并停顿 1 秒，无需绕肩画圈。', '上耸呼气停顿，控制下沉吸气。'],
+      'dumbbell_shrug', 2.4
+    ],
+    '杠铃耸肩': [
+      '杠铃 · 站姿正握耸肩',
+      ['斜方肌上束'],
+      ['前臂握力'],
+      ['双脚与肩同宽正握杠铃于大腿前侧，双臂自然垂伸、核心稳固。', '斜方肌发力垂直向上提肩并短暂定住，保持头部不前探。', '上提呼气停顿，缓慢下放吸气。'],
+      'barbell_shrug', 2.4
+    ],
+
+    // ===== 核心（屈曲 / 屈髋 / 抗伸展 / 旋转） =====
+    '卷腹': [
+      '自重 · 瑜伽垫',
+      ['腹直肌'],
+      [],
+      ['仰卧屈膝双脚踩垫，下背轻贴地面，双手轻放耳侧或胸前不抱头拉颈。', '腹部收缩使肋骨卷向骨盆，将肩胛骨卷离地面即可，无需完全坐起。', '卷起呼气停顿，缓慢落回吸气。'],
+      'crunch', 2.4
+    ],
+    '绳索跪姿卷腹': [
+      '龙门架高位 · 麻绳把',
+      ['腹直肌'],
+      ['腹斜肌'],
+      ['跪于垫上，双手握绳放在耳侧，保持髋部稳定。', '收腹，让肋骨靠近骨盆，手肘随躯干靠近大腿。', '下卷呼气，控制还原吸气。'],
+      'cable_crunch', 2.6
+    ],
+    '悬垂举腿': [
+      '单杠 · 悬垂',
+      ['腹直肌下段', '髂腰肌'],
+      ['前臂握力'],
+      ['直臂垂悬单杠，先微收肩胛稳住身体防前后晃荡。', '抬腿过水平后顺势向内卷起骨盆（尾骨上卷），缓慢控制下放。', '上举卷盆呼气，控制下放吸气。'],
+      'hanging_leg_raise', 2.7
+    ],
+    '仰卧举腿': [
+      '自重 · 瑜伽垫',
+      ['腹直肌下段', '髋屈肌'],
+      ['核心'],
+      ['仰卧双腿伸直或微屈，下背全程压实垫面不悬空，双手放体侧稳定。', '控制将双腿抬至垂直并在顶部微卷骨盆，下放至离地前腰不离垫。', '上抬呼气，缓慢下放吸气。'],
+      'lying_leg_raise', 2.6
+    ],
+    '健腹轮': [
+      '健腹轮 · 跪姿',
+      ['腹直肌', '腹横肌'],
+      ['背阔肌', '前锯肌'],
+      ['跪于软垫，双手握轮置于肩下，先做轻微骨盆后倾收紧核心。', '缓慢向前滚出至核心可稳控的最大伸展幅度，严防塌腰，再拉回。', '前推吸气稳腹，拉回呼气。'],
+      'ab_wheel_rollout', 3.0
+    ],
+    '死虫式': [
+      '自重 · 瑜伽垫（抗伸展）',
+      ['腹横肌', '腹直肌'],
+      ['核心稳定肌'],
+      ['仰卧双臂垂直举向天花板、屈髋屈膝 90°，腰部全程压紧地面。', '缓慢同步伸展对侧手臂与腿接近地面而不让腰悬空，再交替回正。', '伸展时缓缓呼气保腰贴地，收回吸气。'],
+      'dead_bug', 2.8
+    ],
+    '绳索伐木': [
+      '龙门架中高位 · 单手 D 把',
+      ['腹内外斜肌'],
+      ['腹横肌', '肩带'],
+      ['侧身站立双脚略宽于肩，双手共握把手于斜上方，双臂接近伸直。', '以核心转体带动双臂沿斜线向下拉至对侧髋外侧，避免只用手拉。', '转体斜拉呼气，控制还原吸气。'],
+      'cable_woodchop', 2.6
+    ],
+
+    // ===== 有氧（6 类健身房稳态有氧） =====
+    '跑步机匀速': [
+      '跑步机 · 稳态有氧',
+      ['心肺耐力', '下肢肌群'],
+      ['核心'],
+      ['躯干微前倾、肩颈放松，双臂前后自然摆动不过身体中线。', '保持中前掌轻盈着地与稳定步频，速度控制在能完整说话的 Zone 2 区间。', '采用均匀有节奏的二步一吸或三步一吸自然呼吸。'],
+      'cardio_treadmill_run', 1.4
+    ],
+    '跑步机坡走': [
+      '跑步机 · 坡度快走',
+      ['心肺耐力', '臀腿后链'],
+      ['小腿'],
+      ['坡度建议 6%–12%、配速 4.5–5.5 km/h，尽量不双手死扶扶手。', '步幅适中、脚跟过渡前掌蹬伸，感受臀部与小腿持续发力。', '保持稳定节奏呼吸，体感略喘但仍可断续交谈。'],
+      'cardio_incline_walk', 1.8
+    ],
+    '单车': [
+      '健身单车 · 稳态骑行',
+      ['心肺耐力', '股四头肌'],
+      ['臀大肌', '小腿'],
+      ['车座调至踏板最低点时膝关节留约 15°–25° 微屈，肩背放松轻扶车把。', '保持踏频 75–90 RPM 均匀画圆踩踏，膝盖正对前方不外撇。', '全程维持深长均匀呼吸，控制在 Zone 2 稳态强度。'],
+      'cardio_bike', 1.5
+    ],
+    '椭圆机': [
+      '椭圆机 · 全身稳态',
+      ['心肺耐力', '臀腿'],
+      ['上肢推拉'],
+      ['全脚掌稳贴踏板，双手握活动扶手，挺胸收腹保持重心稳定。', '上下肢协同顺滑推拉踩踏，减少膝踝冲击。', '保持均匀节奏呼吸，维持可完整对话的稳态心率。'],
+      'cardio_elliptical', 1.7
+    ],
+    '划船机': [
+      '风阻/水阻划船机',
+      ['心肺耐力', '背部与腿部'],
+      ['核心', '手臂'],
+      ['遵循发力顺序：拉桨「蹬腿 → 后仰 → 拉臂」，回桨反向「伸臂 → 前倾 → 屈膝」。', '保持背部平直与稳定桨频（20–24 桨/分），把手水平拉至下胸。', '蹬腿后拉时呼气，顺滑回桨吸气。'],
+      'cardio_rower', 2.2
+    ],
+    '楼梯机': [
+      '楼梯机 · 稳态登阶',
+      ['心肺耐力', '臀大肌'],
+      ['股四头肌', '小腿'],
+      ['全脚掌踩实每一级台阶，躯干微前倾，双手仅轻触扶手保平衡不压重。', '保持匀速稳步向上踩踏，用臀腿主动发力驱动而非垫脚尖。', '保持平稳均匀呼吸，持续维持目标分钟。'],
+      'cardio_stairmaster', 1.7
+    ]
+  };
+
+  // 自定义动作按「部位 / 模式 + 器械」自动匹配标准图例与参考要点
+  var PART_FALLBACK = {
+    '下肢·蹲': { '杠铃': '杠铃深蹲', '哑铃': '高脚杯深蹲', '器械': '史密斯深蹲', '自重': '高脚杯深蹲' },
+    '下肢·单腿': { '杠铃': '杠铃弓步', '哑铃': '哑铃分腿蹲', '器械': '史密斯深蹲', '自重': '哑铃弓步蹲' },
+    '下肢·髋铰链': { '杠铃': '罗马尼亚硬拉', '哑铃': '哑铃罗马尼亚硬拉', '器械': '山羊挺身', '自重': '山羊挺身' },
+    '下肢·髋伸': { '杠铃': '臀推', '哑铃': '臀推', '器械': '绳索后踢', '自重': '臀桥' },
+    '下背·伸髋': { '自重': '山羊挺身', '杠铃': '杠铃早安式', '器械': '山羊挺身' },
+    '下肢·屈膝': { '器械': '坐姿腿弯举', '哑铃': '俯卧腿弯举' },
+    '下肢·伸膝': { '器械': '坐姿腿屈伸' },
+    '下肢·髋外展': { '器械': '腿外展' },
+    '下肢·髋内收': { '器械': '腿内收' },
+    '下肢·踝': { '器械': '提踵', '杠铃': '提踵', '哑铃': '提踵' },
+    '上肢·水平推': { '杠铃': '平板卧推', '哑铃': '哑铃卧推', '器械': '坐姿器械推胸', '自重': '俯卧撑', '负重': '负重双杠臂屈伸' },
+    '上肢·水平内收': { '器械': '绳索夹胸', '哑铃': '平板哑铃飞鸟' },
+    '上肢·垂直推': { '杠铃': '站姿实力推', '哑铃': '坐姿哑铃推肩', '器械': '坐姿器械推肩' },
+    '上肢·水平拉': { '杠铃': '杠铃划船', '哑铃': '哑铃俯身划船', '器械': '坐姿划船', '自重': '反向划船' },
+    '上肢·垂直拉': { '器械': '高位下拉', '自重': '引体向上', '负重': '负重引体向上' },
+    '上肢·屈肘': { '杠铃': '杠铃弯举', '哑铃': '哑铃弯举', '器械': '绳索弯举' },
+    '上肢·伸肘': { '器械': '绳索下压', '杠铃': '仰卧臂屈伸', '哑铃': '哑铃颈后臂屈伸' },
+    '肩·前束': { '哑铃': '哑铃前平举', '器械': '坐姿器械推肩', '杠铃': '站姿实力推' },
+    '肩·中束': { '哑铃': '哑铃侧平举', '器械': '绳索侧平举' },
+    '肩·后束': { '器械': '面拉', '哑铃': '反向飞鸟' },
+    '肩·斜方': { '哑铃': '哑铃耸肩', '杠铃': '杠铃耸肩' },
+    '核心·屈曲': { '自重': '卷腹', '器械': '绳索跪姿卷腹' },
+    '核心·屈髋': { '自重': '仰卧举腿', '器械': '悬垂举腿' },
+    '核心·抗伸展': { '自重': '健腹轮' },
+    '核心·旋转': { '器械': '绳索伐木', '自重': '绳索伐木' },
+    '核心': { '自重': '卷腹', '器械': '绳索跪姿卷腹' },
+    '有氧·跑步': { '有氧': '跑步机匀速' },
+    '有氧·骑行': { '有氧': '单车' },
+    '有氧·划船': { '有氧': '划船机' },
+    '有氧·椭圆': { '有氧': '椭圆机' },
+    '有氧·台阶': { '有氧': '楼梯机' }
+  };
+
+  function unpack(name, row, fallback, refName) {
+    return {
+      name: name,
+      equipLabel: row[0],
+      primary: row[1].slice(),
+      secondary: row[2].slice(),
+      cues: row[3].slice(),
+      motionId: row[4],
+      tempo: row[5] || 2.8,
+      fallback: !!fallback,
+      refName: refName || name
+    };
+  }
+
+  function resolveKey(name) {
+    var s = String(name || '').trim();
+    if (!s) return '';
+    return ALIAS[s] || s;
+  }
+
+  function get(name, meta) {
+    var key = resolveKey(name);
+    if (has(key) && !(meta && meta.custom)) return unpack(name || key, RAW[key], false, key);
+    var lib = meta || GZ.libFindIn(null, key);
+    var part = (lib && lib.part) || '';
+    var equip = (lib && lib.equip) || '';
+    var bucket = PART_FALLBACK[part] || {};
+    var match = GZ.LIB.find(function (x) { return x.equip === equip && x.part === part; });
+    var ref = bucket[equip] || (match && match.name) || bucket[Object.keys(bucket)[0]] || '杠铃深蹲';
+    var base = has(ref) ? RAW[ref] : RAW['杠铃深蹲'];
+    var out = unpack(name || ref, base, true, ref);
+    if (equip) out.equipLabel = equip + ' · 参考示意';
+    else out.equipLabel = '自定义 · 参考示意';
+    return out;
+  }
+
+  function has(name) {
+    var key = resolveKey(name);
+    return Object.prototype.hasOwnProperty.call(RAW, key);
+  }
+
+  function allNames() {
+    return Object.keys(RAW);
+  }
+
+  return {
+    ALIAS: ALIAS,
+    get: get,
+    has: has,
+    resolveKey: resolveKey,
+    allNames: allNames
+  };
+});
+</script>
+<script>// 220 × 180 正交投影。每个动作返回关节和随动器械，不依赖 DOM 或随机状态。
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./exercise-guide'));
+  else root.GZExerciseMotion = factory(root.GZExerciseGuide);
+})(typeof window !== 'undefined' ? window : this, function (Guide) {
+  'use strict';
+
+  const ink = '#141414', near = '#1F2428', far = '#9CA3AF', steel = '#CBD0D8', pad = '#EBEBEF';
+  const rust = '#E06A3C', floor = 169;
+  const motions = Object.create(null);
+  const round = n => Math.round(n * 10) / 10;
+  const add = ([x, y], dx, dy) => [x + dx, y + dy];
+  const mirror = ([x, y]) => [220 - x, y];
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  const polar = (a, length, degrees) => {
+    const r = degrees * Math.PI / 180;
+    return add(a, length * Math.cos(r), length * Math.sin(r));
+  };
+  // 已知两端（例如固定脚掌和移动的髋），用等长两杆求关节，防止中途缩腿。
+  function joint(a, b, length, side) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+    const k = side * Math.sqrt(Math.max(0, length * length - d * d / 4)) / d;
+    return add(mix(a, b, .5), -dy * k, dx * k);
+  }
+  const xy = p => p.map(round).join(',');
+  function line(a, b, w = 2, c = ink) {
+    return `<path d="M${xy(a)}L${xy(b)}" stroke="${c}" stroke-width="${w}"/>`;
+  }
+  function disc([x,y], r, fill, stroke = 'none') {
+    return `<circle cx="${round(x)}" cy="${round(y)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>`;
+  }
+  const cushion = (a,b,w = 8) => line(a,b,w + 3) + line(a,b,w,pad);
+  const post = (x,y) => line([x,y],[x,floor]) + line([x-10,floor],[x+10,floor],3);
+  const bench = (a,b) => post(a[0]+4,a[1]) + post(b[0]-4,b[1]) + cushion(a,b);
+  const seat = ([x,y], back = 0) => post(x,y+12) + cushion([x-13,y+12],[x+24,y+12]) +
+    (back ? cushion([x-12,y+5],[x-12-back,y-43]) : '');
+  const plate = (p,r = 12) => disc(p,r,steel,ink) + disc(p,r*.65,pad,ink) + disc(p,2.4,ink);
+  function bar(p, span = 26, ez = false) {
+    let out = ez ? '' : line(add(p,-span-6,0),add(p,span+6,0),3);
+    if (ez) {
+      for (const d of [-1,1]) {
+        const bend = add(p,10*d,-4);
+        out += line(p,bend,3) + line(bend,add(p,span*d,0),3);
+      }
+    }
+    for (const d of [-1,1]) out += cushion(add(p,span*d,-8),add(p,span*d,8),5);
+    return out;
+  }
+  function db(p, angle = 0) {
+    const a = polar(p,7,angle), b = polar(p,-7,angle);
+    const end = q => cushion(polar(q,-4,angle+90),polar(q,4,angle+90),4);
+    return line(a,b,3) + end(a) + end(b);
+  }
+  function tower(x,y,handle) {
+    let out = post(x,18) + line([x-6,20],[x-6,158],2,steel);
+    for (let i=0; i<5; i++) out += cushion([x-8,157-6*i],[x+7,157-6*i],3);
+    return out + line([x,y],handle,1.6) + disc([x,y],5,pad,ink) + disc([x,y],1.5,ink);
+  }
+  function rack(x, smith) {
+    return post(x,32) + line([x,65],[x+9,65]) + line([x+9,65],[x+9,60]) +
+      (smith ? post(x+58,32) + line([x,32],[x+58,32]) + line([x+29,32],[x+29,166],3,far) : '');
+  }
+  const hanging = () => post(50,33) + post(170,33) + line([50,33],[170,33],4);
+  const weightBelt = h => line(h,add(h,0,27)) + plate(add(h,0,27),9);
+
+  // 侧面默认远肢略后移；正面以 x=110 镜像。单侧训练可以单独指定远肢。
+  function body(s,h,k,a,e,w,opts) {
+    return Object.assign({s,h,k,a,e,w,back:'',prop:'',foot:add(a,11,4)},opts);
+  }
+  function front(s,h,k,a,e,w,opts) {
+    return body(s,h,k,a,e,w,Object.assign({front:true},opts));
+  }
+  function figure(p, target, t) {
+    const {s,h,k,a,e,w,front:f} = p;
+    const head = p.head || mix(s,h,-.45);
+    const shoulder = f ? add(s,12,0) : s, hip = f ? add(h,6,0) : h;
+    const offset = q => f ? mirror(q) : add(q,-9,-2);
+    const color = `rgb(${[140,207,169].map((v,i) => Math.round(v+([91,184,135][i]-v)*t)).join(',')})`;
+    function muscle(zone,from,to,width) {
+      if (!target.includes(zone)) return '';
+      const a = mix(from,to,.17), b = mix(from,to,.7);
+      return `<g opacity="${(.52+.48*t).toFixed(2)}">${line(a,b,width,color)}${line(a,b,1.6,'#2D8A5B')}</g>`;
+    }
+    const leg = (u,v,z,foot,c) => line(u,v,13,c) + line(v,z,9,c) + line(z,foot,7,c);
+    const arm = (u,v,z,c) => line(u,v,9,c) + line(v,z,7,c) + disc(z,4.4,c);
+    const fa = p.fa || offset(a);
+    let out = leg(offset(hip),p.fk || offset(k),fa,p.ffoot || (p.fa ? add(fa,10,4) : offset(p.foot)),far) +
+      arm(offset(shoulder),p.fe || offset(e),p.fw || offset(w),far);
+    out += line(s,head,10,near) + disc(head,10.5,near) +
+      line(h,s,f ? 23 : 19,near) + line(mix(h,s,.5),s,f ? 32 : 23,near);
+    // 正面胸背与侧面腹、背分区；沿躯干法线偏移以兼容仰卧与俯身。
+    const lateral = (q,d) => add(q,(h[1]-s[1])*d/44,(s[0]-h[0])*d/44);
+    out += muscle('胸',lateral(s,6),lateral(mix(s,h,.5),6),10) +
+      muscle('背',lateral(s,-6),lateral(h,-6),9) + muscle('腹',lateral(mix(s,h,.35),6),lateral(h,6),8) +
+      muscle('斜方',mix(s,head,.38),shoulder,8);
+    if (f) out += muscle('胸',add(s,-7,0),add(s,-7,21),10) + muscle('背',add(s,6,0),add(h,6,0),9);
+    out += leg(hip,k,a,p.foot,near) + muscle('股',hip,k,8) + muscle('腿后',k,hip,7) +
+      muscle('小腿',k,a,6) + muscle('臀',h,mix(hip,k,.32),12);
+    out += arm(shoulder,e,w,near) + muscle('臂',shoulder,e,6) + muscle('肩',shoulder,mix(shoulder,e,.42),9);
+    if (f) out += muscle('肩',mirror(shoulder),mirror(mix(shoulder,e,.42)),9) +
+      muscle('股',mirror(hip),mirror(k),8) + muscle('斜方',mix(s,head,.38),mirror(shoulder),8);
+    return out + p.prop;
+  }
+  function arrow(a,b,curve) {
+    const c = curve || mix(a,b,.5);
+    const angle = Math.atan2(b[1]-c[1],b[0]-c[0])*180/Math.PI;
+    return `<path d="M${xy(a)}Q${xy(c)} ${xy(b)}" stroke="${rust}" stroke-width="1.8" stroke-dasharray="4 4"/>` +
+      line(b,polar(b,6,angle+145),2,rust) + line(b,polar(b,6,angle-145),2,rust);
+  }
+  // t=0 拉长位，t=1 收缩位。轨迹独立于时间，静帧也能看清发力方向。
+  function register(names, target, path, pose, options = {}) {
+    names.split(' ').forEach((name,i) => {
+      const g = Guide.get(name);
+      if (g.fallback) throw new Error('缺少图解：'+name);
+      motions[g.motionId] = Object.assign({
+        target, path:arrow(...path), pose:(t,alternate) => pose(t,i,alternate), tempo:g.tempo
+      },options);
+    });
+  }
+
+  register('杠铃深蹲 前蹲 箱式深蹲 泽奇深蹲 史密斯深蹲 高脚杯深蹲','股臀',[[157,101],[157,53]],(t,i) => {
+    const box = i===2, smith = i===4, goblet = i===5, low = i===3;
+    const a = [smith ? 127 : 110,162];
+    const h = mix([[79,131],[87,132],[74,127],[84,132],[88,130],[88,133]][i],[106,94],t);
+    const s = mix([[111,99],[100,90],[106,95],[100,90],[108,91],[103,91]][i],[108,50],t);
+    const k = joint(h,a,34,-1);
+    const e = i===1 ? add(s,26,-2) : low ? add(s,16,17) : goblet ? add(s,12,22) : add(s,-15,17);
+    const w = i===1 ? add(s,7,-4) : low ? add(s,29,-1) : goblet ? add(s,20,3) : add(s,-3,-4);
+    const anchor = low ? e : w;
+    return body(s,h,k,a,e,w,{
+      head:add(s,7, -20),back:(goblet ? '' : rack(smith ? 76 : 62,smith)) + (box ? bench([47,140],[87,140]) : ''),
+      prop:goblet ? db(w,90) : bar(anchor,22)
+    });
+  });
+  register('保加利亚分腿蹲 哑铃分腿蹲 哑铃弓步蹲 杠铃弓步','股臀',[[172,122],[172,78]],(t,i) => {
+    const step = i>=2, rear = i===0, loaded = i===3;
+    const h = mix([105,130],[step ? 83 : 116,100],t), s = add(h,9,-43);
+    const a = [step ? 143-55*t : 143,162], fa = [rear ? 53 : 70,rear ? 124 : 156];
+    const w = loaded ? add(s,-4,-3) : add(s,0,46);
+    return body(s,h,joint(h,a,34,-1),a,loaded ? add(s,-16,17) : add(s,0,23),w,{
+      fa,fk:joint(h,fa,34,-1),ffoot:add(fa,rear ? -12 : 10,rear ? 3 : 9),
+      back:rear ? bench([29,134],[66,134]) : db(add(w,-10,-2)),prop:loaded ? bar(w) : db(w)
+    });
+  });
+  register('传统硬拉 罗马尼亚硬拉 直腿硬拉 赤字硬拉 架上拉 六角杠硬拉 哑铃罗马尼亚硬拉 杠铃早安式',
+    '臀腿后',[[167,146],[167,94]],(t,i) => {
+      const deficit = i===3 ? 8 : 0, trap = i===5, dbell = i===6, good = i===7;
+      const a = [106,162-deficit];
+      const h = mix([[79,124],[79,104],[87,98],[77,123],[85,104],[88,128],[81,104],[78,104]][i],[106,94-deficit],t);
+      const angle = [-21,-19,-6,-19,-37,-28,-25,-16][i];
+      const s = polar(h,45,angle+(-87-angle)*t);
+      const w = good ? add(s,-6,-3) : [trap ? 110 : 120,s[1]+46];
+      const e = good ? add(s,-17,14) : mix(s,w,.5);
+      let back = deficit ? cushion([76,164],[133,164],6) : '';
+      if (i===4) back = post(64,56) + line([64,131],[144,131],4);
+      if (good) back = rack(55,false);
+      let prop = good ? bar(w) : dbell ? db(w) : plate(w,14) + line(add(w,-4,0),add(w,4,0),3);
+      if (trap) prop = line(add(w,-29,7),add(w,29,7),4) + line(w,add(w,0,7)) + plate(add(w,30,7),10) + plate(add(w,-30,7),10);
+      return body(s,h,joint(h,a,34,-1),a,e,w,{back,prop});
+    });
+  register('相扑硬拉','股臀',[[193,148],[193,97]],t => {
+    const h = [110,136-36*t], s = add(h,0,-34-10*t), w = add(s,16,46);
+    return front(s,h,[158-22*t,126],[151,162],add(s,14,23),w,{
+      prop:bar([110,w[1]],57),foot:[164,165]
+    });
+  });
+  register('臀推 臀桥','臀',[[106,140],[106,105]],(t,i) => {
+    const s = i ? [62,156] : [62,122], h = polar(s,46,i ? -22*t : 39*(1-t));
+    const a = [145,162], w = i ? [106,164] : h;
+    return body(s,h,joint(h,a,35,-1),a,mix(s,w,.52),w,{
+      head:add(s,-19,-3),back:i ? '' : bench([27,135],[66,135]),prop:i ? '' : plate(h)
+    });
+  },{lift:32});
+  register('山羊挺身','臀背',[[176,128],[163,62],[190,87]],t => {
+    const h = [109,104], s = polar(h,45,42-87*t);
+    return body(s,h,[86,128],[63,152],add(s,6,20),add(s,-11,6),{
+      back:line([45,168],h,5,steel)+post(105,111)+cushion([88,129],[108,108])+disc([63,145],7,pad,ink)
+    });
+  });
+  register('绳索后踢','臀',[[92,148],[37,115],[52,147]],t => {
+    const h = [110,95], a = polar(h,65,98+42*t);
+    return body([139,60],h,mix(h,a,.48),a,[160,73],[181,67],{
+      fk:[119,129],fa:[110,162],back:tower(181,151,a),prop:disc(a,5,steel,ink)
+    });
+  });
+
+  register('腿举 腿举提踵','股',[[149,88],[185,52]],(t,i) => {
+    const h = [88,140], a = i ? [137,91] : mix([115,113],[137,91],t);
+    const foot = polar(a,13,i ? -105+66*t : -86);
+    const p = add(foot,4,-3);
+    return body([55,107],h,joint(h,a,35,-1),a,[55,130],[76,145],{
+      foot,back:line([68,165],[193,40],4,steel)+post(79,144)+cushion([43,110],[88,155])+
+        cushion(add(p,-23,-23),add(p,23,23))+plate(add(p,22,17),9)
+    });
+  });
+  motions.leg_press_calf_raise.target = '小腿';
+  register('哈克深蹲','股',[[61,89],[30,58]],t => {
+    const h = mix([112,134],[85,107],t), s = add(h,-31,-31), a = [129,158];
+    return body(s,h,joint(h,a,34,-1),a,add(s,2,22),add(s,12,2),{
+      back:line([21,57],[127,163],4,steel)+cushion(add(s,-11,5),add(h,-11,5))+
+        cushion(add(s,-8,0),add(s,6,-14))+cushion([125,168],[167,126]),foot:[140,152]
+    });
+  });
+  register('坐姿腿弯举 坐姿腿屈伸 单腿腿屈伸','股',[[164,148],[180,112],[180,137]],(t,i) => {
+    const h = [85,121], k = [122,121], a = polar(k,36,4+96*(i ? 1-t : t));
+    return body([82,77],h,k,a,[77,102],[87,123],{
+      fa:i===2 ? [108,158] : null,foot:polar(a,12,96*(i ? 1-t : t)-65),
+      back:seat(h,5)+line(k,a,4,steel)+disc(k,6,pad,ink),
+      prop:disc(add(a,i ? 6 : -6,-3),7,pad,ink)
+    });
+  });
+  motions.seated_leg_curl.target = '腿后';
+  motions.seated_leg_curl.path = arrow([180,112],[164,148],[180,137]);
+  register('俯卧腿弯举','腿后',[[47,124],[75,72],[37,81]],t => {
+    const k = [88,118], a = polar(k,36,170+114*t);
+    return body([165,119],[123,111],k,a,[180,135],[157,145],{
+      head:[185,117],back:bench([91,130],[177,130])+line(k,a,4,steel),prop:disc(add(a,0,-6),7,pad,ink)
+    });
+  });
+  register('腿外展 腿内收','臀',[[130,99],[159,99]],(t,i) => {
+    const x = 122+35*(i ? 1-t : t), k = [x,127], a = [x,160];
+    const block = add(k,i ? -7 : 7,0);
+    return front([110,65],[110,109],k,a,[130,88],[139,109],{
+      back:seat([110,109])+cushion([110,100],[110,56],26)+line([110,125],block,5,steel)+line([110,125],mirror(block),5,steel),
+      prop:cushion(block,add(block,0,12))+cushion(mirror(block),add(mirror(block),0,12))
+    });
+  });
+  motions.hip_adduction.target = '股';
+  motions.hip_adduction.path = arrow([159,99],[130,99]);
+  register('提踵 坐姿提踵','小腿',[[151,159],[151,143]],(t,i) => {
+    const a = [117,158-12*t], k = add(a,0,-33), h = i ? [81,124] : add(k,0,-33), s = add(h,0,-43);
+    const p = i ? k : s;
+    return body(s,h,k,a,add(s,18,16),add(p,i ? -3 : 14,-4),{
+      foot:[129,156],back:post(61,23)+line([61,p[1]-9],add(p,0,-9),4,steel)+
+        cushion(add(p,-12,-10),add(p,8,-10)) + cushion([125,164],[143,164],6)+(i ? seat(h) : '')
+    });
+  });
+
+  // 卧姿共享凳面与落脚点。窄握的肘更贴身；暂停版在底部加长停留。
+  register('平板卧推 暂停卧推 窄距卧推 上斜卧推 史密斯卧推 哑铃卧推 上斜哑铃卧推 仰卧臂屈伸 仰卧哑铃臂屈伸',
+    '胸',[[136,96],[136,49]],(t,i) => {
+      const incline = i===3 || i===6, smith = i===4, narrow = i===2;
+      const dumbbell = [5,6,8].includes(i), extension = i>=7;
+      const h = [118,118], s = incline ? [79,95] : [73,118];
+      let w = add(s,smith ? 10 : (narrow ? 19 : 10)*(1-t),-16-32*t);
+      let e = joint(s,w,24,1);
+      if (extension) {
+        e = add(s,-5,-24);
+        w = polar(e,24,177+83*t);
+      }
+      const fw = add(w,-14+6*t,-4);
+      let back = bench(incline ? [47,89] : [44,130],[118,130]) + cushion([115,130],[145,130]);
+      if (dumbbell) back += db(fw);
+      else if (!extension) back += rack(smith ? 54 : 38,smith);
+      return body(s,h,[152,128],[157,162],e,w,{
+        fw,fe:add(e,-21,-5),back,prop:dumbbell ? db(w,extension ? 75 : 0) : bar(w,narrow || extension ? 17 : 29,extension)
+      });
+    },{lift:13});
+  motions.paused_bench_press.pause = .31;
+  motions.close_grip_bench.target = '臂胸';
+  for (const id of ['skull_crusher','lying_db_extension']) {
+    motions[id].target = '臂';
+    motions[id].path = arrow([30,100],[58,54],[24,65]);
+  }
+  register('坐姿器械推胸 胸部支撑划船 坐姿划船','胸',[[112,53],[153,53]],(t,i) => {
+    const cable = i===2, s = [92,76], h = [91,120];
+    const w = [104+36*(i ? 1-t : t),81+(i ? 18 : 0)];
+    let back = seat(h,i ? 0 : 4);
+    if (cable) back += tower(185,117,w) + cushion([151,163],[168,139]);
+    else back += post(171,34) + line([171,34],w,4,steel) + (i ? cushion([105,78],[105,100]) : '');
+    return body(s,h,cable ? [126,127] : [125,121],cable ? [154,151] : [132,162],
+      joint(s,w,25,1),w,{back,prop:line(add(w,0,-8),add(w,0,8),4)});
+  });
+  for (const id of ['chest_supported_row','seated_cable_row']) {
+    motions[id].target = '背';
+    motions[id].path = arrow([154,65],[116,65]);
+  }
+  register('双杠臂屈伸 负重双杠臂屈伸','胸臂',[[161,97],[161,53]],(t,i) => {
+    const w = [110,87], s = [126-7*t,90-49*t], h = add(s,-14,42);
+    return body(s,h,add(h,3,26),add(h,-27,27),joint(s,w,24,1),w,{
+      foot:add(h,-33,34),back:post(65,82)+line([65,82],[136,82],4)+(i ? weightBelt(h) : ''),
+      prop:post(148,89)+line([93,89],[149,89],4)
+    });
+  });
+  register('俯卧撑 反向划船','胸臂',[[187,144],[187,99]],(t,i) => {
+    const a = [44,160], s = polar(a,111,-6-18*t), h = mix(s,a,.4);
+    const w = i ? [142,94] : [148,164];
+    return body(s,h,mix(h,a,.5),a,joint(s,w,26,i ? -1 : 1),w,{
+      back:i ? post(187,94)+line([107,94],[187,94],4) : '',
+      foot:[53,166],head:add(s,19,-3)
+    });
+  },{lift:37});
+  motions.inverted_row.target = '背臂';
+  register('绳索夹胸 蝴蝶机夹胸 蝴蝶机反向飞鸟 平板哑铃飞鸟 反向飞鸟','胸',[[170,50],[126,50],[151,34]],(t,i) => {
+    const reverse = i===2 || i===4, machine = i===1 || i===2, flat = i===3, bent = i===4;
+    const f = reverse ? t : 1-t, s = [110,bent ? 85 : machine ? 73 : 59], h = [110,bent ? 108 : s[1]+42];
+    const e = add(s,18+18*f,12-9*f), w = add(s,6+55*f,21-23*f);
+    let back = '', prop = '';
+    if (machine) {
+      back = seat(h)+post(46,28)+line([46,28],[174,28],3)+cushion([110,65],[110,103],24);
+      for (const p of [w,mirror(w)]) {
+        back += line([110,28],add(p,0,-22),3,steel)+line(add(p,0,-22),p,3);
+        prop += line(add(p,0,-7),add(p,0,7),4);
+      }
+    } else if (!i) back = tower(26,57,mirror(w))+tower(194,57,w);
+    else {
+      prop = db(w,80)+db(mirror(w),100);
+      if (flat) back = cushion([110,29],[110,137],28)+line([78,137],[142,137],5,steel);
+    }
+    return front(s,h,[135,machine ? 127 : 130],[133,162],e,w,{
+      head:bent ? [110,74] : add(s,0,-21),back,prop
+    });
+  });
+  for (const id of ['machine_reverse_fly','bent_over_reverse_fly']) {
+    motions[id].target = '肩背';
+    motions[id].path = arrow([131,51],[177,51],[152,35]);
+  }
+  register('站姿实力推 杠铃推举 坐姿器械推肩 坐姿哑铃推肩 站姿哑铃推肩 阿诺德推举',
+    '肩',[[172,72],[172,28]],(t,i) => {
+      const seated = i!==0 && i!==4, arnold = i===5;
+      const s = [110,seated ? 74 : 64], h = add(s,0,seated ? 44 : 39);
+      const w = add(s,arnold ? 11+12*t : 35-13*t,(arnold ? 7 : -6)*(1-t)-46*t);
+      const e = add(s,(arnold ? 16 : 39)*(1-t)+18*t,16-39*t);
+      let back = seated ? seat(h)+cushion([110,69],[110,119],27) : '', prop;
+      if (i<=1) {
+        back += rack(46,false);
+        prop = bar([110,w[1]],51);
+      } else if (i===2) {
+        back += post(48,38)+post(172,38)+line([48,38],mirror(w),4,steel)+line([172,38],w,4,steel);
+        prop = line(add(w,-7,0),add(w,7,0),4)+line(mirror(add(w,-7,0)),mirror(add(w,7,0)),4);
+      } else prop = db(w,arnold ? 90*(1-t) : 0)+db(mirror(w),arnold ? -90*(1-t) : 0);
+      return front(s,h,[131,seated ? 128 : 132],[133,162],e,w,{back,prop});
+    });
+  register('杠铃划船 俯身划船 潘德雷划船 T杠划船 单臂哑铃划船 哑铃俯身划船','背',[[166,138],[145,102]],(t,i) => {
+    const supported = i===4, floorPull = i===2;
+    const h = [90,supported ? 102 : floorPull ? 111 : 105], s = polar(h,46,[-45,-29,-3,-41,-4,-45][i]);
+    const w = mix(add(s,0,47),add(h,[21,11,30,25,14,15][i],4),t);
+    const e = joint(s,w,24,1), a = [99,162];
+    let back = '', prop = bar(w,i===1 ? 19 : 27);
+    if (floorPull) prop = plate(w,14);
+    if (i===3) prop = line([38,166],w,4)+plate(add(w,5,0),10);
+    if (supported) back = bench([49,139],[164,139]);
+    if (i>=4) prop = db(w,-22);
+    if (i===5) back += db(add(w,-12,-3),-22);
+    return body(s,h,joint(h,a,33,-1),a,e,w,Object.assign({back,prop},supported ?
+      {fk:[85,132],fa:[54,132],ffoot:[44,131],fe:[144,112],fw:[151,131]} : {}));
+  });
+  register('引体向上 负重引体向上 反握引体向上 助力引体向上 高位下拉 对握高位下拉 反握高位下拉',
+    '背',[[180,80],[180,34]],(t,i) => {
+      const seated = i>=4, assisted = i===3, width = [36,36,18,31,40,12,22][i];
+      const s = [110,seated ? 78 : 74-38*t], h = add(s,0,40);
+      const w = [110+width,seated ? 34+45*t : 33];
+      const e = add(s,12+(width-12)/2+Math.min(width,20)*t,-21+42*t);
+      const k = add(h,seated ? 23 : 11,seated ? 9 : 27), a = add(k,seated ? 0 : 10,seated ? 35 : 18);
+      let back = hanging(), prop = '';
+      if (seated) {
+        const grip = [110,w[1]];
+        back = seat(h)+tower(45,17,[110,17])+disc([110,17],5,pad,ink)+line([110,17],grip)+cushion([83,119],[137,119]);
+        prop = line(add(grip,-width-6,0),add(grip,width+6,0),4);
+        if (i===5) prop += line(w,add(w,0,-10),4)+line(mirror(w),mirror(add(w,0,-10)),4);
+      }
+      if (assisted) back += post(154,70)+cushion(add(k,-27,7),add(k,28,7));
+      if (i===1) prop = weightBelt(h);
+      return front(s,h,k,a,e,w,{head:add(s,0,-17),back,prop});
+    });
+  for (const id of ['lat_pulldown','neutral_lat_pulldown','underhand_lat_pulldown']) {
+    motions[id].path = arrow([177,31],[177,80]);
+  }
+  register('直臂下压 面拉 绳索下压 绳索三头屈伸 绳索弯举','臂',[[151,79],[151,114]],(t,i) => {
+    const rope = i===3, face = i===1, curl = i===4;
+    const s = [i===0 ? 119 : 105,56], h = [97,98];
+    let e = add(s,2,24), w = polar(e,25,curl ? 76-142*t : -14+93*t);
+    if (!i) {
+      w = polar(s,49,-36+126*t);
+      e = mix(s,w,.5);
+    }
+    if (face) {
+      w = mix([153,52],[117,36],t);
+      e = mix([129,54],[93,57],t);
+    }
+    const fork = rope || face, fw = add(w,fork ? -5-16*t : -11,-2);
+    const grip = fork ? add(mix(w,fw,.5),face ? 15 : 7,face ? 0 : -14) : w;
+    const prop = fork ? line(grip,w,3)+line(grip,fw,3)+disc(w,4,ink)+disc(fw,4,ink) :
+      line(add(w,-14,0),add(w,7,0),4);
+    return body(s,h,[107,130],[98,162],e,w,{fw,back:tower(185,curl ? 156 : face ? 45 : 15,grip),prop});
+  });
+  motions.straight_arm_pulldown.target = '背';
+  motions.straight_arm_pulldown.path = arrow([164,39],[135,118],[179,89]);
+  motions.face_pull.target = '肩背';
+  motions.face_pull.path = arrow([159,26],[125,21]);
+  motions.cable_curl.path = arrow([145,105],[138,56],[163,86]);
+  register('杠铃弯举 EZ杆弯举 哑铃弯举 锤式弯举 牧师凳弯举 上斜哑铃弯举','臂',
+    [[156,107],[149,43],[181,70]],(t,i) => {
+      const preacher = i===4, incline = i===5, seated = preacher || incline;
+      const h = seated ? [101,118] : [103,95], s = incline ? [74,82] : preacher ? [106,73] : [104,50];
+      const e = preacher ? add(s,18,17) : add(s,1,24);
+      const w = polar(e,25,preacher ? 45-127*t : 79-145*t);
+      let back = seated ? seat(h,incline ? 26 : 0) : '';
+      if (preacher) back += post(128,104)+cushion([102,80],[132,110]);
+      const angle = i===3 ? 90 : 75*(1-t);
+      const useBar = i<2 || preacher;
+      if (!useBar) back += db(add(w,-11,-2),angle);
+      return body(s,h,seated ? [135,125] : [107,129],seated ? [139,162] : [104,162],e,w,{
+        back,prop:useBar ? bar(w,24,i!==0) : db(w,angle)
+      });
+    });
+  register('过头绳索臂屈伸 哑铃颈后臂屈伸','臂',[[68,57],[111,12],[63,10]],(t,i) => {
+    const s = i ? [109,65] : [123,61], h = i ? [109,106] : [99,98];
+    const e = add(s,i ? 2 : 18,i ? -23 : -16), w = polar(e,24,(i ? 143 : 163)+126*t);
+    return body(s,h,[131,131],[125,162],e,w,{
+      fa:i ? [87,162] : [66,162],fk:i ? [92,131] : [80,128],
+      back:i ? '' : tower(39,124,w),prop:i ? db(w,88) : line(w,add(w,-12,-4),4)
+    });
+  });
+  register('哑铃侧平举 绳索侧平举 哑铃前平举','肩',[[155,109],[178,55],[181,94]],(t,i) => {
+    const s = [110,53], h = [110,96], side = i!==2, cable = i===1;
+    const start = side ? [122,53] : s;
+    const e = polar(start,24,74-78*t), w = polar(e,24,83-77*t);
+    const arm = cable ? {fe:[72,74],fw:[49,68],back:tower(49,144,w),prop:disc(w,4,pad,ink)} :
+      {prop:db(w,65*t)+db(side ? mirror(w) : add(w,-10,-2),-65*t)};
+    return side ? front(s,h,[123,129],[127,162],e,w,arm) : body(s,h,[114,129],[109,162],e,w,arm);
+  });
+  register('哑铃耸肩 杠铃耸肩','斜方',[[158,97],[158,76]],(t,i) => {
+    const s = [110,57-9*t], w = add(s,25,44);
+    return front(s,[110,99],[123,130],[129,162],add(s,22,22),w,{
+      head:[110,32],prop:i ? bar([110,w[1]],41) : db(w,90)+db(mirror(w),90)
+    });
+  });
+
+  register('卷腹 仰卧举腿 死虫式','腹',[[48,134],[71,99],[47,112]],(t,i,alternate) => {
+    const h = [108,156], s = polar(h,46,180+(i ? 0 : 36*t));
+    let k = [134,127], a = [158,162], e = add(s,14,-19), w = add(s,-9,-10);
+    const opts = {head:add(s,-18,-6-(!i ? 9*t : 0)),back:line([21,168],[191,168],4,steel)};
+    if (i===1) {
+      k = polar(h,34,-6-82*t);
+      a = polar(h,68,-6-82*t);
+      e = add(s,21,6);
+      w = add(s,46,7);
+    }
+    if (i===2) {
+      const arm = alternate ? 0 : t, leg = alternate ? t : 0;
+      e = polar(s,24,-90-80*arm);
+      w = polar(s,48,-90-80*arm);
+      opts.fe = polar(s,24,-90-80*leg);
+      opts.fw = polar(s,48,-90-80*leg);
+      k = polar(h,34,-90+79*leg);
+      a = polar(k,34,-3*leg);
+      opts.fk = polar(h,34,-90+79*arm);
+      opts.fa = polar(opts.fk,34,-3*arm);
+    }
+    return body(s,h,k,a,e,w,opts);
+  },{lift:25});
+  motions.lying_leg_raise.path = arrow([188,145],[125,77],[184,83]);
+  motions.dead_bug.path = arrow([151,107],[181,137]);
+  register('绳索跪姿卷腹','腹',[[145,60],[163,105],[167,69]],t => {
+    const h = [96,127], s = polar(h,43,-69+69*t), w = polar(s,16,-49+90*t);
+    return body(s,h,[113,161],[76,162],add(s,17,16),w,{
+      head:add(w,-4,-5),back:tower(187,18,w),prop:line(w,add(w,-12,4),4)
+    });
+  });
+  register('悬垂举腿','腹',[[148,151],[182,101],[179,147]],t => {
+    const h = [96,115-4*t], a = polar(h,51,90-103*t);
+    return body([96,75],h,mix(h,a,.5),a,[106,54],[110,33],{
+      back:hanging(),foot:polar(a,11,-98*t)
+    });
+  });
+  register('健腹轮','腹',[[120,125],[177,125]],t => {
+    const k = [65,161], h = polar(k,34,-88+60*t), s = polar(h,45,-26+21*t);
+    const w = [s[0]+Math.sqrt(Math.max(0,48*48-(156-s[1])**2)),156];
+    return body(s,h,k,[31,161],mix(s,w,.5),w,{
+      foot:[21,165],head:add(s,17,-8),prop:plate(w,12)
+    });
+  },{lift:25});
+  register('绳索伐木','腹',[[71,26],[168,88]],t => {
+    const w = mix([71,34],[152,103],t), s = [102+16*t,57];
+    return body(s,[110,99],[132,130],[146,162],mix(s,w,.5),w,{
+      fa:[74,162],fk:[87,130],fe:mix(add(s,-15,0),w,.5),fw:add(w,-5,-4),
+      back:tower(33,19,w),prop:line(add(w,-7,3),add(w,6,-6),4)
+    });
+  });
+
+  // 有氧连续交替，踏板相差半周；不使用力量动作的两次停顿。
+  function stride(t,opposite) {
+    const theta = Math.PI * (t+(opposite ? 1 : 0));
+    return [Math.cos(theta),Math.sin(theta)];
+  }
+  register('跑步机匀速 跑步机坡走 楼梯机','股臀',[[59,83],[86,60]],(t,i,alternate) => {
+    const [step,swing] = stride(t,alternate), stairs = i===2, slope = i===1;
+    const h = [106,(stairs ? 77 : 90)-4*Math.abs(swing)], s = add(h,10,-42);
+    function leg(d) {
+      const x = d*step, lift = Math.max(0,d*swing);
+      return stairs ? [108+17*x,125-13*x-19*lift] : [107+28*x,151-(slope ? 7*x : 0)-(i ? 12 : 29)*lift];
+    }
+    const a = leg(1), fa = leg(-1), e = polar(s,23,94+44*step), fe = polar(s,23,94-44*step);
+    let back = post(181,66)+line([157,57],[186,69],6,steel)+line([146,77],[181,77],3);
+    if (stairs) {
+      back += line([64,166],[163,91],6,steel);
+      for (const p of [a,fa]) back += cushion(add(p,-10,10),add(p,19,10),5);
+    } else back += cushion([32,slope ? 167 : 161],[186,slope ? 142 : 161]);
+    return body(s,h,joint(h,a,33,-1),a,e,polar(e,22,3+36*step),{
+      fa,fk:joint(h,fa,33,-1),fe,fw:polar(fe,22,3-36*step),back
+    });
+  },{continuous:true});
+  register('单车 椭圆机','股',[[142,112],[143,151],[164,131]],(t,i,alternate) => {
+    const [x,y] = stride(t,alternate), h = i ? [99,91] : [87,84], s = i ? [107,47] : [113,48];
+    const a = [108+(i ? 30 : 17)*x,129+17*y], fa = mirror(a);
+    fa[1] = 129-17*y;
+    const w = i ? [148-12*x,56] : [154,65], fw = i ? [148+12*x,56] : [149,64];
+    let back = line([38,166],[183,166],5,steel)+line([160,165],[155,63],4)+disc([158,140],24,pad,ink);
+    if (!i) back += line(h,[108,135],5)+cushion([71,94],[99,94],5)+line([105,135],[157,94],5,steel)+disc([108,135],14,steel,ink);
+    for (const [foot,hand] of [[a,w],[fa,fw]]) {
+      const pedal = add(foot,5,7);
+      back += line(i ? hand : [108,135],pedal,3,far)+line(add(pedal,-14,0),add(pedal,14,0),4);
+      if (i) back += line(hand,add(hand,0,-14),5);
+    }
+    return body(s,h,joint(h,a,34,-1),a,joint(s,w,24,1),w,{
+      fa,fk:joint(h,fa,34,-1),fe:joint(s,fw,24,1),fw,back
+    });
+  },{continuous:true});
+  register('划船机','股背',[[139,71],[65,71]],t => {
+    const h = [102-40*Math.min(1,t*1.6),119], a = [129,136];
+    const s = polar(h,46,-64-42*t), w = [Math.min(170,s[0]+48)-34*Math.max(0,2*t-1),94];
+    return body(s,h,joint(h,a,35,-1),a,joint(s,w,25,1),w,{
+      back:post(40,140)+line([25,140],[163,140],6,steel)+cushion(add(h,-15,13),add(h,15,13))+
+        disc([174,135],31,pad,ink)+disc([174,135],21,steel,ink)+line([174,104],w)+cushion([123,151],[143,122],5)
+    });
+  });
+
+  function resolve(key,opts) {
+    return motions[key] || motions[Guide.get(key,opts && opts.meta).motionId];
+  }
+  function draw(m,t,opts,alternate) {
+    const still = opts && opts.reducedMotion;
+    const p = m.pose(still ? 1 : t,still ? false : alternate);
+    let inner = line([16,floor],[204,floor],1.6,'#E8E8EE')+p.back;
+    if (still) {
+      const ghost = m.pose(0,false);
+      inner += `<g opacity=".2">${ghost.back}${figure(ghost,m.target,0)}</g>`;
+    }
+    // 有氧的相邻两步交换近远肢，发力颜色也须在边界连续。
+    const intensity = m.continuous ? (1-Math.cos(Math.PI*(t+(alternate ? 1 : 0))))/2 : t;
+    inner += figure(p,m.target,still ? 1 : intensity);
+    if (!opts || !opts.thumbnail) inner += m.path;
+    return `<g transform="translate(0 ${-(m.lift || 0)})" fill="none" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
+  }
+  // phase 是姿态插值（0..1），而非经过的秒数；缩略图无需时钟或播放器。
+  function renderSvg(key,phase,opts) {
+    const t = Math.max(0,Math.min(1,Number(phase) || 0));
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="180" viewBox="0 0 220 180">' +
+      draw(resolve(key,opts),t,opts,false) + '</svg>';
+  }
+  function frameInner(key,seconds,opts) {
+    const m = resolve(key,opts);
+    const cycle = Math.max(0,Number(seconds) || 0)/m.tempo;
+    const alternate = Math.floor(cycle)%2 === 1;
+    const u = m === motions.dead_bug ? (cycle+.5)%1 : cycle%1;
+    if (m.continuous) return draw(m,u,opts,alternate);
+    const ease = x => (1-Math.cos(Math.PI*x))/2;
+    const end = .5+(m.pause || .15);
+    const t = u<.15 ? 1 : u<.5 ? 1-ease((u-.15)/.35) : u<end ? 0 : ease((u-end)/(1-end));
+    return draw(m,t,opts,alternate);
+  }
+  return {renderSvg,frameInner,ids:() => Object.keys(motions)};
 });
 </script>
 <script>/**
@@ -14635,14 +16416,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var DEFAULT_PAGE = 'cover';
 
   var MUSCLE_REGIONS = [
-    { id: 'quads', label: '股四头', view: 'front', parts: ['下肢·蹲', '下肢·单腿', '下肢·伸膝'] },
+    { id: 'quads', label: '股四头', view: 'front', parts: ['下肢·蹲', '下肢·单腿', '下肢·伸膝', '下肢·髋内收'] },
     { id: 'glutes_ham', label: '臀与后链', view: 'back', parts: ['下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·髋外展', '下背·伸髋'] },
     { id: 'calves', label: '小腿', view: 'both', parts: ['下肢·踝'] },
     { id: 'chest', label: '胸', view: 'front', parts: ['上肢·水平推', '上肢·水平内收'] },
     { id: 'back', label: '背', view: 'back', parts: ['上肢·水平拉', '上肢·垂直拉', '肩·斜方'] },
-    { id: 'shoulders', label: '肩', view: 'both', parts: ['上肢·垂直推', '肩·中束', '肩·后束'] },
+    { id: 'shoulders', label: '肩', view: 'both', parts: ['上肢·垂直推', '肩·前束', '肩·中束', '肩·后束'] },
     { id: 'arms', label: '手臂', view: 'both', parts: ['上肢·屈肘', '上肢·伸肘'] },
-    { id: 'core', label: '核心', view: 'front', parts: ['核心·屈曲', '核心·屈髋', '核心'] }
+    { id: 'core', label: '核心', view: 'front', parts: ['核心·屈曲', '核心·屈髋', '核心·抗伸展', '核心·旋转', '核心'] }
   ];
 
   function normTheme(id) {
@@ -18867,10 +20648,98 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     setRestUrgent: setRestUrgent,
     machine: machine,
     pref: pref,
-    setMotion: function (on) { var p = pref(); p.motion = !!on; savePref(p); machine.setFlags({ motionEnabled: !!on }); paint(machine.snapshot().frozen); },
+    setMotion: function (on) {
+      var p = pref(); p.motion = !!on; savePref(p);
+      machine.setFlags({ motionEnabled: !!on }); paint(machine.snapshot().frozen);
+      if (window.ExerciseStage) window.ExerciseStage.refreshAll();
+    },
     setComfort: function (on) { var p = pref(); p.comfort = !!on; savePref(p); machine.setFlags({ comfortEnabled: !!on }); },
     destroy: function () { releaseComfort(); setHome(false); clearWatch(); stop(); if (host) host.innerHTML = ''; svg = null; host = null; }
   };
+})();
+</script>
+<script>// 页面重绘只保留同一动作的播放进度；离屏、隐藏和手动暂停期间不推进时钟。
+(function () {
+  'use strict';
+  const motion = window.GZExerciseMotion;
+  const media = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  const stages = new Map();
+  const observer = window.IntersectionObserver && new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const stage = stages.get(entry.target);
+      if (!stage) continue;
+      stage.visible = entry.isIntersecting;
+      schedule(stage);
+    }
+  });
+
+  function paint(stage) {
+    const html = motion.frameInner(stage.id, stage.time, { reducedMotion: stage.still });
+    if (html !== stage.frame) stage.svg.innerHTML = stage.frame = html;
+  }
+  function schedule(stage) {
+    if (stage.still || stage.paused || document.hidden || !stage.visible) {
+      cancelAnimationFrame(stage.raf);
+      stage.raf = stage.last = 0;
+    } else if (!stage.raf) stage.raf = requestAnimationFrame(stage.tick);
+  }
+  function refresh(stage) {
+    stage.still = !!(media && media.matches) || window.CompanionView.pref().motion === false;
+    const label = stage.paused ? '播放' : '暂停';
+    stage.play.setAttribute('aria-label',label);
+    stage.play.textContent = label;
+    stage.play.hidden = stage.slow.hidden = stage.still;
+    stage.slow.setAttribute('aria-pressed',String(stage.half));
+    paint(stage);
+    schedule(stage);
+  }
+  function destroyAll() {
+    if (observer) observer.disconnect();
+    stages.forEach((stage,el) => {
+      cancelAnimationFrame(stage.raf);
+      el.removeEventListener('click',stage.click);
+    });
+    stages.clear();
+  }
+  function attachAll(root) {
+    const previous = Array.from(stages.values());
+    destroyAll();
+    (root || document).querySelectorAll('.ex-stage[data-motion]').forEach((el,index) => {
+      const id = el.dataset.motion, old = previous[index];
+      const prior = old && old.id === id ? old : {time:0,paused:false,half:false};
+      const stage = {
+        id, time:prior.time, paused:prior.paused, half:prior.half,
+        play:el.querySelector('[data-ex-play]'), slow:el.querySelector('[data-ex-slow]'),
+        svg:el.querySelector('.ex-figure svg'), visible:!observer, last:0, raf:0
+      };
+      stage.tick = now => {
+        if (!el.isConnected) return;
+        if (stage.last) stage.time += Math.min(100,now-stage.last) / (stage.half ? 2000 : 1000);
+        stage.last = now;
+        stage.raf = 0;
+        paint(stage);
+        schedule(stage);
+      };
+      stage.click = event => {
+        if (stage.still) return;
+        if (event.target.closest('[data-ex-slow]')) stage.half = !stage.half;
+        else if (event.target.closest('[data-ex-play],.ex-figure')) stage.paused = !stage.paused;
+        else return;
+        event.stopPropagation();
+        refresh(stage);
+      };
+      stages.set(el,stage);
+      el.addEventListener('click',stage.click);
+      if (observer) observer.observe(el);
+      refresh(stage);
+    });
+  }
+  const refreshAll = () => stages.forEach(refresh);
+  if (media && media.addEventListener) media.addEventListener('change',refreshAll);
+  else if (media && media.addListener) media.addListener(refreshAll);
+  document.addEventListener('visibilitychange',refreshAll);
+  window.addEventListener('storage',refreshAll);
+  window.ExerciseStage = {attachAll,destroyAll,refreshAll};
 })();
 </script>
 <script>/* H5 版：复用 engine.js / chart.js，结构与类名与小程序 WXML 一一对应 */
@@ -18891,19 +20760,53 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     GZ.libAll(db).forEach(function (x) { if (!m[x.tier] || m[x.tier].indexOf(x.name) >= 0) return; m[x.tier].push(x.name); });
     return m;
   }
+  function exerciseGuide(db, name) {
+    return window.GZExerciseGuide.get(name, GZ.libFindIn(db, name));
+  }
+  function exerciseThumb(guide) {
+    return '<span class="ex-thumb" aria-hidden="true">' +
+      window.GZExerciseMotion.renderSvg(guide.motionId, 0.65, { thumbnail: true }) + '</span>';
+  }
+  function exerciseStage(guide, showEquipment) {
+    return '<div class="ex-stage" data-motion="' + esc(guide.motionId) + '">' +
+      '<div class="ex-figure" role="img" aria-label="' + esc(guide.refName) + '动作示范">' +
+        window.GZExerciseMotion.renderSvg(guide.motionId, 0) + '</div>' +
+      (showEquipment ? '<span class="ex-equipment">' + esc(guide.equipLabel) + '</span>' : '') +
+      '<div class="ex-controls"><button type="button" data-ex-play aria-label="暂停">暂停</button>' +
+        '<button type="button" data-ex-slow aria-label="半速播放" aria-pressed="false">0.5×</button></div></div>';
+  }
+  function exerciseCues(guide) {
+    var labels = ['准备', '动作', '呼吸'];
+    return '<div class="ex-cues">' +
+      (guide.fallback ? '<div class="ex-reference">参考动作：' + esc(guide.refName) + '</div>' : '') +
+      '<dl><dt>主练</dt><dd>' + esc(guide.primary.join('、')) + '</dd>' +
+      (guide.secondary.length ? '<dt>辅助</dt><dd>' + esc(guide.secondary.join('、')) + '</dd>' : '') + '</dl>' +
+      '<dl>' + guide.cues.map(function (cue, i) {
+        return '<dt>' + (labels[i] || '要点') + '</dt><dd>' + esc(cue) + '</dd>';
+      }).join('') + '</dl></div>';
+  }
+  function exerciseFold(db, name) {
+    var guide = exerciseGuide(db, name);
+    return '<details class="ex-guide ex-fold"><summary>' + exerciseThumb(guide) +
+      '<span class="flex1">动作图解<small>' + esc(guide.equipLabel) + '</small></span>' + EXPAND + '</summary>' +
+      exerciseStage(guide, false) + exerciseCues(guide) + '</details>';
+  }
   function libRows(lib, opts) {
     if (!lib.list.length) return '<div class="empty-tip">' + (opts.empty || '没有找到相关动作') + '</div>';
     return lib.list.map(function (x) {
+      // buildLibrary 的行已带部位和器械，自定义动作可直接匹配参考图。
+      var guide = window.GZExerciseGuide.get(x.name, x);
       var right = opts.pick
         ? (x.current ? '<span class="lib-cur">当前</span>' : '') + (opts.sel === x.name ? '<span class="lib-ck">✓</span>' : '')
-        : (x.custom ? '<span class="lib-del" data-act="libdel" data-name="' + esc(x.name) + '">删除</span>' : '');
-      return '<div class="cell ' + (opts.pick ? 'tap ' : '') + 'lib-row ' + (opts.sel === x.name ? 'sel' : '') + '"' + (opts.pick ? ' data-act="swappick" data-name="' + esc(x.name) + '"' : '') + '>' +
-        '<div class="flex1"><div class="lib-n">' + esc(x.name) + equipTag(x.equip) + (x.custom ? '<span class="lib-c">自定义</span>' : '') + '</div>' +
-        '<div class="lib-s">' + esc(x.patternLabel || '') + (x.part ? ' · ' + esc(x.part) : '') + (x.last ? ' · ' + (opts.pick ? '上次 ' : '最近 ') + x.last + ' ' + esc(x.recUnit) : '') + '</div>' +
-        (opts.pick ? '' : '<div class="lib-d">' + esc(x.desc || '') + '</div>') +
-        (x.equip === '有氧'
-          ? '<div class="lib-rec">' + esc(x.recNote) + '</div>'
-          : '<div class="lib-rec">推荐 ' + esc(x.rec) + (x.recUnit === '自重' ? '' : ' ' + esc(x.recUnit)) + ' · ' + esc(x.recNote) + '</div>') + '</div>' + right + '</div>';
+        : (x.custom ? '' : CHEV);
+      var weight = x.equip !== '有氧' && !x.isBW;
+      return '<div class="cell lib-row' + (opts.sel === x.name ? ' sel' : '') + '">' +
+        '<button type="button" class="lib-open" data-act="' + (opts.pick ? 'swappick' : 'libdetail') + '" data-name="' + esc(x.name) + '">' +
+          exerciseThumb(guide) + '<span class="lib-info"><span class="lib-n"><b>' + esc(x.name) + '</b>' + equipTag(x.equip) + '</span>' +
+          '<span class="lib-s">' + esc(x.patternLabel) + ' · ' + (guide.fallback ? '自定义 · 参考示意' : esc(guide.primary.join('、'))) + '</span>' +
+          '<span class="lib-rec num">' + (weight ? '推荐 ' + esc(x.rec + ' ' + x.recUnit) + (x.last ? ' · 上次 ' + esc(x.last + ' ' + x.recUnit) : '') : esc(x.recNote)) +
+          '</span></span>' + right + '</button>' +
+        (!opts.pick && x.custom ? '<button type="button" class="lib-del" data-act="libdel" data-name="' + esc(x.name) + '" aria-label="删除' + esc(x.name) + '">删除</button>' : '') + '</div>';
     }).join('');
   }
   function baselineBlock(db) {
@@ -19421,7 +21324,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     train: { day: null, draft: null, recordId: null, deload: undefined, date: GZ.today(), bw: '', note: '', result: null, createdAt: null },
     edit: null,
     view: { pid: null },
-    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
+    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null, libDetail: '' },
     onboard: { step: 1, force: false, returnTab: '' }
   };
   function gateOnboard() { return false; }
@@ -20022,6 +21925,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
+      if (screen === 'work' && !(t.miss && t.miss.slot === it.slotId)) {
+        var guide = exerciseGuide(load(), it.name);
+        h += '<div class="ex-guide ex-log-guide">' + exerciseStage(guide, true) +
+          '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
+      }
       if (!it.isBW && !it.isCardio) {
         h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
         if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
@@ -21420,13 +23328,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div></div>' +
       '</div>';
     if (sw.sel) {
+      var guide = exerciseGuide(load(), sw.sel);
       h += '<div class="sub-foot swap-dock">';
       if (!sw.editing) h += seg([{ html: '仅本次', on: sw.scope === 'once', data: ' data-s="once"' }, { html: '以后都用', on: sw.scope === 'perm', data: ' data-s="perm"' }], -1, 'swapscope', 'swap-scope');
-      h += '<div class="swap-rec">' + equipTag(sw.selEquip) + '<div><div class="swap-rec-v">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div><div class="swap-rec-n">' + esc(sw.recSourceLabel || '') + (sw.recSourceLabel && sw.recNote ? ' · ' : '') + esc(sw.recNote) + '</div></div></div>';
-      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
+      h += '<div class="swap-rec">' + exerciseStage(guide, false) +
+        '<div class="swap-info"><b>' + esc(sw.sel) + '</b><div class="swap-equip">' + esc(guide.equipLabel) + '</div>' +
+        (sw.selEquip === '有氧' ? '' : '<div class="swap-rec-v num">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div>') +
+        '<div class="swap-rec-n">' + esc(sw.recNote) + '</div></div></div>';
+      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重' && sw.selEquip !== '有氧') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
-        ? '本次用推荐重量练「' + esc(sw.sel) + '」，记录容量，不改变「' + esc(sw.planName) + '」的阶段和重量。'
-        : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。') + '</div>' +
+        ? '仅替换本次训练，不改变「' + esc(sw.planName) + '」的阶段和重量。'
+        : '从第 ' + sw.week + ' 周起替换，仍按「' + esc(sw.category.label) + '」进阶，保留历史记录。') + '</div>' +
         '<button type="button" class="btn-primary swap-ok" data-act="swapok">确认更换</button></div>';
     }
     return h + '</div>';
@@ -22017,6 +23929,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="sub-scroll has-foot">' +
       '<p class="sub-kicker">' + esc(info.dayId) + ' · ' + esc(info.dayName) + '</p>' +
       '<div class="slot-head">' + (info.category ? '<span class="tier">' + esc(info.category.label) + '</span>' : tier(info.tier, info.badge)) + '<span class="slot-name">' + esc(info.name) + '</span>' + equipTag(info.equip) + '</div>' +
+      exerciseFold(load(), info.name) +
       '<div class="slot-now"><div class="slot-wbox"><span class="num slot-wv">' + (info.canAdjust ? info.weightText : '自重') + '</span><span class="slot-wu">' + (info.canAdjust ? esc(info.unitText) : '') + '</span></div>' +
       '<div class="slot-meta"><span class="slot-reps">' + esc(info.repsText) + '</span>' +
       '<span class="slot-when">' + (info.adjusted ? '已手动调整 · ' : '') + '下次 ' + info.when + ' · ' + esc(info.weekText) + '</span></div></div>';
@@ -22554,7 +24467,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function fmtKg(v) { return GZ.fmtW(Math.round(v * 10) / 10); }
   function renderExerciseSheet(backLabel) {
-    var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex);
+    var db = exerciseDb(), d = GZ.exerciseDetail(db, S.stats.ex);
     if (!d) { S.stats.ex = null; return ''; }
     var label = backLabel || (S.tab === 'plan' ? '计划' : '趋势');
     var enter = S.stats._subIn ? ' qm-enter' : '';
@@ -22598,7 +24511,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var hist = d.n
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
       : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">全部记录</span><span class="ex-src">共 0 次</span></div><p class="ss-empty">还没有训练记录。完成第一次训练后，这里会列出全部记录。</p></div>';
-    var isGzEx = GZ.progressionOf(exerciseDb()).id === 'gzclp';
+    var isGzEx = GZ.progressionOf(db).id === 'gzclp';
     var methodNote = isGzEx
       ? '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。'
       : '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。线性与波浪主项取末组实际次数；双重进阶与固定组次按单组有效次数计，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重与有氧动作不估算。';
@@ -22607,6 +24520,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="sub-scroll">' +
       '<h1 class="sub-title">' + esc(d.name) + '</h1>' +
       '<p class="ex-sub">' + (d.tiers || []).map(function (t) { return tier(t, (d.tierLabel && d.tierLabel[t]) || t); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p>' +
+      exerciseFold(db, d.name) +
       kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
       e1sec + volsec + hist +
@@ -23572,8 +25486,27 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   // ================= 设置 =================
   function lastBackup() { return Number(localStorage.getItem(BK) || 0); }
+  function renderLibDetail(db, name) {
+    var item = GZ.libFindIn(db, name), guide = window.GZExerciseGuide.get(name, item);
+    // 与动作库列表一致，展示基线或模型建议，不覆盖计划槽位重量。
+    var rec = GZ.recommendWeight(db, name, item && item.tier, { preferLast: false });
+    var base = GZ.libValue(db.exerciseBaselines, name);
+    var weighted = rec.equip !== '自重' && rec.equip !== '有氧';
+    var weight = weighted ? '<div class="list lib-weights">' +
+      '<div class="cell"><span class="flex1">推荐重量</span><b class="num">' + esc(rec.text + ' ' + rec.unit) + '</b></div>' +
+      '<label class="cell"><span class="flex1">我的基线' + (base ? '<small>' + esc(base.lastDate) + '</small>' : '') + '</span>' +
+        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(name) + '" value="' + (base ? esc(GZ.fmtW(base.lastWeight)) : '') + '" placeholder="未记录">' +
+        '<span class="f-u">' + esc(rec.unit) + '</span></label></div>' : '';
+    return '<div class="subpage lib-detail">' + subpageTop('libdetailback', '动作库') +
+      '<div class="sub-scroll"><h1 class="sub-title">' + esc(name) + '</h1>' +
+      (item ? '<p class="lib-desc">' + esc(item.part) + (item.custom && item.desc ? ' · ' + esc(item.desc) : '') + '</p>' : '') +
+      '<section class="ex-guide">' + exerciseStage(guide, true) + '<h2>动作要点</h2>' + exerciseCues(guide) + '</section>' +
+      weight + '<div class="sec-f">' + esc(rec.note) + '</div></div></div>';
+  }
   function renderLibrary() {
-    var db = load(), st = S.settings, lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), h = '';
+    var db = load(), st = S.settings;
+    if (st.libDetail) return renderLibDetail(db, st.libDetail);
+    var lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), h = '';
     h += '<div class="lib-back" data-act="libback">‹ 设置</div><div class="pg-title">动作库</div>';
     h += baselineBlock(db);
     h += '<div class="search"><span class="search-ic">⌕</span><input class="search-in" data-act="libq" value="' + esc(st.q) + '" placeholder="搜索动作、部位或器械"></div>';
@@ -23585,7 +25518,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (st.add) {
       var a = st.add;
       h += '<div class="mask" data-act="addclose"><div class="sheet" data-stop="1"><div class="grabber"></div><div class="sheet-title">添加动作</div><div class="list">' +
-        '<div class="cell"><span class="f-l">名称</span><input class="f-v" data-act="addname" maxlength="16" value="' + esc(a.name) + '" placeholder="例如：史密斯卧推"></div>' +
+        '<div class="cell"><span class="f-l">名称</span><input class="f-v" data-act="addname" maxlength="16" value="' + esc(a.name) + '" placeholder="例如：地板卧推"></div>' +
         '<label class="cell tap pick-cell"><span class="f-l">部位</span><span class="f-v val">' + esc(a.part) + '</span><span class="chev">›</span><select data-act="addpart">' + GZ.PARTS.map(function (x) { return '<option ' + (x === a.part ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<label class="cell tap pick-cell"><span class="f-l">器械</span><span class="f-v val">' + esc(a.equip) + '</span><span class="chev">›</span><select data-act="addequip">' + GZ.EQUIPS.map(function (x) { return '<option ' + (x === a.equip ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<div class="cell"><span class="f-l">说明</span><input class="f-v" data-act="adddesc" maxlength="30" value="' + esc(a.desc) + '" placeholder="可选"></div></div>' +
@@ -23637,7 +25570,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         '<div class="sec-f">' + esc(pRules.summary) + '</div>';
     }
     h += '\u0000act\u0000';
-    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libAll(db).length + ' 个' +
+    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libUnique(db).length + ' 个' +
       (db.customLib.length ? ' · 自定义 ' + db.customLib.length : '') + '</span><span class="chev">›</span></div></div>';
     h += '\u0000sync\u0000';
     var sc = Sync.cfg();
@@ -23725,7 +25658,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         return true;
       case 'mode': return mutate(function (db) { db.params.ruleMode = ds.v; }, ds.v === 'full' ? '已切换：完整三阶规则' : '已切换：严格按表格公式');
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
-      case 'openlib': st.view = 'lib'; st.q = ''; render(); return false;
+      case 'openlib': st.view = 'lib'; st.q = ''; st.libDetail = ''; render(); return false;
+      case 'libdetail': st.libDetail = ds.name; return true;
+      case 'libdetailback': st.libDetail = ''; return true;
       case 'basew':
         var bv = parseFloat(el.value);
         if (!(bv > 0)) { toast('重量需要大于 0'); return true; }
@@ -24216,6 +26151,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
     if (S.tab === 'plan') return !!(S.plan.detail || S.plan.slot || S.stats.ex);
     if (S.tab === 'stats') return !!(S.stats.ex || S.review.wall);
+    if (S.tab === 'settings') return S.settings.view === 'lib' && !!S.settings.libDetail;
     return false;
   }
   function routeStack() {
@@ -24238,7 +26174,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (S.stats.ex) st.push('stats/ex:' + S.stats.ex);
       else if (S.review.wall) st.push('stats/wall');
     } else if (S.tab === 'settings') {
-      if (S.settings.view === 'lib') st.push('settings/lib');
+      if (S.settings.view === 'lib') {
+        st.push('settings/lib');
+        if (S.settings.libDetail) st.push('settings/lib/detail:' + S.settings.libDetail);
+      }
     } else if (S.tab === 'tools') {
       if (S.plan.view === 'browse') st.push('tools/browse:' + S.plan.tpl);
     }
@@ -24312,6 +26251,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (tb) tb.style.display = 'none';
       document.getElementById('navTitle').textContent = S.onboard.step === 2 ? '训练方向' : '建立档案';
       body.innerHTML = '<div class="pg-onboard"><div class="page">' + renderOnboarding() + '</div></div>';
+      if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
       body.scrollTop = keepScroll ? y : 0;
       navState();
       syncHistory();
@@ -24335,6 +26275,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
     body.innerHTML = pageHtml;
+    if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
+    if (isLib && !subpage) {
+      body.querySelectorAll('[data-act="libfilter"].on').forEach(function (chip) {
+        var row = chip.parentElement;
+        row.scrollLeft = chip.getBoundingClientRect().left - row.getBoundingClientRect().left - 12;
+      });
+    }
     var nextStack = routeStack(), nextRoute = nextStack.join('|'), nextDepth = nextStack.length;
     if (nextRoute !== _lastRoute) {
       if (nextDepth > _lastDepth) {
