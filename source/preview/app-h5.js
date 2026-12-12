@@ -3479,7 +3479,7 @@
       '<div class="kpi"><span class="k-l">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T1') + ' 达标率</span>' + (k.t1Rate === null ? '<span class="kv-na">暂无</span>' : '<span class="num kv">' + k.t1Rate + '%</span>') + '<span class="ks">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T2') + ' 完成 ' + (k.t2Rate === null ? '暂无' : k.t2Rate + '%') + '</span></div></div>';
     h += '<div class="card">' + seg(s.e1rm.map(function (e) { return { html: e.name }; }), st.lift, 'lift');
     if (cur) {
-      h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? 'kg' : '') + '</span><span class="cap hero-d">' + cur.bestDate + '</span></div>';
+      h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? esc(cur.unit || 'kg') : '') + '</span><span class="cap hero-d">' + cur.bestDate + '</span></div>';
       if (cur.n < 2) {
         var need = 2 - cur.n;
         h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < cur.n ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
@@ -3698,7 +3698,7 @@
       var unit = d.bw ? '次' : d.unit.replace(' 单只', '').replace(' 外加', '');
       kpis = '<div class="ex-kpis">' +
         kp(d.bw ? '最近次数' : '最佳重量', d.bw ? d.points[d.points.length - 1].last !== null ? d.points[d.points.length - 1].last : d.points[d.points.length - 1].reps : fmtKg(d.bestWeight.v), d.bw ? '次' : unit, d.bw ? dt(d.lastDate) : dt(d.bestWeight.date)) +
-        kp('估算 1RM', d.bestE1 ? fmtKg(d.bestE1.v) : '—', d.bestE1 ? 'kg' : '', d.bw ? '自重不估算' : d.bestE1 ? '最佳 · ' + dt(d.bestE1.date) : '暂无') +
+        kp('估算 1RM', d.bestE1 ? fmtKg(d.bestE1.v) : '—', d.bestE1 ? unit : '', d.bw ? '自重不估算' : d.bestE1 ? '最佳 · ' + dt(d.bestE1.date) : '暂无') +
         kp('累计容量', d.bw ? '—' : (d.volume >= 1000 ? (d.volume / 1000).toFixed(2) : d.volume), d.bw ? '' : (d.volume >= 1000 ? 't' : 'kg'), d.bw ? '自重不计 kg' : '均 ' + d.avgVolume.toLocaleString('zh-CN') + ' kg / 次') +
         kp('记录次数', d.n, '次', d.adds ? '加重 ' + d.adds + ' 次' : '首次 ' + dt(d.firstDate)) + '</div>';
     }
@@ -3724,9 +3724,10 @@
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
       : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">全部记录</span><span class="ex-src">共 0 次</span></div><p class="ss-empty">还没有训练记录。完成第一次训练后，这里会列出全部记录。</p></div>';
     var isGzEx = GZ.progressionOf(exerciseDb()).id === 'gzclp';
+    var capN = Insight.REP_CAP || 10, maxN = Insight.MAX_REPS || 15;
     var methodNote = isGzEx
-      ? '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。'
-      : '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。线性与波浪主项取末组实际次数；双重进阶与固定组次按单组有效次数计，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重与有氧动作不估算。';
+      ? '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。T1 取当次所有有效工作组的最高估算值；T2 按实际完成次数 ÷ 组数；T3 按末组次数。自重动作不估算。'
+      : '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。主项与双重进阶取当次所有有效工作组的最高估算值；固定组次按单组有效次数折算。自重与有氧动作不估算。';
     return '<div class="subpage ex-page' + enter + '">' +
       subpageTop('exclose', label, '返回' + label) +
       '<div class="sub-scroll">' +
