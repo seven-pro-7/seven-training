@@ -205,7 +205,11 @@
     setRestUrgent: setRestUrgent,
     machine: machine,
     pref: pref,
-    setMotion: function (on) { var p = pref(); p.motion = !!on; savePref(p); machine.setFlags({ motionEnabled: !!on }); paint(machine.snapshot().frozen); },
+    setMotion: function (on) {
+      var p = pref(); p.motion = !!on; savePref(p);
+      machine.setFlags({ motionEnabled: !!on }); paint(machine.snapshot().frozen);
+      if (window.ExerciseStage) window.ExerciseStage.refreshAll();
+    },
     setComfort: function (on) { var p = pref(); p.comfort = !!on; savePref(p); machine.setFlags({ comfortEnabled: !!on }); },
     destroy: function () { releaseComfort(); setHome(false); clearWatch(); stop(); if (host) host.innerHTML = ''; svg = null; host = null; }
   };
