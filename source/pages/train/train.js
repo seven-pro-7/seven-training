@@ -107,6 +107,7 @@ Page({
     const ctx = GZ.swapContext(db, this.day, s.slotId);
     this.swapState = {
       show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, category: ctx.category, fit: s.fit || 'plan',
+      badgeLabel: it.badge || GZ.slotBadge(db, it.tier),
       q: s.q || '', sel: s.sel || '', scope: s.scope || 'once', weightTouched: !!s.weightTouched,
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId,
       week: ctx.week, weight: s.weightTouched ? s.weight : ctx.weightText
@@ -322,6 +323,7 @@ Page({
     const db = this.db(), ctx = GZ.swapContext(db, this.day, slot);
     this.swapState = {
       show: true, slotId: slot, dayId: this.day, slotTier: it.tier, category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once',
+      badgeLabel: it.badge || GZ.slotBadge(db, it.tier),
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId, week: ctx.week, weight: ctx.weightText
     };
     this.setData({ moreOpen: false });

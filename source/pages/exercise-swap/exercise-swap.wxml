@@ -1,7 +1,7 @@
 <import src="../exercise-guide.wxml" />
 <view class="sub-page" wx:if="{{swap}}">
   <view class="sub-body {{swap.sel ? 'has-dock' : ''}}">
-    <text class="sub-kicker">{{swap.category.label}} · 当前 {{swap.curName}}{{swap.planName !== swap.curName ? '（原 ' + swap.planName + '）' : ''}}</text>
+    <text class="sub-kicker">{{swap.badgeLabel}} · 当前 {{swap.curName}}{{swap.planName !== swap.curName ? '（原 ' + swap.planName + '）' : ''}}</text>
     <view class="swap-head">
       <view class="sub-title">更换动作</view>
       <view class="restore-btn" wx:if="{{swap.isSub}}" bindtap="swapRestore">恢复 {{swap.planName}}</view>
