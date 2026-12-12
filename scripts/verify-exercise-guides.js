@@ -67,4 +67,30 @@ const squat = s => Motion.frameInner('杠铃深蹲',s);
 assert.equal(squat(0),squat(.44));
 assert.equal(squat(1.5),squat(1.94));
 assert.equal(squat(0),squat(3));
-console.log(`通过：${names.length} 个动作、${pictures.length} 份 SVG、双周期插值、旧名与自定义回退`);
+// 人体工学自检：全部 105 个动作的肘/膝屈曲方向、骨长稳定与视口边界。
+const cross2 = (a,b,c) => (b[0]-a[0])*(c[1]-b[1]) - (b[1]-a[1])*(c[0]-b[0]);
+for (const x of GZ.LIB) {
+  const samples = [0, 0.25, 0.5, 0.75, 1].map(t => Motion._inspect(x.name, t));
+  for (const p of samples) {
+    for (const pt of [p.head, p.s, p.h, p.k, p.a, p.e, p.w]) {
+      const y = pt[1] - p.lift;
+      assert.ok(pt[0] >= 4 && pt[0] <= 216 && y >= 2 && y <= 176, `视口越界: ${x.name}`);
+    }
+    if (!p.front) {
+      if (!p.extRot && !p.straightArm) {
+        assert.ok(cross2(p.s, p.e, p.w) <= 15, `手肘反折: ${x.name}`);
+      }
+      if (!p.straightLeg) {
+        assert.ok(cross2(p.h, p.k, p.a) >= -15, `膝关节反折: ${x.name}`);
+      }
+    }
+  }
+  const bones = samples[0].front
+    ? ['upperArm', 'forearm', 'shin', 'torso']
+    : (samples[0].extRot ? ['forearm', 'thigh', 'shin', 'torso'] : ['upperArm', 'forearm', 'thigh', 'shin', 'torso']);
+  for (const bone of bones) {
+    const vals = samples.map(s => s[bone]);
+    assert.ok(Math.min(...vals) >= 10 && Math.max(...vals) / Math.min(...vals) <= 1.35, `骨长异常(${bone}): ${x.name}`);
+  }
+}
+console.log(`通过：${names.length} 个动作、${pictures.length} 份 SVG、双周期插值、人体工学校验、旧名与自定义回退`);
