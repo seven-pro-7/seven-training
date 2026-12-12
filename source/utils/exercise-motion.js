@@ -531,13 +531,15 @@
   }
   function draw(m,t,opts,alternate) {
     const still = opts && opts.reducedMotion;
-    const p = m.pose(still ? 1 : t,alternate);
+    const p = m.pose(still ? 1 : t,still ? false : alternate);
     let inner = line([16,floor],[204,floor],1.6,'#E8E8EE')+p.back;
     if (still) {
       const ghost = m.pose(0,false);
       inner += `<g opacity=".2">${ghost.back}${figure(ghost,m.target,0)}</g>`;
     }
-    inner += figure(p,m.target,still ? 1 : t);
+    // 有氧的相邻两步交换近远肢，发力颜色也须在边界连续。
+    const intensity = m.continuous ? (1-Math.cos(Math.PI*(t+(alternate ? 1 : 0))))/2 : t;
+    inner += figure(p,m.target,still ? 1 : intensity);
     if (!opts || !opts.thumbnail) inner += m.path;
     return `<g transform="translate(0 ${-(m.lift || 0)})" fill="none" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
   }
