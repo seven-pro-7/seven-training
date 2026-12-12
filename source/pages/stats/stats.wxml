@@ -16,7 +16,7 @@
       <view wx:for="{{s.e1rm}}" wx:key="key" class="seg-i {{liftIdx === index ? 'on' : ''}}" data-i="{{index}}" bindtap="onLift">{{item.name}}</view>
     </view>
     <text class="cap">最佳 e1RM</text>
-    <view class="hero"><text class="num hero-v">{{cur.best}}</text><text class="hero-u">kg</text><text class="cap hero-d">{{cur.bestDate}}</text></view>
+    <view class="hero"><text class="num hero-v">{{cur.best}}</text><text class="hero-u" wx:if="{{cur.n}}">{{cur.unit || 'kg'}}</text><text class="cap hero-d">{{cur.bestDate}}</text></view>
     <canvas type="2d" id="c_e1" class="cv"></canvas>
     <view class="mini">
       <view class="mi"><text class="num mi-v">{{cur.slope}}</text><text class="mi-l">kg / 周</text></view>

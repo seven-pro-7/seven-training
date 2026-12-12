@@ -373,8 +373,8 @@
               lifts[liftKey] = Math.max(lifts[liftKey] || 0, w);
             }
             var topReps = Number(it.input) || Number(it.reps) || 1;
-            var est = topReps > 1 ? Math.round(w * (1 + Math.min(12, topReps) / 30) * 10) / 10 : w;
-            e1rm[liftKey] = Math.max(e1rm[liftKey] || 0, est);
+            var rawEst = it.e1rm > 0 ? it.e1rm : (GZ && GZ.estimateE1RM ? GZ.estimateE1RM(w, topReps) : (topReps > 1 ? w * (1 + Math.min(10, topReps) / 30) : w));
+            if (rawEst > 0) e1rm[liftKey] = Math.max(e1rm[liftKey] || 0, Math.round(rawEst * 10) / 10);
           }
         }
       });

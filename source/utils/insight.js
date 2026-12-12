@@ -5,7 +5,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (GZ) {
   'use strict';
 
-  var REP_CAP = 12;          // T2/T3 估算时单组次数上限：Epley 在高次数下会明显高估，超过 12 次按 12 次计（偏保守）
+  var REP_CAP = (GZ && GZ.E1RM_REP_CAP) || 10;   // 标准 Epley 有效区间上限（2–10 次）
+  var MAX_REPS = (GZ && GZ.E1RM_MAX_REPS) || 15; // 高次数分段衰减硬上限
   var TIER_ORDER = { T1: 1, T2: 2, T3: 3 };
 
   function r1(v) { return Math.round(v * 10) / 10; }
@@ -15,39 +16,68 @@
   }
   function md(date) { return date.slice(5).replace('-', '/'); }
 
+  function calcE1(w, reps) {
+    if (GZ && GZ.estimateE1RM) return GZ.estimateE1RM(w, reps);
+    if (!(w > 0) || !(reps >= 1)) return null;
+    if (reps <= 1) return w;
+    if (reps <= REP_CAP) return w * (1 + reps / 30);
+    return w * (1 + REP_CAP / 30 + (Math.min(reps, MAX_REPS) - REP_CAP) * 0.015);
+  }
+
   /**
-   * 单次估算 1RM（Epley：1RM = 重量 × (1 + 次数 / 30)）。
-   *   T1：沿用引擎里末组 AMRAP 的估算，可信度最高
-   *   T2 / 双重进阶 / 固定组次：用「实际完成次数 ÷ 组数」当作每组次数，超过 12 次按 12 次计
-   *   T3：用末组次数，超过 12 次按 12 次计
+   * 单次估算 1RM（与引擎共用 GZ.estimateE1RM 修正分段 Epley 口径）：
+   *   引擎已产出 it.e1rm（GZCLP T1 / 线性 / 5/3/1 / 双重进阶）：直接复用，保证趋势首页与动作详情页完全一致
+   *   T2 / 固定组次：用「实际完成次数 ÷ 组数」按同一分段公式估算
+   *   T3：用末组次数按同一分段公式估算
    * 自重与有氧动作没有外加重量，不估算。返回 null 表示这次不能估。
    */
   function estimate(it) {
     if (!it || it.deload || it.judgment === '跳过' || it.inputMode === 'cardio') return null;
     var equip = GZ.equipOf(it.name, it.equip), w = Number(it.weight) || 0;
     if (equip === '自重' || equip === '有氧' || w <= 0) return null;
+    if (it.e1rm > 0) {
+      if (it.inputMode === 'sets') {
+        var maxSet = 0;
+        if (Array.isArray(it.loads)) {
+          it.loads.forEach(function (ld) { var v = Number(ld && ld.value) || 0; if (v > maxSet) maxSet = v; });
+        }
+        if (!(maxSet > 0)) maxSet = r1((Number(it.workReps) || 0) / (Number(it.sets) || 1));
+        return {
+          v: r1(it.e1rm),
+          kind: '最佳工作组',
+          conf: maxSet <= REP_CAP ? 'high' : (maxSet <= MAX_REPS ? 'mid' : 'low'),
+          reps: maxSet,
+          capped: maxSet > REP_CAP
+        };
+      }
+      var a = Number(it.input) || 0;
+      var kind = (it.inputMode === 'linear' && it.stage && it.stage.indexOf('+') < 0) ? '最佳工作组' : '末组 AMRAP';
+      return {
+        v: r1(it.e1rm),
+        kind: kind,
+        conf: a <= REP_CAP ? 'high' : (a <= MAX_REPS ? 'mid' : 'low'),
+        reps: a,
+        capped: a > REP_CAP
+      };
+    }
     if (it.inputMode === 'sets' || it.inputMode === 'fixed') {
       var perDual = (Number(it.workReps) || 0) / (Number(it.sets) || 1);
-      if (!(perDual > 0)) return null;
-      var rd = Math.min(perDual, REP_CAP);
-      return { v: r1(w * (1 + rd / 30)), kind: '完成次数折算', conf: 'mid', reps: r1(perDual), capped: perDual > REP_CAP };
+      var evDual = calcE1(w, perDual);
+      if (!(evDual > 0)) return null;
+      return { v: r1(evDual), kind: '完成次数折算', conf: perDual > MAX_REPS ? 'low' : 'mid', reps: r1(perDual), capped: perDual > REP_CAP };
     }
-    if (it.tier === 'T1') {
-      if (!(it.e1rm > 0)) return null;
-      var a = Number(it.input) || 0;
-      return { v: r1(it.e1rm), kind: '末组 AMRAP', conf: a <= 10 ? 'high' : 'mid', reps: a, capped: false };
-    }
+    if (it.tier === 'T1') return null;
     if (it.tier === 'T2') {
       var tot = it.actualReps != null ? it.actualReps : it.workReps;
       var per = (Number(tot) || 0) / (Number(it.sets) || 1);
-      if (!(per > 0)) return null;
-      var rr = Math.min(per, REP_CAP);
-      return { v: r1(w * (1 + rr / 30)), kind: '完成次数折算', conf: 'mid', reps: r1(per), capped: per > REP_CAP };
+      var ev2 = calcE1(w, per);
+      if (!(ev2 > 0)) return null;
+      return { v: r1(ev2), kind: '完成次数折算', conf: per > MAX_REPS ? 'low' : 'mid', reps: r1(per), capped: per > REP_CAP };
     }
     var t = Number(it.input) || 0;
-    if (!(t > 0)) return null;
-    var rt = Math.min(t, REP_CAP);
-    return { v: r1(w * (1 + rt / 30)), kind: '末组次数', conf: t > REP_CAP ? 'low' : 'mid', reps: t, capped: t > REP_CAP };
+    var ev3 = calcE1(w, t);
+    if (!(ev3 > 0)) return null;
+    return { v: r1(ev3), kind: '末组次数', conf: t > REP_CAP ? 'low' : 'mid', reps: t, capped: t > REP_CAP };
   }
 
   /** 一次动作的总次数 */
@@ -236,5 +266,5 @@
   }
 
   if (GZ) GZ.exerciseDetail = detail;
-  return { REP_CAP: REP_CAP, estimate: estimate, collect: collect, list: list, detail: detail, repsOf: repsOf };
+  return { REP_CAP: REP_CAP, MAX_REPS: MAX_REPS, estimate: estimate, collect: collect, list: list, detail: detail, repsOf: repsOf };
 });
