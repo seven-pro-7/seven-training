@@ -1,3 +1,4 @@
+<import src="../exercise-guide.wxml" />
 <view class="page">
   <view class="set-screen screen-{{log.screen}}" wx:if="{{log}}">
     <view class="set-top">
@@ -59,10 +60,20 @@
       <text class="hint">本机写入没有成功。不是云同步问题。你刚填的重量和次数都还在，可以再试一次。</text>
       <view class="origin-card"><text>仍保留的输入</text><text class="b">{{log.failKeep}}</text><text>{{log.name}}</text></view>
     </view>
-    <view class="set-scroll" wx:else>
+    <view class="set-scroll log-work-scroll" wx:else>
       <text class="set-meta">{{log.stamp}}</text>
       <text class="set-name">{{log.name}}</text>
       <text class="set-scheme">{{log.scheme}}</text>
+      <view class="log-guide" wx:if="{{log.screen === 'work' && logGuide}}">
+        <view class="row gap" bindtap="toggleTips" aria-role="button" aria-label="{{logGuide.equipLabel}}，{{tipsOpen ? '收起' : '展开'}}动作要点">
+          <image class="log-figure" src="{{logGuide.src}}" mode="aspectFit" aria-label="{{logGuide.reference || log.name}}动作示意" />
+          <view class="flex1">
+            <view class="log-equip">{{logGuide.equipLabel}}</view>
+            <view class="log-tips-toggle">{{tipsOpen ? '收起要点' : '动作要点'}}<view class="log-arrow {{tipsOpen ? 'open' : ''}}"></view></view>
+          </view>
+        </view>
+        <template wx:if="{{tipsOpen}}" is="exercise-tips" data="{{guide: logGuide}}" />
+      </view>
       <view class="weight-row" wx:if="{{log.showWeight}}"><text class="big-kg">{{log.weight}}</text><text class="unit">{{log.unit}}</text></view>
       <view class="set-path">
         <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>

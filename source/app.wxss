@@ -109,6 +109,17 @@ page {
 .lib-rec { font-size: 24rpx; color: var(--label2); margin-top: 6rpx; line-height: 1.4; }
 .jtag { font-size: 24rpx; font-weight: 600; }
 
+/* 小程序动作指导：列表、记组和换动作共用静态图解。 */
+.guide-thumb { flex-shrink: 0; width: 120rpx; height: 104rpx; margin-right: 16rpx; border-radius: 24rpx; background: var(--fill2); }
+.guide-name { font-size: 30rpx; font-weight: 600; word-break: break-all; }
+.guide-name .equip-tag { margin-left: 8rpx; vertical-align: middle; font-size: 22rpx; }
+.guide-part { font-size: 26rpx; color: var(--label2); margin-top: 4rpx; }
+.guide-figure { display: block; width: 100%; height: 320rpx; margin-bottom: 24rpx; border-radius: 32rpx; background: var(--card); }
+.guide-reference { font-size: 26rpx; color: var(--label2); margin: 16rpx 0; }
+.guide-line { display: flex; gap: 24rpx; margin-top: 16rpx; font-size: 30rpx; line-height: 1.5; color: var(--ink); }
+.guide-label { flex-shrink: 0; color: var(--label2); font-weight: 500; }
+.guide-cues { margin-top: 24rpx; padding-top: 8rpx; border-top: 1rpx solid var(--line); }
+
 /* 同一次训练的动作行：计划总览详情、数据记录展开、本周已完成共用 */
 .sess-list { display: flex; flex-direction: column; }
 .sess-row { display: flex; align-items: flex-start; gap: 16rpx; padding: 20rpx 0; min-height: 88rpx; box-sizing: border-box; }

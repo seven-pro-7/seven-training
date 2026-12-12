@@ -2,6 +2,7 @@ const GZ = require('../../utils/engine.js');
 const Home = require('../../utils/home-copy.js');
 const SL = require('../../utils/set-log.js');
 const Recap = require('../../utils/recap.js');
+const Guide = require('../../utils/mini-exercise-guide');
 const store = require('../../utils/store.js');
 const app = getApp();
 
@@ -104,23 +105,21 @@ Page({
     const it = (vm.items || []).find((x) => x.slotId === s.slotId);
     if (!it) { this.swapState = null; return; }
     const ctx = GZ.swapContext(db, this.day, s.slotId);
-    const keep = { q: s.q, sel: s.sel, scope: s.scope, weight: s.weight, weightTouched: !!s.weightTouched, tier: s.tier };
     this.swapState = {
-      show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, badgeLabel: it.badge || GZ.slotBadge(db, it.tier), tier: keep.tier || it.tier,
-      q: keep.q || '', sel: keep.sel || '', scope: keep.scope || 'once', weightTouched: keep.weightTouched,
+      show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, category: ctx.category, fit: s.fit || 'plan',
+      q: s.q || '', sel: s.sel || '', scope: s.scope || 'once', weightTouched: !!s.weightTouched,
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId,
-      rotates: ctx.rotates, week: ctx.week, weight: keep.weight || ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW
+      week: ctx.week, weight: s.weightTouched ? s.weight : ctx.weightText
     };
-    if (keep.sel) {
-      const rec = GZ.recommendWeight(db, keep.sel, it.tier, { preferLast: true });
-      if (!keep.weightTouched) this.swapState.weight = String(rec.weight);
+    if (s.sel) {
+      const rec = GZ.recommendWeight(db, s.sel, it.tier, { preferLast: true });
+      if (!s.weightTouched) this.swapState.weight = String(rec.weight);
       this.swapState.recText = rec.text;
       this.swapState.recUnit = rec.unit;
       this.swapState.recNote = rec.note;
       this.swapState.recSourceLabel = rec.sourceLabel || '';
       this.swapState.selEquip = rec.equip;
     }
-    this.renderSwap();
   },
   foldLogInputs() {
     if (!this.draft || !this.logOn || this.logHold == null || this.logHoldReps == null || String(this.logHoldReps).trim() === '') return;
@@ -189,14 +188,25 @@ Page({
     else if (vm.day === vm.recommended) goalStatus = '待开练';
     const log = this.logOn ? this.viewLog(vm) : null;
     if (this.logOn && !log) this.logOn = false;
-    this.setData({
+    const patch = {
       vm, exBlocks, focus, goalStatus, home, log,
       saveFail: !!this.saveFail,
       profileName: (sp.name || '').trim() || 'Seven',
       profileAvatar: sp.avatar || '',
       expanded: !!this.expanded,
       moreOpen: !!this.moreOpen
-    });
+    };
+    // 图解只跟随当前工作组。调次数时不重复生成或传输图片，也不进训练草稿。
+    if (log && log.screen === 'work') {
+      if (!this.data.logGuide || this.data.logGuide.name !== log.name || this.data.log.slot !== log.slot) {
+        patch.logGuide = Guide.detail(log.name, GZ.libFindIn(db, log.name));
+        patch.tipsOpen = false;
+      }
+    } else if (this.data.logGuide) {
+      patch.logGuide = null;
+      patch.tipsOpen = false;
+    }
+    this.setData(patch);
     this.persistOpen();
     this.rehydrateSwap();
     if (this._restored) {
@@ -311,10 +321,9 @@ Page({
     if (!it) return;
     const db = this.db(), ctx = GZ.swapContext(db, this.day, slot);
     this.swapState = {
-      show: true, slotId: slot, dayId: this.day, slotTier: it.tier, badgeLabel: it.badge || GZ.slotBadge(db, it.tier), tier: it.tier, q: '', sel: '', scope: 'once',
-      curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW
+      show: true, slotId: slot, dayId: this.day, slotTier: it.tier, category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once',
+      curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId, week: ctx.week, weight: ctx.weightText
     };
-    this.renderSwap();
     this.setData({ moreOpen: false });
     this.persistOpen();
     this._navLock = true;
@@ -323,15 +332,6 @@ Page({
       url: '/pages/exercise-swap/exercise-swap',
       complete: () => { this._navLock = false; }
     });
-  },
-  renderSwap() {
-    const s = this.swapState;
-    if (!s) return;
-    const db = this.db();
-    s.lib = GZ.buildLibrary(db, { tier: s.tier, q: s.q, current: s.curName });
-    if (s.lib && s.lib.list) {
-      s.lib.list.forEach((item) => { item.badge = GZ.slotBadge(db, item.tier); });
-    }
   },
   closeSwap() {
     if (this.swapState) {
@@ -342,8 +342,6 @@ Page({
     }
     this.persistOpen();
   },
-  swapTier(e) { if (this.swapState.slotTier === 'T1') return; this.swapState.tier = e.currentTarget.dataset.t; this.renderSwap(); },
-  swapQ(e) { this.swapState.q = e.detail.value; this.renderSwap(); this.persistOpen(); },
   swapPick(e) {
     const s = this.swapState, name = e.currentTarget.dataset.name;
     if (name === s.curName) return this.closeSwap();
@@ -675,6 +673,7 @@ Page({
     Object.keys(en).forEach((k) => { delete en[k]; });
     Object.assign(en, next);
   },
+  toggleTips() { this.setData({ tipsOpen: !this.data.tipsOpen }); },
   openLog(slot) {
     this.logOn = true;
     this.logSlot = slot;
