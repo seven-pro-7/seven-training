@@ -697,10 +697,13 @@ var WEB_SCRIPT = `(async function () {
     await wait(100);
   }
 
-  // === 检查设置 -> 动作库 -> 新增自定义动作仍为轻弹层 ===
+  // === 检查趋势页入口 -> 设置 -> 动作库 -> 新增自定义动作仍为轻弹层 ===
   click('[data-tab=train]');
   await wait(80);
-  click('[data-act=me]');
+  if (q('.muse-home [data-act=me]')) throw new Error('今日首页不应再出现右上角设置按钮');
+  click('[data-tab=stats]');
+  await wait(80);
+  click('.pg-head [data-act=me]');
   await wait(100);
   var openLibBtn = q('[data-act=openlib]');
   if (openLibBtn) {

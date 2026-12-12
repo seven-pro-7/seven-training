@@ -68,10 +68,10 @@ async function main() {
   async function chromeOk(s, where) {
     var stage = await ev(s, `!!document.querySelector('.ex-log-guide .ex-stage svg')`);
     if (stage !== (where === 'work' || where === 'amrap')) throw new Error(where + ' 图解显示状态不对');
-    var info = await ev(s, `(function(){var b=document.querySelector('.set-top .back-btn'); var g=document.querySelector('.set-top .gear-btn'); if(!b||!g) return 'missing'; var box=b.getBoundingClientRect(), gear=g.getBoundingClientRect(); var hit=document.elementFromPoint(box.left+box.width/2, box.top+box.height/2); var dots=[].map.call(document.querySelectorAll('.set-path .dot'), function(el){return el.textContent.trim();}).filter(Boolean); return JSON.stringify({w:Math.round(box.width),h:Math.round(box.height),overlap:box.right>gear.left-4,hit:!!(hit&&hit.closest&&hit.closest('.back-btn')),dots:dots.join(',')});})()`);
+    var info = await ev(s, `(function(){var b=document.querySelector('.set-top .back-btn'); var g=document.querySelector('.set-top .gear-btn'); if(!b) return 'missing'; if(g) return 'unexpected-gear'; var box=b.getBoundingClientRect(); var hit=document.elementFromPoint(box.left+box.width/2, box.top+box.height/2); var dots=[].map.call(document.querySelectorAll('.set-path .dot'), function(el){return el.textContent.trim();}).filter(Boolean); return JSON.stringify({w:Math.round(box.width),h:Math.round(box.height),hit:!!(hit&&hit.closest&&hit.closest('.back-btn')),dots:dots.join(',')});})()`);
     console.log(where, info);
     var o = JSON.parse(info);
-    if (o.w < 44 || o.h < 44 || o.overlap || !o.hit || o.dots) throw new Error(where + ' ' + info);
+    if (o.w < 44 || o.h < 44 || !o.hit || o.dots) throw new Error(where + ' ' + info);
   }
   async function shot(s, name) {
     var pic = await b.send('Page.captureScreenshot', { format: 'png' }, s);
@@ -88,14 +88,26 @@ async function main() {
     for (const width of [390,360]) {
       const p = await tab(width,640);
       await openWork(p.s);
-      const gap = await ev(p.s, `(() => {
+      const metrics = await ev(p.s, `(() => {
         const box = key => document.querySelector(key).getBoundingClientRect();
+        const sc = document.querySelector('.screen-work .set-scroll');
         const cta = box('.log-bottom .home-cta');
-        if (box('.ex-stage').height !== 136 || cta.bottom > innerHeight) throw Error('矮屏布局异常');
-        return cta.top - box('.rep-panel').bottom;
+        const card = box('.work-card');
+        const stage = box('.ex-stage');
+        const hit = document.elementFromPoint(cta.left + cta.width / 2, cta.top + cta.height / 2);
+        return {
+          stageH: Math.round(stage.height),
+          ctaBottom: Math.round(cta.bottom),
+          vh: innerHeight,
+          gap: Math.round(cta.top - card.bottom),
+          overflowY: Math.round(sc.scrollHeight - sc.clientHeight),
+          ctaHit: !!(hit && hit.closest && hit.closest('.home-cta'))
+        };
       })()`);
-      if (gap < 0) throw Error('矮屏次数面板与主按钮重叠');
-      console.log(width, 'gap', gap);
+      console.log(width + 'x640', JSON.stringify(metrics));
+      if (metrics.ctaBottom > metrics.vh || !metrics.ctaHit) throw Error('矮屏底部主按钮被裁切或不可点击: ' + JSON.stringify(metrics));
+      if (metrics.gap < 0) throw Error('矮屏输入区与主按钮重叠: ' + JSON.stringify(metrics));
+      if (metrics.overflowY > 2) throw Error('矮屏记组页仍需纵向滚动: ' + JSON.stringify(metrics));
       await shot(p.s, 'log-work-' + width + 'x640.png');
       await b.send('Target.closeTarget', {targetId:p.id});
     }

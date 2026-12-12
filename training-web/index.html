@@ -769,24 +769,36 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .home-links { display: flex; align-items: center; justify-content: center; min-height: 44px; color: #6B7280; font-size: 15px; }
 .pg-train .home-links .sep { margin: 0 8px; }
 .pg-train .bk-nag { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: #fff; color: #141414; font-size: 13px; line-height: 1.4; }
-.pg-train .set-screen { position: relative; min-height: 100vh; background: #F8F8F8; color: #141414; box-sizing: border-box; }
-.pg-train .set-screen .set-top { display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 8px) 16px 0; }
-.pg-train .set-screen .gear-btn { position: static; }
+.pg-train .set-screen { position: relative; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: #F8F8F8; color: #141414; box-sizing: border-box; }
+.pg-train .set-screen .set-top { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 4px) 20px 0 8px; }
 .pg-train .set-screen .back-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 28px; }
-.pg-train .set-scroll { padding: 12px 24px 180px; }
-.pg-train .log-work-scroll { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
-.pg-train .log-guide { margin-top: 12px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-.pg-train .log-figure { width: 48%; height: 112px; max-height: 16vh; flex-shrink: 0; }
-.pg-train .log-equip { font-size: 13px; color: var(--label2); }
-.pg-train .log-tips-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 600; }
+.pg-train .set-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 12px; }
+.pg-train .log-work-scroll { padding-bottom: 12px; }
+.pg-train .set-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.pg-train .log-guide { margin-top: 8px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.pg-train .log-figure { width: 44%; height: 96px; max-height: 15vh; flex-shrink: 0; }
+.pg-train .log-equip { font-size: 12px; color: var(--label2); }
+.pg-train .log-tips-toggle { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; font-weight: 600; }
 .pg-train .log-arrow { width: 6px; height: 6px; border-bottom: 1px solid var(--ink); border-right: 1px solid var(--ink); transform: rotate(45deg); }
 .pg-train .log-arrow.open { transform: rotate(225deg); }
 .pg-train .log-guide .guide-cues { padding-bottom: 8px; }
-.pg-train .set-name { display: block; margin-top: 8px; font-size: 18px; font-weight: 700; }
-.pg-train .set-scheme, .pg-train .set-meta, .pg-train .path-cap, .pg-train .hint, .pg-train .rest-suggest, .pg-train .block-label, .pg-train .rest-name, .pg-train .rest-next { display: block; font-size: 13px; color: #6B7280; line-height: 1.4; }
-.pg-train .big-kg { font-size: 52px; font-weight: 700; letter-spacing: -0.04em; }
-.pg-train .weight-row { display: flex; align-items: baseline; gap: 6px; margin-top: 16px; }
-.pg-train .set-path { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; width: 252px; max-width: 100%; margin: 18px 0 8px; column-gap: 8px; row-gap: 26px; }
+.pg-train .set-name { display: block; margin-top: 0; font-size: 18px; font-weight: 700; }
+.pg-train .set-scheme, .pg-train .set-meta, .pg-train .path-cap, .pg-train .hint, .pg-train .rest-suggest, .pg-train .block-label, .pg-train .rest-name, .pg-train .rest-next { display: block; font-size: 12px; color: #6B7280; line-height: 1.4; }
+.pg-train .set-path-wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.pg-train .set-path { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; flex: 1; margin: 0; column-gap: 8px; row-gap: 20px; }
+.pg-train .work-card { margin-top: 10px; padding: 2px 14px; background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 18px; }
+.pg-train .work-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 6px 0; }
+.pg-train .work-row + .work-row { border-top: 1px solid #F0F0F4; }
+.pg-train .work-label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pg-train .work-k { font-size: 14px; font-weight: 600; color: #141414; }
+.pg-train .work-sub { font-size: 12px; color: #6B7280; }
+.pg-train .work-ctrl { display: flex; align-items: center; gap: 8px; }
+.pg-train .work-ctrl.is-static { align-items: baseline; gap: 4px; }
+.pg-train .work-static { font-size: 22px; font-weight: 700; color: #141414; }
+.pg-train .work-static-u { font-size: 12px; color: #6B7280; }
+.pg-train .set-screen .work-btn { width: 38px; height: 38px; min-width: 38px; min-height: 38px; border-radius: 19px; background: #F4F5F6; border: 1px solid #E8E8EE; box-shadow: none; font-size: 20px; }
+.pg-train .set-screen .work-val { width: 90px; height: 40px; min-height: 40px; border-radius: 12px; font-size: 22px; line-height: 38px; }
+.pg-train .work-hint { margin-top: 6px; text-align: center; }
 .pg-train .sp { position: relative; flex: 0 0 44px; width: 44px; height: 44px; display: flex; align-items: flex-start; justify-content: center; }
 .pg-train .sp .dot { width: 28px; height: 28px; border-radius: 14px; border: 1.6px solid rgba(20,20,20,.22); box-sizing: border-box; }
 .pg-train .sp.done .dot { background: #141414; border-color: #141414; }
@@ -864,6 +876,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .set-screen .st-val.wide { width: 204px; font-size: 36px; }
 .pg-train .set-screen .st-val.is-empty { font-size: 15px; font-weight: 500; color: #8A9490; }
 .pg-train .set-screen .st-unit { display: block; margin-top: 8px; text-align: center; font-size: 14px; color: #6B7280; }
+.pg-train .set-screen .st-val.st-select.work-val { width: 92px; height: 40px; min-height: 40px; border-radius: 12px; font-size: 22px; line-height: 38px; padding: 0 8px; gap: 4px; }
+.pg-train .set-screen .st-btn.work-btn { width: 38px; height: 38px; min-width: 38px; min-height: 38px; border-radius: 19px; background: #F4F5F6; border: 1px solid #E8E8EE; box-shadow: none; font-size: 20px; }
+.pg-train .screen-work .log-bottom .home-cta { height: 48px; line-height: 48px; border-radius: 24px; font-size: 16px; }
+.pg-train .screen-work .log-bottom .home-links { min-height: 34px; font-size: 13px; gap: 8px; }
 .pg-train .correct-panel { margin-top: 12px; padding: 14px 14px 12px; background: #FFFFFF; border: 1px solid #E8E8EE; border-radius: 20px; box-sizing: border-box; }
 .pg-train .correct-panel .block-label { margin-bottom: 10px; text-align: left; font-size: 13px; font-weight: 500; color: #6B7280; }
 .pg-train .ex-log .stepper { display: inline-flex; align-items: center; gap: 8px; background: transparent; border-radius: 0; }
@@ -880,7 +896,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .rest-fill { height: 100%; background: #5BB887; }
 .pg-train .origin-card, .pg-train .engine-card { background: #fff; border-radius: 20px; padding: 16px; margin: 16px 0; }
 .pg-train .engine-j, .pg-train .engine-next { display: block; font-weight: 700; }
-.pg-train .log-bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(248,248,248,0), #F8F8F8 24%); }
+.pg-train .log-bottom { position: relative; flex: 0 0 auto; padding: 8px 20px calc(12px + env(safe-area-inset-bottom)); background: #F8F8F8; border-top: 1px solid rgba(20,20,20,0.05); }
 .pg-train .rest-controls { display: flex; justify-content: center; gap: 8px; }
 .pg-train .rest-skip { padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px #141414; }
 .pg-train .text-link { color: #6B7280; }
@@ -947,6 +963,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-plan .rw { display: flex; flex-direction: column; padding: 6px 0; }
 .pg-plan .rw-t { font-size: 13px; font-weight: 600; }
 .pg-plan .rw-d { font-size: 11.5px; color: var(--label2); line-height: 1.55; margin-top: 2px; }
+.pg-stats .stats-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 10px; }
+.pg-stats .stats-title { font-size: 26px; font-weight: 700; color: var(--ink); letter-spacing: -0.5px; }
+.pg-stats .gear-btn { width: 40px; height: 40px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
+.pg-stats .gear-dot { width: 15px; height: 15px; border: 1.5px solid #141414; border-radius: 50%; box-shadow: inset 0 0 0 3.5px #fff, inset 0 0 0 5.5px #141414; }
 .pg-stats .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .pg-stats .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 13px 14px; display: flex; flex-direction: column; }
 .pg-stats .k-l { font-size: 12px; font-weight: 600; color: var(--label2); }
@@ -2510,67 +2530,299 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   .app .tb-item:active { transform: none; }
 }
 
+.app .pg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 16px;
+}
+.app .pg-head .pg-title { margin: 0; }
+.app .gear-btn.pg-gear {
+  position: static;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line, #E8E8EE);
+  border-radius: 22px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.04);
+  color: #141414;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.app .gear-btn.pg-gear:active { background: #F3F3F4; }
+.app .gear-btn.pg-gear:focus { outline: none; }
+.app .gear-btn.pg-gear:focus-visible { outline: 2px solid #141414; outline-offset: 2px; }
+
 .app.on-log .tabbar { display: none; }
 .app.on-log { background: #F8F8F8; color: #141414; }
-.app.on-log #body { background: #F8F8F8; }
-.set-screen { position: relative; min-height: 100%; display: flex; flex-direction: column; background: #F8F8F8; color: #141414; }
-.set-wash { position: absolute; left: 0; right: 0; top: 0; height: 420px; pointer-events: none;
+.app.on-log #body {
+  background: #F8F8F8;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+.app.on-log #body > .pg-train,
+.app.on-log #body > .pg-train > .page {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  background: #F8F8F8;
+}
+.set-screen {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #F8F8F8;
+  color: #141414;
+}
+.set-wash { position: absolute; left: 0; right: 0; top: 0; height: 360px; pointer-events: none;
   background: radial-gradient(90% 80% at 50% 18%, rgba(216,240,228,.5) 0%, #F8F8F8 78%); }
 .screen-rest .set-wash { background: radial-gradient(90% 80% at 50% 10%, #D8F0E4 0%, #F8F8F8 78%); }
 .screen-fail .set-wash { background: radial-gradient(90% 80% at 50% 18%, rgba(224,106,60,.10) 0%, #F8F8F8 78%); }
-.app.on-log .set-top { position: relative; z-index: 4; display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: calc(env(safe-area-inset-top) + 8px) 8px 0; }
+.app.on-log .set-top {
+  position: relative;
+  z-index: 4;
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: calc(env(safe-area-inset-top) + 4px) 20px 0 8px;
+}
 .app.on-log .set-top .back-btn { position: relative; top: auto; right: auto; flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; }
-.app.on-log .set-top .gear-btn { position: relative; top: auto; right: auto; flex: 0 0 44px; }
+.app.on-log .set-top .set-meta { margin: 0; font-size: 12px; color: #6B7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.on-log .set-top .set-meta.is-next-week { color: #2D8A5B; font-weight: 600; }
 .app.on-log .set-path .dot { font-size: 0; color: transparent; }
-.app.on-log .set-scroll { position: relative; z-index: 1; flex: 1; padding: 12px 24px calc(240px + var(--kb, 0px) + env(safe-area-inset-bottom)); }
+.app.on-log .set-scroll {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 4px 20px 12px;
+}
+.app.on-log .set-scroll::-webkit-scrollbar { display: none; }
 .set-meta, .path-cap, .block-label, .hint, .rest-suggest, .st-unit { font-size: 12px; font-weight: 400; color: #6B7280; line-height: 1.4; }
 .app.on-log .set-screen p { margin: 0; }
-.set-name { margin: 8px 0 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
-.set-scheme { margin: 3px 0 0; font-size: 13px; color: #6B7280; }
-.app.on-log .set-screen .set-scheme { margin-top: 3px; }
-.app.on-log .ex-log-guide {
-  --stage-height: 196px;
-  margin-top: 12px;
+.app.on-log .set-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
+.set-name { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.set-scheme { margin: 0; font-size: 12.5px; color: #6B7280; flex-shrink: 0; }
+.app.on-log .set-screen:not(.screen-work) .set-name { margin-top: 6px; }
+.app.on-log .set-screen:not(.screen-work) .set-scheme { margin-top: 3px; }
+.app.on-log .ex-log-guide {
+  --stage-height: 168px;
+  margin-top: 10px;
+}
+.app.on-log .ex-log-guide .ex-figure { inset: 14px 0 30px; }
+.app.on-log .ex-log-guide .ex-equipment { top: 6px; left: 10px; padding: 2px 7px; font-size: 11px; }
+.app.on-log .ex-log-guide .ex-controls button { min-height: 36px; height: 36px; font-size: 12px; }
 /* 与右侧播放控件共用底行，展开后正文随页面滚动。 */
-.ex-log-guide .ex-tips { margin-top: -44px; }
+.ex-log-guide .ex-tips { margin-top: -36px; }
 .ex-log-guide .ex-tips summary {
   position: relative;
   width: fit-content;
-  padding: 0 12px 0 16px;
+  min-height: 36px;
+  padding: 0 10px 0 12px;
   gap: 4px;
-  font-size: var(--fs-sub);
+  font-size: 12px;
 }
-/* 展开要点或已有多组记录时，滚动区止于按钮上沿，不让内容透到主按钮下面。 */
-.app.on-log #body:has(.screen-work) {
-  margin-bottom: calc(126px + var(--kb, 0px) + env(safe-area-inset-bottom));
-}
-.app.on-log .screen-work .set-scroll { padding-bottom: 16px; }
+.app.on-log .screen-work .set-scroll { padding-bottom: 10px; }
 .app.on-log .screen-work .rep-panel .st-unit { display: none; }
-.app.on-log .screen-work .set-log { margin-bottom: 8px; }
+.app.on-log .screen-work .set-log { margin: 8px 0 0; padding: 2px 14px; border-radius: 16px; }
+.app.on-log .screen-work .set-log-row { min-height: 38px; font-size: 12.5px; }
 .app.on-log .screen-work .set-name { overflow-wrap: anywhere; }
-.app.on-log .screen-work .weight-row { margin-top: 12px; }
-.app.on-log .screen-work .set-path { margin-top: 12px; }
-/* 矮屏将两个操作并排，次数单位已在目标行给出。 */
-@media (max-height: 760px) {
-  .app.on-log #body:has(.screen-work) {
-    margin-bottom: calc(74px + var(--kb, 0px) + env(safe-area-inset-bottom));
-  }
-  .app.on-log .screen-work .set-scroll { padding-top: 0; }
-  .app.on-log .screen-work .log-bottom { display: flex; align-items: center; gap: 12px; }
-  .app.on-log .screen-work .home-cta { flex: 1; }
-  .app.on-log .screen-work .more-wrap { flex: none; margin: 0; }
-  .app.on-log .screen-work .more-btn { min-width: 0; padding: 0 4px; }
-  .app.on-log .screen-work .more-btn svg { display: none; }
+.app.on-log .set-path-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
 }
-@media (max-height: 680px) {
+.app.on-log .screen-work .set-path { margin: 0; width: auto; flex: 1 1 auto; }
+.app.on-log .set-path-wrap .path-cap { flex: 0 0 auto; white-space: nowrap; font-size: 12px; font-weight: 500; color: #6B7280; }
+.app.on-log .screen-work .rep-panel { margin-top: 10px; text-align: left; }
+.app.on-log .work-card {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  border-radius: 18px;
+  padding: 2px 14px;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.03), 0 6px 16px rgba(20, 20, 20, 0.03);
+}
+.app.on-log .work-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 54px;
+  padding: 6px 0;
+}
+.app.on-log .work-row + .work-row { border-top: 1px solid #F0F0F4; }
+.app.on-log .work-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.app.on-log .work-k {
+  font-size: 14px;
+  font-weight: 600;
+  color: #141414;
+  line-height: 1.25;
+}
+.app.on-log .work-sub,
+.app.on-log .work-sub.target {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: #6B7280;
+  line-height: 1.3;
+}
+.app.on-log .work-sub.target em { font-style: normal; font-weight: 600; color: #141414; }
+.app.on-log .work-ctrl {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.app.on-log .work-ctrl.is-static {
+  gap: 4px;
+  align-items: baseline;
+  padding-right: 4px;
+}
+.app.on-log .work-static {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #141414;
+  font-variant-numeric: tabular-nums;
+}
+.app.on-log .work-static-u { font-size: 12px; color: #6B7280; }
+.app.on-log .set-screen .work-card .work-btn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 19px;
+  background: #F4F5F6;
+  border: 1px solid #E8E8EE;
+  box-shadow: none;
+  font-size: 20px;
+  font-weight: 500;
+  color: #141414;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.app.on-log .set-screen .work-card .work-btn:active { background: #E9ECEA; }
+.app.on-log .set-screen .work-card .work-val {
+  box-sizing: border-box;
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid #E5E8E6;
+  border-radius: 12px;
+  background: #FAFAFB;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 40px;
+  letter-spacing: -0.03em;
+  color: #141414;
+  text-align: center;
+  box-shadow: none;
+}
+.app.on-log .set-screen .work-card .work-val.st-select {
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 24px 0 10px;
+  border-radius: 12px;
+  background: #FFFFFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%236B7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center;
+  box-shadow: none;
+  font-size: 22px;
+  line-height: 40px;
+  letter-spacing: -0.03em;
+  text-align-last: center;
+}
+.app.on-log .set-screen .work-card .work-val.st-select.is-empty {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #8A9490;
+}
+.app.on-log .screen-work .rep-panel .hint {
+  margin-top: 6px;
+  font-size: 11.5px;
+  text-align: center;
+  color: #6B7280;
+}
+.app.on-log .screen-work .log-bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app.on-log .screen-work .log-bottom .home-cta {
+  flex: 1 1 auto;
+  height: 48px;
+  line-height: 48px;
+  border-radius: 24px;
+  font-size: 16px;
+}
+.app.on-log .screen-work .more-wrap { flex: none; margin: 0; }
+.app.on-log .screen-work .more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid #E5E8E6;
+  border-radius: 24px;
+  background: #FFFFFF;
+  color: #141414;
+  font-size: 13px;
+  font-weight: 600;
+}
+.app.on-log .screen-work .more-btn:active { background: #F3F3F4; }
+@media (max-height: 700px) {
   .app.on-log .ex-log-guide {
-    --stage-height: 136px;
-    margin-top: 8px;
+    --stage-height: 128px;
+    margin-top: 6px;
   }
-  .app.on-log .ex-log-guide .ex-figure { bottom: 12px; }
-  .app.on-log .screen-work .weight-row { margin-top: 4px; }
-  .app.on-log .screen-work .set-path { margin-top: 8px; }
+  .app.on-log .ex-log-guide .ex-figure { inset: 10px 0 26px; }
+  .app.on-log .set-path-wrap { margin-top: 8px; }
+  .app.on-log .screen-work .rep-panel { margin-top: 8px; }
+  .app.on-log .work-row { min-height: 48px; padding: 4px 0; }
 }
 .app.on-log .set-screen .hint { margin-top: 8px; }
 .app.on-log .set-screen .rest-kicker,
@@ -2721,7 +2973,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   letter-spacing: 0;
   color: #8A9490;
 }
-.app.on-log .log-bottom { position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--kb, 0px); width: auto; max-width: 480px; margin: 0 auto; transform: none; box-sizing: border-box; padding: 8px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(248,248,248,0), #F8F8F8 24%); pointer-events: none; }
+.app.on-log .log-bottom { position: relative; z-index: 10; flex: 0 0 auto; left: auto; right: auto; bottom: auto; width: 100%; max-width: 480px; margin: 0 auto; transform: none; box-sizing: border-box; padding: 8px 20px calc(12px + var(--kb, 0px) + env(safe-area-inset-bottom)); background: #F8F8F8; border-top: 1px solid rgba(20,20,20,.05); pointer-events: auto; }
 .app.on-log .log-bottom.rest-controls { pointer-events: auto; }
 .app.on-log .log-bottom .home-cta,
 .app.on-log .log-bottom button,
@@ -2745,9 +2997,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .engine-j { font-size: 14px; font-weight: 700; color: #141414; }
 @media (max-height: 680px) {
   .app.on-log .big-kg { font-size: 44px; }
-  .app.on-log .set-screen .st-val { font-size: 44px; height: 52px; min-height: 52px; line-height: 52px; }
-  .app.on-log .set-screen .st-val.st-select { font-size: 38px; height: 52px; min-height: 52px; line-height: 50px; }
-  .app.on-log .set-screen .st-val.st-select.is-empty { font-size: 15px; }
+  .app.on-log .set-screen .st-val:not(.work-val) { font-size: 44px; height: 52px; min-height: 52px; line-height: 52px; }
+  .app.on-log .set-screen .st-val.st-select:not(.work-val) { font-size: 38px; height: 52px; min-height: 52px; line-height: 50px; }
+  .app.on-log .set-screen .st-val.st-select.is-empty:not(.work-val) { font-size: 15px; }
   .app.on-log .rest-clock { font-size: 52px; margin: 10px 0 8px; }
   .app.on-log .set-coach { margin: 0 0 2px; gap: 2px; }
   .app.on-log .set-coach-slot { width: 52px; height: 46px; }
@@ -2784,7 +3036,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   scrollbar-width: none;
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 52px) 24px calc(var(--tabh) + var(--tabbottom) + 32px);
+  padding: calc(env(safe-area-inset-top) + 20px) 24px calc(var(--tabh) + var(--tabbottom) + 32px);
 }
 .app.on-train:not(.on-log) .home-scroll::-webkit-scrollbar { display: none; }
 .app.on-train .qm-stage {
@@ -21946,7 +22198,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (S.train) S.train._listIn = false;
     return '<div class="muse-home' + enter + (live ? ' session-live' : ' session-ready') + '">' +
       '<div class="home-wash" aria-hidden="true"></div>' +
-      '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button>' +
       '<div class="home-scroll">' + inner + '</div></div>' + (extra || '');
   }
   function flagHtml(it) {
@@ -22316,8 +22567,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var backAct = screen === 'correct' ? 'logwork' : 'logback';
     var listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
     var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText);
+    var showTopMeta = screen === 'work' || screen === 'correct' || screen === 'gate';
     h += '<div class="set-top"><button type="button" class="back-btn" data-act="' + backAct + '" aria-label="' + backLabel + '">' + BACK + '</button>';
-    h += '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button></div>';
+    if (showTopMeta) h += '<p class="set-meta' + (vm.isNextWeek ? ' is-next-week' : '') + '">' + esc(stamp) + '</p>';
+    h += '</div>';
     h += '<div class="set-scroll">';
     if (screen === 'rest') {
       var left = restLeft();
@@ -22379,7 +22632,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var g = (en.groups || [])[ci] || { reps: 0, weight: it.weight };
       var shownReps = en.correctPending && en.correctPending.reps != null ? en.correctPending.reps : g.reps;
       var shownW = en.correctPending && en.correctPending.weight != null ? en.correctPending.weight : g.weight;
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">更正第 ' + (ci + 1) + ' 组</h2>';
       h += '<p class="set-scheme">' + esc(it.name) + ' · ' + esc(Home.schemeLine(it)) + '</p>';
       var corOk = shownReps != null && String(shownReps).trim() !== '';
@@ -22405,7 +22657,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var gateOk = String(rawGate).trim() !== '';
       var gateIdx = amrapPendingIndex(it);
       if (gateIdx < 0) gateIdx = Math.max(0, it.sets - 1);
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += '<p class="block-label">第 ' + (gateIdx + 1) + ' 组目标 ' + esc(goalLabel(it, gateIdx)) + ' ' + unitWord(it) + '</p>';
@@ -22419,22 +22670,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var amrap = SL.isAmrapIndex(it, cur);
       var showReps = t.log && t.log.hold != null ? (t.log.holdReps || '') : pending.reps;
       var viewTarget = SL.targetOf(it, cur);
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
-      h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
-      h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
+      h += '<div class="set-head"><h2 class="set-name">' + esc(it.name) + '</h2><p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p></div>';
       if (screen === 'work' && !(t.miss && t.miss.slot === it.slotId)) {
         var guide = exerciseGuide(load(), it.name);
         h += '<div class="ex-guide ex-log-guide">' + exerciseStage(guide, true) +
           '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
       }
-      if (!it.isBW && !it.isCardio) {
-        h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
-        if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
-        h += '</div>';
-        if (it.canAdjust && t.log.wedit) h += '<div class="w-adjust-panel"><p class="block-label">调整重量</p>' + stepperHtml('logw', pending.weight, it.unitText || 'kg') + '</div>';
-      }
-      h += logDots(it, en, cur);
-      h += '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p>';
+      h += '<div class="set-path-wrap">' + logDots(it, en, cur) + '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p></div>';
       var samePrev = index > 0 && en.groups.every(function (g) { return g.reps === en.groups[0].reps && g.weight === en.groups[0].weight; });
       if (amrap && samePrev) {
         h += '<div class="set-log"><button type="button" class="set-log-row" data-act="logfix" data-i="' + (index - 1) + '"><span>第 1–' + index + ' 组</span><b>均 ' + esc(en.groups[0].weight) + ' kg × ' + esc(en.groups[0].reps) + '</b><span class="fix">更正</span></button></div>';
@@ -22446,16 +22688,37 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         });
         h += '</div>';
       }
-      h += '<div class="rep-panel">';
-      if (t.log && t.log.iconHint && amrap) h += '<p class="target">末组请填实际次数</p>';
-      else h += '<p class="target">目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + (it.isCardio ? '分钟' : '次') + '</p>';
-      h += stepperHtml('logreps', showReps, it.isCardio ? '分钟' : '次');
+      var repUnit = it.isCardio ? '分钟' : '次';
+      var repEmpty = showReps == null || String(showReps).trim() === '';
+      var repPh = it.isCardio ? '选择分钟' : '选择次数';
+      var targetText = (t.log && t.log.iconHint && amrap)
+        ? '末组请填实际次数'
+        : ('目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + repUnit);
+      h += '<div class="rep-panel"><div class="work-card">';
+      if (!it.isBW && !it.isCardio) {
+        var wUnit = it.unitText || 'kg';
+        var wVal = pending.weight == null ? '' : pending.weight;
+        h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span><span class="work-sub">' + esc(wUnit) + '</span></div>';
+        if (it.canAdjust) {
+          h += '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="-1" aria-label="减轻">−</button>' +
+            '<input class="st-val work-val num" inputmode="decimal" data-act="logw" value="' + esc(wVal) + '" placeholder=" " aria-label="重量 ' + esc(wUnit) + '">' +
+            '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="1" aria-label="加重">+</button></div>';
+        } else {
+          h += '<div class="work-ctrl is-static"><span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span></div>';
+        }
+        h += '</div>';
+      }
+      h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">' + (it.isCardio ? '时长' : '次数') + '</span><span class="work-sub target">' + targetText + '</span></div>' +
+        '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="-1" aria-label="减少">−</button>' +
+        '<select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="' + esc(repUnit) + '">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select>' +
+        '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="1" aria-label="增加">+</button></div></div>';
+      h += '</div>';
       if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
       else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
       h += '</div></div><div class="log-bottom">';
-      var can = showReps != null && String(showReps).trim() !== '';
+      var can = !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
-      h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多操作</span></button></div>';
+      h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多</span></button></div>';
       h += '</div>';
     }
     h += '</div>';
@@ -23420,7 +23683,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         t.open = ds.keep === '1' ? true : !t.open;
         t.more = '';
         return true;
-      case 'me': leaveTrainTab(); S.tab = 'settings'; if (S.settings) S.settings.view = ''; render(); return false;
+      case 'me': return openSettings('train');
       case 'more': t.more = t.more === ds.slot ? '' : ds.slot; return true;
       case 'step':
         en = entry(ds.slot); vm = trainVM();
@@ -25157,7 +25420,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     else h += renderGoalsHub();
     return h;
   }
+  function openSettings(fromTab) {
+    if (fromTab === 'train') leaveTrainTab();
+    if (S.settings) { S.settings.view = ''; S.settings.returnTab = fromTab || 'stats'; }
+    S.tab = 'settings';
+    render();
+    return false;
+  }
   function dataAct(act, ds, el) {
+    if (act === 'me') return openSettings('stats');
     if (act === 'dseg') { S.data.seg = Number(ds.i); return true; }
     if (act === 'gtab') { S.data.gtab = Number(ds.i) === 1 ? 1 : 0; return true; }
     var r = statsAct(act, ds, el); if (r !== undefined) return r;
@@ -26028,7 +26299,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (S.settings.view === 'lib') return renderLibrary();
     var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100), rp = GZ.replay(db), names = libNames(db);
     var inp = function (k, v, unit, extra, ph) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '" placeholder="' + (ph || ' ') + '"><span class="f-u">' + unit + '</span>'; };
-    h += '<div class="lib-back" data-act="meback">‹ 训练</div><div class="pg-title">我的</div>';
+    var retTab = (S.settings && S.settings.returnTab) || 'stats';
+    var retLabel = retTab === 'train' ? '今天' : (retTab === 'plan' ? '计划' : '趋势');
+    h += '<div class="lib-back" data-act="meback">‹ ' + retLabel + '</div><div class="pg-title">我的</div>';
     h += '\u0000base\u0000';
     var cp = window.CompanionView ? CompanionView.pref() : { motion: true, comfort: true };
     h += '<div class="sec-h">训练伙伴</div><div class="list">' +
@@ -26170,7 +26443,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         toast('基线已更新');
         return true;
       case 'libback': st.view = ''; st.add = null; render(); return false;
-      case 'meback': S.tab = 'train'; render(); return false;
+      case 'meback': S.tab = (S.settings && S.settings.returnTab) || 'stats'; render(); return false;
       case 'compmotion': if (window.CompanionView) CompanionView.setMotion(!!el.checked); return false;
       case 'compcomfort': if (window.CompanionView) CompanionView.setComfort(!!el.checked); return false;
       case 'libfilter':
@@ -26760,7 +27033,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var planLib = !subpage && S.tab === 'plan' && S.plan.view === 'lib';
     var planBrowse = !subpage && (S.tab === 'plan' || S.tab === 'tools') && S.plan.view === 'browse';
     document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : planLib ? '计划库' : planBrowse ? '计划详情' : title;
-    var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
+    var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage
+      ? ''
+      : (S.tab === 'stats'
+        ? '<div class="pg-head"><div class="pg-title">' + title + '</div><button type="button" class="gear-btn pg-gear" data-act="me" aria-label="设置">' + GEAR + '</button></div>'
+        : '<div class="pg-title">' + title + '</div>');
     var shareHtml = S.review.share ? renderShareModal() : '';
     var badgeCardHtml = S.review.badgeCard ? renderBadgeCardModal() : '';
     var goalSheetHtml = S.review.goalSheet ? renderGoalSheet() : '';

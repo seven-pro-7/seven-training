@@ -3,7 +3,7 @@
   <view class="set-screen screen-{{log.screen}}" wx:if="{{log}}">
     <view class="set-top">
       <view class="back-btn" bindtap="logBack" aria-role="button" aria-label="{{log.backLabel}}">‹</view>
-      <view class="gear-btn" bindtap="goMe" aria-role="button" aria-label="设置"><view class="gear-dot"></view></view>
+      <text class="set-meta" wx:if="{{log.screen === 'work' || log.screen === 'correct'}}">{{log.stamp}}</text>
     </view>
     <view class="set-scroll" wx:if="{{log.screen === 'rest'}}">
       <text class="rest-kicker">{{log.restKicker}}</text>
@@ -61,9 +61,10 @@
       <view class="origin-card"><text>仍保留的输入</text><text class="b">{{log.failKeep}}</text><text>{{log.name}}</text></view>
     </view>
     <view class="set-scroll log-work-scroll" wx:else>
-      <text class="set-meta">{{log.stamp}}</text>
-      <text class="set-name">{{log.name}}</text>
-      <text class="set-scheme">{{log.scheme}}</text>
+      <view class="set-head">
+        <text class="set-name">{{log.name}}</text>
+        <text class="set-scheme">{{log.scheme}}</text>
+      </view>
       <view class="log-guide" wx:if="{{log.screen === 'work' && logGuide}}">
         <view class="row gap" bindtap="toggleTips" aria-role="button" aria-label="{{logGuide.equipLabel}}，{{tipsOpen ? '收起' : '展开'}}动作要点">
           <image class="log-figure" src="{{logGuide.src}}" mode="aspectFit" aria-label="{{logGuide.reference || log.name}}动作示意" />
@@ -74,25 +75,42 @@
         </view>
         <template wx:if="{{tipsOpen}}" is="exercise-tips" data="{{guide: logGuide}}" />
       </view>
-      <view class="weight-row" wx:if="{{log.showWeight}}"><text class="big-kg">{{log.weight}}</text><text class="unit">{{log.unit}}</text></view>
-      <view class="set-path">
-        <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
+      <view class="set-path-wrap">
+        <view class="set-path">
+          <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
+        </view>
+        <text class="path-cap">{{log.pathCap}}</text>
       </view>
-      <text class="path-cap">{{log.pathCap}}</text>
       <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row" data-i="{{log.collapsedIndex}}" bindtap="logFix"><text>{{log.collapsed}}</text><text class="fix">更正</text></view></view>
       <view class="set-log" wx:elif="{{log.rows.length}}">
         <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
       </view>
-      <text class="target">{{log.target}}</text>
-      <view class="rep-step">
-        <view class="st-btn" data-k="r" data-d="-1" bindtap="logStep">−</view>
-        <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
-          <view class="st-val st-select num {{log.reps === '' ? 'is-empty' : ''}}">{{log.reps === '' ? log.repsPh : log.reps}}<text class="st-chev">▾</text></view>
-        </picker>
-        <view class="st-btn" data-k="r" data-d="1" bindtap="logStep">+</view>
+      <view class="work-card">
+        <view class="work-row" wx:if="{{log.showWeight}}">
+          <view class="work-label">
+            <text class="work-k">重量</text>
+            <text class="work-sub">{{log.unit}}</text>
+          </view>
+          <view class="work-ctrl is-static">
+            <text class="work-static num">{{log.weight}}</text>
+            <text class="work-static-u">{{log.unit}}</text>
+          </view>
+        </view>
+        <view class="work-row">
+          <view class="work-label">
+            <text class="work-k">次数</text>
+            <text class="work-sub">{{log.target}}</text>
+          </view>
+          <view class="work-ctrl">
+            <view class="st-btn work-btn" data-k="r" data-d="-1" bindtap="logStep">−</view>
+            <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
+              <view class="st-val st-select work-val num {{log.reps === '' ? 'is-empty' : ''}}">{{log.reps === '' ? log.repsPh : log.reps}}<text class="st-chev">▾</text></view>
+            </picker>
+            <view class="st-btn work-btn" data-k="r" data-d="1" bindtap="logStep">+</view>
+          </view>
+        </view>
       </view>
-      <text class="st-unit">{{log.repsUnit}}</text>
-      <text class="hint" wx:if="{{log.hint}}">{{log.hint}}</text>
+      <text class="hint work-hint" wx:if="{{log.hint}}">{{log.hint}}</text>
     </view>
     <view class="log-bottom" wx:if="{{log.screen === 'rest'}}">
       <view class="rest-controls">
@@ -124,7 +142,6 @@
   </view>
   <view class="muse-home {{home.live ? 'session-live' : 'session-ready'}}" wx:elif="{{vm}}">
     <view class="home-wash"></view>
-    <view class="gear-btn" bindtap="goMe" aria-role="button" aria-label="设置"><view class="gear-dot"></view></view>
     <view class="home-scroll">
       <view class="session-guide">
         <view class="pedestal">

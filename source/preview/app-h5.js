@@ -705,7 +705,6 @@
     if (S.train) S.train._listIn = false;
     return '<div class="muse-home' + enter + (live ? ' session-live' : ' session-ready') + '">' +
       '<div class="home-wash" aria-hidden="true"></div>' +
-      '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button>' +
       '<div class="home-scroll">' + inner + '</div></div>' + (extra || '');
   }
   function flagHtml(it) {
@@ -1075,8 +1074,10 @@
     var backAct = screen === 'correct' ? 'logwork' : 'logback';
     var listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
     var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText);
+    var showTopMeta = screen === 'work' || screen === 'correct' || screen === 'gate';
     h += '<div class="set-top"><button type="button" class="back-btn" data-act="' + backAct + '" aria-label="' + backLabel + '">' + BACK + '</button>';
-    h += '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button></div>';
+    if (showTopMeta) h += '<p class="set-meta' + (vm.isNextWeek ? ' is-next-week' : '') + '">' + esc(stamp) + '</p>';
+    h += '</div>';
     h += '<div class="set-scroll">';
     if (screen === 'rest') {
       var left = restLeft();
@@ -1138,7 +1139,6 @@
       var g = (en.groups || [])[ci] || { reps: 0, weight: it.weight };
       var shownReps = en.correctPending && en.correctPending.reps != null ? en.correctPending.reps : g.reps;
       var shownW = en.correctPending && en.correctPending.weight != null ? en.correctPending.weight : g.weight;
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">更正第 ' + (ci + 1) + ' 组</h2>';
       h += '<p class="set-scheme">' + esc(it.name) + ' · ' + esc(Home.schemeLine(it)) + '</p>';
       var corOk = shownReps != null && String(shownReps).trim() !== '';
@@ -1164,7 +1164,6 @@
       var gateOk = String(rawGate).trim() !== '';
       var gateIdx = amrapPendingIndex(it);
       if (gateIdx < 0) gateIdx = Math.max(0, it.sets - 1);
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += '<p class="block-label">第 ' + (gateIdx + 1) + ' 组目标 ' + esc(goalLabel(it, gateIdx)) + ' ' + unitWord(it) + '</p>';
@@ -1178,22 +1177,13 @@
       var amrap = SL.isAmrapIndex(it, cur);
       var showReps = t.log && t.log.hold != null ? (t.log.holdReps || '') : pending.reps;
       var viewTarget = SL.targetOf(it, cur);
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
-      h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
-      h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
+      h += '<div class="set-head"><h2 class="set-name">' + esc(it.name) + '</h2><p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p></div>';
       if (screen === 'work' && !(t.miss && t.miss.slot === it.slotId)) {
         var guide = exerciseGuide(load(), it.name);
         h += '<div class="ex-guide ex-log-guide">' + exerciseStage(guide, true) +
           '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
       }
-      if (!it.isBW && !it.isCardio) {
-        h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
-        if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
-        h += '</div>';
-        if (it.canAdjust && t.log.wedit) h += '<div class="w-adjust-panel"><p class="block-label">调整重量</p>' + stepperHtml('logw', pending.weight, it.unitText || 'kg') + '</div>';
-      }
-      h += logDots(it, en, cur);
-      h += '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p>';
+      h += '<div class="set-path-wrap">' + logDots(it, en, cur) + '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p></div>';
       var samePrev = index > 0 && en.groups.every(function (g) { return g.reps === en.groups[0].reps && g.weight === en.groups[0].weight; });
       if (amrap && samePrev) {
         h += '<div class="set-log"><button type="button" class="set-log-row" data-act="logfix" data-i="' + (index - 1) + '"><span>第 1–' + index + ' 组</span><b>均 ' + esc(en.groups[0].weight) + ' kg × ' + esc(en.groups[0].reps) + '</b><span class="fix">更正</span></button></div>';
@@ -1205,16 +1195,37 @@
         });
         h += '</div>';
       }
-      h += '<div class="rep-panel">';
-      if (t.log && t.log.iconHint && amrap) h += '<p class="target">末组请填实际次数</p>';
-      else h += '<p class="target">目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + (it.isCardio ? '分钟' : '次') + '</p>';
-      h += stepperHtml('logreps', showReps, it.isCardio ? '分钟' : '次');
+      var repUnit = it.isCardio ? '分钟' : '次';
+      var repEmpty = showReps == null || String(showReps).trim() === '';
+      var repPh = it.isCardio ? '选择分钟' : '选择次数';
+      var targetText = (t.log && t.log.iconHint && amrap)
+        ? '末组请填实际次数'
+        : ('目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + repUnit);
+      h += '<div class="rep-panel"><div class="work-card">';
+      if (!it.isBW && !it.isCardio) {
+        var wUnit = it.unitText || 'kg';
+        var wVal = pending.weight == null ? '' : pending.weight;
+        h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span><span class="work-sub">' + esc(wUnit) + '</span></div>';
+        if (it.canAdjust) {
+          h += '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="-1" aria-label="减轻">−</button>' +
+            '<input class="st-val work-val num" inputmode="decimal" data-act="logw" value="' + esc(wVal) + '" placeholder=" " aria-label="重量 ' + esc(wUnit) + '">' +
+            '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="1" aria-label="加重">+</button></div>';
+        } else {
+          h += '<div class="work-ctrl is-static"><span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span></div>';
+        }
+        h += '</div>';
+      }
+      h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">' + (it.isCardio ? '时长' : '次数') + '</span><span class="work-sub target">' + targetText + '</span></div>' +
+        '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="-1" aria-label="减少">−</button>' +
+        '<select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="' + esc(repUnit) + '">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select>' +
+        '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="1" aria-label="增加">+</button></div></div>';
+      h += '</div>';
       if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
       else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
       h += '</div></div><div class="log-bottom">';
-      var can = showReps != null && String(showReps).trim() !== '';
+      var can = !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
-      h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多操作</span></button></div>';
+      h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多</span></button></div>';
       h += '</div>';
     }
     h += '</div>';
@@ -2179,7 +2190,7 @@
         t.open = ds.keep === '1' ? true : !t.open;
         t.more = '';
         return true;
-      case 'me': leaveTrainTab(); S.tab = 'settings'; if (S.settings) S.settings.view = ''; render(); return false;
+      case 'me': return openSettings('train');
       case 'more': t.more = t.more === ds.slot ? '' : ds.slot; return true;
       case 'step':
         en = entry(ds.slot); vm = trainVM();
@@ -3916,7 +3927,15 @@
     else h += renderGoalsHub();
     return h;
   }
+  function openSettings(fromTab) {
+    if (fromTab === 'train') leaveTrainTab();
+    if (S.settings) { S.settings.view = ''; S.settings.returnTab = fromTab || 'stats'; }
+    S.tab = 'settings';
+    render();
+    return false;
+  }
   function dataAct(act, ds, el) {
+    if (act === 'me') return openSettings('stats');
     if (act === 'dseg') { S.data.seg = Number(ds.i); return true; }
     if (act === 'gtab') { S.data.gtab = Number(ds.i) === 1 ? 1 : 0; return true; }
     var r = statsAct(act, ds, el); if (r !== undefined) return r;
@@ -4787,7 +4806,9 @@
     if (S.settings.view === 'lib') return renderLibrary();
     var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100), rp = GZ.replay(db), names = libNames(db);
     var inp = function (k, v, unit, extra, ph) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '" placeholder="' + (ph || ' ') + '"><span class="f-u">' + unit + '</span>'; };
-    h += '<div class="lib-back" data-act="meback">‹ 训练</div><div class="pg-title">我的</div>';
+    var retTab = (S.settings && S.settings.returnTab) || 'stats';
+    var retLabel = retTab === 'train' ? '今天' : (retTab === 'plan' ? '计划' : '趋势');
+    h += '<div class="lib-back" data-act="meback">‹ ' + retLabel + '</div><div class="pg-title">我的</div>';
     h += '\u0000base\u0000';
     var cp = window.CompanionView ? CompanionView.pref() : { motion: true, comfort: true };
     h += '<div class="sec-h">训练伙伴</div><div class="list">' +
@@ -4929,7 +4950,7 @@
         toast('基线已更新');
         return true;
       case 'libback': st.view = ''; st.add = null; render(); return false;
-      case 'meback': S.tab = 'train'; render(); return false;
+      case 'meback': S.tab = (S.settings && S.settings.returnTab) || 'stats'; render(); return false;
       case 'compmotion': if (window.CompanionView) CompanionView.setMotion(!!el.checked); return false;
       case 'compcomfort': if (window.CompanionView) CompanionView.setComfort(!!el.checked); return false;
       case 'libfilter':
@@ -5519,7 +5540,11 @@
     var planLib = !subpage && S.tab === 'plan' && S.plan.view === 'lib';
     var planBrowse = !subpage && (S.tab === 'plan' || S.tab === 'tools') && S.plan.view === 'browse';
     document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : planLib ? '计划库' : planBrowse ? '计划详情' : title;
-    var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
+    var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage
+      ? ''
+      : (S.tab === 'stats'
+        ? '<div class="pg-head"><div class="pg-title">' + title + '</div><button type="button" class="gear-btn pg-gear" data-act="me" aria-label="设置">' + GEAR + '</button></div>'
+        : '<div class="pg-title">' + title + '</div>');
     var shareHtml = S.review.share ? renderShareModal() : '';
     var badgeCardHtml = S.review.badgeCard ? renderBadgeCardModal() : '';
     var goalSheetHtml = S.review.goalSheet ? renderGoalSheet() : '';

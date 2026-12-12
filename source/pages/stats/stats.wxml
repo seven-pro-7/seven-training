@@ -1,4 +1,8 @@
 <view class="page">
+  <view class="stats-head">
+    <text class="stats-title">趋势</text>
+    <view class="gear-btn" bindtap="goMe" aria-role="button" aria-label="设置"><view class="gear-dot"></view></view>
+  </view>
   <view class="kpis">
     <view class="kpi">
       <text class="k-l">训练次数</text>
