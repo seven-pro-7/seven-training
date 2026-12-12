@@ -553,6 +553,208 @@
   background: #5BB887;
 }
 
+/* 动作库与换动作共享静态缩略图；整行可点，删除是独立按钮。 */
+.app .cell.lib-row {
+  align-items: center;
+  padding: 0;
+}
+.lib-open {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px 16px;
+  text-align: left;
+  line-height: 1.4;
+  background: transparent;
+}
+.lib-open:active,
+.app .lib-row.sel { background: var(--fill2); }
+.app .lib-open:focus-visible,
+.app .ex-guide summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.ex-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+#libList .ex-thumb { width: 52px; height: 52px; }
+.ex-thumb svg,
+.ex-figure svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lib-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.app .lib-row .lib-n {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--fs-body);
+}
+.lib-n b { font-weight: 600; }
+.app .lib-row .lib-s,
+.app .lib-row .lib-rec {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+.lib-open > svg { flex: none; color: var(--ink-2); }
+.app .lib-row .lib-del {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px 0 8px;
+  color: var(--danger);
+  background: transparent;
+  font-size: var(--fs-sub);
+}
+.app .lib-row .lib-del:active { background: var(--danger-soft); }
+.app .lib-open .lib-cur,
+.app .lib-open .lib-ck { flex: none; margin: 0; }
+
+/* 动作图解：器械和控件贴边，示范保留完整的 SVG 画幅。 */
+.ex-guide {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+}
+.ex-stage {
+  position: relative;
+  height: var(--stage-height, 220px);
+}
+.ex-figure {
+  position: absolute;
+  inset: 24px 0;
+  cursor: pointer;
+}
+.ex-equipment {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  padding: 4px 8px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+  color: #4B5563;
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ex-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  display: flex;
+}
+.ex-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sub);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ex-controls button[aria-pressed="true"] {
+  background: var(--mint-soft);
+  color: var(--ink);
+}
+.ex-controls button:active { background: var(--fill-active); }
+.ex-guide summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+.ex-guide summary::-webkit-details-marker { display: none; }
+.ex-guide summary > svg { flex: none; color: var(--ink-2); }
+.ex-guide[open] > summary > svg,
+.ex-guide details[open] > summary > svg { transform: rotate(180deg); }
+.ex-cues {
+  padding: 0 16px 16px;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+.ex-reference,
+.ex-cues dl {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.ex-reference { color: var(--ink-2); font-size: var(--fs-sub); }
+.ex-cues dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+.ex-cues dl + dl { margin-top: 12px; }
+.ex-reference + dl { border: 0; }
+.ex-cues dt {
+  color: var(--ink-2);
+  font-size: var(--fs-sub);
+  line-height: 1.8;
+}
+.ex-cues dd { margin: 0; }
+.ex-fold { margin-bottom: 12px; }
+.ex-fold > summary {
+  gap: 12px;
+  padding: 8px 16px;
+  font-size: var(--fs-body);
+}
+.ex-fold[open] .ex-thumb { display: none; }
+.ex-fold .ex-figure { top: 0; }
+.ex-fold small,
+.lib-weights small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+}
+.lib-detail {
+  --stage-height: 272px;
+  overflow-wrap: anywhere;
+}
+.lib-detail .lib-desc {
+  margin: -8px 4px 16px;
+  color: var(--ink-2);
+  font-size: var(--fs-sub);
+}
+.lib-detail h2 {
+  margin: 0 16px 12px;
+  font-size: var(--fs-title);
+}
+.lib-detail .lib-weights { margin: 12px 0 0; }
+.lib-detail .lib-weights .f-in {
+  width: 96px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+}
+@media (max-width: 360px) {
+  .lib-open { gap: 8px; padding: 12px; }
+  .lib-detail { --stage-height: 240px; }
+  .ex-cues dl { column-gap: 8px; }
+}
+
+/* 换动作沿用子页滚动，不受今天页的固定视口限制。 */
+.app.on-train.on-subpage #body { overflow-y: auto; }
+.app .swap-page { flex-shrink: 0; }
 .app .swap-page .lib-list,
 .app .slot-page .lib-list {
   max-height: none;
@@ -561,19 +763,59 @@
 }
 
 .app .swap-page .swap-dock {
-  padding-top: 12px;
+  flex: none;
+  padding-top: 8px;
   border-top: 1px solid #E8E8EE;
-  background: #F8F8F8;
-  max-height: 54vh;
+  background: var(--bg);
+  max-height: 65vh;
   overflow-y: auto;
 }
 
 .app .swap-page .swap-dock .swap-scope {
-  margin-top: 0;
+  margin: 0 0 8px;
 }
-
+.swap-page .swap-dock .swap-rec {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 12px;
+  margin: 0 0 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.swap-dock .ex-stage {
+  flex: none;
+  width: 100px;
+  height: auto;
+}
+.swap-dock .ex-figure { position: static; height: 84px; }
+.swap-dock .ex-controls { position: static; justify-content: center; }
+.swap-dock .swap-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  font-size: var(--fs-body);
+}
+.swap-info .swap-equip,
+.swap-info .swap-rec-n {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+.swap-info .swap-rec-v {
+  margin-top: 8px;
+  font-size: var(--fs-body);
+}
+.swap-dock .sec-f { padding: 0 4px; }
 .app .swap-page .swap-dock .swap-ok {
-  margin-top: 10px;
+  margin-top: 8px;
+}
+@media (max-height: 680px) {
+  .swap-dock .ex-figure { height: 72px; }
+  .swap-page .swap-dock .swap-rec { padding-block: 0; margin-bottom: 4px; }
+  .swap-dock .list { margin-bottom: 4px; }
+  .swap-dock .list .cell { padding-block: 4px; }
+  .swap-dock .sec-f { font-size: var(--fs-meta); }
 }
 
 .app .plan-detail-page .sub-title {

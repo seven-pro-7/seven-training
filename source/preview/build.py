@@ -440,6 +440,8 @@ html = f"""<!DOCTYPE html>
   <div id="toast" aria-live="polite"></div>
 </div></div>
 <script>{(ROOT / 'utils' / 'engine.js').read_text()}</script>
+<script>{(ROOT / 'utils' / 'exercise-guide.js').read_text()}</script>
+<script>{(ROOT / 'utils' / 'exercise-motion.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'chart.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'badges.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'goals.js').read_text()}</script>
@@ -454,6 +456,7 @@ html = f"""<!DOCTYPE html>
 <script>{(ROOT / 'utils' / 'companion-coach.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'set-log.js').read_text()}</script>
 <script>{(ROOT / 'preview' / 'companion-view.js').read_text()}</script>
+<script>{(ROOT / 'preview' / 'exercise-stage.js').read_text()}</script>
 <script>{(ROOT / 'preview' / 'app-h5.js').read_text()}</script>
 </body></html>"""
 html = html.replace('<span>􀙇 􀛨</span>', '<span>●●● ▮</span>')

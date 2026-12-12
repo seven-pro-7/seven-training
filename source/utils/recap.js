@@ -23,14 +23,14 @@
   var DEFAULT_PAGE = 'cover';
 
   var MUSCLE_REGIONS = [
-    { id: 'quads', label: '股四头', view: 'front', parts: ['下肢·蹲', '下肢·单腿', '下肢·伸膝'] },
+    { id: 'quads', label: '股四头', view: 'front', parts: ['下肢·蹲', '下肢·单腿', '下肢·伸膝', '下肢·髋内收'] },
     { id: 'glutes_ham', label: '臀与后链', view: 'back', parts: ['下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·髋外展', '下背·伸髋'] },
     { id: 'calves', label: '小腿', view: 'both', parts: ['下肢·踝'] },
     { id: 'chest', label: '胸', view: 'front', parts: ['上肢·水平推', '上肢·水平内收'] },
     { id: 'back', label: '背', view: 'back', parts: ['上肢·水平拉', '上肢·垂直拉', '肩·斜方'] },
-    { id: 'shoulders', label: '肩', view: 'both', parts: ['上肢·垂直推', '肩·中束', '肩·后束'] },
+    { id: 'shoulders', label: '肩', view: 'both', parts: ['上肢·垂直推', '肩·前束', '肩·中束', '肩·后束'] },
     { id: 'arms', label: '手臂', view: 'both', parts: ['上肢·屈肘', '上肢·伸肘'] },
-    { id: 'core', label: '核心', view: 'front', parts: ['核心·屈曲', '核心·屈髋', '核心'] }
+    { id: 'core', label: '核心', view: 'front', parts: ['核心·屈曲', '核心·屈髋', '核心·抗伸展', '核心·旋转', '核心'] }
   ];
 
   function normTheme(id) {
