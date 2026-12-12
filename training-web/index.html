@@ -6351,11 +6351,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var OLD_NAME = Object.create(null);
   Object.keys(LIB_ALIAS).forEach(function (key) { OLD_NAME[LIB_ALIAS[key]] = key; });
   // 查询时兼容两个名字，不改写旧记录、已暂停的计划或备份中的键。
+  function libKey(map, name) {
+    if (Object.prototype.hasOwnProperty.call(map, name)) return name;
+    var alternate = LIB_ALIAS[name] || OLD_NAME[name];
+    return alternate && Object.prototype.hasOwnProperty.call(map, alternate) ? alternate : name;
+  }
   function libValue(map, name) {
     if (!map) return;
-    if (Object.prototype.hasOwnProperty.call(map, name)) return map[name];
-    var alternate = LIB_ALIAS[name] || OLD_NAME[name];
-    if (alternate) return map[alternate];
+    var key = libKey(map, name);
+    if (Object.prototype.hasOwnProperty.call(map, key)) return map[key];
   }
   function libFind(name) {
     var key = LIB_ALIAS[name] || name;
@@ -7288,6 +7292,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var w = Number(weight);
     if (!(w > 0) || isNaN(w)) return { error: '重量需要大于 0' };
     var map = ensureBaselines(db);
+    // 已有旧名基线时沿用原键，避免从图解页编辑后出现两份不同的重量。
+    name = libKey(map, name);
     var prev = map[name] || {};
     var tier = opts.tier || prev.lastTier || (lb && lb.tier) || 'T3';
     if (tier !== 'T1' && tier !== 'T2' && tier !== 'T3') tier = 'T3';
@@ -7318,10 +7324,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (it.inputMode === 'wave' && it.stage === '第4周') return;
       var equip = baselineEquip(db, it.name, it.equip);
       if (baselineSkipped(equip)) return;
-      var prev = map[it.name];
+      var key = libKey(map, it.name);
+      var prev = map[key];
       if (prev && prev.lastDate && date < prev.lastDate) return;
       var tier = it.tier === 'T1' || it.tier === 'T2' || it.tier === 'T3' ? it.tier : 'T3';
-      map[it.name] = { lastWeight: fix(it.weight), lastDate: date, lastTier: tier, equip: equip, source: 'trained', updatedAt: Date.now() };
+      map[key] = { lastWeight: fix(it.weight), lastDate: date, lastTier: tier, equip: equip, source: 'trained', updatedAt: Date.now() };
     });
   }
   var REC_SOURCE_LABEL = { last: '上次', baseline: '个人基线', model: '公式' };

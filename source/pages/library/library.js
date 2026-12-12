@@ -10,9 +10,13 @@ function filter(key, label, choices, value) {
   return { key, options, index, text: index ? (choices[index - 1].label || value) : label };
 }
 
+function baselineFor(baselines, name) {
+  return baselines.find((x) => x.name === name) ||
+    baselines.find((x) => GZ.LIB_ALIAS[x.name] === name);
+}
+
 function detail(row, baselines) {
-  const base = baselines.find((x) => x.name === row.name) ||
-    baselines.find((x) => GZ.LIB_ALIAS[x.name] === row.name);
+  const base = baselineFor(baselines, row.name);
   return { row, guide: Guide.detail(row.name, row), weight: base ? base.weightText : '' };
 }
 
@@ -51,7 +55,7 @@ Page({
   closeDetail() { this.setData({ detail: null }); },
   onBaseline(e) {
     const name = e.currentTarget.dataset.name;
-    const old = this.data.baselines.find((x) => x.name === name);
+    const old = baselineFor(this.data.baselines, name);
     if (e.detail.value === (old ? old.weightText : '')) return;
     const v = parseFloat(e.detail.value);
     if (!(v > 0)) {

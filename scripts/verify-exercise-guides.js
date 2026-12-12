@@ -54,6 +54,11 @@ assert.equal(old.length,1);
 assert.ok(old[0].current && old[0].name==='杠铃早安式');
 assert.equal(old[0].rec,'37.5');
 assert.deepEqual(Object.keys(db.exerciseBaselines),['早安式体前屈']);
+GZ.setBaseline(db,'杠铃早安式',40);
+assert.deepEqual(Object.keys(db.exerciseBaselines),['早安式体前屈']);
+for (const name of ['杠铃早安式','早安式体前屈']) {
+  assert.equal(GZ.recommendWeight(db,name,'T3',{preferLast:false}).weight,40);
+}
 const custom = Guide.get('自定义推胸',{part:'上肢·水平推',equip:'哑铃'});
 assert.ok(custom.fallback && custom.equipLabel.includes('参考示意'));
 assert.equal(custom.refName,'哑铃卧推');
