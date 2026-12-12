@@ -1242,6 +1242,39 @@
   function unitOf(equip) {
     return equip === '哑铃' ? 'kg 单只' : equip === '负重' ? 'kg 外加' : equip === '自重' ? '自重' : equip === '有氧' ? '分钟' : 'kg';
   }
+  var E1RM_REP_CAP = 10;   // 标准 Epley 有效区间上限（2–10 次）
+  var E1RM_MAX_REPS = 15;  // 高次数分段衰减上限（10–15 次按 +1.5%/次，超过 15 次封顶）
+  var E1RM_DECAY_SLOPE = 0.015;
+
+  /**
+   * 统一估算 1RM（修正分段 Epley）：
+   * - w <= 0 或 reps < 1：无法估算，返回 null
+   * - reps === 1：实测 1RM，直接返回重量本身
+   * - 1 < reps <= 10：标准 Epley w × (1 + reps / 30)
+   * - reps > 10：10 次以上按 +1.5%/次衰减，并在 15 次封顶，避免轻重量高次数虚高
+   */
+  function estimateE1RM(weight, reps) {
+    var w = Number(weight), r = Number(reps);
+    if (!(w > 0) || !(r >= 1)) return null;
+    if (r <= 1) return fix(w);
+    if (r <= E1RM_REP_CAP) return fix(w * (1 + r / 30));
+    var extra = Math.min(r, E1RM_MAX_REPS) - E1RM_REP_CAP;
+    return fix(w * (1 + E1RM_REP_CAP / 30 + extra * E1RM_DECAY_SLOPE));
+  }
+
+  /** 从当次训练的所有有效工作组中取最高单组 e1RM */
+  function bestSetE1RM(sets) {
+    if (!Array.isArray(sets) || !sets.length) return null;
+    var best = null;
+    for (var i = 0; i < sets.length; i++) {
+      var s = sets[i];
+      if (!s) continue;
+      var v = estimateE1RM(s.weight, s.reps);
+      if (v !== null && (best === null || v > best)) best = v;
+    }
+    return best;
+  }
+
   function linreg(points) {
     var n = points.length;
     if (n < 2) return null;
@@ -1405,7 +1438,17 @@
       var a = Number(e.v);
       r.workReps = (def.sets - 1) * def.reps + a;
       r.volume = fix(w * r.workReps);
-      if (a > 0) r.e1rm = fix(w * (1 + a / 30));
+      if (equipOf(s.name, s.equip) !== '自重') {
+        if (e && Array.isArray(e.groups) && e.groups.length) {
+          var gzSets = e.groups.slice(0, def.sets).map(function (g) {
+            return { weight: (g && Number(g.weight) > 0) ? Number(g.weight) : w, reps: g ? g.reps : 0 };
+          });
+          if (e.groups.length < def.sets && a > 0) gzSets.push({ weight: w, reps: a });
+          r.e1rm = bestSetE1RM(gzSets);
+        } else if (a > 0) {
+          r.e1rm = estimateE1RM(w, a);
+        }
+      }
       if (mode === 'excel') {
         // =IF(F>=6,"加重",IF(F>=3,"保持","建议降阶")) / =IF(F>=3,"5×3+","6×2+") / =IF(F>=6,E+步幅,E)
         r.judgment = a >= 6 ? '加重' : a >= 3 ? '保持' : '建议降阶';
@@ -1798,8 +1841,15 @@
     r.input = nums.join('/');
     r.workReps = nums.reduce(function (a, n) { return a + n; }, 0);
     r.volume = fix(w * r.workReps);
-    var best = Math.max.apply(null, nums);
-    if (w > 0 && best > 0) r.e1rm = fix(w * (1 + Math.min(best, 12) / 30));
+    if (!isBW) {
+      if (e && Array.isArray(e.groups) && e.groups.length >= sc.sets) {
+        r.e1rm = bestSetE1RM(e.groups.slice(0, sc.sets).map(function (g) {
+          return { weight: (g && Number(g.weight) > 0) ? Number(g.weight) : w, reps: g ? g.reps : 0 };
+        }));
+      } else {
+        r.e1rm = bestSetE1RM(nums.map(function (n) { return { weight: w, reps: n }; }));
+      }
+    }
     if (nums.every(function (n) { return n >= sc.repMax; })) {
       var bwDual = isBW && !(w > 0);
       if (bwDual) { r.judgment = '建议负重'; r.nextWeight = w; r.nextFail = 0; }
@@ -1834,7 +1884,15 @@
     var groups = e && Array.isArray(e.groups) && e.groups.length >= sc.sets ? e.groups : null;
     r.workReps = groups ? groups.slice(0, sc.sets).reduce(function (a, g) { return a + (Number(g && g.reps) || 0); }, 0) : (straight * sc.reps + amrap);
     r.volume = fix(w * r.workReps);
-    if (w > 0 && amrap > 0) r.e1rm = fix(w * (1 + Math.min(amrap, 15) / 30));
+    if (equipOf(s.name, s.equip) !== '自重') {
+      if (groups) {
+        r.e1rm = bestSetE1RM(groups.slice(0, sc.sets).map(function (g) {
+          return { weight: (g && Number(g.weight) > 0) ? Number(g.weight) : w, reps: g ? g.reps : 0 };
+        }));
+      } else if (w > 0 && amrap > 0) {
+        r.e1rm = estimateE1RM(w, amrap);
+      }
+    }
     var groupMiss = groups && groups.slice(0, sc.sets).some(function (g) { return (Number(g && g.reps) || 0) < sc.reps; });
     var ok = !e.miss && !groupMiss && amrap >= sc.reps;
     if (ok) {
@@ -1872,7 +1930,16 @@
       var reps = i === r.loads.length - 1 ? amrap : ld.reps;
       return a + ld.weight * reps;
     }, 0));
-    if (tm0 > 0 && amrap > 0 && wk !== 4) r.e1rm = fix(top.weight * (1 + amrap / 30));
+    if (tm0 > 0 && wk !== 4 && equipOf(s.name, s.equip) !== '自重') {
+      if (e && Array.isArray(e.groups) && e.groups.length) {
+        r.e1rm = bestSetE1RM(e.groups.slice(0, r.loads.length).map(function (g, idx) {
+          var ld = r.loads[idx];
+          return { weight: (g && Number(g.weight) > 0) ? Number(g.weight) : (ld ? ld.weight : top.weight), reps: g ? g.reps : 0 };
+        }));
+      } else if (amrap > 0) {
+        r.e1rm = estimateE1RM(top.weight, amrap);
+      }
+    }
     var need = top.reps, missed = !!(e && e.miss) || amrap < need;
     var cycleMiss = missed ? 1 : (st.cycleMiss || 0);
     if (wk < 4) {
@@ -2784,13 +2851,16 @@
       var best = null; pts.forEach(function (p) { if (!best || p[1] > best[1]) best = p; });
       var series = [], regLine = [];
       for (var i = 1; i <= Math.max(P.totalWeeks, weeks); i++) {
-        var hit = pts.filter(function (p) { return p[0] === i; })[0];
+        var weekPts = pts.filter(function (p) { return p[0] === i; });
+        var hit = null;
+        weekPts.forEach(function (p) { if (!hit || p[1] > hit[1]) hit = p; });
         series.push(hit ? fix(hit[1]) : null);
         regLine.push(reg ? fix(reg.predict(i)) : null);
       }
       var oneRM = k in P.oneRM ? P.oneRM[k] : null;
+      var equip = equipOf(info.name, info.slot && info.slot.equip);
       e1.push({
-        key: k, name: info.name, day: info.day.id, series: series, regLine: regLine, n: pts.length,
+        key: k, name: info.name, day: info.day.id, equip: equip, unit: unitOf(equip), series: series, regLine: regLine, n: pts.length,
         best: best ? fmtW(Math.round(best[1] * 10) / 10) : '—', bestDate: best ? best[2] : '',
         slope: reg ? (reg.slope >= 0 ? '+' : '') + reg.slope.toFixed(2) : '—',
         r2: reg ? reg.r2.toFixed(2) : '—',
@@ -4441,6 +4511,7 @@
     REST: REST, LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, shortMonthDay: shortMonthDay, backupLabel: backupLabel, TIER_COLORS: TIER_COLORS, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
     defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
+    E1RM_REP_CAP: E1RM_REP_CAP, E1RM_MAX_REPS: E1RM_MAX_REPS, estimateE1RM: estimateE1RM, bestSetE1RM: bestSetE1RM,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
