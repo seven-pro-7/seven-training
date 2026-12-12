@@ -95,72 +95,101 @@
     ['T1', '站姿实力推', '上肢·垂直推', '杠铃', '主项；站姿推举', 'ohp', 1, 2.5],
     // ---- T2：四大项的变式 + 次级复合动作 ----
     ['T2', '前蹲', '下肢·蹲', '杠铃', '股四头肌与核心；约为深蹲的 82%', 'squat', 0.82, 2.5],
-    ['T2', '杠铃深蹲', '下肢·蹲', '杠铃', '与 T1 同源，中等强度做容量', 'squat', 1, 2.5],
     ['T2', '箱式深蹲', '下肢·蹲', '杠铃', '坐箱停顿，强化底部发力；约为深蹲的 90%', 'squat', 0.9, 2.5],
     ['T2', '泽奇深蹲', '下肢·蹲', '杠铃', '肘托杠深蹲，躯干承重更强；约为深蹲的 80%', 'squat', 0.8, 2.5],
+    ['T2', '史密斯深蹲', '下肢·蹲', '器械', '固定轨道深蹲，稳定性高，适合新手与股四强化；约为深蹲的 90%', 'squat', 0.9, 2.5],
     ['T2', '罗马尼亚硬拉', '下肢·髋铰链', '杠铃', '腘绳肌主导；约为硬拉的 75%', 'deadlift', 0.75, 2.5],
     ['T2', '直腿硬拉', '下肢·髋铰链', '杠铃', '膝关节微屈的髋铰链变式；约为硬拉的 70%', 'deadlift', 0.7, 2.5],
     ['T2', '赤字硬拉', '下肢·髋铰链', '杠铃', '站垫高平台拉，强化起拉段；约为硬拉的 90%', 'deadlift', 0.9, 2.5],
     ['T2', '架上拉', '下肢·髋铰链', '杠铃', '膝上起拉，强化锁定段；约为硬拉的 105%', 'deadlift', 1.05, 2.5],
-    ['T2', '杠铃早安式', '下肢·髋铰链', '杠铃', '髋铰链，腘绳肌与竖脊肌；约为硬拉的 45%', 'deadlift', 0.45, 2.5],
-    ['T2', '早安式体前屈', '下肢·髋铰链', '杠铃', '杠铃早安，腘绳肌与竖脊肌；约为硬拉的 45%', 'deadlift', 0.45, 2.5],
+    ['T2', '相扑硬拉', '下肢·髋铰链', '杠铃', '宽站距窄握距硬拉，髋外展与臀腿参与更高；约为硬拉的 98%', 'deadlift', 0.98, 2.5],
+    ['T2', '六角杠硬拉', '下肢·髋铰链', '杠铃', '中立握六角杠起拉，躯干更直、下背负荷更友好；约为硬拉的 102%', 'deadlift', 1.02, 2.5],
+    ['T2', '哑铃罗马尼亚硬拉', '下肢·髋铰链', '哑铃', '哑铃贴腿下放的髋铰链，活动自由；单只≈硬拉的 30%', 'deadlift', 0.3, 2],
+    ['T2', '杠铃早安式', '下肢·髋铰链', '杠铃', '扛杠屈髋体前屈，强化腘绳肌与竖脊肌；约为硬拉的 45%', 'deadlift', 0.45, 2.5],
     ['T2', '臀推', '下肢·髋伸', '杠铃', '臀大肌主导；可达硬拉的 100%', 'deadlift', 1, 2.5],
     ['T2', '暂停卧推', '上肢·水平推', '杠铃', '触胸停顿1秒，消除反弹借力；约为卧推的 92%', 'bench', 0.92, 2.5],
     ['T2', '窄距卧推', '上肢·水平推', '杠铃', '三头侧重；约为卧推的 85%', 'bench', 0.85, 2.5],
     ['T2', '上斜卧推', '上肢·水平推', '杠铃', '上胸侧重；约为卧推的 80%', 'bench', 0.8, 2.5],
-    ['T2', '杠铃推举', '上肢·垂直推', '杠铃', '坐姿或站姿推举，约为站姿实力推的 110%', 'ohp', 1.1, 2.5],
-    ['T2', '潘德雷划船', '上肢·水平拉', '杠铃', '躯干平行地面，约为卧推的 90%', 'bench', 0.9, 2.5],
-    ['T2', '杠铃划船', '上肢·水平拉', '杠铃', '俯身杠铃划船，约为卧推的 95%', 'bench', 0.95, 2.5],
-    ['T2', 'T杠划船', '上肢·水平拉', '杠铃', '背部厚度，约为卧推的 80%', 'bench', 0.8, 2.5],
+    ['T2', '史密斯卧推', '上肢·水平推', '器械', '固定轨道卧推，无需平衡杠铃，方便力竭安全锁定；约为卧推的 90%', 'bench', 0.9, 2.5],
+    ['T2', '坐姿器械推胸', '上肢·水平推', '器械', '固定轨迹坐姿推胸，专注胸大肌发力；配重约为卧推的 85%', 'bench', 0.85, 5],
+    ['T2', '俯卧撑', '上肢·水平推', '自重', '经典自重水平推，兼顾胸大肌、前束与核心稳定', 'bench', 0, 0],
+    ['T2', '杠铃推举', '上肢·垂直推', '杠铃', '坐姿杠铃推举，靠背稳定躯干强化肩部推力；约为站姿实力推的 110%', 'ohp', 1.1, 2.5],
+    ['T2', '坐姿器械推肩', '上肢·垂直推', '器械', '固定轨迹坐姿推肩，稳定安全；配重约为实力推的 85%', 'ohp', 0.85, 5],
+    ['T2', '站姿哑铃推肩', '上肢·垂直推', '哑铃', '站姿双臂哑铃推举，兼顾核心抗伸展；单只≈实力推的 38%', 'ohp', 0.38, 2],
+    ['T2', '潘德雷划船', '上肢·水平拉', '杠铃', '躯干平行地面、每下回落地面停顿爆发拉起；约为卧推的 90%', 'bench', 0.9, 2.5],
+    ['T2', '杠铃划船', '上肢·水平拉', '杠铃', '45° 俯身正握杠铃划船，发展背部厚度；约为卧推的 95%', 'bench', 0.95, 2.5],
+    ['T2', 'T杠划船', '上肢·水平拉', '杠铃', '窄握对握 T 杠划船，专注中背厚度；约为卧推的 80%', 'bench', 0.8, 2.5],
     ['T2', '胸部支撑划船', '上肢·水平拉', '器械', '胸靠消除腰部借力的水平拉；配重约为卧推的 70%', 'bench', 0.7, 2.5],
-    ['T2', '坐姿哑铃推肩', '上肢·垂直推', '哑铃', '肩部容量；单只≈实力推的 45%', 'ohp', 0.45, 2],
-    ['T2', '阿诺德推举', '上肢·垂直推', '哑铃', '旋转推举，三角肌前中束；单只≈实力推的 38%', 'ohp', 0.38, 2],
+    ['T2', '坐姿哑铃推肩', '上肢·垂直推', '哑铃', '坐姿靠背肩部容量；单只≈实力推的 45%', 'ohp', 0.45, 2],
+    ['T2', '阿诺德推举', '上肢·垂直推', '哑铃', '掌心由内向外旋转推举，三角肌前中束；单只≈实力推的 38%', 'ohp', 0.38, 2],
     ['T2', '哑铃卧推', '上肢·水平推', '哑铃', '活动范围大；单只≈卧推的 38%', 'bench', 0.38, 2],
     ['T2', '上斜哑铃卧推', '上肢·水平推', '哑铃', '上胸容量；单只≈卧推的 30%', 'bench', 0.3, 2],
-    ['T2', '单臂哑铃划船', '上肢·水平拉', '哑铃', '单侧背阔；单只≈卧推的 35%', 'bench', 0.35, 2],
-    ['T2', '引体向上', '上肢·垂直拉', '自重', '垂直拉复合动作；以体重做次数，无外加重量', 'bench', 0, 0],
-    ['T2', '负重引体向上', '上肢·垂直拉', '负重', '外加重量≈卧推的 10%，起步附加体重 5~10%', 'bench', 0.1, 2.5],
-    ['T2', '反握引体向上', '上肢·垂直拉', '自重', '掌心朝内的垂直拉；以体重做次数', 'bench', 0, 0],
-    ['T2', '高位下拉', '上肢·垂直拉', '器械', '垂直拉复合动作；配重约为卧推的 78%', 'bench', 0.78, 2.5],
+    ['T2', '单臂哑铃划船', '上肢·水平拉', '哑铃', '单手扶凳单侧背阔；单只≈卧推的 35%', 'bench', 0.35, 2],
+    ['T2', '哑铃俯身划船', '上肢·水平拉', '哑铃', '双手持哑铃同时俯身划船；单只≈卧推的 32%', 'bench', 0.32, 2],
+    ['T2', '反向划船', '上肢·水平拉', '自重', '低杠仰卧拉胸触杠，新手友好的自重水平拉', 'bench', 0, 0],
+    ['T2', '引体向上', '上肢·垂直拉', '自重', '正握宽距垂直拉复合动作；以体重做次数，无外加重量', 'bench', 0, 0],
+    ['T2', '负重引体向上', '上肢·垂直拉', '负重', '腰挂负重片正握引体；外加重量≈卧推的 10%，起步附加体重 5~10%', 'bench', 0.1, 2.5],
+    ['T2', '反握引体向上', '上肢·垂直拉', '自重', '掌心朝内的反握垂直拉，二头参与更高；以体重做次数', 'bench', 0, 0],
+    ['T2', '助力引体向上', '上肢·垂直拉', '器械', '跪垫辅助引体机（配重越大助力越多）；配重约为卧推的 45%', 'bench', 0.45, 5],
+    ['T2', '高位下拉', '上肢·垂直拉', '器械', '正握宽距垂直拉复合动作；配重约为卧推的 78%', 'bench', 0.78, 2.5],
     ['T2', '对握高位下拉', '上肢·垂直拉', '器械', '中立握垂直拉；配重约为卧推的 72%', 'bench', 0.72, 2.5],
     ['T2', '反握高位下拉', '上肢·垂直拉', '器械', '反握垂直拉，肘部更靠近身体；配重约为卧推的 70%', 'bench', 0.7, 2.5],
-    ['T2', '俯身划船', '上肢·水平拉', '杠铃', '水平拉复合动作；约为卧推的 85%', 'bench', 0.85, 2.5],
-    ['T2', '山羊挺身', '下背·伸髋', '自重', '髋铰链辅助；以体重做次数，需要时再手动加重', 'deadlift', 0, 0],
-    ['T2', '高脚杯深蹲', '下肢·蹲', '哑铃', '深蹲模式变式；单只≈深蹲的 35%', 'squat', 0.35, 2],
-    ['T2', '保加利亚分腿蹲', '下肢·单腿', '哑铃', '单腿蹲变式；单只≈深蹲的 20%', 'squat', 0.2, 2],
-    ['T2', '杠铃弓步', '下肢·单腿', '杠铃', '弓步；约为深蹲的 50%', 'squat', 0.5, 2.5],
+    ['T2', '俯身划船', '上肢·水平拉', '杠铃', '反握/低角度俯身杠铃划船，下背阔参与更高；约为卧推的 85%', 'bench', 0.85, 2.5],
+    ['T2', '山羊挺身', '下背·伸髋', '自重', '45° 罗马椅伸髋辅助；以体重做次数，需要时再手动加重', 'deadlift', 0, 0],
+    ['T2', '高脚杯深蹲', '下肢·蹲', '哑铃', '胸前捧哑铃深蹲变式，躯干直立；单只≈深蹲的 35%', 'squat', 0.35, 2],
+    ['T2', '保加利亚分腿蹲', '下肢·单腿', '哑铃', '后脚垫高单腿蹲变式；单只≈深蹲的 20%', 'squat', 0.2, 2],
+    ['T2', '哑铃分腿蹲', '下肢·单腿', '哑铃', '前后脚原地分腿下蹲，稳定易上手；单只≈深蹲的 24%', 'squat', 0.24, 2],
+    ['T2', '哑铃弓步蹲', '下肢·单腿', '哑铃', '双手持哑铃跨步弓步下蹲；单只≈深蹲的 22%', 'squat', 0.22, 2],
+    ['T2', '杠铃弓步', '下肢·单腿', '杠铃', '背杠跨步弓步蹲；约为深蹲的 50%', 'squat', 0.5, 2.5],
     ['T2', '双杠臂屈伸', '上肢·水平推', '自重', '下胸与三头；以体重做次数', 'bench', 0, 0],
-    ['T2', '负重双杠臂屈伸', '上肢·水平推', '负重', '外加重量≈卧推的 12%', 'bench', 0.12, 2.5],
-    ['T2', '腿举', '下肢·蹲', '器械', '腿部容量；配重约为深蹲的 140%', 'squat', 1.4, 5],
-    ['T2', '哈克深蹲', '下肢·蹲', '器械', '股四头肌容量；配重约为深蹲的 90%', 'squat', 0.9, 5],
-    ['T2', '坐姿划船', '上肢·水平拉', '器械', '背部厚度；配重约为卧推的 70%', 'bench', 0.7, 2.5],
+    ['T2', '负重双杠臂屈伸', '上肢·水平推', '负重', '腰挂负重片双杠臂屈伸；外加重量≈卧推的 12%', 'bench', 0.12, 2.5],
+    ['T2', '腿举', '下肢·蹲', '器械', '45° 倒蹬腿举机；配重约为深蹲的 140%', 'squat', 1.4, 5],
+    ['T2', '哈克深蹲', '下肢·蹲', '器械', '斜靠滑轨哈克深蹲机，股四头肌容量；配重约为深蹲的 90%', 'squat', 0.9, 5],
+    ['T2', '坐姿划船', '上肢·水平拉', '器械', '低位绳索坐姿划船，背部厚度；配重约为卧推的 70%', 'bench', 0.7, 2.5],
     // ---- T3：只放单关节孤立，按 15RM（≈65% 以下）取重。引体、下拉、划船是复合动作，放在 T2 ----
-    ['T3', '直臂下压', '上肢·垂直拉', '器械', '背阔孤立；配重约为卧推的 25%', 'bench', 0.25, 2.5],
-    ['T3', '绳索下压', '上肢·伸肘', '器械', '三头主项；配重约为卧推的 30%', 'bench', 0.3, 2.5],
-    ['T3', '绳索三头屈伸', '上肢·伸肘', '器械', '三头容量；配重约为卧推的 25%', 'bench', 0.25, 2.5],
+    ['T3', '直臂下压', '上肢·垂直拉', '器械', '高位绳索直臂下压，背阔孤立；配重约为卧推的 25%', 'bench', 0.25, 2.5],
+    ['T3', '绳索下压', '上肢·伸肘', '器械', '直杆/V杆高位下压，三头外侧头主项；配重约为卧推的 30%', 'bench', 0.3, 2.5],
+    ['T3', '绳索三头屈伸', '上肢·伸肘', '器械', '麻绳分叉下拉屈伸，底部外展充分收缩三头；配重约为卧推的 25%', 'bench', 0.25, 2.5],
     ['T3', '过头绳索臂屈伸', '上肢·伸肘', '器械', '拉长位练三头长头，增肌优于下压（Maeo 2023）；配重约为卧推的 22%', 'bench', 0.22, 2.5],
     ['T3', '仰卧臂屈伸', '上肢·伸肘', '杠铃', 'EZ 杆仰卧臂屈伸，三头长头；约为卧推的 30%', 'bench', 0.3, 2.5],
-    ['T3', '面拉', '肩·后束', '器械', '肩袖与后束；配重约为卧推的 22%', 'bench', 0.22, 2.5],
-    ['T3', '绳索夹胸', '上肢·水平内收', '器械', '胸大肌孤立；单侧配重约为卧推的 15%', 'bench', 0.15, 2.5],
-    ['T3', '平板哑铃飞鸟', '上肢·水平内收', '哑铃', '胸大肌孤立；单只≈卧推的 16%', 'bench', 0.16, 2],
-    ['T3', '俯卧腿弯举', '下肢·屈膝', '器械', '腘绳肌容量；配重约为深蹲的 30%', 'squat', 0.3, 2.5],
+    ['T3', '哑铃颈后臂屈伸', '上肢·伸肘', '哑铃', '坐姿或站姿过头颈后伸肘，拉长三头长头；单只≈卧推的 18%', 'bench', 0.18, 1],
+    ['T3', '仰卧哑铃臂屈伸', '上肢·伸肘', '哑铃', '仰卧双哑铃耳侧屈伸，手腕压力小；单只≈卧推的 16%', 'bench', 0.16, 1],
+    ['T3', '面拉', '肩·后束', '器械', '龙门架麻绳拉向额头外旋，肩袖与后束；配重约为卧推的 22%', 'bench', 0.22, 2.5],
+    ['T3', '绳索夹胸', '上肢·水平内收', '器械', '龙门架双侧夹胸，胸大肌持续张力；单侧配重约为卧推的 15%', 'bench', 0.15, 2.5],
+    ['T3', '蝴蝶机夹胸', '上肢·水平内收', '器械', '固定轨迹坐姿夹胸，胸大肌孤立收缩；配重约为卧推的 45%', 'bench', 0.45, 5],
+    ['T3', '平板哑铃飞鸟', '上肢·水平内收', '哑铃', '胸大肌拉长位孤立；单只≈卧推的 16%', 'bench', 0.16, 2],
+    ['T3', '俯卧腿弯举', '下肢·屈膝', '器械', '俯卧垫上屈膝，腘绳肌容量；配重约为深蹲的 30%', 'squat', 0.3, 2.5],
     ['T3', '坐姿腿弯举', '下肢·屈膝', '器械', '屈髋位拉长腘绳肌，增肌优于俯卧位（Maeo 2021）；配重约为深蹲的 35%', 'squat', 0.35, 2.5],
     ['T3', '坐姿腿屈伸', '下肢·伸膝', '器械', '股四头肌容量；配重约为深蹲的 40%', 'squat', 0.4, 2.5],
     ['T3', '单腿腿屈伸', '下肢·伸膝', '器械', '单侧股四头肌；配重约为深蹲的 25%', 'squat', 0.25, 2.5],
-    ['T3', '腿外展', '下肢·髋外展', '器械', '臀中肌；配重约为深蹲的 40%', 'squat', 0.4, 5],
-    ['T3', '提踵', '下肢·踝', '器械', '小腿容量；配重约为深蹲的 60%', 'squat', 0.6, 5],
-    ['T3', '腿举提踵', '下肢·踝', '器械', '腿举机提踵；配重约为深蹲的 90%', 'squat', 0.9, 5],
-    ['T3', '杠铃弯举', '上肢·屈肘', '杠铃', '二头主项；约为卧推的 40%', 'bench', 0.4, 2.5],
+    ['T3', '腿外展', '下肢·髋外展', '器械', '坐姿外展机，臀中肌与臀小肌；配重约为深蹲的 40%', 'squat', 0.4, 5],
+    ['T3', '腿内收', '下肢·髋内收', '器械', '坐姿内收机，大腿内侧内收肌群；配重约为深蹲的 40%', 'squat', 0.4, 5],
+    ['T3', '臀桥', '下肢·髋伸', '自重', '仰卧屈膝顶髋，激活与强化臀大肌；以体重做次数', 'deadlift', 0, 0],
+    ['T3', '绳索后踢', '下肢·髋伸', '器械', '低位绳索绑踝向后伸髋，臀大肌孤立；配重约为硬拉的 14%', 'deadlift', 0.14, 2.5],
+    ['T3', '提踵', '下肢·踝', '器械', '站姿提踵机，直膝侧重小腿腓肠肌；配重约为深蹲的 60%', 'squat', 0.6, 5],
+    ['T3', '坐姿提踵', '下肢·踝', '器械', '坐姿屈膝提踵机，侧重小腿比目鱼肌；配重约为深蹲的 45%', 'squat', 0.45, 5],
+    ['T3', '腿举提踵', '下肢·踝', '器械', '腿举机前脚掌蹬伸提踵；配重约为深蹲的 90%', 'squat', 0.9, 5],
+    ['T3', '杠铃弯举', '上肢·屈肘', '杠铃', '站姿直杆二头主项；约为卧推的 40%', 'bench', 0.4, 2.5],
     ['T3', 'EZ杆弯举', '上肢·屈肘', '杠铃', 'EZ 杆半旋握，腕部压力更小；约为卧推的 38%', 'bench', 0.38, 2.5],
-    ['T3', '哑铃弯举', '上肢·屈肘', '哑铃', '二头容量；单只≈卧推的 15%', 'bench', 0.15, 1],
-    ['T3', '锤式弯举', '上肢·屈肘', '哑铃', '肱桡肌与二头；单只≈卧推的 17%', 'bench', 0.17, 1],
-    ['T3', '上斜哑铃弯举', '上肢·屈肘', '哑铃', '肩伸位拉长二头长头；单只≈卧推的 12%', 'bench', 0.12, 1],
+    ['T3', '牧师凳弯举', '上肢·屈肘', '杠铃', '上臂贴斜板锁定防借力，强化二头短头与肱肌；约为卧推的 34%', 'bench', 0.34, 2.5],
+    ['T3', '绳索弯举', '上肢·屈肘', '器械', '低位绳索直杆弯举，全程张力稳定；配重约为卧推的 25%', 'bench', 0.25, 2.5],
+    ['T3', '哑铃弯举', '上肢·屈肘', '哑铃', '站姿交替/同步旋后弯举，二头容量；单只≈卧推的 15%', 'bench', 0.15, 1],
+    ['T3', '锤式弯举', '上肢·屈肘', '哑铃', '对握屈肘，强化肱桡肌与二头；单只≈卧推的 17%', 'bench', 0.17, 1],
+    ['T3', '上斜哑铃弯举', '上肢·屈肘', '哑铃', '仰靠上斜凳肩伸位拉长二头长头；单只≈卧推的 12%', 'bench', 0.12, 1],
     ['T3', '哑铃侧平举', '肩·中束', '哑铃', '三角肌中束；单只≈卧推的 14%', 'bench', 0.14, 1],
-    ['T3', '绳索侧平举', '肩·中束', '器械', '底部仍有张力；单侧配重约为卧推的 7%', 'bench', 0.07, 1.25],
-    ['T3', '反向飞鸟', '肩·后束', '哑铃', '三角肌后束；单只≈卧推的 12%', 'bench', 0.12, 1],
-    ['T3', '哑铃耸肩', '肩·斜方', '哑铃', '斜方肌容量；单只≈硬拉的 30%', 'deadlift', 0.3, 2],
-    ['T3', '卷腹', '核心·屈曲', '自重', '腹直肌；以体重做次数', 'squat', 0, 0],
-    ['T3', '悬垂举腿', '核心·屈髋', '自重', '下腹与髋屈肌；以体重做次数', 'squat', 0, 0],
+    ['T3', '绳索侧平举', '肩·中束', '器械', '低位绳索单侧外展，底部仍有张力；单侧配重约为卧推的 7%', 'bench', 0.07, 1.25],
+    ['T3', '哑铃前平举', '肩·前束', '哑铃', '直臂向前抬至肩高，三角肌前束孤立；单只≈实力推的 16%', 'ohp', 0.16, 1],
+    ['T3', '反向飞鸟', '肩·后束', '哑铃', '俯身哑铃外展，三角肌后束；单只≈卧推的 12%', 'bench', 0.12, 1],
+    ['T3', '蝴蝶机反向飞鸟', '肩·后束', '器械', '面朝靠垫坐姿后展，精准孤立三角肌后束；配重约为卧推的 30%', 'bench', 0.3, 5],
+    ['T3', '哑铃耸肩', '肩·斜方', '哑铃', '双手垂握哑铃垂直耸肩，斜方肌上束；单只≈硬拉的 30%', 'deadlift', 0.3, 2],
+    ['T3', '杠铃耸肩', '肩·斜方', '杠铃', '直杆垂握耸肩，可承更大负荷；约为硬拉的 75%', 'deadlift', 0.75, 2.5],
+    ['T3', '卷腹', '核心·屈曲', '自重', '仰卧卷起肩胛骨，专注腹直肌上段；以体重做次数', 'squat', 0, 0],
+    ['T3', '绳索跪姿卷腹', '核心·屈曲', '器械', '高位麻绳跪姿含胸卷腹，最易渐进负重练腹；配重约为深蹲的 30%', 'squat', 0.3, 2.5],
+    ['T3', '悬垂举腿', '核心·屈髋', '自重', '单杠悬垂收腿卷骨盆，下腹与髋屈肌；以体重做次数', 'squat', 0, 0],
+    ['T3', '仰卧举腿', '核心·屈髋', '自重', '仰卧直腿/微屈膝抬腿，强化下腹与骨盆后倾；以体重做次数', 'squat', 0, 0],
+    ['T3', '健腹轮', '核心·抗伸展', '自重', '跪姿滚轮前推保持腰椎中立，高效核心抗伸展；以体重做次数', 'squat', 0, 0],
+    ['T3', '死虫式', '核心·抗伸展', '自重', '仰卧对侧手脚交替伸展贴地护腰，深层核心稳定；以体重做次数', 'squat', 0, 0],
+    ['T3', '绳索伐木', '核心·旋转', '器械', '中/高位绳索斜向转体拉动，腹斜肌与核心抗旋转；配重约为卧推的 20%', 'bench', 0.2, 2.5],
     // ---- 有氧：健身房稳态有氧，只记分钟，不记重量，不挂 1RM ----
     ['', '跑步机匀速', '有氧·跑步', '有氧', '能完整说话的配速匀速跑；记实际分钟', 'bench', 0, 0],
     ['', '跑步机坡走', '有氧·跑步', '有氧', '加坡度快走，能说话但略喘；记实际分钟', 'bench', 0, 0],
@@ -170,26 +199,41 @@
     ['', '楼梯机', '有氧·台阶', '有氧', '匀速登阶，能说话但略喘；记实际分钟', 'bench', 0, 0]
   ].map(function (r) { return { tier: r[0], name: r[1], part: r[2], equip: r[3], desc: r[4], base: r[5], ratio: r[6], inc: r[7] }; });
 
+  var LIB_ALIAS = Object.assign(Object.create(null), { '早安式体前屈': '杠铃早安式' });
+  var OLD_NAME = Object.create(null);
+  Object.keys(LIB_ALIAS).forEach(function (key) { OLD_NAME[LIB_ALIAS[key]] = key; });
+  // 查询时兼容两个名字，不改写旧记录、已暂停的计划或备份中的键。
+  function libKey(map, name) {
+    if (Object.prototype.hasOwnProperty.call(map, name)) return name;
+    var alternate = LIB_ALIAS[name] || OLD_NAME[name];
+    return alternate && Object.prototype.hasOwnProperty.call(map, alternate) ? alternate : name;
+  }
+  function libValue(map, name) {
+    if (!map) return;
+    var key = libKey(map, name);
+    if (Object.prototype.hasOwnProperty.call(map, key)) return map[key];
+  }
   function libFind(name) {
-    for (var i = 0; i < LIB.length; i++) if (LIB[i].name === name) return LIB[i];
+    var key = LIB_ALIAS[name] || name;
+    for (var i = 0; i < LIB.length; i++) if (LIB[i].name === key) return LIB[i];
     return null;
   }
-  var PARTS = ['下肢·蹲', '下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·伸膝', '下肢·单腿', '下肢·踝', '下肢·髋外展',
+  var PARTS = ['下肢·蹲', '下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·伸膝', '下肢·单腿', '下肢·踝', '下肢·髋外展', '下肢·髋内收',
     '上肢·水平推', '上肢·水平内收', '上肢·垂直推', '上肢·水平拉', '上肢·垂直拉', '上肢·屈肘', '上肢·伸肘',
-    '肩·中束', '肩·后束', '肩·斜方', '下背·伸髋', '核心·屈曲', '核心·屈髋', '核心',
+    '肩·前束', '肩·中束', '肩·后束', '肩·斜方', '下背·伸髋', '核心·屈曲', '核心·屈髋', '核心·抗伸展', '核心·旋转', '核心',
     '有氧·跑步', '有氧·骑行', '有氧·划船', '有氧·椭圆', '有氧·台阶', '其他'];
   /** 动作库的筛选模式。部位仍保留，用来在同一个模式里再收窄。 */
   var PATTERNS = [
     { id: 'squat', label: '蹲', parts: ['下肢·蹲', '下肢·单腿'] },
     { id: 'hinge', label: '髋铰链', parts: ['下肢·髋铰链', '下肢·髋伸', '下背·伸髋'] },
-    { id: 'legs', label: '腿部孤立', parts: ['下肢·屈膝', '下肢·伸膝', '下肢·踝', '下肢·髋外展'] },
+    { id: 'legs', label: '腿部孤立', parts: ['下肢·屈膝', '下肢·伸膝', '下肢·踝', '下肢·髋外展', '下肢·髋内收'] },
     { id: 'hpush', label: '水平推', parts: ['上肢·水平推', '上肢·水平内收'] },
     { id: 'vpush', label: '垂直推', parts: ['上肢·垂直推'] },
     { id: 'hpull', label: '水平拉', parts: ['上肢·水平拉'] },
     { id: 'vpull', label: '垂直拉', parts: ['上肢·垂直拉'] },
     { id: 'arm', label: '手臂', parts: ['上肢·屈肘', '上肢·伸肘'] },
-    { id: 'shoulder', label: '肩', parts: ['肩·中束', '肩·后束', '肩·斜方'] },
-    { id: 'core', label: '核心', parts: ['核心·屈曲', '核心·屈髋', '核心'] },
+    { id: 'shoulder', label: '肩', parts: ['肩·前束', '肩·中束', '肩·后束', '肩·斜方'] },
+    { id: 'core', label: '核心', parts: ['核心·屈曲', '核心·屈髋', '核心·抗伸展', '核心·旋转', '核心'] },
     { id: 'cardio', label: '有氧', parts: ['有氧·跑步', '有氧·骑行', '有氧·划船', '有氧·椭圆', '有氧·台阶'] },
     { id: 'other', label: '其他', parts: ['其他'] }
   ];
@@ -231,14 +275,14 @@
     return custom.map(function (x) { return stampLib(Object.assign({ custom: true }, x)); }).concat(LIB.map(stampLib));
   }
   function libUnique(db) {
-    var seen = {}, out = [];
+    var seen = Object.create(null), out = [];
     libAll(db).forEach(function (x) { if (seen[x.name]) return; seen[x.name] = 1; out.push(x); });
     return out;
   }
   function libFindIn(db, name) {
     var all = libAll(db);
     for (var i = 0; i < all.length; i++) if (all[i].name === name) return all[i];
-    return null;
+    return LIB_ALIAS[name] ? libFind(name) : null;
   }
   function addCustomEx(db, ex) {
     var name = String(ex.name || '').trim();
@@ -1100,6 +1144,8 @@
     var w = Number(weight);
     if (!(w > 0) || isNaN(w)) return { error: '重量需要大于 0' };
     var map = ensureBaselines(db);
+    // 已有旧名基线时沿用原键，避免从图解页编辑后出现两份不同的重量。
+    name = libKey(map, name);
     var prev = map[name] || {};
     var tier = opts.tier || prev.lastTier || (lb && lb.tier) || 'T3';
     if (tier !== 'T1' && tier !== 'T2' && tier !== 'T3') tier = 'T3';
@@ -1130,10 +1176,11 @@
       if (it.inputMode === 'wave' && it.stage === '第4周') return;
       var equip = baselineEquip(db, it.name, it.equip);
       if (baselineSkipped(equip)) return;
-      var prev = map[it.name];
+      var key = libKey(map, it.name);
+      var prev = map[key];
       if (prev && prev.lastDate && date < prev.lastDate) return;
       var tier = it.tier === 'T1' || it.tier === 'T2' || it.tier === 'T3' ? it.tier : 'T3';
-      map[it.name] = { lastWeight: fix(it.weight), lastDate: date, lastTier: tier, equip: equip, source: 'trained', updatedAt: Date.now() };
+      map[key] = { lastWeight: fix(it.weight), lastDate: date, lastTier: tier, equip: equip, source: 'trained', updatedAt: Date.now() };
     });
   }
   var REC_SOURCE_LABEL = { last: '上次', baseline: '个人基线', model: '公式' };
@@ -1216,7 +1263,7 @@
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧') return { weight: 0, unit: '分钟', text: '—', source: 'cardio', sourceLabel: '', equip: equip, inc: 0, note: '记分钟，不记重量' };
     if (opts.preferLast !== false && equip !== '自重') {
-      var last = lastWeights(opts.rp || replay(db))[name];
+      var last = libValue(lastWeights(opts.rp || replay(db)), name);
       if (last !== undefined && last !== null) {
         return { weight: fix(last), unit: unitOf(equip), text: fmtW(last), source: 'last', sourceLabel: REC_SOURCE_LABEL.last, equip: equip, inc: (lb && lb.inc) || 0,
           note: '沿用上次 ' + fmtW(last) + ' kg' };
@@ -1224,7 +1271,7 @@
     }
     var baseMode = opts.baselineMode || 'all';
     if (equip !== '自重' && baseMode !== 'none') {
-      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      var base = libValue(db.exerciseBaselines, name);
       if (base && base.lastWeight > 0 && (baseMode !== 'manual' || base.source === 'manual')) {
         return { weight: fix(base.lastWeight), unit: unitOf(equip), text: fmtW(base.lastWeight), source: 'baseline', sourceLabel: REC_SOURCE_LABEL.baseline, equip: equip, inc: (lb && lb.inc) || 0,
           note: '个人基线' + (base.lastDate ? ' · ' + base.lastDate : '') };
@@ -1354,7 +1401,7 @@
    */
   function loadFactor(name, equip) {
     if (equipOf(name, equip) !== '哑铃') return 1;
-    if (/高脚杯|壶铃/.test(name || '')) return 1;
+    if (/高脚杯|壶铃|哑铃颈后臂屈伸/.test(name || '')) return 1;
     return 2;
   }
   function applyLoadFactor(r) {
@@ -3271,11 +3318,12 @@
   function libRow(db, x, cur, tierHint) {
     var rc = recommendWeight(db, x.name, tierHint || x.tier || 'T3', { preferLast: false });
     var pat = patternOfPart(x.part);
-    return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === cur,
+    return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === (LIB_ALIAS[cur] || cur),
       last: '', rec: rc.text, recUnit: rc.unit, recNote: rc.note, isBW: x.equip === '自重' };
   }
   function matchQuery(x, q) {
     if (!q) return true;
+    if (OLD_NAME[x.name] && OLD_NAME[x.name].indexOf(q) >= 0) return true;
     return x.name.indexOf(q) >= 0 || (x.part || '').indexOf(q) >= 0 || (x.equip || '').indexOf(q) >= 0 || patternOfPart(x.part).label.indexOf(q) >= 0 || (x.desc || '').indexOf(q) >= 0;
   }
   function inPlanCategory(x, cat, fit) {
@@ -3325,7 +3373,8 @@
       return matchQuery(x, q);
     }).map(function (x) {
       var row = libRow(db, x, cur, cat && cat.locked ? 'T1' : (x.tier || 'T3'));
-      row.last = lastW[x.name] !== undefined ? fmtW(lastW[x.name]) : '';
+      var last = libValue(lastW, x.name);
+      row.last = last !== undefined ? fmtW(last) : '';
       return row;
     });
     if (cat && cat.names) {
@@ -3912,7 +3961,7 @@
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧' || equip === '自重') return 0;
     if (opts.allowManualBaseline) {
-      var base = db.exerciseBaselines && db.exerciseBaselines[name];
+      var base = libValue(db.exerciseBaselines, name);
       if (base && base.source === 'manual' && base.lastWeight > 0) return fix(base.lastWeight);
     }
     var m = weightFromBase(db.params, lb, opts.pct, { minWeight: opts.minWeight, equip: equip });
@@ -4445,10 +4494,10 @@
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
-    setBaseline: setBaseline, baselineList: baselineList, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
+    setBaseline: setBaseline, baselineList: baselineList, libValue: libValue, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
     usableDb: usableDb, dbStamp: dbStamp, pickStoredDb: pickStoredDb, storageDecision: storageDecision,
-    libAll: libAll, libFindIn: libFindIn, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
+    libAll: libAll, libUnique: libUnique, libFindIn: libFindIn, LIB_ALIAS: LIB_ALIAS, addCustomEx: addCustomEx, removeCustomEx: removeCustomEx, PARTS: PARTS, EQUIPS: EQUIPS, PATTERNS: PATTERNS, patternOfPart: patternOfPart, slotCategory: slotCategory, roundInfo: roundInfo, logView: logView, today: today, uid: uid,
     cycleOf: cycleOf, cycleLen: cycleLen, cycleStartWeek: cycleStartWeek, weekText: weekText,
     adaptiveUp: adaptiveUp, ADAPT: ADAPT, adjustSlot: adjustSlot, clearSlotAdjust: clearSlotAdjust, sameStimulusSlot: sameStimulusSlot, slotInfo: slotInfo, setNoRotate: setNoRotate, startState: startState, planCycles: planCycles, buildRotation: buildRotation, rotationOn: rotationOn, rotationPool: rotationPool, autoStartWeight: autoStartWeight,
     ROTATION: ROTATION, ROTATION_PRINCIPLES: ROTATION_PRINCIPLES, baseOneRM: baseOneRM, weightFromBase: weightFromBase, slotTargetPct: slotTargetPct, modelWeight: modelWeight, repRangePct: repRangePct, restForSlot: restForSlot, planKeysFor: planKeysFor,

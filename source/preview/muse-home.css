@@ -473,6 +473,50 @@
 .set-name { margin: 8px 0 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
 .set-scheme { margin: 3px 0 0; font-size: 13px; color: #6B7280; }
 .app.on-log .set-screen .set-scheme { margin-top: 3px; }
+.app.on-log .ex-log-guide {
+  --stage-height: 196px;
+  margin-top: 12px;
+}
+/* 与右侧播放控件共用底行，展开后正文随页面滚动。 */
+.ex-log-guide .ex-tips { margin-top: -44px; }
+.ex-log-guide .ex-tips summary {
+  position: relative;
+  width: fit-content;
+  padding: 0 12px 0 16px;
+  gap: 4px;
+  font-size: var(--fs-sub);
+}
+/* 展开要点或已有多组记录时，滚动区止于按钮上沿，不让内容透到主按钮下面。 */
+.app.on-log #body:has(.screen-work) {
+  margin-bottom: calc(126px + var(--kb, 0px) + env(safe-area-inset-bottom));
+}
+.app.on-log .screen-work .set-scroll { padding-bottom: 16px; }
+.app.on-log .screen-work .rep-panel .st-unit { display: none; }
+.app.on-log .screen-work .set-log { margin-bottom: 8px; }
+.app.on-log .screen-work .set-name { overflow-wrap: anywhere; }
+.app.on-log .screen-work .weight-row { margin-top: 12px; }
+.app.on-log .screen-work .set-path { margin-top: 12px; }
+/* 矮屏将两个操作并排，次数单位已在目标行给出。 */
+@media (max-height: 760px) {
+  .app.on-log #body:has(.screen-work) {
+    margin-bottom: calc(74px + var(--kb, 0px) + env(safe-area-inset-bottom));
+  }
+  .app.on-log .screen-work .set-scroll { padding-top: 0; }
+  .app.on-log .screen-work .log-bottom { display: flex; align-items: center; gap: 12px; }
+  .app.on-log .screen-work .home-cta { flex: 1; }
+  .app.on-log .screen-work .more-wrap { flex: none; margin: 0; }
+  .app.on-log .screen-work .more-btn { min-width: 0; padding: 0 4px; }
+  .app.on-log .screen-work .more-btn svg { display: none; }
+}
+@media (max-height: 680px) {
+  .app.on-log .ex-log-guide {
+    --stage-height: 136px;
+    margin-top: 8px;
+  }
+  .app.on-log .ex-log-guide .ex-figure { bottom: 12px; }
+  .app.on-log .screen-work .weight-row { margin-top: 4px; }
+  .app.on-log .screen-work .set-path { margin-top: 8px; }
+}
 .app.on-log .set-screen .hint { margin-top: 8px; }
 .app.on-log .set-screen .rest-kicker,
 .app.on-log .set-screen .done-kicker,

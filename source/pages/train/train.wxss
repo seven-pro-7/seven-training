@@ -204,6 +204,14 @@
 .set-screen .gear-btn { position: static; }
 .set-screen .back-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 28px; }
 .set-scroll { padding: 12px 24px 180px; }
+.log-work-scroll { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
+.log-guide { margin-top: 12px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.log-figure { width: 48%; height: 112px; max-height: 16vh; flex-shrink: 0; }
+.log-equip { font-size: 13px; color: var(--label2); }
+.log-tips-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 600; }
+.log-arrow { width: 6px; height: 6px; border-bottom: 1px solid var(--ink); border-right: 1px solid var(--ink); transform: rotate(45deg); }
+.log-arrow.open { transform: rotate(225deg); }
+.log-guide .guide-cues { padding-bottom: 8px; }
 .set-name { display: block; margin-top: 8px; font-size: 18px; font-weight: 700; }
 .set-scheme, .set-meta, .path-cap, .hint, .rest-suggest, .block-label, .rest-name, .rest-next { display: block; font-size: 13px; color: #6B7280; line-height: 1.4; }
 .big-kg { font-size: 52px; font-weight: 700; letter-spacing: -0.04em; }

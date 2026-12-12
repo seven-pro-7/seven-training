@@ -1,15 +1,18 @@
 .search { display: flex; align-items: center; background: var(--fill); border-radius: 20rpx; padding: 0 20rpx; height: 72rpx; margin-bottom: 20rpx; }
+.lib-search { border-radius: 24rpx; padding: 0 24rpx; height: 44px; margin-bottom: 16rpx; }
 .search-ic { color: var(--label2); font-size: 32rpx; margin-right: 10rpx; }
 .search-in { flex: 1; font-size: 30rpx; color: var(--label); }
-.seg-n { font-size: 20rpx; color: var(--label2); margin-left: 6rpx; font-weight: 500; }
-.tier-tip { padding-top: 0; margin-top: -8rpx; margin-bottom: 12rpx; }
-.lib-row { align-items: flex-start; padding-top: 22rpx; padding-bottom: 22rpx; }
-.lib-n { font-size: 30rpx; font-weight: 500; display: flex; align-items: center; gap: 10rpx; }
-.lib-t { height: 30rpx; font-size: 18rpx; padding: 0 8rpx; }
-.lib-c { font-size: 20rpx; color: var(--blue); }
-.lib-s { font-size: 24rpx; color: var(--label2); margin-top: 2rpx; }
-.lib-d { font-size: 24rpx; color: var(--label3); margin-top: 2rpx; }
-.lib-del { font-size: 26rpx; color: var(--red); padding: 4rpx 0 4rpx 24rpx; }
+.lib-filters { display: flex; gap: 16rpx; margin-bottom: 24rpx; }
+.lib-filter { display: flex; align-items: center; justify-content: center; gap: 12rpx; min-height: 44px; background: var(--card); border: 2rpx solid var(--line); border-radius: 24rpx; font-size: 26rpx; box-sizing: border-box; }
+.lib-filter.active { font-weight: 600; border-color: var(--ink); }
+.lib-filter text { max-width: 75%; text-align: center; }
+.lib-arrow { width: 10rpx; height: 10rpx; border-right: 2rpx solid var(--label2); border-bottom: 2rpx solid var(--label2); transform: rotate(45deg); }
+.lib-row { padding: 24rpx; }
+.lib-guide-sheet { padding-bottom: 0; }
+.lib-weight { margin-top: 32rpx; }
+.lib-weight .f-in { min-height: 44px; }
+.lib-add, .lib-del { font-size: 26rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.lib-del { color: var(--red); margin-left: 8rpx; }
 .add-btn { margin-top: 32rpx; }
 .f-l { width: 120rpx; color: var(--label); }
 .f-v { flex: 1; text-align: right; font-size: 30rpx; color: var(--label); }

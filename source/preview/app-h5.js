@@ -16,19 +16,53 @@
     GZ.libAll(db).forEach(function (x) { if (!m[x.tier] || m[x.tier].indexOf(x.name) >= 0) return; m[x.tier].push(x.name); });
     return m;
   }
+  function exerciseGuide(db, name) {
+    return window.GZExerciseGuide.get(name, GZ.libFindIn(db, name));
+  }
+  function exerciseThumb(guide) {
+    return '<span class="ex-thumb" aria-hidden="true">' +
+      window.GZExerciseMotion.renderSvg(guide.motionId, 0.65, { thumbnail: true }) + '</span>';
+  }
+  function exerciseStage(guide, showEquipment) {
+    return '<div class="ex-stage" data-motion="' + esc(guide.motionId) + '">' +
+      '<div class="ex-figure" role="img" aria-label="' + esc(guide.refName) + '动作示范">' +
+        window.GZExerciseMotion.renderSvg(guide.motionId, 0) + '</div>' +
+      (showEquipment ? '<span class="ex-equipment">' + esc(guide.equipLabel) + '</span>' : '') +
+      '<div class="ex-controls"><button type="button" data-ex-play aria-label="暂停">暂停</button>' +
+        '<button type="button" data-ex-slow aria-label="半速播放" aria-pressed="false">0.5×</button></div></div>';
+  }
+  function exerciseCues(guide) {
+    var labels = ['准备', '动作', '呼吸'];
+    return '<div class="ex-cues">' +
+      (guide.fallback ? '<div class="ex-reference">参考动作：' + esc(guide.refName) + '</div>' : '') +
+      '<dl><dt>主练</dt><dd>' + esc(guide.primary.join('、')) + '</dd>' +
+      (guide.secondary.length ? '<dt>辅助</dt><dd>' + esc(guide.secondary.join('、')) + '</dd>' : '') + '</dl>' +
+      '<dl>' + guide.cues.map(function (cue, i) {
+        return '<dt>' + (labels[i] || '要点') + '</dt><dd>' + esc(cue) + '</dd>';
+      }).join('') + '</dl></div>';
+  }
+  function exerciseFold(db, name) {
+    var guide = exerciseGuide(db, name);
+    return '<details class="ex-guide ex-fold"><summary>' + exerciseThumb(guide) +
+      '<span class="flex1">动作图解<small>' + esc(guide.equipLabel) + '</small></span>' + EXPAND + '</summary>' +
+      exerciseStage(guide, false) + exerciseCues(guide) + '</details>';
+  }
   function libRows(lib, opts) {
     if (!lib.list.length) return '<div class="empty-tip">' + (opts.empty || '没有找到相关动作') + '</div>';
     return lib.list.map(function (x) {
+      // buildLibrary 的行已带部位和器械，自定义动作可直接匹配参考图。
+      var guide = window.GZExerciseGuide.get(x.name, x);
       var right = opts.pick
         ? (x.current ? '<span class="lib-cur">当前</span>' : '') + (opts.sel === x.name ? '<span class="lib-ck">✓</span>' : '')
-        : (x.custom ? '<span class="lib-del" data-act="libdel" data-name="' + esc(x.name) + '">删除</span>' : '');
-      return '<div class="cell ' + (opts.pick ? 'tap ' : '') + 'lib-row ' + (opts.sel === x.name ? 'sel' : '') + '"' + (opts.pick ? ' data-act="swappick" data-name="' + esc(x.name) + '"' : '') + '>' +
-        '<div class="flex1"><div class="lib-n">' + esc(x.name) + equipTag(x.equip) + (x.custom ? '<span class="lib-c">自定义</span>' : '') + '</div>' +
-        '<div class="lib-s">' + esc(x.patternLabel || '') + (x.part ? ' · ' + esc(x.part) : '') + (x.last ? ' · ' + (opts.pick ? '上次 ' : '最近 ') + x.last + ' ' + esc(x.recUnit) : '') + '</div>' +
-        (opts.pick ? '' : '<div class="lib-d">' + esc(x.desc || '') + '</div>') +
-        (x.equip === '有氧'
-          ? '<div class="lib-rec">' + esc(x.recNote) + '</div>'
-          : '<div class="lib-rec">推荐 ' + esc(x.rec) + (x.recUnit === '自重' ? '' : ' ' + esc(x.recUnit)) + ' · ' + esc(x.recNote) + '</div>') + '</div>' + right + '</div>';
+        : (x.custom ? '' : CHEV);
+      var weight = x.equip !== '有氧' && !x.isBW;
+      return '<div class="cell lib-row' + (opts.sel === x.name ? ' sel' : '') + '">' +
+        '<button type="button" class="lib-open" data-act="' + (opts.pick ? 'swappick' : 'libdetail') + '" data-name="' + esc(x.name) + '">' +
+          exerciseThumb(guide) + '<span class="lib-info"><span class="lib-n"><b>' + esc(x.name) + '</b>' + equipTag(x.equip) + '</span>' +
+          '<span class="lib-s">' + esc(x.patternLabel) + ' · ' + (guide.fallback ? '自定义 · 参考示意' : esc(guide.primary.join('、'))) + '</span>' +
+          '<span class="lib-rec num">' + (weight ? '推荐 ' + esc(x.rec + ' ' + x.recUnit) + (x.last ? ' · 上次 ' + esc(x.last + ' ' + x.recUnit) : '') : esc(x.recNote)) +
+          '</span></span>' + right + '</button>' +
+        (!opts.pick && x.custom ? '<button type="button" class="lib-del" data-act="libdel" data-name="' + esc(x.name) + '" aria-label="删除' + esc(x.name) + '">删除</button>' : '') + '</div>';
     }).join('');
   }
   function baselineBlock(db) {
@@ -546,7 +580,7 @@
     train: { day: null, draft: null, recordId: null, deload: undefined, date: GZ.today(), bw: '', note: '', result: null, createdAt: null },
     edit: null,
     view: { pid: null },
-    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
+    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null, libDetail: '' },
     onboard: { step: 1, force: false, returnTab: '' }
   };
   function gateOnboard() { return false; }
@@ -1147,6 +1181,11 @@
       h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
+      if (screen === 'work' && !(t.miss && t.miss.slot === it.slotId)) {
+        var guide = exerciseGuide(load(), it.name);
+        h += '<div class="ex-guide ex-log-guide">' + exerciseStage(guide, true) +
+          '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
+      }
       if (!it.isBW && !it.isCardio) {
         h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
         if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
@@ -2545,13 +2584,17 @@
       '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div></div>' +
       '</div>';
     if (sw.sel) {
+      var guide = exerciseGuide(load(), sw.sel);
       h += '<div class="sub-foot swap-dock">';
       if (!sw.editing) h += seg([{ html: '仅本次', on: sw.scope === 'once', data: ' data-s="once"' }, { html: '以后都用', on: sw.scope === 'perm', data: ' data-s="perm"' }], -1, 'swapscope', 'swap-scope');
-      h += '<div class="swap-rec">' + equipTag(sw.selEquip) + '<div><div class="swap-rec-v">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div><div class="swap-rec-n">' + esc(sw.recSourceLabel || '') + (sw.recSourceLabel && sw.recNote ? ' · ' : '') + esc(sw.recNote) + '</div></div></div>';
-      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
+      h += '<div class="swap-rec">' + exerciseStage(guide, false) +
+        '<div class="swap-info"><b>' + esc(sw.sel) + '</b><div class="swap-equip">' + esc(guide.equipLabel) + '</div>' +
+        (sw.selEquip === '有氧' ? '' : '<div class="swap-rec-v num">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div>') +
+        '<div class="swap-rec-n">' + esc(sw.recNote) + '</div></div></div>';
+      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重' && sw.selEquip !== '有氧') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
-        ? '本次用推荐重量练「' + esc(sw.sel) + '」，记录容量，不改变「' + esc(sw.planName) + '」的阶段和重量。'
-        : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。') + '</div>' +
+        ? '仅替换本次训练，不改变「' + esc(sw.planName) + '」的阶段和重量。'
+        : '从第 ' + sw.week + ' 周起替换，仍按「' + esc(sw.category.label) + '」进阶，保留历史记录。') + '</div>' +
         '<button type="button" class="btn-primary swap-ok" data-act="swapok">确认更换</button></div>';
     }
     return h + '</div>';
@@ -3142,6 +3185,7 @@
       '<div class="sub-scroll has-foot">' +
       '<p class="sub-kicker">' + esc(info.dayId) + ' · ' + esc(info.dayName) + '</p>' +
       '<div class="slot-head">' + (info.category ? '<span class="tier">' + esc(info.category.label) + '</span>' : tier(info.tier, info.badge)) + '<span class="slot-name">' + esc(info.name) + '</span>' + equipTag(info.equip) + '</div>' +
+      exerciseFold(load(), info.name) +
       '<div class="slot-now"><div class="slot-wbox"><span class="num slot-wv">' + (info.canAdjust ? info.weightText : '自重') + '</span><span class="slot-wu">' + (info.canAdjust ? esc(info.unitText) : '') + '</span></div>' +
       '<div class="slot-meta"><span class="slot-reps">' + esc(info.repsText) + '</span>' +
       '<span class="slot-when">' + (info.adjusted ? '已手动调整 · ' : '') + '下次 ' + info.when + ' · ' + esc(info.weekText) + '</span></div></div>';
@@ -3679,7 +3723,7 @@
   }
   function fmtKg(v) { return GZ.fmtW(Math.round(v * 10) / 10); }
   function renderExerciseSheet(backLabel) {
-    var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex);
+    var db = exerciseDb(), d = GZ.exerciseDetail(db, S.stats.ex);
     if (!d) { S.stats.ex = null; return ''; }
     var label = backLabel || (S.tab === 'plan' ? '计划' : '趋势');
     var enter = S.stats._subIn ? ' qm-enter' : '';
@@ -3723,7 +3767,7 @@
     var hist = d.n
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
       : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">全部记录</span><span class="ex-src">共 0 次</span></div><p class="ss-empty">还没有训练记录。完成第一次训练后，这里会列出全部记录。</p></div>';
-    var isGzEx = GZ.progressionOf(exerciseDb()).id === 'gzclp';
+    var isGzEx = GZ.progressionOf(db).id === 'gzclp';
     var methodNote = isGzEx
       ? '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。'
       : '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。线性与波浪主项取末组实际次数；双重进阶与固定组次按单组有效次数计，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重与有氧动作不估算。';
@@ -3732,6 +3776,7 @@
       '<div class="sub-scroll">' +
       '<h1 class="sub-title">' + esc(d.name) + '</h1>' +
       '<p class="ex-sub">' + (d.tiers || []).map(function (t) { return tier(t, (d.tierLabel && d.tierLabel[t]) || t); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p>' +
+      exerciseFold(db, d.name) +
       kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
       e1sec + volsec + hist +
@@ -4697,8 +4742,27 @@
 
   // ================= 设置 =================
   function lastBackup() { return Number(localStorage.getItem(BK) || 0); }
+  function renderLibDetail(db, name) {
+    var item = GZ.libFindIn(db, name), guide = window.GZExerciseGuide.get(name, item);
+    // 与动作库列表一致，展示基线或模型建议，不覆盖计划槽位重量。
+    var rec = GZ.recommendWeight(db, name, item && item.tier, { preferLast: false });
+    var base = GZ.libValue(db.exerciseBaselines, name);
+    var weighted = rec.equip !== '自重' && rec.equip !== '有氧';
+    var weight = weighted ? '<div class="list lib-weights">' +
+      '<div class="cell"><span class="flex1">推荐重量</span><b class="num">' + esc(rec.text + ' ' + rec.unit) + '</b></div>' +
+      '<label class="cell"><span class="flex1">我的基线' + (base ? '<small>' + esc(base.lastDate) + '</small>' : '') + '</span>' +
+        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(name) + '" value="' + (base ? esc(GZ.fmtW(base.lastWeight)) : '') + '" placeholder="未记录">' +
+        '<span class="f-u">' + esc(rec.unit) + '</span></label></div>' : '';
+    return '<div class="subpage lib-detail">' + subpageTop('libdetailback', '动作库') +
+      '<div class="sub-scroll"><h1 class="sub-title">' + esc(name) + '</h1>' +
+      (item ? '<p class="lib-desc">' + esc(item.part) + (item.custom && item.desc ? ' · ' + esc(item.desc) : '') + '</p>' : '') +
+      '<section class="ex-guide">' + exerciseStage(guide, true) + '<h2>动作要点</h2>' + exerciseCues(guide) + '</section>' +
+      weight + '<div class="sec-f">' + esc(rec.note) + '</div></div></div>';
+  }
   function renderLibrary() {
-    var db = load(), st = S.settings, lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), h = '';
+    var db = load(), st = S.settings;
+    if (st.libDetail) return renderLibDetail(db, st.libDetail);
+    var lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), h = '';
     h += '<div class="lib-back" data-act="libback">‹ 设置</div><div class="pg-title">动作库</div>';
     h += baselineBlock(db);
     h += '<div class="search"><span class="search-ic">⌕</span><input class="search-in" data-act="libq" value="' + esc(st.q) + '" placeholder="搜索动作、部位或器械"></div>';
@@ -4710,7 +4774,7 @@
     if (st.add) {
       var a = st.add;
       h += '<div class="mask" data-act="addclose"><div class="sheet" data-stop="1"><div class="grabber"></div><div class="sheet-title">添加动作</div><div class="list">' +
-        '<div class="cell"><span class="f-l">名称</span><input class="f-v" data-act="addname" maxlength="16" value="' + esc(a.name) + '" placeholder="例如：史密斯卧推"></div>' +
+        '<div class="cell"><span class="f-l">名称</span><input class="f-v" data-act="addname" maxlength="16" value="' + esc(a.name) + '" placeholder="例如：地板卧推"></div>' +
         '<label class="cell tap pick-cell"><span class="f-l">部位</span><span class="f-v val">' + esc(a.part) + '</span><span class="chev">›</span><select data-act="addpart">' + GZ.PARTS.map(function (x) { return '<option ' + (x === a.part ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<label class="cell tap pick-cell"><span class="f-l">器械</span><span class="f-v val">' + esc(a.equip) + '</span><span class="chev">›</span><select data-act="addequip">' + GZ.EQUIPS.map(function (x) { return '<option ' + (x === a.equip ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '<div class="cell"><span class="f-l">说明</span><input class="f-v" data-act="adddesc" maxlength="30" value="' + esc(a.desc) + '" placeholder="可选"></div></div>' +
@@ -4762,7 +4826,7 @@
         '<div class="sec-f">' + esc(pRules.summary) + '</div>';
     }
     h += '\u0000act\u0000';
-    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libAll(db).length + ' 个' +
+    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libUnique(db).length + ' 个' +
       (db.customLib.length ? ' · 自定义 ' + db.customLib.length : '') + '</span><span class="chev">›</span></div></div>';
     h += '\u0000sync\u0000';
     var sc = Sync.cfg();
@@ -4850,7 +4914,9 @@
         return true;
       case 'mode': return mutate(function (db) { db.params.ruleMode = ds.v; }, ds.v === 'full' ? '已切换：完整三阶规则' : '已切换：严格按表格公式');
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
-      case 'openlib': st.view = 'lib'; st.q = ''; render(); return false;
+      case 'openlib': st.view = 'lib'; st.q = ''; st.libDetail = ''; render(); return false;
+      case 'libdetail': st.libDetail = ds.name; return true;
+      case 'libdetailback': st.libDetail = ''; return true;
       case 'basew':
         var bv = parseFloat(el.value);
         if (!(bv > 0)) { toast('重量需要大于 0'); return true; }
@@ -5341,6 +5407,7 @@
     }
     if (S.tab === 'plan') return !!(S.plan.detail || S.plan.slot || S.stats.ex);
     if (S.tab === 'stats') return !!(S.stats.ex || S.review.wall);
+    if (S.tab === 'settings') return S.settings.view === 'lib' && !!S.settings.libDetail;
     return false;
   }
   function routeStack() {
@@ -5363,7 +5430,10 @@
       if (S.stats.ex) st.push('stats/ex:' + S.stats.ex);
       else if (S.review.wall) st.push('stats/wall');
     } else if (S.tab === 'settings') {
-      if (S.settings.view === 'lib') st.push('settings/lib');
+      if (S.settings.view === 'lib') {
+        st.push('settings/lib');
+        if (S.settings.libDetail) st.push('settings/lib/detail:' + S.settings.libDetail);
+      }
     } else if (S.tab === 'tools') {
       if (S.plan.view === 'browse') st.push('tools/browse:' + S.plan.tpl);
     }
@@ -5437,6 +5507,7 @@
       if (tb) tb.style.display = 'none';
       document.getElementById('navTitle').textContent = S.onboard.step === 2 ? '训练方向' : '建立档案';
       body.innerHTML = '<div class="pg-onboard"><div class="page">' + renderOnboarding() + '</div></div>';
+      if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
       body.scrollTop = keepScroll ? y : 0;
       navState();
       syncHistory();
@@ -5460,6 +5531,13 @@
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
     body.innerHTML = pageHtml;
+    if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
+    if (isLib && !subpage) {
+      body.querySelectorAll('[data-act="libfilter"].on').forEach(function (chip) {
+        var row = chip.parentElement;
+        row.scrollLeft = chip.getBoundingClientRect().left - row.getBoundingClientRect().left - 12;
+      });
+    }
     var nextStack = routeStack(), nextRoute = nextStack.join('|'), nextDepth = nextStack.length;
     if (nextRoute !== _lastRoute) {
       if (nextDepth > _lastDepth) {

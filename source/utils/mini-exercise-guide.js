@@ -1,0 +1,45 @@
+const Guide = require('./exercise-guide');
+const Motion = require('./exercise-motion');
+
+// renderSvg 只输出 ASCII。用本地 data URI，不写用户文件，也不依赖网络。
+function picture(id, thumbnail) {
+  const svg = thumbnail
+    ? Motion.renderSvg(id, 0.7, { thumbnail: true })
+    : Motion.renderSvg(id, 1, { reducedMotion: true });
+  if (!wx.arrayBufferToBase64) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const bytes = new Uint8Array(svg.length);
+  for (let i = 0; i < svg.length; i++) bytes[i] = svg.charCodeAt(i);
+  return 'data:image/svg+xml;base64,' + wx.arrayBufferToBase64(bytes.buffer);
+}
+
+function detail(name, meta) {
+  const guide = Guide.get(name, meta);
+  return {
+    name, src: picture(guide.motionId, false), equipLabel: guide.equipLabel,
+    primary: guide.primary.join('、'), secondary: guide.secondary.join('、'),
+    cues: guide.cues, reference: guide.fallback ? guide.refName : ''
+  };
+}
+
+// 列表只存图键和摘要；图片按页缓存、分批过桥，搜索和切换筛选时不重发整库 SVG。
+function list(page, items) {
+  let batch = {}, size = 0;
+  const rows = items.map((item) => {
+    const guide = Guide.get(item.name, item);
+    const id = guide.motionId, key = 'thumbs.' + id;
+    if (!page.data.thumbs[id] && !batch[key]) {
+      batch[key] = picture(id, true);
+      size += batch[key].length;
+      if (size >= 96 * 1024) {
+        page.setData(batch);
+        batch = {};
+        size = 0;
+      }
+    }
+    return Object.assign({}, item, { motionId: id });
+  });
+  if (size) page.setData(batch);
+  return rows;
+}
+
+module.exports = { detail, list };

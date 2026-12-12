@@ -1,8 +1,8 @@
+<import src="../exercise-guide.wxml" />
 <view class="page">
   <view class="sec-h">我的基线</view>
   <view class="list" wx:if="{{baselines.length}}">
     <view wx:for="{{baselines}}" wx:key="name" class="cell">
-      <text class="tier t-{{item.lastTier}}">{{item.lastTier}}</text>
       <view class="flex1">{{item.name}}<text class="val"> · {{item.lastDate}}</text></view>
       <input class="f-in num" type="digit" value="{{item.weightText}}" data-name="{{item.name}}" placeholder-class="num-ph" bindblur="onBaseline" />
       <text class="f-u">kg</text>
@@ -10,44 +10,55 @@
   </view>
   <view class="sec-f" wx:else>练过的动作会自动出现在这里。</view>
 
-  <view class="search"><text class="search-ic">⌕</text><input class="search-in" value="{{q}}" placeholder="搜索动作、部位或器械" placeholder-class="ph" bindinput="onQ" /></view>
-  <view class="seg" wx:if="{{!q}}">
-    <view wx:for="{{lib.tiers}}" wx:key="id" class="seg-i {{tier === item.id ? 'on' : ''}}" data-t="{{item.id}}" bindtap="onTier">{{item.label}}<text class="seg-n">{{item.n}}</text></view>
+  <view class="sec-h row between"><text>动作库 · {{rows.length}}</text><view class="lib-add" bindtap="openAdd" aria-role="button">添加自定义动作</view></view>
+  <view class="search lib-search"><text class="search-ic">⌕</text><input class="search-in" value="{{q}}" placeholder="搜索动作、部位或器械" placeholder-class="ph" bindinput="onQ" /></view>
+  <view class="lib-filters">
+    <picker class="flex1" wx:for="{{filters}}" wx:key="key" range="{{item.options}}" range-key="label" value="{{item.index}}" data-index="{{index}}" bindchange="onFilter">
+      <view class="lib-filter {{item.index ? 'active' : ''}}"><text>{{item.text}}</text><view class="lib-arrow"></view></view>
+    </picker>
   </view>
-  <view class="sec-f tier-tip" wx:if="{{!q}}">{{tierTip[tier]}}</view>
 
   <view class="list">
-    <view wx:for="{{lib.list}}" wx:key="name" class="cell lib-row">
-      <view class="flex1">
-        <view class="lib-n">{{item.name}}<text class="equip-tag eq-{{item.equip}}">{{item.equip}}{{item.equip === '哑铃' ? '·单只' : item.equip === '负重' ? '·外加' : ''}}</text><text class="tier t-{{item.tier}} lib-t" wx:if="{{q}}">{{item.tier}}</text><text class="lib-c" wx:if="{{item.custom}}">自定义</text></view>
-        <view class="lib-s">{{item.part}}{{item.last ? ' · 最近 ' + item.last + ' ' + item.recUnit : ''}}</view>
-        <view class="lib-d">{{item.desc}}</view>
-        <view class="lib-rec" wx:if="{{item.equip === '有氧'}}">{{item.recNote}}</view>
-        <view class="lib-rec" wx:else>推荐 {{item.rec}}{{item.recUnit === '自重' ? '' : ' ' + item.recUnit}} · {{item.recNote}}</view>
-      </view>
-      <text class="lib-del" wx:if="{{item.custom}}" data-name="{{item.name}}" bindtap="onDel">删除</text>
+    <view wx:for="{{rows}}" wx:key="name" class="cell tap lib-row" data-index="{{index}}" bindtap="openDetail" aria-role="button" aria-label="查看{{item.name}}动作指导">
+      <template is="exercise-row" data="{{row: item, thumb: thumbs[item.motionId]}}" />
+      <view class="lib-del" wx:if="{{item.custom}}" data-name="{{item.name}}" catchtap="onDel" aria-role="button" aria-label="删除{{item.name}}">删除</view>
+      <text wx:else class="chev">›</text>
     </view>
-    <view class="empty-tip" wx:if="{{!lib.list.length}}">没有找到相关动作</view>
+    <view class="empty-tip" wx:if="{{!rows.length}}">没有找到相关动作，请调整筛选或关键词</view>
   </view>
 
-  <button class="btn-primary add-btn" bindtap="openAdd">添加自定义动作</button>
-  <view class="sec-f" style="text-align: center">在训练页点动作卡片上的「更换」，即可从动作库选择替换</view>
+  <view class="mask" wx:if="{{detail}}" bindtap="closeDetail">
+    <view class="sheet lib-guide-sheet" catchtap="noop">
+      <view class="grabber"></view>
+      <view class="sheet-title">{{detail.row.name}}</view>
+      <view class="guide-reference">{{detail.row.part}}{{detail.row.custom && detail.row.desc ? ' · ' + detail.row.desc : ''}}</view>
+      <image class="guide-figure" mode="aspectFit" src="{{detail.guide.src}}" aria-label="{{detail.guide.reference || detail.row.name}}动作示意" />
+      <view class="guide-line"><text class="guide-label">器械</text><text class="flex1">{{detail.guide.equipLabel}}</text></view>
+      <template is="exercise-tips" data="{{guide: detail.guide}}" />
+      <view class="list lib-weight" wx:if="{{detail.row.equip !== '有氧' && !detail.row.isBW}}">
+        <view class="cell"><text class="flex1">推荐重量</text><text class="num strong">{{detail.row.rec}} {{detail.row.recUnit}}</text></view>
+        <view class="cell">
+          <text class="flex1">我的基线</text>
+          <input class="f-in num" type="digit" value="{{detail.weight}}" placeholder="未记录" data-name="{{detail.row.name}}" placeholder-class="num-ph" bindblur="onBaseline" />
+          <text class="f-u">{{detail.row.recUnit}}</text>
+        </view>
+      </view>
+      <view class="sec-f">{{detail.row.recNote}}</view>
+      <view class="sheet-btns"><view class="btn-ghost" bindtap="closeDetail" aria-role="button">关闭</view></view>
+    </view>
+  </view>
 
   <view class="mask" wx:if="{{add.show}}" bindtap="closeAdd">
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="sheet-title">添加动作</view>
       <view class="list">
-        <view class="cell"><text class="f-l">名称</text><input class="f-v" value="{{add.name}}" maxlength="16" placeholder="例如：史密斯卧推" placeholder-class="ph" bindinput="addName" /></view>
+        <view class="cell"><text class="f-l">名称</text><input class="f-v" value="{{add.name}}" maxlength="16" placeholder="例如：地板卧推" placeholder-class="ph" bindinput="addName" /></view>
         <picker range="{{parts}}" value="{{add.partIdx}}" bindchange="addPart"><view class="cell tap"><text class="f-l">部位</text><text class="f-v val">{{parts[add.partIdx]}}</text><text class="chev">›</text></view></picker>
         <picker range="{{equips}}" value="{{add.equipIdx}}" bindchange="addEquip"><view class="cell tap"><text class="f-l">器械</text><text class="f-v val">{{equips[add.equipIdx]}}</text><text class="chev">›</text></view></picker>
         <view class="cell"><text class="f-l">说明</text><input class="f-v" value="{{add.desc}}" maxlength="30" placeholder="可选" placeholder-class="ph" bindinput="addDesc" /></view>
       </view>
-      <view class="sec-h">层级</view>
-      <view class="seg">
-        <view wx:for="{{['T2','T3']}}" wx:key="*this" class="seg-i {{add.tier === item ? 'on' : ''}}" data-t="{{item}}" bindtap="addTier">{{item}}</view>
-      </view>
-      <view class="sec-f">{{tierTip[add.tier]}}</view>
+      <view class="sec-f">根据部位和器械匹配参考图解。</view>
       <view class="sheet-btns">
         <view class="btn-ghost" bindtap="closeAdd">取消</view>
         <view class="btn-ghost solid" bindtap="doAdd">添加</view>
