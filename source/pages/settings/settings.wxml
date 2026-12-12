@@ -54,13 +54,9 @@
   </view>
 
   <block wx:if="{{isGz}}">
-    <view class="sec-h">判定规则</view>
-    <view class="seg mode-seg">
-      <view class="seg-i {{p.ruleMode === 'full' ? 'on' : ''}}" data-v="full" bindtap="onMode">完整三阶</view>
-      <view class="seg-i {{p.ruleMode === 'excel' ? 'on' : ''}}" data-v="excel" bindtap="onMode">严格按表格</view>
-    </view>
-    <view class="list" wx:if="{{p.ruleMode === 'full'}}">
-      <view class="cell"><text class="flex1">按末组次数自适应加重</text><switch checked="{{p.adaptive !== false}}" color="#141414" bindchange="onAdaptive" /></view>
+    <view class="sec-h">进阶规则</view>
+    <view class="list">
+      <view class="cell"><text class="flex1">按末组次数自适应多档加重</text><switch checked="{{!!p.adaptive}}" color="#141414" bindchange="onAdaptive" /></view>
     </view>
     <view class="sec-f">{{ruleNote}}</view>
   </block>

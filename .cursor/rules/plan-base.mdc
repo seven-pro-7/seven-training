@@ -20,7 +20,7 @@ alwaysApply: true
 - `programs[]` 的模板、名称、状态、进阶 `progression`
 - 该计划的训练日、槽位、动作编排、各槽位已播种的起始重量与进阶状态；非当前计划冻结在 `snap`
 - `planKeysFor(prog)`（不含 `oneRM`）：
-  - GZCLP：`tmRatio`、`steps`、`t3Threshold`、`ruleMode`、`totalWeeks`、`weeksPerCycle`、`deloadEnabled`、`deloadEvery`、`t1FailLimit`、`adaptive`、`autoRotate`、`progression`
+  - GZCLP：`tmRatio`、`steps`、`t3Threshold`、`totalWeeks`、`weeksPerCycle`、`deloadEnabled`、`deloadEvery`、`t1FailLimit`、`adaptive`、`autoRotate`、`progression`
   - 5/3/1：`tmRatio`、`totalWeeks`、`weeksPerCycle`、`progression`
   - 其余线性/双重/有氧计划：`totalWeeks`、`weeksPerCycle`、`progression`
 - `records[].programId`：记录只属于记下它的那套计划

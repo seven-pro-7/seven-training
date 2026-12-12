@@ -55,26 +55,48 @@ check('T1 full：新 5RM 只乘 85%，不再乘 TM', function () {
   assert.notStrictEqual(r.nextWeight, 60);
 });
 
-check('T1 full：高次数 AMRAP 会在步幅之上多加', function () {
+check('T1 原版：默认固定步幅；开启 adaptive 时高次数 AMRAP 会多加', function () {
   var db = GZ.defaults(false), s = slotOf(db, 'A2_1');
-  var r = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, { v: 12 });
-  assert.strictEqual(r.judgment, '加重');
-  assert.strictEqual(r.boost, true);
-  assert.ok(r.nextWeight > 52.5 && r.nextWeight <= 57.5, String(r.nextWeight));
+  assert.strictEqual(db.params.adaptive, false);
+  var fixed = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, { v: 12 });
+  assert.strictEqual(fixed.judgment, '加重');
+  assert.strictEqual(fixed.nextWeight, 52.5);
+  assert.ok(!fixed.boost);
+  var boosted = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, { v: 12 }, { adaptive: true });
+  assert.strictEqual(boosted.judgment, '加重');
+  assert.strictEqual(boosted.boost, true);
+  assert.ok(boosted.nextWeight > 52.5 && boosted.nextWeight <= 57.5, String(boosted.nextWeight));
 });
 
-check('T1 excel：≥6 加重，3～5 保持，<3 切到 6×2+', function () {
-  var db = GZ.defaults(false), s = slotOf(db, 'A2_1'), px = { ruleMode: 'excel' };
-  var hold = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, { v: 4 }, px);
-  assert.strictEqual(hold.judgment, '保持');
-  assert.strictEqual(hold.nextStage, '5×3+');
-  assert.strictEqual(hold.nextWeight, 50);
-  var up = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, { v: 6 }, px);
-  assert.strictEqual(up.judgment, '加重');
-  assert.strictEqual(up.nextWeight, 52.5);
-  var down = ev(s, { stage: '6×2+', weight: 50, fail: 0 }, { v: 2 }, px);
-  assert.strictEqual(down.judgment, '建议降阶');
-  assert.strictEqual(down.nextStage, '6×2+');
+check('T1 原版：按基础总次数（15/12/10）判定，逐组漏次与旧档案 ruleMode 字段均按原版执行', function () {
+  var db = GZ.defaults(false), s = slotOf(db, 'A2_1');
+  var missEarly = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, {
+    v: 3,
+    groups: [{ reps: 3 }, { reps: 3 }, { reps: 2 }, { reps: 2 }, { reps: 3 }]
+  });
+  assert.strictEqual(missEarly.workReps, 13);
+  assert.strictEqual(missEarly.judgment, '降阶');
+  assert.strictEqual(missEarly.nextStage, '6×2+');
+  assert.strictEqual(missEarly.nextWeight, 50);
+
+  var hitVol = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, {
+    v: 5,
+    groups: [{ reps: 3 }, { reps: 3 }, { reps: 3 }, { reps: 2 }, { reps: 5 }]
+  });
+  assert.strictEqual(hitVol.workReps, 16);
+  assert.strictEqual(hitVol.judgment, '加重');
+  assert.strictEqual(hitVol.nextStage, '5×3+');
+  assert.strictEqual(hitVol.nextWeight, 52.5);
+
+  var missFlag = ev(s, { stage: '6×2+', weight: 50, fail: 0 }, { v: 2, miss: true });
+  assert.strictEqual(missFlag.judgment, '降阶');
+  assert.strictEqual(missFlag.nextStage, '10×1+');
+
+  // 旧档案残留 ruleMode: 'excel' 不再触发原 Excel 公式，统一按原版 GZCLP 执行
+  var legacy = ev(s, { stage: '5×3+', weight: 50, fail: 0 }, { v: 3 }, { ruleMode: 'excel' });
+  assert.strictEqual(legacy.judgment, '加重');
+  assert.strictEqual(legacy.nextStage, '5×3+');
+  assert.strictEqual(legacy.nextWeight, 52.5);
 });
 
 check('T2 full：完成留在当前组次并加重', function () {
@@ -112,18 +134,6 @@ check('T2 full：3×6 失败重置到上次 3×10 + 1～2 档，且低于失败�
   assert.ok(none.nextWeight < 60);
 });
 
-check('T2 excel：完成回到 3×10；3×6 失败也在失败重量上加重', function () {
-  var db = GZ.defaults(false), s = slotOf(db, 'A1_2'), px = { ruleMode: 'excel' };
-  var done8 = ev(s, { stage: '3×8', weight: 40, fail: 0, last3x10: 40 }, { v: '完成' }, px);
-  assert.strictEqual(done8.judgment, '加重');
-  assert.strictEqual(done8.nextStage, '3×10');
-  assert.strictEqual(done8.nextWeight, 45);
-  var fail6 = ev(s, { stage: '3×6', weight: 40, fail: 0, last3x10: 40 }, { v: '未完成' }, px);
-  assert.strictEqual(fail6.judgment, '退阶');
-  assert.strictEqual(fail6.nextStage, '3×10');
-  assert.strictEqual(fail6.nextWeight, 45);
-});
-
 check('T2 自重完成 3×10 建议负重', function () {
   var db = GZ.defaults(false), s = slotOf(db, 'B1_3');
   var r = ev(s, { stage: '3×10', weight: 0, fail: 0, last3x10: 0 }, { v: '完成' });
@@ -135,20 +145,17 @@ check('T2 自重完成 3×10 建议负重', function () {
   assert.strictEqual(mid.nextStage, '3×8');
 });
 
-check('T3 full：低于 15 次减轻，15～阈值保持，达到阈值加重；excel 低于 15 仍保持', function () {
+check('T3 原版：未达阈值保持原重（不自动减轻），达到阈值加重', function () {
   var db = GZ.defaults(false), s = slotOf(db, 'A1_4');
   var low = ev(s, { stage: '3×15+', weight: 20, fail: 0 }, { v: 14 });
-  assert.strictEqual(low.judgment, '减轻');
-  assert.strictEqual(low.nextWeight, 17.5);
+  assert.strictEqual(low.judgment, '保持');
+  assert.strictEqual(low.nextWeight, 20);
   var mid = ev(s, { stage: '3×15+', weight: 20, fail: 0 }, { v: 18 });
   assert.strictEqual(mid.judgment, '保持');
   assert.strictEqual(mid.nextWeight, 20);
   var up = ev(s, { stage: '3×15+', weight: 20, fail: 0 }, { v: 25 });
   assert.strictEqual(up.judgment, '加重');
   assert.strictEqual(up.nextWeight, 22.5);
-  var legacy = ev(s, { stage: '3×15+', weight: 20, fail: 0 }, { v: 14 }, { ruleMode: 'excel' });
-  assert.strictEqual(legacy.judgment, '保持');
-  assert.strictEqual(legacy.nextWeight, 20);
   var bw = ev(slotOf(db, 'A1_4'), { stage: '3×15+', weight: 0, fail: 0 }, { v: 30 });
   assert.notStrictEqual(bw.judgment, '建议负重');
   var curl = db.days[1].slots.filter(function (x) { return x.name === '面拉'; })[0];
@@ -369,7 +376,6 @@ check('模板 changes 不再挡住升级，两周历史照旧，第 3 周按统�
   db.cfgAt = 1000;
   db.params.oneRM.bench = 80;
   db.params.adaptive = true;
-  db.params.ruleMode = 'full';
   putSlot(db, 'A1_1', { init: { type: 'fixed', value: 62.5 } });
   putSlot(db, 'A1_2', { name: '前蹲', equip: '杠铃', tier: 'T2', step: 't2l', init: { type: 'fixed', value: 37.5 }, lift: null });
   putSlot(db, 'A1_3', { name: '上斜卧推', equip: '杠铃', tier: 'T2', step: 't2u', init: { type: 'pct', base: 'bench', pct: 0.55 },
@@ -625,19 +631,23 @@ check('第 1 周样例按当时的动作回放，不把旧重量写成新槽位�
 
 check('规则文案和训练提示跟引擎一致', function () {
   var text = JSON.stringify(GZ.PROGRESSION_RULES.gzclp);
-  assert.ok(text.indexOf('末组 AMRAP ≥ 3') >= 0);
+  assert.ok(text.indexOf('总次数 ≥ 15') >= 0);
   assert.ok(text.indexOf('留在当前组次') >= 0);
-  assert.ok(text.indexOf('减轻一档') >= 0);
+  assert.ok(text.indexOf('重量保持不变') >= 0);
+  assert.ok(text.indexOf('减轻一档') < 0);
   assert.ok(text.indexOf('连续 2 次') < 0);
   assert.ok(text.indexOf('表格公式') < 0);
+  assert.ok(text.indexOf('严格按表格') < 0);
   assert.ok(GZ.ruleModeNote(P()).indexOf('85%') >= 0);
-  assert.ok(GZ.ruleModeNote(P({ ruleMode: 'excel' })).indexOf('3×10') >= 0);
+  assert.ok(GZ.ruleModeNote(P()).indexOf('Excel') < 0);
+  assert.ok(GZ.ruleModeNote(P({ ruleMode: 'excel' })).indexOf('Excel') < 0);
   var db = GZ.normalize(GZ.defaults(false));
   var card = GZ.buildTrain(db, { day: 'A1' }).items.filter(function (it) { return it.slotId === 'A1_1'; })[0];
-  assert.ok(card.amrapHint.indexOf('≥3 加重') >= 0);
+  assert.ok(card.amrapHint.indexOf('总次数 ≥15') >= 0);
   assert.ok(card.amrapHint.indexOf('降阶') >= 0);
   var t3 = GZ.buildTrain(db, { day: 'A1' }).items.filter(function (it) { return it.slotId === 'A1_5'; })[0];
-  assert.ok(t3.amrapHint.indexOf('减轻') >= 0);
+  assert.ok(t3.amrapHint.indexOf('不足保持') >= 0);
+  assert.ok(t3.amrapHint.indexOf('减轻') < 0);
   var pull = GZ.buildTrain(db, { day: 'B1' }).items.filter(function (it) { return it.slotId === 'B1_3'; })[0];
   assert.ok(pull.amrapHint.indexOf('负重') >= 0);
 });
@@ -1100,7 +1110,7 @@ check('哑铃阶梯：10 kg 及以下保留细档，10–20 每 2 kg，20 kg 起
   assert.strictEqual(ev(curl, { stage: '3×15+', weight: 9, fail: 0 }, { v: 25 }).nextWeight, 10);
   assert.strictEqual(ev(curl, { stage: '3×15+', weight: 10, fail: 0 }, { v: 25 }).nextWeight, 12);
   assert.strictEqual(ev(curl, { stage: '3×15+', weight: 8, fail: 0 }, { v: 25 }).nextWeight, 9);
-  assert.strictEqual(ev(curl, { stage: '3×15+', weight: 22.5, fail: 0 }, { v: 10 }).nextWeight, 20);
+  assert.strictEqual(ev(curl, { stage: '3×15+', weight: 22.5, fail: 0 }, { v: 10 }).nextWeight, 22.5);
   var row = { id: 'x', tier: 'T2', name: '单臂哑铃划船', equip: '哑铃', prog: 'dual', scheme: { sets: 3, repMin: 8, repMax: 12, step: 2 } };
   var dualUp = GZ.PROGRESSIONS.dual.evaluate(row, { stage: '8–12', weight: 20, fail: 0 }, { sets: [12, 12, 12] });
   assert.strictEqual(dualUp.nextWeight, 22.5);
@@ -1123,7 +1133,6 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
     assert.strictEqual(row.inc, 2.5, name);
     assert.strictEqual(GZ.incOf(slot, params), 2.5, name);
     assert.strictEqual(GZ.stepOf(slot, params), 2.5, name);
-    assert.strictEqual(GZ.stepOf(slot, P({ ruleMode: 'excel' })), 2.5, name + ' excel');
     assert.strictEqual(GZ.nudgeWeight(name, '杠铃', 20, 1, 1.25), 22.5, name + ' +');
     assert.strictEqual(GZ.nudgeWeight(name, '杠铃', 20, -1, 1.25), 17.5, name + ' -');
     assert.strictEqual(GZ.nudgeWeight(name, '杠铃', 21.25, 1, 2.5), 22.5, name + ' off +');
@@ -1135,17 +1144,13 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
     });
     assert.ok(GZ.platesFor(21.25, params, '杠铃').indexOf('差') >= 0, name);
     var up = ev(slot, { stage: '3×15+', weight: 20, fail: 0 }, { v: 25 });
-    var down = ev(slot, { stage: '3×15+', weight: 22.5, fail: 0 }, { v: 10 });
+    var hold = ev(slot, { stage: '3×15+', weight: 22.5, fail: 0 }, { v: 10 });
     var off = ev(slot, { stage: '3×15+', weight: 21.25, fail: 0 }, { v: 25 });
-    var offDown = ev(slot, { stage: '3×15+', weight: 21.25, fail: 0 }, { v: 10 });
-    var excel = ev(slot, { stage: '3×15+', weight: 21.25, fail: 0 }, { v: 25 }, { ruleMode: 'excel' });
     assert.strictEqual(up.nextWeight, 22.5, name);
-    assert.strictEqual(down.judgment, '减轻');
-    assert.strictEqual(down.nextWeight, 20, name);
+    assert.strictEqual(hold.judgment, '保持');
+    assert.strictEqual(hold.nextWeight, 22.5, name);
     assert.strictEqual(off.nextWeight, 25, name);
-    assert.strictEqual(offDown.nextWeight, 20, name);
-    assert.strictEqual(excel.nextWeight, 25, name + ' excel');
-    [up.nextWeight, down.nextWeight, off.nextWeight, excel.nextWeight].forEach(function (w) {
+    [up.nextWeight, hold.nextWeight, off.nextWeight].forEach(function (w) {
       assert.ok(GZ.platesFor(w, params, '杠铃').indexOf('差') < 0, name + ' prog ' + w);
     });
   });
@@ -1154,7 +1159,6 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
   assert.strictEqual(GZ.LIB.filter(function (x) { return x.name === '绳索侧平举'; })[0].inc, 1.25);
   assert.strictEqual(GZ.incOf(cable, params), 1.25);
   assert.strictEqual(GZ.stepOf(cable, params), 1.25);
-  assert.strictEqual(GZ.stepOf(cable, P({ ruleMode: 'excel' })), 1.25);
   assert.strictEqual(GZ.nudgeWeight('绳索侧平举', '器械', 10, 1, 1.25), 11.25);
   assert.strictEqual(GZ.nudgeWeight('绳索侧平举', '器械', 10.4, 1, 1.25), 11.65);
   assert.strictEqual(GZ.nudgeWeight('负重引体向上', '负重', 10.3, 1, 1.25), 11.55);
@@ -1236,17 +1240,16 @@ check('复盘 recap：零记录、预警口径、多周进行中负荷趋势与�
   assert.strictEqual(rv0.recap.hasWarn, false);
   assert.ok(Array.isArray(rv0.insights) && Array.isArray(rv0.liftTable) && Array.isArray(rv0.weeks) && Array.isArray(rv0.logs));
 
-  // 2) 多周进行中 + T3 减轻预警：周预警、单次预警、hasWarn 口径一致；第 2 周进行中不误标“首周基准”
+  // 2) 多周进行中 + 退阶预警：周预警、单次预警、hasWarn 口径一致；第 2 周进行中不误标“首周基准”
   var db = GZ.normalize(GZ.defaults(true));
-  db.params.ruleMode = 'gzclp';
   GZ.saveRecord(db, {
     id: 'w2_a1', date: '2026-10-20', day: 'A1', deload: false,
-    entries: { A1_1: { v: 5 }, A1_2: { v: '完成' }, A1_3: { v: 10 }, A1_4: { v: 18 }, A1_5: { v: 18 } }
+    entries: { A1_1: { v: 5 }, A1_2: { v: '完成' }, A1_3: { v: '未完成' }, A1_4: { v: 18 }, A1_5: { v: 18 } }
   });
   var rv = GZ.buildReview(db);
   assert.strictEqual(rv.recap.weekGroups.length, 2);
   assert.strictEqual(rv.recap.weekGroups[0].week, 2);
-  assert.ok(rv.recap.weekGroups[0].warns >= 1, 'T3 减轻应计入周预警');
+  assert.ok(rv.recap.weekGroups[0].warns >= 1, 'T2 退阶应计入周预警');
   assert.strictEqual(rv.recap.hasWarn, true);
   assert.strictEqual(rv.recap.weekGroups[0].logs[0].summary.type, 'warn');
   var loadM = rv.recap.metrics.filter(function (m) { return m.label === '负荷趋势'; })[0];

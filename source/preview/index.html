@@ -5874,7 +5874,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   var STAGES = {
     T1: {
-      // add = 加重线（末组做到目标次数就加重）。完整三阶不再使用「保持区」；excel 模式另有硬编码公式。
+      // 原版 GZCLP 基础总次数：5×3+=15、6×2+=12、10×1+=10；达到即加重并留在本阶，未达即降阶。
       '5×3+': { sets: 5, reps: 3, add: 3, hold: 3, next: '6×2+' },
       '6×2+': { sets: 6, reps: 2, add: 2, hold: 2, next: '10×1+' },
       '10×1+': { sets: 10, reps: 1, add: 1, hold: 1, next: null }
@@ -6094,7 +6094,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function removeCustomEx(db, name) { db.customLib = (db.customLib || []).filter(function (x) { return x.name !== name; }); }
 
-  // ---------- 默认数据（来自 Excel 当前填写） ----------
+  // ---------- 默认训练日与初始参数 ----------
   function slot(id, tier, name, init, step, roundProg, lift) {
     var lib = libFind(name);
     return {
@@ -6157,22 +6157,21 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       barWeight: 20,
       bodyWeight: 70, // 自重/负重动作推算用（负重动作按体重百分比给起步）。训练卡上的「体重」会同步到这里
       plates: [25, 20, 15, 10, 5, 2.5, 1.25],
-      ruleMode: 'full', // full = 按「进阶规则备查」完整三阶；excel = 严格按表格公式
       totalWeeks: 8,
       deloadEnabled: true,
       deloadEvery: 6,
-      t1FailLimit: 2, // 旧字段。完整三阶已改为一次未达标即降阶，不再读取；保留以便旧档案原样读写
-      adaptive: true, // 按末组 AMRAP 次数自适应加重：次数远超加重线时，一次多加 1~2 档
+      t1FailLimit: 2, // 兼容旧档案保留字段；原版 GZCLP 一次未达基础总次数即降阶
+      adaptive: false, // 原版 GZCLP 默认固定步幅；用户可在设置里按需开启末组 AMRAP 自适应多档加重
       autoRotate: false // 保留兼容旧档案字段；GZCLP 按原版持续进阶，不按 8 周自动轮换
     };
   }
 
-  // 第 1 周（A1/B1/A2/B2 各一次）用户实际训练数据，由 App「设置 → 导出备份」回灌
+  // 第 1 周（A1/B1/A2/B2 各一次）初始示例数据（用于演示与自动化验证）
   function excelSeedRecords() {
     return [
-      { id: "xls_A1_w1", date: "2026-10-13", day: "A1", deload: false, note: "从 Excel 导入（日期可编辑）", bw: null, createdAt: 1,
+      { id: "xls_A1_w1", date: "2026-10-13", day: "A1", deload: false, note: "示例记录（日期可编辑）", bw: null, createdAt: 1,
         entries: {"A1_1": {"v": 10}, "A1_2": {"v": "完成", "w": 42.5, "ex": "泽奇深蹲"}, "A1_3": {"v": "完成", "w": 17.5, "ex": "坐姿哑铃推肩"}, "A1_4": {"v": 15, "w": 50}, "A1_5": {"v": 19, "w": 10}} },
-      { id: "xls_B1_w1", date: "2026-10-14", day: "B1", deload: false, note: "从 Excel 导入（日期可编辑）", bw: null, createdAt: 2,
+      { id: "xls_B1_w1", date: "2026-10-14", day: "B1", deload: false, note: "示例记录（日期可编辑）", bw: null, createdAt: 2,
         entries: {"B1_1": {"v": 12}, "B1_2": {"v": "完成", "w": 17.5}, "B1_3": {"v": "完成"}, "B1_4": {"v": 17, "w": 45, "ex": "俯身划船"}, "B1_5": {"v": 18, "w": 10, "ex": "反向飞鸟"}} },
       { id: "rmvahlea74du2", date: "2026-10-15", day: "A2", deload: false, note: "", bw: null, createdAt: 3,
         entries: {"A2_1": {"v": 17}, "A2_2": {"v": "完成"}, "A2_3": {"v": "完成"}, "A2_4": {"v": 17, "w": 50, "ex": "高位下拉"}, "A2_5": {"v": 16, "w": 10}} },
@@ -6180,7 +6179,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         entries: {"B2_1": {"v": 11}, "B2_2": {"v": "完成"}, "B2_3": {"v": "完成", "w": 35, "ex": "上斜哑铃卧推"}, "B2_4": {"v": 25}, "B2_5": {"v": 25, "w": 6}} }
     ];
   }
-  /** 空白档案默认无记录。withSeed 为 true 时才写入表格样例（设置里的「恢复 Excel 默认」）。 */
+  /** 空白档案默认无记录。withSeed 为 true 时写入第 1 周示例记录。 */
   function defaults(withSeed) {
     return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [], periodOverrides: { week: null, month: null } }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
   }
@@ -6623,7 +6622,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   // ---------- 数学工具 ----------
   function fix(n) { return Math.round(n * 100) / 100; }
-  // Excel ROUND(x/inc,0)*inc，四舍五入远离 0
+  // 四舍五入远离 0，对齐到档位 inc
   function roundTo(x, inc) {
     inc = inc || 2.5;
     var q = x / inc;
@@ -6660,7 +6659,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   /**
    * 杠铃弯举、EZ杆弯举、仰卧臂屈伸必须两侧同时加片。
    * 最小片是 1.25kg，所以总重一档是 2.5kg，不能按 1.25kg 总重去加。
-   * 动作库 inc 已是 2.5；这里再兜住模板或表格步幅仍写成 1.25 的情况。
+   * 动作库 inc 已是 2.5；这里再兜住模板或自定义步幅仍写成 1.25 的情况。
    */
   var PAIRED_BAR = { '杠铃弯举': 1, 'EZ杆弯举': 1, '仰卧臂屈伸': 1 };
   function pairedBarInc(name) {
@@ -6684,9 +6683,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
    * 该槽位的加重步幅
    *  - T1/T2：按器械和上下肢取（杠铃上肢 2.5、下肢 5；哑铃细档 1~2，更高走阶梯；器械 2.5~5；负重 1.25~2.5）
    *  - T3：孤立动作肌群小，一律只跨 1 个最小档位，避免一次加得太猛
-   *  - 杠铃弯举 / EZ杆弯举 / 仰卧臂屈伸：最小档是 2.5kg。表格模式的 t3u 仍是 1.25，只抬这三项
+   *  - 杠铃弯举 / EZ杆弯举 / 仰卧臂屈伸：双侧加片最小档是 2.5kg
    *  - 自重：没有"加重"，步幅为 0（想加重请换成「负重」版本）
-   *  - 严格按表格模式：沿用设置里的旧步幅，保证与 Excel 逐格一致
    */
   function stepOf(s, P) {
     if (s && s.scheme && s.scheme.step !== undefined && s.scheme.step !== null) {
@@ -6695,7 +6693,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var legacy = P && P.steps && P.steps[s.step];
     var lb = libFindIn(null, s.name);
     var eq = (lb && lb.equip) || normEquip(s.equip);
-    if (P && P.ruleMode === 'excel' && s.step && legacy) return atLeastPair(s.name, legacy);
     var r = EQUIP_RULE[eq];
     if (!r) return legacy || 2.5;
     if (eq === '自重') return 0;
@@ -7124,7 +7121,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return isNaN(n) || n < 0 ? null : fix(n);
   }
   /**
-   * 按最后一组 AMRAP 次数自适应加重（仅「完整三阶」模式；「严格按表格」仍是固定步幅）。
+   * 按最后一组 AMRAP 次数自适应加重（可选增强开关；默认关闭，遵循原版 GZCLP 固定步幅）。
    * 原理：次数 ↔ 强度有稳定的对应关系（NSCA %1RM–次数表；Epley 公式 1RM = w × (1 + 次数/30)）。
    * 末组次数远超「加重线」，说明这个重量其实比计划偏轻。把重量调到「刚好做到加重线次数」所需的重量，
    * 差值就是 gap；但 AMRAP 高次数时 Epley 会高估（>10 次误差明显），而且下次还要连做 5 组，
@@ -7175,7 +7172,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function adaptiveUp(P, w, a, add, step, inc) {
     var out = { up: step, boost: false, note: '' };
-    if (!P.adaptive || P.ruleMode === 'excel' || !step || !(a > add) || !(w > 0)) return out;
+    if (!P.adaptive || !step || !(a > add) || !(w > 0)) return out;
     var ar = Math.min(a, ADAPT.repCap);
     var gap = w * ((1 + ar / 30) / (1 + add / 30) - 1);
     var want = roundTo(gap * ADAPT.damp, inc || step);
@@ -7240,37 +7237,30 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     r.autoWeight = planned;
     if (!hasValue(e)) { r.judgment = '跳过'; r.input = null; r.workReps = 0; r.nextWeight = planned; return applyLoadFactor(r); }
 
-    var mode = P.ruleMode;
     if (s.tier === 'T1') {
       var a = Number(e.v);
-      r.workReps = (def.sets - 1) * def.reps + a;
+      var baseVol = def.sets * def.reps; // 原版 GZCLP 基础总次数：5×3+=15 / 6×2+=12 / 10×1+=10
+      var t1Groups = e && Array.isArray(e.groups) && e.groups.length >= def.sets ? e.groups : null;
+      r.workReps = t1Groups
+        ? t1Groups.slice(0, def.sets).reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0)
+        : ((def.sets - 1) * def.reps + a);
       r.volume = fix(w * r.workReps);
       if (a > 0) r.e1rm = fix(w * (1 + a / 30));
-      if (mode === 'excel') {
-        // =IF(F>=6,"加重",IF(F>=3,"保持","建议降阶")) / =IF(F>=3,"5×3+","6×2+") / =IF(F>=6,E+步幅,E)
-        r.judgment = a >= 6 ? '加重' : a >= 3 ? '保持' : '建议降阶';
-        r.nextStage = a >= 3 ? '5×3+' : '6×2+';
-        r.nextWeight = a >= 6 ? fix(w + step) : w;
-        r.nextFail = 0;
+      // 原版 GZCLP：达到基础总次数（且未标记失败）即加重并留在本阶；未达标即降阶，重量不变；10×1+ 未达标按新 5RM × 85% 重置回 5×3+。
+      var target = def.reps;
+      if (!e.miss && r.workReps >= baseVol) {
+        var ad = adaptiveUp(P, w, a, target, step, inc);
+        r.judgment = '加重'; r.nextStage = st.stage; r.nextWeight = advanceWeight(s.name, s.equip, w, ad.up, inc); r.nextFail = 0;
+        if (ad.boost) { r.boost = true; r.adaptNote = ad.note; }
+      } else if (def.next === null) {
+        r.judgment = '重置'; r.nextStage = FIRST_STAGE.T1; r.nextFail = 0;
+        var p0 = s.init && s.init.type === 'pct' ? s.init.pct : 0.85;
+        r.nextWeight = e.new5RM
+          ? (equipOf(s.name, s.equip) === '哑铃' ? dumbbellSnap(Number(e.new5RM) * p0, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(Number(e.new5RM) * p0, inc))
+          : (equipOf(s.name, s.equip) === '哑铃' ? dumbbellSnap(w * 0.85, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(w * 0.85, inc));
+        r.reset5RM = e.new5RM || null;
       } else {
-        // 完整三阶：末组达到目标次数（5×3+ 为 3，6×2+ 为 2，10×1+ 为 1）就加重并留在本阶。
-        // 达不到就立刻进入下一阶，重量不变；10×1+ 失败则重置。不再停在 3～5 次的保持区，也不再要求连续失败。
-        var target = def.reps;
-        if (a >= target) {
-          var ad = adaptiveUp(P, w, a, target, step, inc);
-          r.judgment = '加重'; r.nextStage = st.stage; r.nextWeight = advanceWeight(s.name, s.equip, w, ad.up, inc); r.nextFail = 0;
-          if (ad.boost) { r.boost = true; r.adaptNote = ad.note; }
-        } else if (def.next === null) {
-          // 10×1+ 未达标。新 5RM 已经约是 1RM 的 85%，只再乘 5×3+ 的起始比例，不再乘一遍 TM。
-          r.judgment = '重置'; r.nextStage = FIRST_STAGE.T1; r.nextFail = 0;
-          var p0 = s.init && s.init.type === 'pct' ? s.init.pct : 0.85;
-          r.nextWeight = e.new5RM
-            ? (equipOf(s.name, s.equip) === '哑铃' ? dumbbellSnap(Number(e.new5RM) * p0, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(Number(e.new5RM) * p0, inc))
-            : (equipOf(s.name, s.equip) === '哑铃' ? dumbbellSnap(w * 0.85, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(w * 0.85, inc));
-          r.reset5RM = e.new5RM || null;
-        } else {
-          r.judgment = '降阶'; r.nextStage = def.next; r.nextWeight = w; r.nextFail = 0;
-        }
+        r.judgment = '降阶'; r.nextStage = def.next; r.nextWeight = w; r.nextFail = 0;
       }
     } else if (s.tier === 'T2') {
       var done = e.v === '完成';
@@ -7283,41 +7273,36 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       r.volume = actual == null ? 0 : fix(w * actual);
       var bw2 = equipOf(s.name, s.equip) === '自重';
       if (done && st.stage === '3×10' && w > 0) r.nextLast3x10 = w;
-      // 表格公式：完成任何组次都回到 3×10 并加重；3×6 未完成也加重回到 3×10。
-      // 完整三阶：完成留在当前组次并加重；只有 3×6 失败才重置，重量取上次完成的 3×10 加 1～2 档。
+      // 原版 GZCLP T2：完成留在当前组次并加重；3×10 → 3×8 → 3×6 退阶重量不变；3×6 失败重置回 3×10（上次完成的 3×10 + 1～2 档，且低于失败重量）。
       if (done && bw2 && st.stage === '3×10') {
         r.judgment = '建议负重'; r.nextStage = '3×10'; r.nextWeight = w;
       } else if (done) {
         r.judgment = '加重';
-        r.nextStage = mode === 'excel' ? '3×10' : st.stage;
+        r.nextStage = st.stage;
         r.nextWeight = advanceWeight(s.name, s.equip, w, step, inc);
       } else if (st.stage === '3×6') {
         r.nextStage = '3×10';
-        if (mode === 'excel') {
-          r.judgment = '退阶'; r.nextWeight = advanceWeight(s.name, s.equip, w, step, inc);
-        } else {
-          r.judgment = '重置';
-          r.nextWeight = t2ResetWeight(s, w, step, inc, r.nextLast3x10, e);
-          r.nextLast3x10 = r.nextWeight;
-        }
+        r.judgment = '重置';
+        r.nextWeight = t2ResetWeight(s, w, step, inc, r.nextLast3x10, e);
+        r.nextLast3x10 = r.nextWeight;
       } else { r.judgment = '退阶'; r.nextStage = def.next; r.nextWeight = w; }
     } else {
       var t = Number(e.v);
-      r.workReps = (def.sets - 1) * def.reps + t;
+      var t3Groups = e && Array.isArray(e.groups) && e.groups.length >= def.sets ? e.groups : null;
+      r.workReps = t3Groups
+        ? t3Groups.slice(0, def.sets).reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0)
+        : ((def.sets - 1) * def.reps + t);
       r.volume = fix(w * r.workReps);
-      // =IF(F>=阈值,"加重","保持") / 上肢：ROUND((E+步幅)/2.5)*2.5
+      // 原版 GZCLP T3：末组 AMRAP ≥ 25（阈值）加 1 档，不足阈值则保持原重量，不自动减轻。
       if (t >= P.t3Threshold && equipOf(s.name, s.equip) === '自重') {
         r.judgment = '建议负重'; r.nextWeight = w; // 自重无法直接增加 kg，引导更换到同动作的负重版本
       } else if (t >= P.t3Threshold) {
         var up3 = step;
-        if (P.adaptive && P.ruleMode !== 'excel' && step && t >= P.t3Threshold + ADAPT.t3Extra) {
+        if (P.adaptive && step && t >= P.t3Threshold + ADAPT.t3Extra) {
           up3 = Math.min(ADAPT.t3MaxSteps, 2) * step; r.boost = true;
           r.adaptNote = '末组 ' + t + ' 次，超过加重线（' + P.t3Threshold + ' 次）' + (t - P.t3Threshold) + ' 次：本次多加一档 +' + fmtW(up3) + ' kg（常规 +' + fmtW(step) + '）';
         }
         r.judgment = '加重'; r.nextWeight = advanceWeight(s.name, s.equip, w, up3, inc);
-      } else if (mode !== 'excel' && t < def.reps) {
-        r.judgment = '减轻';
-        r.nextWeight = Math.max(0, advanceWeight(s.name, s.equip, w, -step, inc));
       } else { r.judgment = '保持'; r.nextWeight = w; }
     }
     r.delta = fix(r.nextWeight - w);
@@ -7340,7 +7325,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
    */
   var LEGACY_PID = 'p-gzclp-1';
   var BASE_KEYS = ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
-  var PLAN_KEYS = ['tmRatio', 'steps', 't3Threshold', 'ruleMode', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
+  var PLAN_KEYS = ['tmRatio', 'steps', 't3Threshold', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
   var W531_PLAN_KEYS = ['tmRatio', 'totalWeeks', 'weeksPerCycle', 'progression'];
   var GENERIC_PLAN_KEYS = ['totalWeeks', 'weeksPerCycle', 'progression'];
   function planKeysFor(prog) {
@@ -7586,7 +7571,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var evaluate = gzEvaluate, stageDef = gzStageDef;
 
   // ---------- 计划库：双重进阶 / 线性 / 5/3/1（已确认的应用规则） ----------
-  // 向上取整到档位。对应 Wendler 原书 Excel 的 CEILING(..., 5)，只用于各组工作重量。
+  // 向上取整到档位，只用于 5/3/1 各组工作重量。
   function ceilTo(x, inc) {
     inc = inc || 2.5;
     if (!(inc > 0)) return fix(x);
@@ -8264,17 +8249,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function gzInputHint(P, s, def, equip, stage) {
     if (s.tier === 'T1') {
-      if (P.ruleMode === 'excel') return '≥6 加重 · 3–5 保持 · <3 建议降阶';
-      return '≥' + def.reps + ' 加重 · <' + def.reps + (def.next ? ' 降阶' : ' 重置');
+      return '总次数 ≥' + (def.sets * def.reps) + '（末组 ≥' + def.reps + '）加重 · 未达标' + (def.next ? '降阶' : '重置');
     }
     if (s.tier === 'T3') {
       var bw = equip === '自重';
-      if (P.ruleMode === 'excel') return '≥' + P.t3Threshold + (bw ? ' 建议切换负重版' : ' 加重');
-      return '≥' + P.t3Threshold + (bw ? ' 建议负重' : ' 加重') + ' · <' + def.reps + ' 减轻';
+      return '≥' + P.t3Threshold + (bw ? ' 建议负重' : ' 加重') + ' · 不足保持';
     }
     if (s.tier === 'T2') {
       if (equip === '自重' && stage === '3×10') return '完成 3×10 后建议改做负重版';
-      if (P.ruleMode === 'excel') return '完成就加重，并回到 3×10';
       return '完成就加重，留在 ' + (stage || '当前组次');
     }
     return '';
@@ -8387,9 +8369,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         loads: res.loads || null,
         scheme: s.scheme || null,
         amrapHint: res.inputMode === 'cardio' ? ('填实际分钟，达到 ' + def.reps + ' 分钟算完成') : res.inputMode === 'sets' && s.scheme ? ('全部做到 ' + s.scheme.repMax + ' 次加重，有一组 ≤ ' + (s.scheme.repMin - 2) + ' 次减轻') : res.inputMode === 'linear' && s.scheme ? linearInputHint(s.scheme) : res.inputMode === 'wave' ? '规定次数没完成，这一轮不加训练最大重量' : res.inputMode === 'fixed' ? '重量固定为训练最大重量的 50%，不自动加重' : gzInputHint(P, s, def, equipOf(res.name, res.equip), st.stage),
-        amrapTarget: res.inputMode === 'cardio' ? def.reps : (res.inputMode === 'linear' || res.inputMode === 'wave') ? def.reps : res.inputMode ? null : (deload ? null : s.tier === 'T1' ? (P.ruleMode === 'excel' ? 6 : def.reps) : s.tier === 'T3' ? P.t3Threshold : null),
+        amrapTarget: res.inputMode === 'cardio' ? def.reps : (res.inputMode === 'linear' || res.inputMode === 'wave') ? def.reps : res.inputMode ? null : (deload ? null : s.tier === 'T1' ? def.reps : s.tier === 'T3' ? P.t3Threshold : null),
         value: e.v, setsIn: e.sets || null, miss: !!e.miss, logged: doneLog, reps2: e.reps, skip: !!e.skip, new5RM: e.new5RM || '', done: e.done || 0, dots: dots,
-        need5RM: !s.prog && s.tier === 'T1' && P.ruleMode !== 'excel' && st.stage === '10×1+',
+        need5RM: !s.prog && s.tier === 'T1' && st.stage === '10×1+',
         rest: slotRest,
         preview: (doneLog || (deload && !s0.prog)) ? {
           judgment: res.judgment, color: JUDGE_COLORS[res.judgment] || '#6C6C70', icon: JUDGE_ICON[res.judgment] || '',
@@ -8418,7 +8400,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       days: round.days.map(function (d) { return { id: d.id, name: d.name, done: d.done, rec: !d.done && d.id === rec.day }; }),
       round: { week: round.week, done: round.done, total: round.total, leftText: round.leftText, left: round.left.length, nextWeek: round.week + 1, nextWeekText: weekText(round.week + 1, P), pct: Math.round(round.done / round.total * 100) },
       locked: !!locked, lockedInfo: lockedInfo,
-      ruleMode: P.ruleMode, editing: !!opts.recordId
+      editing: !!opts.recordId
     };
   }
 
@@ -8640,7 +8622,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       });
     });
 
-    // 每个训练日各动作的每周重量（复刻 Excel 折线图 K:O 列）
+    // 每个训练日各动作的每周重量走势
     var weightTrend = db.days.map(function (d) {
       var cols = d.slots.map(function (s, si) {
         var arr = [];
@@ -9602,31 +9584,30 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   var PROGRESSION_RULES = {
     gzclp: {
-      name: 'GZCLP · 线性三阶进阶',
-      summary: 'T1 做满目标次数就加重，做不满就降阶；T2 在当前组次上加重，做不满才退阶；T3 做满 15 次保持，达到阈值加重，低于 15 次减轻。',
+      name: 'GZCLP · 原版线性三阶进阶',
+      summary: 'T1 达到基础总次数（5×3+ 满 15 / 6×2+ 满 12 / 10×1+ 满 10）即固定加重，未达标立刻降阶；T2 完成留在当前组次加重，失败退阶；T3 末组 ≥ 25 次加重，不足则保持。',
       rules: [
         { title: 'T1 · 三阶进阶', rows: [
-          ['5×3+', '末组 AMRAP ≥ 3', '加重，继续 5×3+'], ['5×3+', '末组 AMRAP < 3', '进入 6×2+，重量不变'],
-          ['6×2+', '末组 AMRAP ≥ 2', '加重，继续 6×2+'], ['6×2+', '末组 AMRAP < 2', '进入 10×1+，重量不变'],
-          ['10×1+', '末组 AMRAP ≥ 1', '加重，继续 10×1+'], ['10×1+', '末组 AMRAP < 1', '按新 5RM × 85% 重置回 5×3+；未测则按当前重量 × 85%'],
-          ['高次数', '末组远超目标', '自适应多加，最多 3 档，只会多加不会少加']] },
+          ['5×3+', '总次数 ≥ 15（末组 ≥ 3）', '加重，继续 5×3+'], ['5×3+', '总次数 < 15', '进入 6×2+，重量不变'],
+          ['6×2+', '总次数 ≥ 12（末组 ≥ 2）', '加重，继续 6×2+'], ['6×2+', '总次数 < 12', '进入 10×1+，重量不变'],
+          ['10×1+', '总次数 ≥ 10（末组 ≥ 1）', '加重，继续 10×1+'], ['10×1+', '总次数 < 10', '休 2～3 天测新 5RM，按新 5RM × 85% 重置回 5×3+；未测则按当前重量 × 85%']] },
         { title: 'T2 · 退阶重置', rows: [
           ['3×10 / 3×8 / 3×6', '全部完成', '加重，留在当前组次'],
           ['3×10', '无法完成', '降为 3×8，重量不变'], ['3×8', '无法完成', '降为 3×6，重量不变'],
           ['3×6', '无法完成', '重置回 3×10。重量 = 上次完成的 3×10 + 1～2 档，且低于这次失败重量'],
           ['自重 3×10', '全部完成', '建议改做负重版本，不再显示加重 +0kg']] },
         { title: 'T3', rows: [
-          ['3×15+', '末组 AMRAP ≥ 阈值(25)', '加重'], ['3×15+', '15 ≤ 末组 < 阈值', '重量不变'],
-          ['3×15+', '末组 < 15', '减轻一档'], ['自重', '末组 ≥ 阈值', '建议改做负重版本']] },
-        { title: '减载周规则', rows: [['第 6 周', '计划内减载', 'T1 −50%，T2 −40%，T3 少 1 组，不打乱进阶链']] }
+          ['3×15+', '末组 AMRAP ≥ 阈值(25)', '加重'], ['3×15+', '末组 AMRAP < 阈值(25)', '重量保持不变'],
+          ['自重', '末组 ≥ 阈值(25)', '建议改做负重版本']] },
+        { title: '减载周规则', rows: [['每 6 周', '计划内减载', 'T1 −50%，T2 −40%，T3 少 1 组，不打乱进阶链']] }
       ],
       general: [
         '循环顺序：A1 → B1 → A2 → B2 依次滚动，不固定星期几',
         '组间休息：T1 3~5 分钟，T2 2~3 分钟，T3 60~90 秒',
         '减载：每 6 周 1 次，T1 −50%，T2 −40%，T3 减 1 组（不改变进阶链）',
-        'T1 降阶：完整三阶下，末组低于目标次数即进入下一阶。3～5 次的保持区只在「严格按表格」里保留',
-        '严格按表格：T1 仍是 ≥6 加重、3～5 保持、<3 切到 6×2+；T2 完成任何组次都加重并回到 3×10，3×6 失败也加重回到 3×10',
-        '推荐重量：T1=1RM×76.5%；T2≈1RM×动作系数×65%；T3≈1RM×动作系数×50%',
+        '原版步幅：杠铃下肢 +5 kg、上肢 +2.5 kg（对应原版 10 lb / 5 lb），T3 按器械最小档位；默认每次加 1 档，可在设置中按需开启末组自适应多档加重',
+        '末组 AMRAP：保持动作质量，留 1～2 次余力（T1 建议上限不超过 10 次）',
+        '推荐重量：T1=1RM×76.5%（5RM 约 85%）；T2≈1RM×动作系数×65%；T3≈1RM×动作系数×50%',
         '哑铃档位：10 kg 及以下沿用原细档（常见每 1 kg 或每 2 kg），超过 10 kg 直到 20 kg 每档 +2 kg，从 20 kg 起每档 +2.5 kg',
         '固定动作进阶：按 GZCLP 原版执行，不按 8 周自动轮换 T2/T3；所有位置沿各自阶段持续推进，直到触发降阶重置或手动更换动作',
         '记录原则：只填 AMRAP 次数或完成情况，阶段与重量自动推算'
@@ -9715,10 +9696,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return PROGRESSION_RULES[progId] || PROGRESSION_RULES.dual;
   }
   function ruleModeNote(P) {
-    if (!P || P.ruleMode === 'excel') return '与 Excel 公式逐格一致：T1 只在 5×3+ 与 6×2+ 之间切换（≥6 加重，3～5 次保持），T2 完成任何组次都加重并回到 3×10，3×6 未完成也会加重回到 3×10。固定步幅，不启用自适应加重。';
-    var base = 'T1 按 5×3+ → 6×2+ → 10×1+ 进阶：末组达到 3 / 2 / 1 次就加重，达不到就进入下一阶，10×1+ 失败按新 5RM 的 85% 重置回 5×3+。T2 完成当前组次就加重并留在这一阶，3×6 失败才重置回 3×10。';
-    if (P.adaptive === false) return base;
-    return base + '末组次数明显高于目标时（例如 5×3+ 做到 12 次以上），按 Epley 估算偏轻的程度，取一半、最多加 3 档，只会多加不会少加；T3 超过阈值 10 次以上加 2 档。';
+    var th = (P && P.t3Threshold) || 25;
+    var base = '按原版 GZCLP 推进：T1 按 5×3+ → 6×2+ → 10×1+ 阶梯，达基础总次数（15 / 12 / 10）即固定加 1 档，未达标立刻降阶，10×1+ 失败按新 5RM 的 85% 重置回 5×3+；T2 完成留在当前组次加重，3×6 失败重置回 3×10；T3 末组 ≥ ' + th + ' 次加重，不足保持。';
+    if (!P || !P.adaptive) return base;
+    return base + '已开启自适应多档加重：末组次数远超目标时，按 Epley 估算偏轻幅度，取一半、最多加 3 档（T3 超过阈值 10 次以上加 2 档）。';
   }
   var RULES = PROGRESSION_RULES.gzclp.rules;
   var GENERAL_RULES = PROGRESSION_RULES.gzclp.general;
@@ -10255,7 +10236,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function templateDef(db, id) {
     if (id === 'gzclp') {
-      return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', ruleMode: 'full' } };
+      return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', adaptive: false } };
     }
     if (id === '531') {
       return { template: '531', name: '5/3/1 BBB', progression: 'w531', days: fiveDays(db), params: { weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' } };
@@ -23628,8 +23609,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
       '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>';
     if (isCurGz) {
-      h += '<div class="sec-h">判定规则</div>' + seg([{ html: '完整三阶', on: P.ruleMode === 'full', data: ' data-v="full"' }, { html: '严格按表格', on: P.ruleMode === 'excel', data: ' data-v="excel"' }], -1, 'mode', 'mode-seg') +
-        (P.ruleMode === 'full' ? '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive !== false ? 'checked' : '') + '><i></i></label></div></div>' : '') +
+      h += '<div class="sec-h">进阶规则</div>' +
+        '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应多档加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive === true ? 'checked' : '') + '><i></i></label></div></div>' +
         '<div class="sec-f">' + GZ.ruleModeNote(P) + '</div>';
     } else {
       var pRules = GZ.progressionRules(curProgId);
@@ -23723,7 +23704,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         mutate(function (db) { setPath(db.params, ds.k, v); });
         if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(ds.k || '')) syncParamChangeToOpenDraft();
         return true;
-      case 'mode': return mutate(function (db) { db.params.ruleMode = ds.v; }, ds.v === 'full' ? '已切换：完整三阶规则' : '已切换：严格按表格公式');
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
       case 'openlib': st.view = 'lib'; st.q = ''; render(); return false;
       case 'basew':
