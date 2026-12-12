@@ -13,6 +13,7 @@ Page({
   },
   onLift(e) { const i = Number(e.currentTarget.dataset.i); this.setData({ liftIdx: i, cur: this.data.s.e1rm[i] }, () => this.draw('c_e1')); },
   onDayTab(e) { this.setData({ dayIdx: Number(e.currentTarget.dataset.i) }, () => this.draw('c_w')); },
+  goMe() { wx.navigateTo({ url: '/pages/settings/settings' }); },
 
   drawAll() { ['c_e1', 'c_w', 'c_v', 'c_p', 'c_bw'].forEach((id) => this.draw(id)); },
   async draw(id) {

@@ -199,9 +199,8 @@ var PAGE = `(async function () {
     var b = document.querySelector('.set-top .back-btn');
     if (!b) throw new Error(where + '没有返回按钮');
     var box = b.getBoundingClientRect();
-    var gear = document.querySelector('.set-top .gear-btn').getBoundingClientRect();
+    if (document.querySelector('.set-top .gear-btn')) throw new Error(where + '顶栏不应再放设置按钮');
     if (box.width < 44 || box.height < 44) throw new Error(where + '返回按钮只有 ' + Math.round(box.width) + '×' + Math.round(box.height));
-    if (box.right > gear.left - 4) throw new Error(where + '返回按钮和设置叠在一起');
     var hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     if (!hit || !hit.closest('.back-btn')) throw new Error(where + '返回按钮点不到');
   }
@@ -510,6 +509,7 @@ async function main() {
     var a = await browser.send('Target.attachToTarget', { targetId: t.result.targetId, flatten: true });
     var s = a.result.sessionId;
     await browser.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, s);
+    await browser.send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Shanghai' }, s);
     await browser.send('Page.enable', {}, s);
     await browser.send('Runtime.enable', {}, s);
     await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
@@ -594,8 +594,10 @@ async function main() {
     if (Math.round(dot.width) !== 28 || Math.round(dot.height) !== 28) throw new Error('视觉圆 ' + Math.round(dot.width) + '×' + Math.round(dot.height));
     if (Math.abs(a.left - name.left) > 2) throw new Error('组点没有和动作名左对齐 ' + Math.round(a.left) + '/' + Math.round(name.left));
     if (Math.round(b.left - a.right) !== 8) throw new Error('组点间距 ' + Math.round(b.left - a.right));
-    var adjust = document.querySelector('.w-adjust').getBoundingClientRect();
-    if (adjust.bottom > a.top + 2) throw new Error('调整和组点叠在一行');
+    var wInput = document.querySelector('.work-card [data-act=logw]');
+    if (!wInput) throw new Error('记组页缺少内联重量输入');
+    var workCard = document.querySelector('.work-card').getBoundingClientRect();
+    if (workCard.top < a.bottom - 2) throw new Error('输入区和组点叠在一起');
     var before = (JSON.parse(localStorage.getItem('training_db_v1') || '{"records":[]}').records || []).length;
     sps[2].click();
     await wait(150);
