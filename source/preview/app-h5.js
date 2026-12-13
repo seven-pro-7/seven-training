@@ -12,8 +12,12 @@
     { id: 'plan', title: '计划' }, { id: 'settings', title: '设置' }
   ];
   function libNames(db) {
-    var m = { T1: [], T2: [], T3: [] };
-    GZ.libAll(db).forEach(function (x) { if (!m[x.tier] || m[x.tier].indexOf(x.name) >= 0) return; m[x.tier].push(x.name); });
+    var m = { main: [], assist: [], accessory: [], cardio: [] };
+    GZ.libAll(db).forEach(function (x) {
+      var rk = GZ.normalizeRole ? GZ.normalizeRole(x.role, x.equip) : (x.role || 'accessory');
+      if (!m[rk] || m[rk].indexOf(x.name) >= 0) return;
+      m[rk].push(x.name);
+    });
     return m;
   }
   function exerciseGuide(db, name) {
@@ -314,7 +318,7 @@
     live.show = true;
     if (!keep.sel) return;
     live.sel = keep.sel;
-    var sr = GZ.recommendWeight(load(), keep.sel, live.slotTier, { preferLast: true });
+    var sr = GZ.recommendWeight(load(), keep.sel, live.slotRole, { preferLast: true });
     live.weight = keep.weightTouched ? keep.weight : String(sr.weight);
     live.weightTouched = keep.weightTouched;
     live.recText = sr.text; live.recUnit = sr.unit; live.recNote = sr.note; live.recSourceLabel = sr.sourceLabel || ''; live.selEquip = sr.equip;
@@ -582,11 +586,11 @@
   function fmtSec(s) { s = Math.max(0, s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
   function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove('show'); }, 1800); }
   function confirmBox(title, content, ok) { if (window.confirm(title + '\n\n' + content)) ok(); }
-  function tier(t, badge) { return '<span class="tier t-' + t + '">' + esc(badge || t) + '</span>'; }
+  function roleTag(r, badge) { return '<span class="tier r-' + esc(r || 'accessory') + '">' + esc(badge || r) + '</span>'; }
   /** 计划总览的完成详情、数据 → 记录的展开行，用同一套 HTML。 */
   function sessionRows(items) {
     return '<div class="sess-list">' + items.map(function (it) {
-      return '<div class="sess-row">' + tier(it.tier, it.badge) +
+      return '<div class="sess-row">' + roleTag(it.role, it.badge) +
         '<div class="sess-main"><span class="sess-name">' + esc(it.name) + '</span><span class="sess-sub">' + esc(it.detail) + '</span>' +
         (it.context ? '<span class="sess-ctx">' + esc(it.context) + '</span>' : '') + '</div>' +
         '<div class="sess-right"><span class="jtag" style="color:' + it.color + '">' + esc(it.j) + '</span>' +
@@ -2017,7 +2021,7 @@
         var sw = t.swap;
         if (ds.name === sw.curName) { dismissSwap(); return true; }
         sw.sel = ds.name;
-        var sr = GZ.recommendWeight(load(), ds.name, sw.slotTier, { preferLast: true });
+        var sr = GZ.recommendWeight(load(), ds.name, sw.slotRole, { preferLast: true });
         sw.weight = String(sr.weight); sw.weightTouched = false; sw.recText = sr.text; sw.recUnit = sr.unit; sw.recNote = sr.note; sw.recSourceLabel = sr.sourceLabel || ''; sw.selEquip = sr.equip;
         return true;
       case 'swapscope': t.swap.scope = ds.s; return true;
@@ -2593,7 +2597,7 @@
   function openSwap(slot) {
     var t = S.train, vm = trainVM(), it = vm.items.filter(function (x) { return x.slotId === slot; })[0];
     var ctx = GZ.swapContext(load(), t.day, slot);
-    t.swap = { show: true, slotId: slot, dayId: t.day, slotTier: (ctx && ctx.tier) || (it && it.tier) || 'T3', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
+    t.swap = { show: true, slotId: slot, dayId: t.day, slotRole: (ctx && ctx.role) || (it && it.role) || 'accessory', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
       isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW };
   }
   function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
@@ -2797,7 +2801,7 @@
       var judgeColor = it.skip ? '#6B7280' : (it.preview ? it.preview.color : '#6B7280');
       var c = '<div class="re-card' + (it.skip ? ' is-skip' : '') + '" data-slot="' + esc(it.slotId) + '">' +
         '<div class="re-head">' +
-        '<span class="tier t-' + esc(it.tier) + '">' + esc(it.badge || it.tier) + '</span>' +
+        roleTag(it.role, it.badge) +
         '<div class="re-name-wrap"><div class="re-name">' + esc(it.name) + '</div>' +
         '<div class="re-scheme">' + esc(it.repsText + (it.sub ? ' · 替换 ' + it.planName : '')) + '</div></div>' +
         '<div class="re-head-r"><span class="jtag re-judge" style="color:' + judgeColor + '">' + esc(judge) + '</span>' +
@@ -3179,7 +3183,7 @@
       seg(vm.overview.map(function (o) { return { html: '<span class="num">' + o.day + '</span>' }; }), p.ov, 'ov') +
       ov.slots.map(function (s) {
         return '<div class="ov-row tap" data-act="exopen" data-name="' + esc(s.name) + '" role="button" aria-label="查看' + esc(s.name) + '的数据趋势">' +
-          tier(s.tier, s.badge) +
+          roleTag(s.role, s.badge) +
           '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + s.stage + (s.fail > 0 ? '<span class="amber"> · 预警 ' + s.fail + '</span>' : '') + '</span></div>' +
           '<div class="ov-right"><span class="num ov-w">' + s.weight + (s.isCardio || s.isBW ? '' : '<span class="ov-u"> kg</span>') + '</span><span class="ov-last"><span style="color:' + s.lastColor + '">' + s.last + '</span>' + (s.gain ? '<span class="green"> ' + s.gain + '</span>' : '') + '</span></div>' +
           '<span class="chev">›</span></div>';
@@ -3223,7 +3227,7 @@
       subpageTop('slotclose', '计划', '返回计划总览') +
       '<div class="sub-scroll has-foot">' +
       '<p class="sub-kicker">' + esc(info.dayId) + ' · ' + esc(info.dayName) + '</p>' +
-      '<div class="slot-head">' + (info.category ? '<span class="tier">' + esc(info.category.label) + '</span>' : tier(info.tier, info.badge)) + '<span class="slot-name">' + esc(info.name) + '</span>' + equipTag(info.equip) + '</div>' +
+      '<div class="slot-head">' + (info.category ? '<span class="tier r-' + esc(info.role || 'accessory') + '">' + esc(info.category.label) + '</span>' : roleTag(info.role, info.badge)) + '<span class="slot-name">' + esc(info.name) + '</span>' + equipTag(info.equip) + '</div>' +
       exerciseFold(load(), info.name) +
       '<div class="slot-now"><div class="slot-wbox"><span class="num slot-wv">' + (info.canAdjust ? info.weightText : '自重') + '</span><span class="slot-wu">' + (info.canAdjust ? esc(info.unitText) : '') + '</span></div>' +
       '<div class="slot-meta"><span class="slot-reps">' + esc(info.repsText) + '</span>' +
@@ -3312,7 +3316,7 @@
     prev.days.forEach(function (d) {
       h += '<div class="card"><div class="card-title"><span class="t"><span class="num">' + esc(d.id) + '</span> ' + esc(d.name) + '</span></div>';
       d.slots.forEach(function (s) {
-        h += '<div class="ov-row">' + tier(s.tier, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + '</span></div>' +
+        h += '<div class="ov-row">' + roleTag(s.role, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + '</span></div>' +
           '<div class="ov-right"><span class="num ov-w">' + esc(s.weight) + '</span></div></div>';
       });
       h += '</div>';
@@ -3410,7 +3414,7 @@
     if (act === 'swappick' && p.slot && p.slot.mode === 'pick') {
       var inf2 = p.slot.info;
       if (ds.name === inf2.name) { p.slot.mode = 'info'; return true; }
-      var dbp = load(), rw = GZ.recommendWeight(dbp, ds.name, inf2.tier, { preferLast: true });
+      var dbp = load(), rw = GZ.recommendWeight(dbp, ds.name, inf2.role, { preferLast: true });
       var rs = GZ.swapSlot(dbp, p.slot.day, p.slot.slot, ds.name, rw.weight);
       if (rs && rs.error) { toast(rs.error); return false; }
       save(dbp);
@@ -3632,7 +3636,7 @@
     h += '<div class="sec-h">' + prTitle + '</div><div class="list">' +
       (s.prs.length ? s.prs.map(function (x) {
         return '<div class="cell pr tap" data-act="exopen" data-name="' + esc(x.name) + '" role="button" aria-label="查看' + esc(x.name) + '的详情">' +
-          tier(x.tier, x.badge) + '<div class="pr-main"><span>' + esc(x.name) + '</span><span class="pr-sub">' + esc(x.day) + ' · ' + esc(x.date) + '</span></div>' +
+          roleTag(x.role, x.badge) + '<div class="pr-main"><span>' + esc(x.name) + '</span><span class="pr-sub">' + esc(x.day) + ' · ' + esc(x.date) + '</span></div>' +
           '<span class="num pr-w">' + esc(x.w) + '<span class="pr-u"> ' + esc(x.unit || 'kg') + '</span></span><span class="chev">›</span></div>';
       }).join('') : '<div class="empty-tip">完成训练后显示</div>') + '</div>' +
       (s.prs.length ? '<div class="sec-f">' + prFoot + '</div>' : '');
@@ -3661,20 +3665,20 @@
     if (id.indexOf('c_ex_') === 0) {
       if (!S.stats || !S.stats.ex) return;
       var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex); if (!d) return;
-      var se = d.series, multi = d.tiers.length > 1, CC = Chart.COLORS || { main: '#2D8A5B', mainFill: 'rgba(91,184,135,0.22)', reg: '#E06A3C', ref: '#CBD0D8' }, col = function (t) { return TIER_HEX[t] || CC.main; };
+      var se = d.series, roles = d.roles || [], multi = roles.length > 1, CC = Chart.COLORS || { main: '#2D8A5B', mainFill: 'rgba(91,184,135,0.22)', reg: '#E06A3C', ref: '#CBD0D8' }, col = function (rk) { return ROLE_HEX[rk] || CC.main; };
       if (id === 'c_ex_w') {
-        var sw = multi ? d.tiers.map(function (t) { return { color: col(t), data: tierData(se, t, 'perf'), width: 2.2, connect: true }; })
+        var sw = multi ? roles.map(function (rk) { return { color: col(rk), data: roleData(se, rk, 'perf'), width: 2.2, connect: true }; })
           : [{ color: CC.main, data: se.perf || [], width: 2.5, fill: CC.mainFill, connect: true }];
         Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: sw, emptyText: '暂无数据', progress: prog });
       } else if (id === 'c_ex_e') {
         var ser = [];
         if (d.ref > 0) ser.push({ color: CC.ref, data: (se.labels || []).map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
         if (se.reg) ser.push({ color: CC.reg, data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
-        if (multi) d.tiers.forEach(function (t) { if (t !== d.primary) ser.push({ color: col(t), data: tierData(se, t, 'e1rm'), width: 1.4, connect: true }); });
-        ser.push({ color: multi ? col(d.primary) : CC.main, data: multi ? tierData(se, d.primary, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : CC.mainFill, connect: true });
+        if (multi) roles.forEach(function (rk) { if (rk !== d.primaryRole) ser.push({ color: col(rk), data: roleData(se, rk, 'e1rm'), width: 1.4, connect: true }); });
+        ser.push({ color: multi ? col(d.primaryRole) : CC.main, data: multi ? roleData(se, d.primaryRole, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : CC.mainFill, connect: true });
         Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: ser, emptyText: '还没有可估算的记录', progress: prog });
       } else if (id === 'c_ex_v') {
-        Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: (d.tiers || []).map(function (t) { return { name: t, color: col(t), data: tierData(se, t, 'volume') }; }), emptyText: '暂无容量数据', progress: prog });
+        Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: roles.map(function (rk) { return { name: (d.roleLabel && d.roleLabel[rk]) || rk, color: col(rk), data: roleData(se, rk, 'volume') }; }), emptyText: '暂无容量数据', progress: prog });
       }
       return;
     }
@@ -3801,14 +3805,14 @@
     };
     body.addEventListener('scroll', _chartScrollFn, { passive: true });
   }
-  var TIER_HEX = GZ.TIER_COLORS || { T1: '#2D8A5B', T2: '#8CCFA9', T3: '#CBD0D8', C: '#3B6E9C' };
+  var ROLE_HEX = GZ.ROLE_COLORS || { main: '#2D8A5B', assist: '#8CCFA9', accessory: '#CBD0D8', cardio: '#3B6E9C' };
   /** 数据页可切到其他计划的只读快照；计划总览始终看当前计划，和当前状态同一份数据。 */
   function exerciseDb() {
     if (S.tab === 'stats') return viewDb();
     return load();
   }
-  function tierData(se, t, key) {
-    var b = se.byTier && se.byTier[t];
+  function roleData(se, rk, key) {
+    var b = se.byRole && se.byRole[rk];
     return (b && b[key]) || [];
   }
   function fmtKg(v) { return GZ.fmtW(Math.round(v * 10) / 10); }
@@ -3861,12 +3865,12 @@
       var CC = Chart.COLORS || { main: '#2D8A5B', reg: '#E06A3C', ref: '#CBD0D8' };
       e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM 趋势</span>' + (d.latestE1 ? '<span class="ex-src">' + esc(d.e1Kind) + '</span>' : '') + '</div>' +
         '<canvas id="c_ex_e" class="cv"></canvas>' +
-        '<div class="legend">' + (d.tiers.length > 1 ? d.tiers.map(function (t) { var lb = (d.tierLabel && d.tierLabel[t]) || t; return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || CC.main) + '"></div>' + esc(lb) + (t === d.primary ? ' · 估算以此为准' : '') + '</div>'; }).join('') : '<div class="lg"><div class="sw" style="background:' + CC.main + '"></div>估算 1RM</div>') + (d.slope !== null ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') + (d.ref > 0 ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>' +
+        '<div class="legend">' + ((d.roles || []).length > 1 ? d.roles.map(function (rk) { var lb = (d.roleLabel && d.roleLabel[rk]) || rk; return '<div class="lg"><div class="sw" style="background:' + (ROLE_HEX[rk] || CC.main) + '"></div>' + esc(lb) + (rk === d.primaryRole ? ' · 估算以此为准' : '') + '</div>'; }).join('') : '<div class="lg"><div class="sw" style="background:' + CC.main + '"></div>估算 1RM</div>') + (d.slope !== null ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') + (d.ref > 0 ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>' +
         delta + (d.tip ? '<p class="ss-hint">' + esc(d.tip) + '</p>' : '') + '</div>';
     } else if (d.bw) {
       e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM</span></div><p class="ss-empty">' + esc(d.tip) + '</p></div>';
     }
-    var volsec = (d.bw || d.isCardio) ? '' : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">每次容量</span>' + (d.bestVolume ? '<span class="ex-src">最高 ' + d.bestVolume.v.toLocaleString('zh-CN') + ' kg</span>' : '') + '</div><canvas id="c_ex_v" class="cv"></canvas>' + (d.tiers.length > 1 ? '<div class="legend">' + d.tiers.map(function (t) { return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || '#2D8A5B') + '"></div>' + esc((d.tierLabel && d.tierLabel[t]) || t) + '</div>'; }).join('') + '</div>' : '') + '</div>';
+    var volsec = (d.bw || d.isCardio) ? '' : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">每次容量</span>' + (d.bestVolume ? '<span class="ex-src">最高 ' + d.bestVolume.v.toLocaleString('zh-CN') + ' kg</span>' : '') + '</div><canvas id="c_ex_v" class="cv"></canvas>' + ((d.roles || []).length > 1 ? '<div class="legend">' + d.roles.map(function (rk) { return '<div class="lg"><div class="sw" style="background:' + (ROLE_HEX[rk] || '#2D8A5B') + '"></div>' + esc((d.roleLabel && d.roleLabel[rk]) || rk) + '</div>'; }).join('') + '</div>' : '') + '</div>';
     var rows = d.n ? d.recent.map(function (p) {
       var main = d.isCardio ? (p.minutes + ' 分钟')
         : d.bw ? (p.last !== null ? '末组 ' + p.last + ' 次' : '共 ' + p.reps + ' 次')
@@ -3887,7 +3891,7 @@
       subpageTop('exclose', label, '返回' + label) +
       '<div class="sub-scroll">' +
       '<h1 class="sub-title">' + esc(d.name) + '</h1>' +
-      '<p class="ex-sub">' + (d.tiers || []).map(function (t) { return tier(t, (d.tierLabel && d.tierLabel[t]) || t); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p>' +
+      '<p class="ex-sub">' + (d.roles || []).map(function (rk) { return roleTag(rk, (d.roleLabel && d.roleLabel[rk]) || rk); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p>' +
       exerciseFold(db, d.name) +
       kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
@@ -3933,7 +3937,7 @@
     var db = viewDb(), vm = GZ.buildReview(db), r = S.review, rc = vm.recap || { status: {}, metrics: [], actions: [], lifts: [], weekGroups: [] }, h = '';
     S._review = vm;
     var gzReview = (db.params.progression || 'gzclp') === 'gzclp';
-    var mainLab = rc.mainLabel || GZ.tierLabel(GZ.progressionOf(db).id, 'T1');
+    var mainLab = rc.mainLabel || GZ.roleLabel(GZ.progressionOf(db).id, 'main');
     if (!vm.logs.length) {
       h += '<div class="card recap-diag"><div class="recap-top"><span class="recap-status info">刚开始</span></div>' +
         '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按周复盘。</p>' +

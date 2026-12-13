@@ -256,8 +256,8 @@
       return isValidItem(targetSess, it) && it.inputMode !== 'cardio' && Number(it.weight) > 0;
     });
     candidates.sort(function (a, b) {
-      var rankA = a.tier === 'T1' ? 0 : a.tier === 'T2' ? 1 : 2;
-      var rankB = b.tier === 'T1' ? 0 : b.tier === 'T2' ? 1 : 2;
+      var rankA = (GZ.ROLE_RANK && GZ.ROLE_RANK[a.role]) || 9;
+      var rankB = (GZ.ROLE_RANK && GZ.ROLE_RANK[b.role]) || 9;
       if (rankA !== rankB) return rankA - rankB;
       if ((a.judgment === '加重') !== (b.judgment === '加重')) return a.judgment === '加重' ? -1 : 1;
       return (Number(b.volume) || 0) - (Number(a.volume) || 0);
@@ -297,7 +297,7 @@
       picked.push({
         name: cand.name,
         slotId: cand.slotId,
-        badge: cand.badge || (GZ.tierLabel ? GZ.tierLabel(progId, cand.tier || 'T1') : '主项'),
+        badge: cand.badge || (GZ.roleLabel ? GZ.roleLabel(progId, cand.role || 'main') : '主项'),
         unit: 'kg',
         currentWeight: curW,
         startWeight: firstW,
@@ -321,14 +321,17 @@
       (s.items || []).forEach(function (it) {
         if (!isValidItem(s, it) || it.inputMode === 'cardio' || !(Number(it.weight) > 0)) return;
         var prev = nameMap[it.name];
-        if (!prev || (it.tier === 'T1' && prev.tier !== 'T1') || (it.tier === prev.tier && Number(it.weight) > prev.weight)) {
-          nameMap[it.name] = { name: it.name, slotId: it.slotId, tier: it.tier, badge: it.badge || (GZ.tierLabel ? GZ.tierLabel(progId, it.tier || 'T1') : '主项'), weight: Number(it.weight), nextW: nextWeightOf(it), added: it.judgment === '加重' };
+        var rk = it.role || 'accessory';
+        var curRank = (GZ.ROLE_RANK && GZ.ROLE_RANK[rk]) || 9;
+        var prevRank = prev ? ((GZ.ROLE_RANK && GZ.ROLE_RANK[prev.role]) || 9) : 99;
+        if (!prev || curRank < prevRank || (curRank === prevRank && Number(it.weight) > prev.weight)) {
+          nameMap[it.name] = { name: it.name, slotId: it.slotId, role: rk, badge: it.badge || (GZ.roleLabel ? GZ.roleLabel(progId, rk) : '主项'), weight: Number(it.weight), nextW: nextWeightOf(it), added: it.judgment === '加重' };
         }
       });
     });
     var list = Object.keys(nameMap).map(function (k) { return nameMap[k]; }).sort(function (a, b) {
-      var ra = a.tier === 'T1' ? 0 : a.tier === 'T2' ? 1 : 2;
-      var rb = b.tier === 'T1' ? 0 : b.tier === 'T2' ? 1 : 2;
+      var ra = (GZ.ROLE_RANK && GZ.ROLE_RANK[a.role]) || 9;
+      var rb = (GZ.ROLE_RANK && GZ.ROLE_RANK[b.role]) || 9;
       return ra - rb || b.weight - a.weight;
     }).slice(0, maxCurves);
 

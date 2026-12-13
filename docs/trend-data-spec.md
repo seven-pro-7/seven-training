@@ -4,14 +4,22 @@
 
 ---
 
-## 1. 作用域与架构原则
+## 1. 作用域与全局角色定义
 
-1. **单计划作用域 + 多形态自适应**：趋势页始终针对当前选中的单个计划快照（`planView`）计算，不把不同计划的训练记录混在同一条趋势曲线里；当用户在计划栏切换任意计划（进行中 / 已暂停 / 已结束）时，引擎按该计划自身的结构自动适配指标与图表，UI 不写任何模板 ID 或 `pid === 'w531'` / `isGZ` 特判。
-2. **单一事实源（SSOT）**：
+1. **单计划作用域 + 多形态自适应**：趋势页始终针对当前选中的单个计划快照（`planView`）计算，不把不同计划的训练记录混在同一条趋势曲线里；当用户在计划栏切换任意计划（进行中 / 已暂停 / 已结束）时，引擎按该计划自身的结构自动适配指标与图表，UI 不写任何模板 ID 或进阶 ID 特判。
+2. **全局统一槽位角色（`role`）**：
+   - 全产品所有计划、动作库、引擎回放与统计模型统一使用 4 个通用槽位角色，不绑定任何单一训练流派的专有名词：
+     - `main` → **主项**（核心复合力量动作）
+     - `assist` → **辅助**（次级复合、变式与主力容量动作）
+     - `accessory` → **孤立**（单关节孤立与弱项补充动作）
+     - `cardio` → **有氧**（心肺耐力与稳态有氧项目）
+   - 各计划如需展示专属角色名（例如 5/3/1 的 `BBB`、GZCLP 专属三阶徽章等），统一由 `ROLE_LABELS[progId]` 经 `roleLabel` / `slotBadge` 映射输出；全局契约、代码逻辑、公式与通用文案均只认 `role`。
+   - 历史旧档案中遗留的槽位分层字段在 `normalize(db)` 加载时由 `normalizeRole()` 自动无损迁移为标准 `role`。
+3. **单一事实源（SSOT）**：
    - 引擎 `source/utils/engine.js` 的 `buildStats(db)` 输出结构化视图模型，H5（`source/preview/app-h5.js`）与微信小程序（`source/pages/stats/`）只消费模型渲染，不在页面层二次拼装公式或硬编码单位。
    - 「趋势」与「复盘」共用同一份判定语义分类器 `classifyJudgment`，两页的推进数、预警数与达标率必须完全一致。
    - 趋势首页与动作详情（`source/utils/insight.js`）共用同一份分段 Epley 公式 `GZ.estimateE1RM`、同一套 `waveDeload` 排除规则与同一套动作模态口径。
-3. **无静默降级、无空壳组件**：对当前计划不具备的模态（例如纯有氧计划无 e1RM 与重量走势、SL 5×5 无 T2/T3 容量分层、非四大项无录入 1RM 参考线），引擎显式返回空数组或能力标志，界面直接隐藏对应卡片/图例，绝不展示空白画布或误导性图例。
+4. **无静默降级、无空壳组件**：对当前计划不具备的模态或角色（例如纯有氧计划无 e1RM 与重量走势、单层主项计划无辅助/孤立容量分层、非四大项无录入 1RM 参考线），引擎显式返回空数组或能力标志，界面直接隐藏对应卡片/图例，绝不展示空白画布或误导性图例。
 
 ---
 
@@ -20,19 +28,19 @@
 引擎直接从当前计划的 `db.days` 与各槽位的 `progressionOf(db, slot)` 推导能力画像，不依赖模板名称或 ID：
 
 - `progression`：计划主进阶策略 ID（`gzclp` / `linear` / `dual` / `w531` / `cardio` 等）。
-- `continuous`：是否为连续周计划（`isContinuousPlan(db.params)`；GZCLP 为 `true`，其余周期计划为 `false`）。
-- `hasStrength`：是否存在非有氧槽位（`prog !== 'cardio'` 且 `equip !== '有氧'`）。
+- `continuous`：是否为连续周计划（`isContinuousPlan(db.params)`）。
+- `hasStrength`：是否存在非有氧槽位（`role !== 'cardio'` 且 `prog !== 'cardio'` 且 `equip !== '有氧'`）。
 - `hasWeighted`：是否存在可外加负重的槽位（非自重且非有氧）。
 - `hasBodyweight`：是否存在自重槽位（`equip === '自重'`）。
-- `hasCardio`：是否存在有氧槽位（`prog === 'cardio'` 或 `equip === '有氧'`）。
+- `hasCardio`：是否存在有氧槽位（`role === 'cardio'` 或 `prog === 'cardio'` 或 `equip === '有氧'`）。
 - `mode`：
   - `cardio`：仅有氧（`hasCardio && !hasStrength`）
   - `hybrid`：力量 + 有氧混合（`hasStrength && hasCardio`，如 LISS 3、Hybrid 4）
   - `bodyweight`：纯自重（`hasStrength && !hasWeighted && !hasCardio`）
   - `strength`：纯力量 / 肌肥大（`hasWeighted && !hasCardio`）
-- `tiers`：按 `T1 -> T2 -> T3` 仅收集当前计划中**实际存在**的力量分层，每项为 `{ key, label, color }`：
-  - `label` 由该层实际槽位的 `slotBadge(slot, progId)` 推导（例如 5/3/1 BBB 自动解析为 `[主项, BBB, 孤立]`，GZCLP 为 `[T1, T2, T3]`，SL 5×5 仅为 `[主项]`，Greyskull 为 `[主项, 变式]`）。
-- `tierLabels`：`{ T1, T2, T3, C }` 映射，供 KPI、周容量图例与复盘复用。
+- `roles`：按 `main -> assist -> accessory` 仅收集当前计划中**实际存在**的力量角色，每项为 `{ key, label, color }`：
+  - `label` 由该角色实际槽位的 `slotBadge(slot, progId)` 推导（例如通用线性/双重进阶自动解析为 `[主项, 辅助, 孤立]`，5/3/1 BBB 为 `[主项, BBB, 孤立]`，SL 5×5 仅为 `[主项]`，Greyskull 为 `[主项, 辅助]`）。
+- `roleLabels`：`{ main, assist, accessory, cardio }` 映射，供 KPI、周容量图例与复盘复用。
 
 ---
 
@@ -52,16 +60,16 @@
 1. **单槽位达标公式 `isHitOk(item, isSessionDeload)`**：
    - 若 `item.deload`（计划内整节减载）或语义桶为 `skip`，不计入达标率分母。
    - 否则当且仅当语义桶为 `progress` 或 `steady` 时计为达标。
-   - 禁止按 `tier === 'T2'` 或 `input === '完成'` 写分支判断。
-2. **5/3/1 第 4 周减载（`waveDeload: true`）**：
-   - `waveEvaluate` 在第 4 周标记 `waveDeload: true`（不复用整节 `deload: true`，以免吞掉第 4 周末的周期 TM 推进判定 `加重`/`保持`/`重置`）。
-   - `waveDeload: true` 的记录不计入 e1RM、重量走势折线与单次最高重量 PR，避免 60% TM 在曲线上制造断崖。
+   - 禁止按具体角色或 `input === '完成'` 写分支判断。
+2. **波浪周期恢复减载周（`waveDeload: true`）**：
+   - 5/3/1 第 4 周减载标记 `waveDeload: true`（不复用整节 `deload: true`，以免吞掉周期末的 TM 推进判定 `加重`/`保持`/`重置`）。
+   - `waveDeload: true` 的记录不计入 e1RM、重量走势折线与单次最高重量 PR，避免低百分比恢复周在曲线上制造断崖。
 
 ---
 
 ## 4. 四卡 KPI 统一契约（`s.kpi`）
 
-`buildStats` 保留扁平兼容字段（`sessions`、`planned`、`progress`、`volume`、`volumeKg`、`reps`、`adds`、`ups`、`warns`、`t1Rate`、`t2Rate`、`cardioMinutes`、`cardioRate` 等），同时输出标准化的 4 卡数组 `s.kpi.cards`（供 H5 与小程序直接遍历渲染）：
+`buildStats` 输出标准化的 4 卡数组 `s.kpi.cards`（供 H5 与小程序直接遍历渲染），同时提供按角色汇总的 `s.kpi.roleRates`（`{ main, assist, accessory, cardio }`）与 `overallRate`、`ups`、`warns`、`cardioMinutes` 等汇总字段：
 
 1. **卡 1 · 训练进度**
    - `value`：`sessions`，`unit`：`/ planned`（`planned = Math.max(1, totalWeeks * days.length)`），附进度条 `progress`（0–100）。
@@ -73,12 +81,12 @@
    - `cardio`：主值 `{cardioMinutes} 分钟`，副文案 `均 {avgMinutes} 分钟 / 次`。
 3. **卡 3 · 进阶推进（与复盘同源）**
    - `strength` / `hybrid` / `bodyweight`：主值 `ups`（`progress` 桶总次数；若 `ups === adds` 标题为 `加重`，包含 `纪录` 或 `建议负重` 时标题为 `推进`），副文案 `预警 {warns}`。
-   - `cardio`：主值 `cardioOk`（达标次数），副文案 `未达标 {cardioMiss}`。
-4. **卡 4 · 核心达标率（动态分层标签）**
-   - `strength` / `hybrid` / `bodyweight`：主标题为 `profile.tiers[0].label + ' 达标率'`；副文案按优先级取：
-     1. 若存在第二力量层（`profile.tiers[1]`）：`{tiers[1].label} 完成 {rate}%`（如 `T2 完成`、`BBB 完成`、`变式 完成`）；
+   - `cardio`：主值 `cardioOk`（有氧达标次数），副文案 `未达标 {cardioMiss}`。
+4. **卡 4 · 核心达标率（动态角色标签）**
+   - `strength` / `hybrid` / `bodyweight`：主标题为 `profile.roles[0].label + ' 达标率'`；副文案按优先级取：
+     1. 若存在第二力量角色（`profile.roles[1]`）：`{roles[1].label} 达标 {rate}%`（如 `辅助 达标`、`BBB 达标`）；
      2. 否则若为 `hybrid`：`有氧 达标 {cardioRate}%`；
-     3. 否则（如 SL 5×5 仅有一层）：`全项达标 {overallRate}%`。
+     3. 否则（如仅含主项层的计划）：`全项达标 {overallRate}%`。
    - `cardio`：主标题 `有氧达标率`，主值 `{cardioRate}%`，副文案 `累计 {cardioSessions} 次`。
 
 ---
@@ -86,29 +94,29 @@
 ## 5. 核心力量 e1RM 趋势与统一回归底座（`s.e1rm`）
 
 1. **主项发现与去重（`liftSlots(db, rp)`）**：
-   - 优先从 `T1` 层采集；若某计划无 `T1` 但有负重槽位，自动降级到计划内最高力量层。
-   - 过滤不可估算槽位（`equip === '自重'` 或 `equip === '有氧'`）。
+   - 优先从 `role === 'main'` 采集；若某计划无 `main` 角色但有负重槽位，按 `ROLE_ORDER` 自动降级到计划内最高力量角色。
+   - 过滤不可估算槽位（`equip === '自重'`、`equip === '有氧'` 或 `role === 'cardio'`）。
    - 聚合键：`s.lift || ('ex:' + effectiveName)`。同计划内多日出现的非四大项主项（如 SL 5×5 `潘德雷划船`、Strong Curves `臀推`）合并为同一主项，不拆重复 Tab。
    - 记录 `days[]`、`isAmrap`、`unit`（`unitOf(equip)`），供空态提示和单位展示。
 2. **单次 e1RM 底座公式**：
    - 统一使用 `GZ.estimateE1RM(weight, reps)`（修正分段 Epley：1 次取重量本身；2–10 次标准 Epley；11–15 次按 +1.5%/次衰减并在 15 次封顶），单次训练取有效工作组最高值 `GZ.bestSetE1RM`。
    - 排除 `deload`、`waveDeload`、`跳过`、`sub`（临时替换）以及改名前的旧动作记录。
 3. **周峰值序列与线性回归**：
-   - 同一计划周内若同一主项训练多次（如 PPL 的 `GA` + `GB`、SL 5×5 的 `SL1/SL2/SL3`），先按周聚合取当周最高 e1RM，得到**每周峰值序列 `weekPts = [[week, peakE1RM], ...]`**。
+   - 同一计划周内若同一主项训练多次（如 PPL 的推/拉/腿双循环、SL 5×5 的多日深蹲），先按周聚合取当周最高 e1RM，得到**每周峰值序列 `weekPts = [[week, peakE1RM], ...]`**。
    - 回归计算仅在 `weekPts` 上执行，且要求**至少跨越 2 个不同计划周**（`weekPts.length >= 2`）才进入折线与回归态（解决同周多练首周分母为 0 画出空白回归线的问题）。
    - 预测目标周统一为 `targetWeek = Math.max(P.totalWeeks, maxWeek)`，与图表 X 轴长度及 `W{targetWeek} 预测` 文案严格一致。
    - 空态提示按 `isAmrap` 自适应：AMRAP 槽位说明「末组记录会估算一次 1RM」，非 AMRAP / 双重进阶槽位说明「最佳工作组会估算一次 1RM」；并列出全部 `days`。
    - 图例按数据条件渲染：仅当 `cur.oneRM > 0` 显示 `录入 1RM`，仅当 `cur.hasReg` 显示 `回归趋势`。
-   - 主项超过 4 个（如 GBR 6 项、PPL 5 项）时，分段栏启用横向滚动，防止文字挤断。
+   - 主项超过 4 个（如 GBR 6 项、PPL 5 项）时，选择器启用横向滚动，防止文字挤断。
 
 ---
 
 ## 6. 动作重量走势规范（`s.weightTrend`）
 
 1. **槽位与记录过滤**：
-   - 仅保留外加负重槽位（剔除 `prog === 'cardio'`、`equip === '有氧'`、`equip === '自重'`），杜绝 0 kg 线条压塌纵轴或有氧空图例。
+   - 仅保留外加负重槽位（剔除 `role === 'cardio'`、`prog === 'cardio'`、`equip === '有氧'`、`equip === '自重'`），杜绝 0 kg 线条压塌纵轴或有氧空图例。
    - 按 `slotId` 匹配历史记录（兼容回退位置索引），剔除 `sub`、`跳过`、`deload`、`waveDeload`，且要求 `it.name === curName`（永久更换动作后旧动作不与新动作连成一条折线）。
-   - 仅保留至少包含 1 个负重槽位的训练日（`hybrid4` 的纯有氧日 `HZ1`/`HZ2` 自动过滤）；若计划无任何负重训练日，`s.weightTrend` 为 `[]`，界面隐藏该卡。
+   - 仅保留至少包含 1 个负重槽位的训练日（纯有氧日自动过滤）；若计划无任何负重训练日，`s.weightTrend` 为 `[]`，界面隐藏该卡。
 2. **显示规范**：
    - 调色板索引统一取模 `i % Chart.PALETTE.length`，支持单日超过 5 个动作不破图。
    - 同日混用不同计重单位（如 `kg` 与 `kg 单只` / `kg 外加`）时，图例项附加单位后缀以便区分。
@@ -118,11 +126,11 @@
 ## 7. 每周负荷规范（`s.volume` & `s.cardio`）
 
 1. **每周力量容量（`s.volume`）**：
-   - `stacks` 仅由 `profile.tiers` 动态生成，不再硬编码 `w531` 或输出空层级图例。
+   - `stacks` 仅由 `profile.roles` 动态生成，不再硬编码任何具体计划或输出空角色图例。
    - 当 `profile.mode === 'cardio'` 时，界面隐藏力量容量卡。
-   - 计划总周数较长（如 16 周或连续周超 12 周）时，通过 `windowStart` / `windowLabels` 保留易读窗口（优先展示至多 12 周的近期活跃窗口），同时底层完整序列不丢失。
+   - 计划总周数较长（如 16 周或连续周超 12 周）时，通过 `windowStart` / `windowEnd` 保留易读窗口（优先展示至多 12 周的近期活跃窗口），同时底层完整序列不丢失。
 2. **每周有氧时长（`s.cardio`）**：
-   - 凡 `profile.hasCardio` 为真，均产出 `s.cardio = { totalMinutes, sessions, avgMinutes, okCount, missCount, labels, data }`（按计划周汇总有氧分钟）。
+   - 凡 `profile.hasCardio` 为真，均产出 `s.cardio = { totalMinutes, sessions, avgMinutes, okCount, missCount, labels, data, windowStart, windowEnd }`（按计划周汇总有氧分钟）。
    - `hybrid` 计划在力量容量卡下方展示「每周有氧时长」卡；`cardio` 计划以该卡作为主负荷图表。
 
 ---
@@ -133,11 +141,12 @@
    - 负重动作：`kind: 'weight'`，记录历史最高有效重量与真实单位（`kg` / `kg 单只` / `kg 外加`），排除 `deload` 与 `waveDeload`。
    - 自重动作：`kind: 'bw'`，记录单次最佳次数（`last` 末组或 `workReps` 总次数），单位 `次`。
    - 有氧动作：`kind: 'cardio'`，记录单次最长时长，单位 `分钟`。
-   - 排序遵循显式分层权重 `{ T1: 1, T2: 2, T3: 3, C: 4 }`，同层按纪录值降序。
+   - 排序遵循显式角色权重 `ROLE_RANK = { main: 1, assist: 2, accessory: 3, cardio: 4 }`，同角色按纪录值降序。
 2. **动作详情（`GZInsight.detail`）三模态一致**：
    - `collect(rp)` 采集有氧记录（保留 `minutes`、`isCardio`），不再静默丢弃。
-   - 排除 5/3/1 `waveDeload` 对 e1RM 与重量趋势的干扰。
-   - 自重曲线说明按记录是否取末组（`last === null ? '总次数' : '末组次数'`）生成，不再写死 `tier === 'T2'`。
+   - 排除波浪恢复减载周 `waveDeload` 对 e1RM 与重量趋势的干扰。
+   - 同一动作跨多个角色出现时，估算 1RM 优先取最高可靠角色（`main > assist > accessory`）；其余角色的记录点作为参考绘制。
+   - 自重曲线说明按记录是否含末组次数（`last === null ? '总次数' : '末组次数'`）生成。
    - 详情页对 `ref > 0` 一致渲染 `录入 1RM` 参考线与 `vsRef` 差值。
    - 有氧动作详情展示：最长时长 / 累计时长 / 均次时长 / 记录次数、时长走势折线与每次时长记录，隐藏 1RM 与 kg 容量卡片。
 
@@ -154,7 +163,7 @@
 
 新增任意计划模板时，只需满足以下 4 条，趋势 Tab 即自动完整适配：
 
-1. 每个槽位声明清晰的 `prog`（复用已有进阶策略）与 `tier`（`T1`/`T2`/`T3`/`C`），且动作在动作库中有正确 `equip`。
+1. 每个槽位声明清晰的 `prog`（复用已有进阶策略）与通用角色 `role`（`main` / `assist` / `accessory` / `cardio`），且动作在动作库中有正确 `equip`。
 2. 如新增自定义进阶策略，确保 `evaluate()` 返回的 `judgment` 属于统一语义表中的标准值，并在减载周正确标记 `deload` 或 `waveDeload`。
-3. 严禁在 `buildStats`、`insight.js`、`app-h5.js` 或 `pages/stats/` 中新增模板 ID 或进阶 ID 的 `if/else` 特判；所有展示差异通过 `derivePlanProfile` 与槽位元数据驱动。
+3. 严禁在 `buildStats`、`insight.js`、`app-h5.js` 或 `pages/stats/` 中新增模板 ID、进阶 ID 或某单一流派专有名词的 `if/else` 特判；所有展示差异通过 `derivePlanProfile`、`ROLE_LABELS` 与槽位元数据驱动。
 4. 运行 `node scripts/verify-trends.js` 确认新模板在零记录、单周、多周、含失败/预警及跨计划切换下全部通过校验。

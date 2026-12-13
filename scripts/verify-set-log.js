@@ -303,7 +303,7 @@ check('5/3/1 波浪组每组目标次数/重量、复盘涨幅与走势口径一
   var rev1 = GZ.buildReview(db);
   assert.strictEqual(rev1.liftTable[0].gain, '±0');
   var st1 = GZ.buildStats(db);
-  assert.strictEqual(st1.kpi.t1Rate, 100);
+  assert.strictEqual(st1.kpi.roleRates.main, 100);
   ['F1', 'F2', 'F3', 'F4'].forEach(function (d, i) {
     var dr = GZ.blankDraft(db, d); dr[d + 'M'].v = 3;
     GZ.saveRecord(db, { date: '2026-11-1' + (i + 1), day: d, entries: dr, createdAt: 10 + i });

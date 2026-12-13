@@ -153,9 +153,9 @@
   box-shadow: 0 0 0 3px var(--fill);
 }
 
-.app .pg-plan .t-T1,
-.app .pg-stats .t-T1,
-.app .pg-settings .t-T1 {
+.app .pg-plan .r-main,
+.app .pg-stats .r-main,
+.app .pg-settings .r-main {
   color: #141414;
   background: #F3F3F4;
 }
@@ -516,7 +516,7 @@
   background: #141414;
 }
 
-.app .subpage .t-T1 {
+.app .subpage .r-main {
   background: #F3F3F4;
   color: #141414;
 }

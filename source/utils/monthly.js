@@ -75,21 +75,21 @@
       var pts = col.byName[name], inM = pts.filter(function (p) { return ymOf(p.date) === ym; });
       if (!inM.length) return;
       var vol = 0; inM.forEach(function (p) { vol += p.volume; });
-      if (vol > 0) topEx.push({ name: name, tier: inM[inM.length - 1].tier, volume: Math.round(vol), n: inM.length });
+      if (vol > 0) topEx.push({ name: name, role: inM[inM.length - 1].role, volume: Math.round(vol), n: inM.length });
       var e = inM.filter(function (p) { return p.e1rm; });
       if (!e.length) return;
       var mBest = 0; e.forEach(function (p) { if (p.e1rm > mBest) mBest = p.e1rm; });
       var before = pts.filter(function (p) { return p.date < start && p.e1rm; }), pBest = 0;
       before.forEach(function (p) { if (p.e1rm > pBest) pBest = p.e1rm; });
-      prog.push({ name: name, tier: inM[inM.length - 1].tier, badge: inM[inM.length - 1].badge, e1: r1(mBest), prior: pBest ? r1(pBest) : null,
+      prog.push({ name: name, role: inM[inM.length - 1].role, badge: inM[inM.length - 1].badge, e1: r1(mBest), prior: pBest ? r1(pBest) : null,
         delta: pBest ? r1(mBest - pBest) : null, pct: pBest ? Math.round((mBest / pBest - 1) * 1000) / 10 : null });
     });
     topEx.sort(function (a, b) { return b.volume - a.volume; });
-    // 进步行：T1 主项优先，不够 3 行时用涨幅最大的其他动作补齐，最多 4 行
-    var tierRank = { T1: 1, T2: 2, T3: 3 };
-    var t1 = prog.filter(function (p) { return p.tier === 'T1'; }), rest = prog.filter(function (p) { return p.tier !== 'T1'; });
-    rest.sort(function (a, b) { return (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || tierRank[a.tier] - tierRank[b.tier]; });
-    var progRows = t1.concat(rest).slice(0, 4);
+    // 进步行：主项优先，不够 3 行时用涨幅最大的其他动作补齐，最多 4 行
+    var roleRank = (GZ && GZ.ROLE_RANK) || { main: 1, assist: 2, accessory: 3, cardio: 4 };
+    var mains = prog.filter(function (p) { return p.role === 'main'; }), rest = prog.filter(function (p) { return p.role !== 'main'; });
+    rest.sort(function (a, b) { return (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || (roleRank[a.role] || 9) - (roleRank[b.role] || 9); });
+    var progRows = mains.concat(rest).slice(0, 4);
 
     // 本月里程碑
     var state = Share.badgeState(db), rank = {};

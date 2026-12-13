@@ -96,7 +96,7 @@
   <view class="list">
     <view class="cell slot" wx:for="{{days[dIdx].slots}}" wx:key="id" wx:for-item="s" wx:for-index="si">
       <view class="slot-top">
-        <text class="tier t-{{s.tier}}">{{s.badge || s.tier}}</text>
+        <text class="tier r-{{s.role}}">{{s.badge || s.role}}</text>
         <picker class="flex1" range="{{s.opts}}" value="{{s.optIdx}}" data-si="{{si}}" bindchange="onEx">
           <view class="ex-pick">{{s.name}}<text class="equip-tag eq-{{s.equip}}">{{s.equipLabel}}</text><text class="chev">⌄</text></view>
         </picker>

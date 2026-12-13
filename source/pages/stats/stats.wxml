@@ -86,7 +86,7 @@
   <view class="sec-h">{{prTitle}}</view>
   <view class="list">
     <view class="cell pr" wx:for="{{s.prs}}" wx:key="name">
-      <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
+      <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
       <view class="pr-main"><text>{{item.name}}</text><text class="pr-sub">{{item.day}} · {{item.date}}</text></view>
       <text class="num pr-w">{{item.w}}<text class="pr-u"> {{item.unit || 'kg'}}</text></text>
     </view>

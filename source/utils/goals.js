@@ -137,7 +137,7 @@
             slotId: it.slotId,
             name: it.name,
             lift: inferLiftKey(it),
-            tier: it.tier || 'T3',
+            role: it.role || (isCardio ? 'cardio' : 'accessory'),
             equip: equip,
             isCardio: isCardio,
             cardioMins: cMins,
@@ -552,7 +552,7 @@
         var eq = GZ && GZ.equipOf ? GZ.equipOf(s.name, s.equip) : s.equip;
         if (s.prog === 'cardio' || eq === '有氧') hasCardio = true;
         else if (eq === '自重' && bwExercises.indexOf(s.name) < 0) bwExercises.push(s.name);
-        else if (s.tier === 'T1' && leadExercises.indexOf(s.name) < 0) leadExercises.push(s.name);
+        else if ((GZ && GZ.slotRole ? GZ.slotRole(s) : s.role) === 'main' && leadExercises.indexOf(s.name) < 0) leadExercises.push(s.name);
       });
     });
 
