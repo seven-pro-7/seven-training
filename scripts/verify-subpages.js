@@ -697,7 +697,7 @@ var WEB_SCRIPT = `(async function () {
     await wait(100);
   }
 
-  // === 检查趋势页入口 -> 设置 -> 动作库 -> 新增自定义动作仍为轻弹层 ===
+  // === 检查趋势页入口 -> 设置底座纯净无计划向内容 -> 我的基线无 T1/T2/T3 -> 动作库无自定义添加 ===
   click('[data-tab=train]');
   await wait(80);
   if (q('.muse-home [data-act=me]')) throw new Error('今日首页不应再出现右上角设置按钮');
@@ -705,19 +705,19 @@ var WEB_SCRIPT = `(async function () {
   await wait(80);
   click('.pg-head [data-act=me]');
   await wait(100);
-  var openLibBtn = q('[data-act=openlib]');
-  if (openLibBtn) {
-    openLibBtn.click();
-    await wait(100);
-    var addBtn = q('[data-act=addopen]');
-    if (addBtn) {
-      addBtn.click();
-      await wait(80);
-      if (!q('.mask .sheet')) throw new Error('新增自定义动作应保持为轻弹层');
-      click('[data-act=addclose]');
-      await wait(60);
-    }
-  }
+  if (q('.pg-settings .tm')) throw new Error('基础数据底座不应再展示计划向 TM 标签');
+  if (q('.pg-settings [data-k="tmRatio"]')) throw new Error('基础数据底座不应直接展示当前计划 TM 比例');
+  click('[data-act=openbase]');
+  await wait(100);
+  if (q('#navTitle').textContent.trim() !== '我的基线') throw new Error('进入我的基线标题不对：' + q('#navTitle').textContent);
+  if (q('.base-row .tier')) throw new Error('我的基线不应出现 T1/T2/T3 等级标签');
+  if (q('[data-act=libadd]')) throw new Error('动作库/基线内不应出现添加自定义动作按钮');
+  click('[data-act=libtab][data-v=lib]');
+  await wait(100);
+  if (q('#navTitle').textContent.trim() !== '动作库') throw new Error('切换动作库标题不对：' + q('#navTitle').textContent);
+  if (q('[data-act=libadd]')) throw new Error('动作库内不应出现添加自定义动作按钮');
+  click('[data-act=libback]');
+  await wait(80);
 
   return JSON.stringify({ ok: true, vw: window.innerWidth, vh: window.innerHeight });
 })()`;

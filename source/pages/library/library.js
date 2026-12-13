@@ -15,31 +15,49 @@ function baselineFor(baselines, name) {
     baselines.find((x) => GZ.LIB_ALIAS[x.name] === name);
 }
 
-function detail(row, baselines) {
+function detail(db, row, baselines) {
   const base = baselineFor(baselines, row.name);
-  return { row, guide: Guide.detail(row.name, row), weight: base ? base.weightText : '' };
+  const ref = GZ.recommendWeight(db, row.name, null, { preferLast: false, baselineMode: 'none', pct: 0.65 });
+  return { row, guide: Guide.detail(row.name, row), weight: base ? base.weightText : '', refText: ref.text, refUnit: ref.unit, refNote: ref.note };
 }
 
 Page({
   data: {
+    tab: 'lib', totalLib: 0, hasFilter: false,
     q: '', pattern: '', part: '', equip: '', filters: [], rows: [], thumbs: {}, detail: null,
-    baselines: [], parts: GZ.PARTS, equips: GZ.EQUIPS, add: { show: false }
+    baselines: []
+  },
+  onLoad(opts) {
+    if (opts && opts.tab === 'base') this.setData({ tab: 'base' });
   },
   onShow() { this.refresh(); },
   refresh() {
     const db = store.load();
     const { pattern, part, equip, q } = this.data;
     const lib = GZ.buildLibrary(db, { catalog: true, pattern, part, equip, q });
-    const baselines = GZ.baselineList(db);
+    const baselines = GZ.baselineList(db).map((b) => ({
+      ...b,
+      equipLabel: b.equip + (b.equip === '哑铃' ? '·单只' : b.equip === '负重' ? '·外加' : ''),
+      meta: [b.patternLabel, b.lastDate, b.source === 'manual' ? '手动' : ''].filter(Boolean).join(' · ')
+    }));
     const current = this.data.detail && lib.list.find((x) => x.name === this.data.detail.row.name);
     this.setData({
-      rows: Guide.list(this, lib.list), baselines, detail: current ? detail(current, baselines) : null,
+      totalLib: GZ.libUnique(db).length,
+      hasFilter: !!(q || pattern || part || equip),
+      rows: Guide.list(this, lib.list), baselines, detail: current ? detail(db, current, baselines) : null,
       filters: [
         filter('pattern', '动作模式', lib.patterns, pattern),
         filter('part', '部位', lib.parts, part),
         filter('equip', '器械', lib.equips, equip)
       ]
     });
+  },
+  onTab(e) {
+    const v = e.currentTarget.dataset.v === 'base' ? 'base' : 'lib';
+    this.setData({ tab: v });
+  },
+  onReset() {
+    this.setData({ q: '', pattern: '', part: '', equip: '' }, () => this.refresh());
   },
   onFilter(e) {
     const f = this.data.filters[e.currentTarget.dataset.index];
@@ -50,7 +68,15 @@ Page({
   },
   openDetail(e) {
     const row = this.data.rows[e.currentTarget.dataset.index];
-    this.setData({ detail: detail(row, this.data.baselines) });
+    this.setData({ detail: detail(store.load(), row, this.data.baselines) });
+  },
+  openBaselineDetail(e) {
+    const name = e.currentTarget.dataset.name;
+    const db = store.load();
+    const full = GZ.buildLibrary(db, { catalog: true }).list;
+    const row = full.find((x) => x.name === name) || full.find((x) => GZ.LIB_ALIAS[name] === x.name);
+    if (!row) return;
+    this.setData({ detail: detail(db, row, this.data.baselines) });
   },
   closeDetail() { this.setData({ detail: null }); },
   onBaseline(e) {
@@ -85,26 +111,6 @@ Page({
         this.setData({ pattern: '', part: '', equip: '' }, () => this.refresh());
       }
     });
-  },
-  openAdd() {
-    const { pattern, part, equip } = this.data;
-    const group = GZ.PATTERNS.find((p) => p.id === pattern);
-    const partIdx = GZ.PARTS.indexOf(part || (group && group.parts[0]) || '其他');
-    const equipIdx = GZ.EQUIPS.indexOf(equip || (GZ.patternOfPart(GZ.PARTS[partIdx]).id === 'cardio' ? '有氧' : '杠铃'));
-    this.setData({ add: { show: true, name: '', desc: '', partIdx, equipIdx } });
-  },
-  closeAdd() { this.setData({ 'add.show': false }); },
-  addName(e) { this.setData({ 'add.name': e.detail.value }); },
-  addDesc(e) { this.setData({ 'add.desc': e.detail.value }); },
-  addPart(e) { this.setData({ 'add.partIdx': Number(e.detail.value) }); },
-  addEquip(e) { this.setData({ 'add.equipIdx': Number(e.detail.value) }); },
-  doAdd() {
-    const a = this.data.add, db = store.load();
-    const err = GZ.addCustomEx(db, { name: a.name, part: GZ.PARTS[a.partIdx], equip: GZ.EQUIPS[a.equipIdx], desc: a.desc });
-    if (err) return wx.showToast({ title: err, icon: 'none' });
-    store.save(db);
-    this.setData({ 'add.show': false, pattern: '', part: '', equip: '', q: '' }, () => this.refresh());
-    wx.showToast({ title: '已添加', icon: 'success' });
   },
   noop() {}
 });

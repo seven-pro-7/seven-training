@@ -147,8 +147,8 @@ Page({
     this.refresh();
     wx.showToast({ title: r && r.base ? '已更换为 ' + name : '第 ' + r.fromWeek + ' 周起改为 ' + name, icon: 'none' });
   },
-  openLib() { wx.navigateTo({ url: '/pages/library/library' }); },
-  openBaselines() { wx.navigateTo({ url: '/pages/library/library' }); },
+  openLib() { wx.navigateTo({ url: '/pages/library/library?tab=lib' }); },
+  openBaselines() { wx.navigateTo({ url: '/pages/library/library?tab=base' }); },
   onInitType(e) {
     const si = Number(e.currentTarget.dataset.si), v = e.currentTarget.dataset.v;
     this.slotMut(si, (s, db) => {

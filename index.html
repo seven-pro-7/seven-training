@@ -1121,9 +1121,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-settings .lib-guide-sheet { padding-bottom: 0; }
 .pg-settings .lib-weight { margin-top: 16px; }
 .pg-settings .lib-weight .f-in { min-height: 44px; }
-.pg-settings .lib-add, .pg-settings .lib-del { font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
-.pg-settings .lib-del { color: var(--red); margin-left: 4px; }
-.pg-settings .add-btn { margin-top: 16px; }
+.pg-settings .lib-seg { margin-bottom: 12px; }
+.pg-settings .lib-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; }
+.pg-settings .lib-bar-n { font-size: 12px; color: var(--label2); }
+.pg-settings .lib-reset { font-size: 12.5px; font-weight: 600; color: var(--mint-deep); }
+.pg-settings .base-row { padding: 10px 12px; gap: 8px; }
+.pg-settings .base-open { flex: 1; min-width: 0; }
+.pg-settings .base-n { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 15px; color: var(--label); }
+.pg-settings .base-n .b { font-weight: 600; }
+.pg-settings .base-s { margin-top: 3px; font-size: 12px; color: var(--label2); }
+.pg-settings .empty-card { padding: 28px 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+.pg-settings .empty-card-t { font-size: 16px; font-weight: 600; color: var(--label); }
+.pg-settings .empty-card-s { margin: 8px auto 16px; font-size: 13px; line-height: 1.5; color: var(--label2); }
+.pg-settings .accent-pill { display: inline-block; padding: 8px 18px; border-radius: 499.5px; background: var(--mint-soft); color: var(--mint-deep); font-size: 14px; font-weight: 600; }
+.pg-settings .lib-del { font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: var(--red); margin-left: 4px; }
 .pg-settings .f-l { width: 60px; color: var(--label); }
 .pg-settings .f-v { flex: 1; text-align: right; font-size: 15px; color: var(--label); }
 .pg-settings .f-v.val { color: var(--label2); }
@@ -3954,9 +3965,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app .pg-plan .chip.on,
 .app .pg-stats .chip.on,
 .app .pg-settings .chip.on {
-  background: #F3F3F4;
-  color: #141414;
+  background: #141414;
+  color: #FFFFFF;
 }
+.app .pg-settings .chip.on .chip-n { color: rgba(255, 255, 255, 0.72); }
 
 .app .pg-plan .lib-back,
 .app .pg-stats .lib-back,
@@ -4406,6 +4418,102 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app .lib-row .lib-del:active { background: var(--danger-soft); }
 .app .lib-open .lib-cur,
 .app .lib-open .lib-ck { flex: none; margin: 0; }
+.app .pg-settings .lib-seg { margin-bottom: 12px; }
+.app .pg-settings .search-clr {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(20, 20, 20, 0.08);
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.app .pg-settings .lib-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2px 2px 8px;
+}
+.app .pg-settings .lib-bar-n { font-size: 12px; color: var(--ink-2); }
+.app .pg-settings .lib-reset {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mint-deep);
+}
+.app .lib-base-tag { color: var(--mint-deep); font-weight: 600; }
+.app .cell.base-row {
+  padding: 0 14px 0 0;
+  gap: 8px;
+  align-items: center;
+}
+.app .base-open {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  padding: 10px 6px 10px 14px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  line-height: 1.35;
+}
+.app .base-open:active { background: var(--fill2); }
+.app .base-open .ex-thumb { width: 42px; height: 42px; }
+.app .base-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.app .base-n {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.app .base-n b { font-weight: 600; }
+.app .base-s {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.app .base-in-wrap {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.app .pg-settings .base-in-wrap .f-in.num { width: 70px; height: 36px; }
+.app .empty-card {
+  padding: 28px 20px;
+  border-radius: var(--r-xl);
+  background: var(--card);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.app .empty-card-t { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+.app .empty-card-s { margin: 8px auto 16px; max-width: 260px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.app .accent-pill {
+  border: 0;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+  font-size: 14px;
+  font-weight: 600;
+}
 
 /* 动作图解：器械和控件贴边，示范保留完整的 SVG 画幅。 */
 .ex-guide {
@@ -7536,9 +7644,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var map = (db && db.exerciseBaselines) || {};
     return Object.keys(map).map(function (name) {
       var b = map[name];
+      var lb = libFindIn(db, name);
+      var part = (lb && lb.part) || '';
+      var pat = patternOfPart(part);
       return {
         name: name, lastWeight: b.lastWeight, weightText: fmtW(b.lastWeight),
-        lastDate: b.lastDate || '', lastTier: b.lastTier, equip: b.equip, source: b.source, unit: unitOf(b.equip)
+        lastDate: b.lastDate || '', lastTier: b.lastTier, equip: b.equip, source: b.source, unit: unitOf(b.equip),
+        part: part, pattern: pat.id, patternLabel: pat.label
       };
     }).sort(function (a, b) {
       if (a.lastDate !== b.lastDate) return a.lastDate < b.lastDate ? 1 : -1;
@@ -10078,11 +10190,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var hint = prog.id === 'fixed' ? '同一主动作的固定容量。' : prog.id === 'w531' ? '百分比波浪的主项。' : prog.id === 'linear' ? '完成规定次数就加重。' : '全部做到区间上限才加重。';
     return { key: prog.id + ':' + label, label: label, hint: hint, names: (prog.id === 'fixed' || prog.id === 'w531') ? [name || slot.name] : null, part: part, locked: false };
   }
-  function libRow(db, x, cur, tierHint) {
-    var rc = recommendWeight(db, x.name, tierHint || x.tier || 'T3', { preferLast: false });
+  function libRow(db, x, cur, tierHint, isCatalog) {
+    var rc = isCatalog
+      ? recommendWeight(db, x.name, null, { preferLast: false, pct: 0.65 })
+      : recommendWeight(db, x.name, tierHint || x.tier || 'T3', { preferLast: false });
     var pat = patternOfPart(x.part);
+    var base = isCatalog ? libValue(db && db.exerciseBaselines, x.name) : null;
+    var hasBase = !!(base && base.lastWeight > 0);
     return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === (LIB_ALIAS[cur] || cur),
-      last: '', rec: rc.text, recUnit: rc.unit, recNote: rc.note, isBW: x.equip === '自重' };
+      last: '', rec: rc.text, recUnit: rc.unit, recNote: rc.note, isBW: x.equip === '自重', hasBase: hasBase, baseWeight: hasBase ? fmtW(base.lastWeight) : '' };
   }
   function matchQuery(x, q) {
     if (!q) return true;
@@ -10128,6 +10244,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
     var all = libUnique(db), cat = opts.category || null, fit = opts.fit || 'plan';
     var pattern = opts.pattern || '', part = opts.part || '', equip = opts.equip || '';
+    var isCatalog = !!(opts.catalog && !cat);
     var list = all.filter(function (x) {
       if (cat) return inPlanCategory(x, cat, fit) && matchQuery(x, q);
       if (pattern && patternOfPart(x.part).id !== pattern) return false;
@@ -10135,9 +10252,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (equip && x.equip !== equip) return false;
       return matchQuery(x, q);
     }).map(function (x) {
-      var row = libRow(db, x, cur, cat && cat.locked ? 'T1' : (x.tier || 'T3'));
-      var last = libValue(lastW, x.name);
-      row.last = last !== undefined ? fmtW(last) : '';
+      var row = libRow(db, x, cur, cat && cat.locked ? 'T1' : (x.tier || 'T3'), isCatalog);
+      if (!isCatalog) {
+        var last = libValue(lastW, x.name);
+        row.last = last !== undefined ? fmtW(last) : '';
+      }
       return row;
     });
     if (cat && cat.names) {
@@ -21992,29 +22111,57 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       exerciseStage(guide, false) + exerciseCues(guide) + '</details>';
   }
   function libRows(lib, opts) {
+    opts = opts || {};
     if (!lib.list.length) return '<div class="empty-tip">' + (opts.empty || '没有找到相关动作') + '</div>';
     return lib.list.map(function (x) {
-      // buildLibrary 的行已带部位和器械，自定义动作可直接匹配参考图。
       var guide = window.GZExerciseGuide.get(x.name, x);
       var right = opts.pick
         ? (x.current ? '<span class="lib-cur">当前</span>' : '') + (opts.sel === x.name ? '<span class="lib-ck">✓</span>' : '')
         : (x.custom ? '' : CHEV);
       var weight = x.equip !== '有氧' && !x.isBW;
+      var recLine;
+      if (opts.catalog) {
+        recLine = !weight ? esc(x.recNote)
+          : (x.hasBase
+            ? '<span class="lib-base-tag">基线 ' + esc(x.baseWeight + ' ' + x.recUnit) + '</span>'
+            : '参考 ' + esc(x.rec + ' ' + x.recUnit));
+      } else {
+        recLine = weight
+          ? '推荐 ' + esc(x.rec + ' ' + x.recUnit) + (x.last ? ' · 上次 ' + esc(x.last + ' ' + x.recUnit) : '')
+          : esc(x.recNote);
+      }
       return '<div class="cell lib-row' + (opts.sel === x.name ? ' sel' : '') + '">' +
         '<button type="button" class="lib-open" data-act="' + (opts.pick ? 'swappick' : 'libdetail') + '" data-name="' + esc(x.name) + '">' +
           exerciseThumb(guide) + '<span class="lib-info"><span class="lib-n"><b>' + esc(x.name) + '</b>' + equipTag(x.equip) + '</span>' +
-          '<span class="lib-s">' + esc(x.patternLabel) + ' · ' + (guide.fallback ? '自定义 · 参考示意' : esc(guide.primary.join('、'))) + '</span>' +
-          '<span class="lib-rec num">' + (weight ? '推荐 ' + esc(x.rec + ' ' + x.recUnit) + (x.last ? ' · 上次 ' + esc(x.last + ' ' + x.recUnit) : '') : esc(x.recNote)) +
+          '<span class="lib-s">' + esc(x.patternLabel) + ' · ' + esc(guide.primary.join('、')) + '</span>' +
+          '<span class="lib-rec num">' + recLine +
           '</span></span>' + right + '</button>' +
         (!opts.pick && x.custom ? '<button type="button" class="lib-del" data-act="libdel" data-name="' + esc(x.name) + '" aria-label="删除' + esc(x.name) + '">删除</button>' : '') + '</div>';
     }).join('');
   }
-  function baselineBlock(db) {
-    var rows = GZ.baselineList(db);
-    if (!rows.length) return '<div class="sec-h">我的基线</div><div class="sec-f">练过的动作会自动出现在这里。</div>';
-    return '<div class="sec-h">我的基线</div><div class="list">' + rows.map(function (b) {
-      return '<div class="cell"><span class="tier t-' + b.lastTier + '">' + esc(b.lastTier) + '</span><span class="flex1">' + esc(b.name) + '<span class="val"> · ' + esc(b.lastDate) + '</span></span>' +
-        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '" placeholder=" "><span class="f-u">kg</span></div>';
+  function baselineRowsHtml(db, q) {
+    var all = GZ.baselineList(db);
+    var kw = String(q || '').trim();
+    var rows = !kw ? all : all.filter(function (b) {
+      return b.name.indexOf(kw) >= 0 || (b.equip || '').indexOf(kw) >= 0 || (b.patternLabel || '').indexOf(kw) >= 0 || (b.part || '').indexOf(kw) >= 0;
+    });
+    if (!all.length) {
+      return '<div class="empty-card"><p class="empty-card-t">还没有记录动作基线</p><p class="empty-card-s">有重量的训练动作会自动沉淀到这里，也可以在动作库中点开任意动作手动录入。</p>' +
+        '<button type="button" class="btn-small accent-pill" data-act="libtab" data-v="lib">浏览动作库</button></div>';
+    }
+    if (!rows.length) {
+      return '<div class="empty-tip">没有找到匹配的基线动作</div>';
+    }
+    return '<div class="list">' + rows.map(function (b) {
+      var guide = exerciseGuide(db, b.name);
+      var meta = [b.patternLabel, b.lastDate, b.source === 'manual' ? '手动' : ''].filter(Boolean).join(' · ');
+      return '<div class="cell base-row">' +
+        '<button type="button" class="base-open" data-act="libdetail" data-name="' + esc(b.name) + '">' +
+          exerciseThumb(guide) +
+          '<span class="base-info"><span class="base-n"><b>' + esc(b.name) + '</b>' + equipTag(b.equip) + '</span>' +
+          '<span class="base-s">' + esc(meta) + '</span></span></button>' +
+        '<label class="base-in-wrap"><input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '" placeholder=" " aria-label="' + esc(b.name) + '基线重量"><span class="f-u">kg</span></label>' +
+      '</div>';
     }).join('') + '</div>';
   }
   function baselineCountText(db) {
@@ -22524,7 +22671,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     train: { day: null, draft: null, recordId: null, deload: undefined, date: GZ.today(), bw: '', note: '', result: null, createdAt: null },
     edit: null,
     view: { pid: null },
-    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null, libDetail: '' },
+    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', libTab: 'lib', pattern: '', part: '', equip: '', q: '', baseQ: '', libDetail: '' },
     onboard: { step: 1, force: false, returnTab: '' }
   };
   function gateOnboard() { return false; }
@@ -24515,7 +24662,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
   function updateSwapList() {
     var el = document.getElementById('swapList'), sw = S.train.swap; if (!el) return;
-    el.innerHTML = '<div class="list">' + libRows(swapLib(), { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div>';
+    el.innerHTML = '<div class="list">' + libRows(swapLib(), { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div>';
     var sg = document.getElementById('swapSeg'); if (sg) sg.style.display = sw.q ? 'none' : '';
   }
   function renderSwap() {
@@ -24536,7 +24683,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         ? '<div class="sec-f t1-only">' + esc(cat.hint) + '</div>'
         : '<div id="swapSeg"' + (sw.q ? ' style="display:none"' : '') + '>' + seg(fitChoices(cat).map(function (x) { x.on = (x.data.indexOf('"' + sw.fit + '"') >= 0); return x; }), -1, 'swapfit') + '</div>' +
           (cat.hint ? '<div class="sec-f">' + esc(cat.hint) + '</div>' : '')) +
-      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div></div>' +
+      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div></div>' +
       '</div>';
     if (sw.sel) {
       var guide = exerciseGuide(load(), sw.sel);
@@ -26779,48 +26926,59 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function lastBackup() { return Number(localStorage.getItem(BK) || 0); }
   function renderLibDetail(db, name) {
     var item = GZ.libFindIn(db, name), guide = window.GZExerciseGuide.get(name, item);
-    // 与动作库列表一致，展示基线或模型建议，不覆盖计划槽位重量。
-    var rec = GZ.recommendWeight(db, name, item && item.tier, { preferLast: false });
+    var refRec = GZ.recommendWeight(db, name, null, { preferLast: false, baselineMode: 'none', pct: 0.65 });
     var base = GZ.libValue(db.exerciseBaselines, name);
-    var weighted = rec.equip !== '自重' && rec.equip !== '有氧';
+    var weighted = refRec.equip !== '自重' && refRec.equip !== '有氧';
+    var backTitle = S.settings.libTab === 'base' ? '我的基线' : '动作库';
     var weight = weighted ? '<div class="list lib-weights">' +
-      '<div class="cell"><span class="flex1">推荐重量</span><b class="num">' + esc(rec.text + ' ' + rec.unit) + '</b></div>' +
       '<label class="cell"><span class="flex1">我的基线' + (base ? '<small>' + esc(base.lastDate) + '</small>' : '') + '</span>' +
         '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(name) + '" value="' + (base ? esc(GZ.fmtW(base.lastWeight)) : '') + '" placeholder="未记录">' +
-        '<span class="f-u">' + esc(rec.unit) + '</span></label></div>' : '';
-    return '<div class="subpage lib-detail">' + subpageTop('libdetailback', '动作库') +
+        '<span class="f-u">' + esc(refRec.unit) + '</span></label>' +
+      '<div class="cell"><span class="flex1">1RM 换算参考</span><b class="num">' + esc(refRec.text + ' ' + refRec.unit) + '</b></div></div>' : '';
+    return '<div class="subpage lib-detail">' + subpageTop('libdetailback', backTitle) +
       '<div class="sub-scroll"><h1 class="sub-title">' + esc(name) + '</h1>' +
-      (item ? '<p class="lib-desc">' + esc(item.part) + (item.custom && item.desc ? ' · ' + esc(item.desc) : '') + '</p>' : '') +
+      (item ? '<p class="lib-desc">' + esc(item.part) + '</p>' : '') +
       '<section class="ex-guide">' + exerciseStage(guide, true) + '<h2>动作要点</h2>' + exerciseCues(guide) + '</section>' +
-      weight + '<div class="sec-f">' + esc(rec.note) + '</div></div></div>';
+      weight + '<div class="sec-f">' + esc(base ? '个人基线独立于任何训练计划，修改后立即保存；参考值按个人四大项 1RM 换算。' : refRec.note) + '</div></div></div>';
   }
   function renderLibrary() {
     var db = load(), st = S.settings;
     if (st.libDetail) return renderLibDetail(db, st.libDetail);
-    var lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), h = '';
-    h += '<div class="lib-back" data-act="libback">‹ 设置</div><div class="pg-title">动作库</div>';
-    h += baselineBlock(db);
-    h += '<div class="search"><span class="search-ic">⌕</span><input class="search-in" data-act="libq" value="' + esc(st.q) + '" placeholder="搜索动作、部位或器械"></div>';
-    h += '<div class="filter-lab">动作模式</div>' + chips([{ id: '', k: 'pattern', label: '全部', on: !st.pattern }].concat(lib.patterns.map(function (x) { return { id: x.id, k: 'pattern', label: x.label, n: x.n, on: st.pattern === x.id }; })), 'libfilter');
-    h += '<div class="filter-lab">部位</div>' + chips([{ id: '', k: 'part', label: '全部', on: !st.part }].concat(lib.parts.map(function (x) { return { id: x.id, k: 'part', label: x.label, n: x.n, on: st.part === x.id }; })), 'libfilter');
-    h += '<div class="filter-lab">器械</div>' + chips([{ id: '', k: 'equip', label: '全部', on: !st.equip }].concat(lib.equips.map(function (x) { return { id: x.id, k: 'equip', label: x.id, n: x.n, on: st.equip === x.id }; })), 'libfilter');
-    h += '<div id="libList"><div class="list">' + libRows(lib, {}) + '</div></div>';
-    h += '<button class="btn-primary add-btn" data-act="libadd">添加自定义动作</button><div class="sec-f" style="text-align:center">动作库按动作模式和部位管理，不绑定计划层级。换动作时，按当前计划该位置的分类来选。</div>';
-    if (st.add) {
-      var a = st.add;
-      h += '<div class="mask" data-act="addclose"><div class="sheet" data-stop="1"><div class="grabber"></div><div class="sheet-title">添加动作</div><div class="list">' +
-        '<div class="cell"><span class="f-l">名称</span><input class="f-v" data-act="addname" maxlength="16" value="' + esc(a.name) + '" placeholder="例如：地板卧推"></div>' +
-        '<label class="cell tap pick-cell"><span class="f-l">部位</span><span class="f-v val">' + esc(a.part) + '</span><span class="chev">›</span><select data-act="addpart">' + GZ.PARTS.map(function (x) { return '<option ' + (x === a.part ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-        '<label class="cell tap pick-cell"><span class="f-l">器械</span><span class="f-v val">' + esc(a.equip) + '</span><span class="chev">›</span><select data-act="addequip">' + GZ.EQUIPS.map(function (x) { return '<option ' + (x === a.equip ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-        '<div class="cell"><span class="f-l">说明</span><input class="f-v" data-act="adddesc" maxlength="30" value="' + esc(a.desc) + '" placeholder="可选"></div></div>' +
-        '<div class="sec-f">部位决定它在动作库里的动作模式。主项、变式、孤立等角色由各训练计划的位置决定，不写在动作本身。</div>' +
-        '<div class="sheet-btns"><div class="btn-ghost" data-act="addclose">取消</div><div class="btn-ghost solid" data-act="adddo">添加</div></div></div></div>';
+    var tab = st.libTab === 'base' ? 'base' : 'lib';
+    var allLibCount = GZ.libUnique(db).length;
+    var baseCount = Object.keys((db && db.exerciseBaselines) || {}).length;
+    var h = '';
+    h += '<div class="lib-back" data-act="libback">‹ 设置</div><div class="pg-title">' + (tab === 'base' ? '我的基线' : '动作库') + '</div>';
+    h += seg([
+      { html: '动作库 · ' + allLibCount, on: tab === 'lib', data: ' data-v="lib"' },
+      { html: '我的基线' + (baseCount ? ' · ' + baseCount : ''), on: tab === 'base', data: ' data-v="base"' }
+    ], -1, 'libtab', 'lib-seg');
+    if (tab === 'base') {
+      if (baseCount >= 5 || st.baseQ) {
+        h += '<div class="search lib-search"><span class="search-ic">⌕</span><input class="search-in" data-act="baseq" value="' + esc(st.baseQ || '') + '" placeholder="搜索已记录动作、模式或器械">' +
+          (st.baseQ ? '<button type="button" class="search-clr" data-act="baseqclear" aria-label="清除搜索">×</button>' : '') + '</div>';
+      }
+      h += '<div id="baseList">' + baselineRowsHtml(db, st.baseQ) + '</div>';
+      if (baseCount) h += '<div class="sec-f">基线按动作本身记录，不区分训练计划或层级；点击动作可查看图解，修改重量后立即保存。</div>';
+      return h;
     }
+    var lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q });
+    var hasFilter = !!(st.q || st.pattern || st.part || st.equip);
+    h += '<div class="search lib-search"><span class="search-ic">⌕</span><input class="search-in" data-act="libq" value="' + esc(st.q) + '" placeholder="搜索动作、部位或器械">' +
+      (st.q ? '<button type="button" class="search-clr" data-act="libqclear" aria-label="清除搜索">×</button>' : '') + '</div>';
+    h += chips([{ id: '', k: 'pattern', label: '全部模式', on: !st.pattern }].concat(lib.patterns.map(function (x) { return { id: x.id, k: 'pattern', label: x.label, n: x.n, on: st.pattern === x.id }; })), 'libfilter');
+    if (st.pattern && lib.parts.length > 1) {
+      h += chips([{ id: '', k: 'part', label: '全部部位', on: !st.part }].concat(lib.parts.map(function (x) { return { id: x.id, k: 'part', label: x.label, n: x.n, on: st.part === x.id }; })), 'libfilter');
+    }
+    h += chips([{ id: '', k: 'equip', label: '全部器械', on: !st.equip }].concat(lib.equips.map(function (x) { return { id: x.id, k: 'equip', label: x.id, n: x.n, on: st.equip === x.id }; })), 'libfilter');
+    h += '<div class="lib-bar"><span id="libCount" class="lib-bar-n">共 ' + lib.list.length + ' 个动作</span>' +
+      (hasFilter ? '<button type="button" class="lib-reset" data-act="libreset">重置筛选</button>' : '') + '</div>';
+    h += '<div id="libList"><div class="list">' + libRows(lib, { catalog: true }) + '</div></div>';
     return h;
   }
   function renderSettings() {
     if (S.settings.view === 'lib') return renderLibrary();
-    var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100), rp = GZ.replay(db), names = libNames(db);
+    var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100);
     var inp = function (k, v, unit, extra, ph) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '" placeholder="' + (ph || ' ') + '"><span class="f-u">' + unit + '</span>'; };
     var retTab = (S.settings && S.settings.returnTab) || 'stats';
     var retLabel = retTab === 'train' ? '今天' : (retTab === 'plan' ? '计划' : '趋势');
@@ -26842,17 +27000,20 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="cell"><span class="flex1">卡片公开当天体重</span><label class="ios-sw green"><input type="checkbox" data-act="profileweight" ' + (pp.showWeight ? 'checked' : '') + '><i></i></label></div></div>' +
       '<div class="sec-f">昵称、性别、ID、头像、签名会出现在名片相关能力里。体重默认隐藏；不显示训练备注、云仓库或令牌。名片随私人云同步保存。输入后离开字段自动保存。</div>';
     h += '<div class="sec-h">基础数据底座 · 全计划共用</div><div class="list">' +
-      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span>' + (showTM ? '<span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' : '') + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
-      (showTM ? '<div class="cell"><span class="flex1">当前计划 TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' : '') +
-      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div></div>' +
-      '<div class="sec-f">四大项 1RM、体重与器材参数是所有计划共用的基础底座，切换计划保持不变。各计划完全独立运行，仅按自己的目标次数与比例从底座换算起步重量，互不干扰；「我的基线」里手动录入的辅助器械重量会在辅助槽位优先沿用。</div>' +
-      '<div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
-    h += '\u0000adv\u0000';
-    h += '<div class="sec-h">' + (isCurGz ? '加重步幅与器材' : '器材与取整') + '</div><div class="list">' +
-      (isCurGz && P.steps ? GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') : '') +
-      (isCurGz ? '<div class="cell"><span class="flex1">T3 加重阈值</span>' + inp('t3Threshold', P.t3Threshold, '次') + '</div>' : '') +
+      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
+      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div>' +
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
-      '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>';
+      '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>' +
+      '<div class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人基础数据，独立于任何训练计划，切换计划保持不变。</div>' +
+      '<div class="list"><div class="cell tap" data-act="openbase"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
+    h += '\u0000adv\u0000';
+    if (showTM || isCurGz) {
+      h += '<div class="sec-h">当前计划参数</div><div class="list">' +
+        (showTM ? '<div class="cell"><span class="flex1">TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' : '') +
+        (isCurGz && P.steps ? GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') : '') +
+        (isCurGz ? '<div class="cell"><span class="flex1">T3 加重阈值</span>' + inp('t3Threshold', P.t3Threshold, '次') + '</div>' : '') +
+        '</div>';
+    }
     if (isCurGz) {
       h += '<div class="sec-h">判定规则</div>' + seg([{ html: '完整三阶', on: P.ruleMode === 'full', data: ' data-v="full"' }, { html: '严格按表格', on: P.ruleMode === 'excel', data: ' data-v="excel"' }], -1, 'mode', 'mode-seg') +
         (P.ruleMode === 'full' ? '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive !== false ? 'checked' : '') + '><i></i></label></div></div>' : '') +
@@ -26863,8 +27024,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         '<div class="sec-f">' + esc(pRules.summary) + '</div>';
     }
     h += '\u0000act\u0000';
-    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libUnique(db).length + ' 个' +
-      (db.customLib.length ? ' · 自定义 ' + db.customLib.length : '') + '</span><span class="chev">›</span></div></div>';
+    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libUnique(db).length + ' 个</span><span class="chev">›</span></div></div>';
     h += '\u0000sync\u0000';
     var sc = Sync.cfg();
     h += '<div class="sec-h" id="syncSec">云同步</div>';
@@ -26901,7 +27061,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     // 重新排列：常用在上，高级参数折叠
     var parts = {}, cur0 = 'base';
     h.split('\u0000').forEach(function (x, i) { if (i % 2 === 1) cur0 = x; else parts[cur0] = (parts[cur0] || '') + x; });
-    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">' + (isCurGz ? '加重步幅 · 取整 · 判定规则' : '取整 · 杆重 · 进阶策略') + '</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
+    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">' + (isCurGz ? 'TM 比例 · 加重步幅 · 判定规则' : (showTM ? 'TM 比例 · 进阶策略' : '进阶策略')) + '</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
     return (parts.base || '') + (parts.sync || '') + (parts.act || '') + (parts.data || '') + advHead + (st.adv ? '<div class="adv-body">' + (parts.adv || '') + '</div>' : '') + (parts.danger || '');
   }
   function setPath(o, p, v) { var ks = p.split('.'); for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; }
@@ -26925,11 +27085,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; S.edit = null; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
     catch (e) { toast('文件内容不正确'); }
   }
-  function syncAddInputs() {
-    var a = S.settings.add; if (!a) return;
-    var n = document.querySelector('[data-act=addname]'), d = document.querySelector('[data-act=adddesc]');
-    if (n) a.name = n.value; if (d) a.desc = d.value;
-  }
   function settingsAct(act, ds, el) {
     var st = S.settings, si = Number(ds.si);
     var slotMut = function (fn) { return mutate(function (db) { fn(db.days[st.d].slots[si], db); }); };
@@ -26951,7 +27106,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         return true;
       case 'mode': return mutate(function (db) { db.params.ruleMode = ds.v; }, ds.v === 'full' ? '已切换：完整三阶规则' : '已切换：严格按表格公式');
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
-      case 'openlib': st.view = 'lib'; st.q = ''; st.libDetail = ''; render(); return false;
+      case 'openlib': st.view = 'lib'; st.libTab = 'lib'; st.q = ''; st.libDetail = ''; render(); return false;
+      case 'openbase': st.view = 'lib'; st.libTab = 'base'; st.baseQ = ''; st.libDetail = ''; render(); return false;
+      case 'libtab': st.libTab = ds.v === 'base' ? 'base' : 'lib'; st.libDetail = ''; return true;
       case 'libdetail': st.libDetail = ds.name; return true;
       case 'libdetailback': st.libDetail = ''; return true;
       case 'basew':
@@ -26965,7 +27122,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (berr) { toast(berr); return true; }
         toast('基线已更新');
         return true;
-      case 'libback': st.view = ''; st.add = null; render(); return false;
+      case 'libback': st.view = ''; st.libDetail = ''; render(); return false;
       case 'meback': S.tab = (S.settings && S.settings.returnTab) || 'stats'; render(); return false;
       case 'compmotion': if (window.CompanionView) CompanionView.setMotion(!!el.checked); return false;
       case 'compcomfort': if (window.CompanionView) CompanionView.setComfort(!!el.checked); return false;
@@ -26973,26 +27130,31 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (ds.k === 'pattern') {
           st.pattern = ds.v;
           if (ds.v && st.part && GZ.patternOfPart(st.part).id !== ds.v) st.part = '';
+          if (!ds.v) st.part = '';
         } else st[ds.k] = ds.v;
+        return true;
+      case 'libreset':
+        st.q = ''; st.pattern = ''; st.part = ''; st.equip = '';
+        return true;
+      case 'libqclear':
+        st.q = '';
         return true;
       case 'libq':
         st.q = el.value;
-        var ll = document.getElementById('libList'); if (ll) ll.innerHTML = '<div class="list">' + libRows(GZ.buildLibrary(load(), { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), {}) + '</div>';
+        var libRes = GZ.buildLibrary(load(), { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q });
+        var ll = document.getElementById('libList'); if (ll) ll.innerHTML = '<div class="list">' + libRows(libRes, { catalog: true }) + '</div>';
+        var lc = document.getElementById('libCount'); if (lc) lc.textContent = '共 ' + libRes.list.length + ' 个动作';
+        return false;
+      case 'baseqclear':
+        st.baseQ = '';
+        return true;
+      case 'baseq':
+        st.baseQ = el.value;
+        var bl = document.getElementById('baseList'); if (bl) bl.innerHTML = baselineRowsHtml(load(), st.baseQ);
         return false;
       case 'libdel':
         confirmBox('删除「' + ds.name + '」？', '已经练过的记录会保留；正在使用它的训练位置仍按原名显示。', function () { var dbd = load(); GZ.removeCustomEx(dbd, ds.name); save(dbd); render(true); });
         return false;
-      case 'libadd': st.add = { name: '', desc: '', part: st.part || '上肢·水平推', equip: st.equip || '杠铃' }; return true;
-      case 'addclose': st.add = null; return true;
-      case 'addname': st.add.name = el.value; return false;
-      case 'adddesc': st.add.desc = el.value; return false;
-      case 'addpart': st.add.part = el.value; return true;
-      case 'addequip': st.add.equip = el.value; return true;
-      case 'adddo':
-        syncAddInputs();
-        var dba = load(), err = GZ.addCustomEx(dba, st.add);
-        if (err) { toast(err); return false; }
-        save(dba); st.pattern = GZ.patternOfPart(st.add.part).id; st.part = st.add.part; st.equip = ''; st.q = ''; st.add = null; render(); toast('已添加'); return false;
       case 'advtoggle': st.adv = !st.adv; return true;
       case 'export': exportFile(); return false;
       case 'syncconnect':
@@ -27555,7 +27717,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var isLib = S.tab === 'settings' && S.settings.view === 'lib';
     var planLib = !subpage && S.tab === 'plan' && S.plan.view === 'lib';
     var planBrowse = !subpage && (S.tab === 'plan' || S.tab === 'tools') && S.plan.view === 'browse';
-    document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : planLib ? '计划库' : planBrowse ? '计划详情' : title;
+    document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? (S.settings.libTab === 'base' ? '我的基线' : '动作库') : planLib ? '计划库' : planBrowse ? '计划详情' : title;
     var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage
       ? ''
       : (S.tab === 'stats'
@@ -27674,8 +27836,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       persistOpen();
       return;
     }
-    if (type === 'input' && ['swapq', 'libq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
-    if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'slotq')) return;
+    if (type === 'input' && ['swapq', 'libq', 'baseq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
+    if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'baseq' || el.dataset.act === 'slotq')) return;
     if (el.classList.contains('mask') && e.target.closest('[data-stop]')) return;
     var prevTab = S.tab;
     var actName = el.dataset.act;
