@@ -255,14 +255,13 @@ head = """<meta charset="utf-8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="训练手记">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-<title>训练手记</title>"""
+<title></title>"""
 
 CHROME_CSS = r'''
 /* ===== 统一纸面容器与导航骨架（Paper / Ink / Mint / Rust） ===== */
@@ -467,10 +466,11 @@ if not WEB.exists():
     WEB.mkdir()
 (WEB / 'index.html').write_text(html)
 manifest = {
-    'name': '训练手记', 'short_name': '训练手记', 'start_url': './', 'scope': './', 'display': 'standalone',
+    'start_url': './', 'scope': './', 'display': 'standalone',
     'background_color': '#F8F8F8', 'theme_color': '#F8F8F8', 'lang': 'zh-CN',
     'icons': [{'src': 'icon-180.png', 'sizes': '180x180', 'type': 'image/png'}, {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png'}]
 }
+(ROOT.parent / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 (WEB / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 for sz in (180, 512):
     shutil.copy(ROOT / 'preview' / f'icon-{sz}.png', WEB / f'icon-{sz}.png')

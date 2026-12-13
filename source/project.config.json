@@ -1,5 +1,5 @@
 {
-  "description": "训练手记",
+  "description": "",
   "packOptions": { "ignore": [{ "type": "folder", "value": "preview" }, { "type": "file", "value": "README.md" }], "include": [] },
   "setting": {
     "urlCheck": false, "es6": true, "enhance": true, "postcss": true, "minified": true,
