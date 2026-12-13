@@ -27,3 +27,5 @@
 .pr-sub { font-size: 24rpx; color: var(--label2); }
 .pr-w { font-size: 34rpx; font-weight: 700; }
 .pr-u { font-size: 22rpx; font-weight: 500; color: var(--label2); }
+.seg-scroll { overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; }
+.seg-scroll .seg-i { flex: 0 0 auto; padding: 0 24rpx; white-space: nowrap; }
