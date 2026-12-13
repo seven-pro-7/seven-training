@@ -20,7 +20,8 @@
     reg: '#E06A3C',
     ref: '#CBD0D8',
     bw: '#2D8A5B',
-    bwFill: 'rgba(91,184,135,0.18)'
+    bwFill: 'rgba(91,184,135,0.18)',
+    cardio: '#3B6E9C'
   };
   var ACCENT = COLORS.main, REG = COLORS.reg;
   var PALETTE = ['#2D8A5B', '#E06A3C', '#3B6E9C', '#6B7280', '#9CA3AF'];
@@ -182,20 +183,46 @@
 
   // ---------- 预设 ----------
   function weekLabels(n) { var a = []; for (var i = 1; i <= n; i++) a.push('W' + i); return a; }
+  function sliceRange(arr, start, end) {
+    if (!Array.isArray(arr)) return [];
+    var s = start > 0 ? start : 0, e = end > s ? end : arr.length;
+    return arr.slice(s, e);
+  }
   var presets = {
     e1rm: function (ctx, W, H, e, weeks, progress) {
+      if (!e) return empty(ctx, W, H, '完成主项记录后生成');
       var series = [];
-      if (e.oneRM) series.push({ color: COLORS.ref, data: e.series.map(function () { return e.oneRM; }), dashed: true, width: 1, dots: false });
-      if (e.n >= 2) series.push({ color: REG, data: e.regLine, dashed: true, width: 1.5, dots: false, labelLast: e.predict });
+      var hasReg = e.hasReg !== undefined ? !!e.hasReg : (e.n >= 2 && Array.isArray(e.regLine) && e.regLine.some(function (v) { return v !== null && v !== undefined; }));
+      if (e.oneRM > 0) series.push({ color: COLORS.ref, data: e.series.map(function () { return e.oneRM; }), dashed: true, width: 1, dots: false });
+      if (hasReg) series.push({ color: REG, data: e.regLine, dashed: true, width: 1.5, dots: false, labelLast: e.predict });
       series.push({ color: ACCENT, data: e.series, width: 2.5, fill: COLORS.mainFill });
       line(ctx, W, H, { labels: weekLabels(weeks), series: series, emptyText: '完成主项记录后生成', progress: progress });
     },
     weight: function (ctx, W, H, d, weeks, progress) {
+      if (!d || !d.cols || !d.cols.length) return empty(ctx, W, H, '暂无负重动作');
       line(ctx, W, H, { labels: weekLabels(weeks), progress: progress, series: d.cols.map(function (col, i) {
         return { color: PALETTE[i % PALETTE.length], data: col.data, width: i === 0 ? 2.5 : 1.6, hollowFrom: d.nextIdx, connect: true };
       }) });
     },
-    volume: function (ctx, W, H, v, progress) { bars(ctx, W, H, { labels: v.labels, stacks: v.stacks, emptyText: '还没有容量数据', progress: progress }); },
+    volume: function (ctx, W, H, v, progress) {
+      var s = v && v.windowStart > 0 ? v.windowStart : 0;
+      var e = v && v.windowEnd > s ? v.windowEnd : (v && v.labels ? v.labels.length : 0);
+      bars(ctx, W, H, {
+        labels: sliceRange(v.labels, s, e),
+        stacks: (v.stacks || []).map(function (st) { return { name: st.name, color: st.color, data: sliceRange(st.data, s, e) }; }),
+        emptyText: '还没有容量数据', progress: progress
+      });
+    },
+    cardio: function (ctx, W, H, c, progress) {
+      if (!c) return empty(ctx, W, H, '还没有有氧时长数据');
+      var s = c.windowStart > 0 ? c.windowStart : 0;
+      var e = c.windowEnd > s ? c.windowEnd : (c.labels ? c.labels.length : 0);
+      bars(ctx, W, H, {
+        labels: sliceRange(c.labels, s, e),
+        stacks: [{ name: '有氧时长', color: COLORS.cardio || '#3B6E9C', data: sliceRange(c.data, s, e) }],
+        emptyText: '还没有有氧时长数据', progress: progress
+      });
+    },
     pie: function (ctx, W, H, s, progress) { donut(ctx, W, H, { items: s.pie, center: String(s.pieTotal), sub: '次判定', progress: progress }); },
     bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: COLORS.bw, data: bw.map(function (b) { return b.v; }), width: 2, fill: COLORS.bwFill }] }); }
   };

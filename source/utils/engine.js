@@ -1964,6 +1964,7 @@
     var wk = waveWeek(week || 1), rows = WAVE[wk], tm0 = st.weight, inc = sc.inc || 2.5, step = sc.step || 2.5;
     var r = resultBase(s, st, tm0);
     r.inputMode = 'wave'; r.sets = rows.length; r.autoWeight = tm0; r.tm = tm0; r.stage = '第' + wk + '周';
+    r.waveDeload = wk === 4;
     r.loads = rows.map(function (row) {
       return { pct: row[0], reps: row[1], weight: ceilTo(tm0 * row[0], inc), amrap: row[2] && wk !== 4 };
     });
@@ -2437,7 +2438,7 @@
         return { slotId: it.slotId, tier: it.tier, badge: it.badge, tierColor: TIER_COLORS[it.tier], name: it.name, stage: it.stage, sub: !!it.sub, origName: it.origName || '', isCardio: it.inputMode === 'cardio',
           w: it.inputMode === 'cardio' ? '' : fmtW(it.deload ? it.dWeight : it.weight), manual: !!it.manual && !it.sub, planned: fmtW(it.planned), input: it.input === null ? '—' : it.input,
           detail: view.detail, context: view.context,
-          j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', next: view.next };
+          j: it.judgment, sem: classifyJudgment(it, !!s.rec.deload), color: JUDGE_COLORS[it.judgment] || '#6C6C70', next: view.next };
       }) };
   }
 
@@ -2836,145 +2837,427 @@
     };
   }
 
-  // ---------- 视图模型：数据统计 ----------
-  function liftSlots(db) {
+  // ---------- 视图模型：数据统计（多计划统一底座，规范见 docs/trend-data-spec.md） ----------
+  var TIER_RANK = { T1: 1, T2: 2, T3: 3, C: 4 };
+  var PROGRESS_JUDGMENTS = { '加重': 1, '纪录': 1, '建议负重': 1 };
+  var WARN_JUDGMENTS = { '建议降阶': 1, '降阶': 1, '退阶': 1, '重置': 1, '减轻': 1, '未完成': 1 };
+
+  /**
+   * 统一判定语义分类（趋势与复盘单一事实源）：
+   *   progress : 加重 / 纪录 / 建议负重
+   *   steady   : 完成 / 非失败保持 / 计划内减载
+   *   warn     : 建议降阶 / 降阶 / 退阶 / 重置 / 减轻 / 未完成 / 非计划减载(线性卸重) / 线性失败保持
+   *   skip     : 跳过 / 替换 / 空判定
+   */
+  function classifyJudgment(it, isSessionDeload) {
+    if (!it) return 'skip';
+    var j = it.judgment != null ? it.judgment : it.j;
+    if (!j || j === '跳过' || j === '替换') return 'skip';
+    var plannedDeload = !!(it.deload || isSessionDeload);
+    if (j === '减载') return plannedDeload ? 'steady' : 'warn';
+    if (PROGRESS_JUDGMENTS[j]) return 'progress';
+    if (WARN_JUDGMENTS[j]) return 'warn';
+    if (j === '保持' && it.inputMode === 'linear' && Number(it.nextFail) > 0) return 'warn';
+    return 'steady';
+  }
+
+  /** 单槽位达标判定：非 skip、非整节计划减载时，归属 progress 或 steady 即达标。返回 null 表示不计入分母。 */
+  function isHitOk(it, isSessionDeload) {
+    if (!it || it.deload) return null;
+    var sem = classifyJudgment(it, isSessionDeload);
+    if (sem === 'skip') return null;
+    return sem === 'progress' || sem === 'steady';
+  }
+
+  /** 从当前计划的实际槽位推导能力画像与动态分层显示名，消除模板 ID / 进阶 ID 特判。 */
+  function derivePlanProfile(db, rp) {
+    rp = rp || replay(db);
+    var pid = progressionOf(db).id;
+    var tierBadge = {}, tierHas = {};
+    var hasStrength = false, hasWeighted = false, hasBodyweight = false, hasCardio = false;
+    (db.days || []).forEach(function (d) {
+      var nw = ((rp.counts && rp.counts[d.id]) || 0) + 1;
+      (d.slots || []).forEach(function (s0) {
+        var ef = effectiveSlot(db, s0, nw, rp.hist);
+        var s = (ef && ef.slot) || s0;
+        var eq = equipOf(s.name, s.equip);
+        var isCardio = s.prog === 'cardio' || eq === '有氧' || s.tier === 'C';
+        if (isCardio) {
+          hasCardio = true;
+          return;
+        }
+        hasStrength = true;
+        if (eq === '自重') hasBodyweight = true;
+        else hasWeighted = true;
+        var t = s.tier || 'T3';
+        if (!tierHas[t]) {
+          tierHas[t] = 1;
+          tierBadge[t] = slotBadge(s, pid);
+        }
+      });
+    });
+    var tiers = ['T1', 'T2', 'T3'].filter(function (t) { return !!tierHas[t]; }).map(function (t) {
+      return { key: t, label: tierBadge[t] || tierLabel(pid, t), color: TIER_COLORS[t] || '#2D8A5B' };
+    });
+    var mode = hasCardio && !hasStrength ? 'cardio'
+      : hasStrength && hasCardio ? 'hybrid'
+      : hasStrength && !hasWeighted ? 'bodyweight'
+      : 'strength';
+    var tierLabels = {
+      T1: tierBadge.T1 || tierLabel(pid, 'T1'),
+      T2: tierBadge.T2 || tierLabel(pid, 'T2'),
+      T3: tierBadge.T3 || tierLabel(pid, 'T3'),
+      C: '有氧'
+    };
+    return {
+      progression: pid,
+      continuous: isContinuousPlan(db && db.params),
+      mode: mode,
+      hasStrength: hasStrength,
+      hasWeighted: hasWeighted,
+      hasBodyweight: hasBodyweight,
+      hasCardio: hasCardio,
+      tiers: tiers,
+      tierLabels: tierLabels
+    };
+  }
+
+  /**
+   * 发现当前计划的可估算 e1RM 主项槽位（优先 T1，若无负重 T1 则降级到最高力量层）。
+   * 按 s.lift || ('ex:' + effectiveName) 去重聚合，避免非四大项多日主项拆成重复 Tab；排除自重与有氧。
+   */
+  function liftSlots(db, rp) {
     var map = {};
-    var rp = replay(db);
-    db.days.forEach(function (d) { d.slots.forEach(function (s) {
-      if (s.tier !== 'T1') return;
-      var key = s.lift || s.id;
-      var nm = effectiveSlot(db, s, (rp.counts[d.id] || 0) + 1).slot.name;
-      if (!map[key]) map[key] = { slot: s, day: d, name: nm, slotIds: [s.id], days: [d.id] };
-      else {
-        if (map[key].slotIds.indexOf(s.id) < 0) map[key].slotIds.push(s.id);
-        if (map[key].days.indexOf(d.id) < 0) map[key].days.push(d.id);
-      }
-    }); });
+    rp = rp || replay(db);
+    var days = db.days || [];
+    var targetTier = null;
+    ['T1', 'T2', 'T3'].some(function (tierKey) {
+      var found = days.some(function (d) {
+        var nw = ((rp.counts && rp.counts[d.id]) || 0) + 1;
+        return (d.slots || []).some(function (s0) {
+          var s = effectiveSlot(db, s0, nw, rp.hist).slot;
+          if (!s || s.tier !== tierKey || s.prog === 'cardio') return false;
+          var eq = equipOf(s.name, s.equip);
+          return eq !== '自重' && eq !== '有氧';
+        });
+      });
+      if (found) { targetTier = tierKey; return true; }
+      return false;
+    });
+    if (!targetTier) return map;
+    days.forEach(function (d) {
+      var nw = ((rp.counts && rp.counts[d.id]) || 0) + 1;
+      (d.slots || []).forEach(function (s0) {
+        var s = effectiveSlot(db, s0, nw, rp.hist).slot;
+        if (!s || s.tier !== targetTier || s.prog === 'cardio') return;
+        var eq = equipOf(s.name, s.equip);
+        if (eq === '自重' || eq === '有氧') return;
+        var nm = s.name;
+        var key = s.lift || ('ex:' + nm);
+        var prog = progressionOf(db, s);
+        var amrap = !!(prog && prog.amrapLast && prog.amrapLast(s.tier, s));
+        if (!map[key]) {
+          map[key] = { slot: s, day: d, name: nm, equip: eq, tier: s.tier, isAmrap: amrap, slotIds: [s.id], days: [d.id] };
+        } else {
+          if (map[key].slotIds.indexOf(s.id) < 0) map[key].slotIds.push(s.id);
+          if (map[key].days.indexOf(d.id) < 0) map[key].days.push(d.id);
+          if (amrap) map[key].isAmrap = true;
+        }
+      });
+    });
     return map;
   }
 
   function buildStats(db) {
-    var P = db.params, rp = replay(db), S = rp.sessions;
+    var P = db.params || {}, rp = replay(db), S = rp.sessions;
+    var profile = derivePlanProfile(db, rp);
     var judged = { '加重': 0, '纪录': 0, '建议负重': 0, '完成': 0, '保持': 0, '减轻': 0, '减载': 0, '未完成': 0, '建议降阶': 0, '降阶': 0, '退阶': 0, '重置': 0 };
-    var t1n = 0, t1ok = 0, t2n = 0, t2ok = 0, t3n = 0, t3add = 0, totalVol = 0, reps = 0;
+    var tierStat = { T1: { n: 0, ok: 0 }, T2: { n: 0, ok: 0 }, T3: { n: 0, ok: 0 }, C: { n: 0, ok: 0 } };
+    var allHitN = 0, allHitOk = 0, t3add = 0, totalVol = 0, reps = 0;
+    var ups = 0, warns = 0, cardioMinutes = 0, cardioSessions = 0;
     S.forEach(function (s) {
       totalVol += s.volume;
+      var sessDeload = !!s.rec.deload;
       s.items.forEach(function (it) {
         if (judged[it.judgment] !== undefined) judged[it.judgment] += 1;
-        if (it.deload || it.judgment === '跳过') return;
-        var itReps = it.workReps != null ? Number(it.workReps) || 0 : (it.tier === 'T2' ? (it.actualReps || 0) : ((it.sets - 1) * it.reps + (Number(it.input) || 0)));
-        if (it.inputMode !== 'cardio') reps += Math.max(0, itReps);
-        var hitOk = it.judgment === '加重' || it.judgment === '保持' || it.judgment === '完成' || it.judgment === '纪录' || it.judgment === '建议负重';
-        if (it.tier === 'T1') { t1n++; if (hitOk) t1ok++; }
-        if (it.tier === 'T2') { t2n++; if (it.inputMode === 'sets' ? hitOk : it.input === '完成') t2ok++; }
-        if (it.tier === 'T3') { t3n++; if (it.judgment === '加重' || it.judgment === '建议负重') t3add++; }
+        var sem = classifyJudgment(it, sessDeload);
+        if (sem === 'progress') ups += 1;
+        if (sem === 'warn') warns += 1;
+        if (it.deload || sem === 'skip') return;
+        if (it.inputMode === 'cardio') {
+          var mins = Number(it.minutes != null ? it.minutes : it.input) || 0;
+          if (mins > 0) { cardioMinutes += mins; cardioSessions += 1; }
+        } else {
+          var itReps = it.workReps != null ? Number(it.workReps) || 0 : (it.tier === 'T2' ? (it.actualReps || 0) : ((it.sets - 1) * it.reps + (Number(it.input) || 0)));
+          reps += Math.max(0, itReps);
+        }
+        var ok = isHitOk(it, sessDeload);
+        if (ok !== null) {
+          allHitN += 1;
+          if (ok) allHitOk += 1;
+          var tk = it.inputMode === 'cardio' ? 'C' : (tierStat[it.tier] ? it.tier : 'T3');
+          tierStat[tk].n += 1;
+          if (ok) tierStat[tk].ok += 1;
+        }
+        if (it.tier === 'T3' && (it.judgment === '加重' || it.judgment === '建议负重')) t3add++;
       });
     });
     var pieSum = Object.keys(judged).reduce(function (a, k) { return a + judged[k]; }, 0);
-    var pie = Object.keys(judged).filter(function (k) { return judged[k] > 0; }).map(function (k) { return { label: k, value: judged[k], color: JUDGE_COLORS[k], pct: Math.round(judged[k] / pieSum * 100) }; });
+    var pie = Object.keys(judged).filter(function (k) { return judged[k] > 0; }).map(function (k) {
+      return { label: k, value: judged[k], color: JUDGE_COLORS[k], pct: Math.round(judged[k] / pieSum * 100) };
+    });
 
-    // 每周容量（按循环周）
+    // 每周容量与有氧时长（按循环周）
     var maxWeek = 0; S.forEach(function (s) { maxWeek = Math.max(maxWeek, s.week); });
-    var weeks = Math.max(maxWeek, 1), labels = [], v1 = [], v2 = [], v3 = [];
-    for (var w = 1; w <= Math.max(weeks, P.totalWeeks); w++) {
-      labels.push('W' + w); var a = 0, b = 0, c = 0;
-      S.forEach(function (s) { if (s.week === w) { a += s.vol.T1; b += s.vol.T2; c += s.vol.T3; } });
-      v1.push(Math.round(a)); v2.push(Math.round(b)); v3.push(Math.round(c));
+    var weeks = Math.max(maxWeek, 1);
+    var totalWeeks = Math.max(Number(P.totalWeeks) || 0, weeks, 1);
+    var labels = [], volByTier = { T1: [], T2: [], T3: [] }, cardioByWeek = [];
+    for (var w = 1; w <= totalWeeks; w++) {
+      labels.push('W' + w);
+      var a = 0, b = 0, c = 0, cm = 0;
+      S.forEach(function (s) {
+        if (s.week !== w) return;
+        a += s.vol.T1 || 0; b += s.vol.T2 || 0; c += s.vol.T3 || 0;
+        s.items.forEach(function (it) {
+          if (it.inputMode === 'cardio' && it.judgment !== '跳过') cm += Number(it.minutes != null ? it.minutes : it.input) || 0;
+        });
+      });
+      volByTier.T1.push(Math.round(a));
+      volByTier.T2.push(Math.round(b));
+      volByTier.T3.push(Math.round(c));
+      cardioByWeek.push(Math.round(cm));
+    }
+    var windowStart = 0, windowEnd = totalWeeks;
+    if (totalWeeks > 12) {
+      var activeEnd = Math.max(maxWeek + 1, 8);
+      windowEnd = Math.min(totalWeeks, Math.max(activeEnd, 12));
+      windowStart = Math.max(0, windowEnd - 12);
     }
 
-    // e1RM + 回归（每个 T1 主项，多日同主项合并统计）
-    var lifts = liftSlots(db), e1 = [];
+    // e1RM + 周峰值线性回归（每个可估算主项，同周多练取峰值，跨 >=2 周才回归）
+    var lifts = liftSlots(db, rp), e1 = [];
     Object.keys(lifts).forEach(function (k) {
-      var info = lifts[k], pts = [], wts = [];
+      var info = lifts[k], pts = [];
       S.forEach(function (s) {
         s.items.forEach(function (it) {
-          if (info.slotIds.indexOf(it.slotId) >= 0 && !it.deload && it.judgment !== '跳过' && !it.sub && it.name === info.name) {
+          if (info.slotIds.indexOf(it.slotId) >= 0 && !it.deload && !it.waveDeload && it.judgment !== '跳过' && !it.sub && it.name === info.name) {
             if (it.e1rm) pts.push([s.week, it.e1rm, s.rec.date]);
-            wts.push([s.week, it.weight]);
           }
         });
       });
-      var reg = linreg(pts.map(function (p) { return [p[0], p[1]]; }));
       var best = null; pts.forEach(function (p) { if (!best || p[1] > best[1]) best = p; });
-      var series = [], regLine = [];
-      for (var i = 1; i <= Math.max(P.totalWeeks, weeks); i++) {
+      var weekPeaks = [], series = [];
+      for (var i = 1; i <= totalWeeks; i++) {
         var weekPts = pts.filter(function (p) { return p[0] === i; });
         var hit = null;
         weekPts.forEach(function (p) { if (!hit || p[1] > hit[1]) hit = p; });
-        series.push(hit ? fix(hit[1]) : null);
-        regLine.push(reg ? fix(reg.predict(i)) : null);
+        if (hit) {
+          var v = fix(hit[1]);
+          series.push(v);
+          weekPeaks.push([i, v]);
+        } else {
+          series.push(null);
+        }
       }
-      var oneRM = k in P.oneRM ? P.oneRM[k] : null;
-      var equip = equipOf(info.name, info.slot && info.slot.equip);
+      var reg = weekPeaks.length >= 2 ? linreg(weekPeaks) : null;
+      var regLine = [];
+      for (var j = 1; j <= totalWeeks; j++) regLine.push(reg ? fix(reg.predict(j)) : null);
+      var oneRM = P.oneRM && (k in P.oneRM) ? P.oneRM[k] : null;
+      var equip = info.equip || equipOf(info.name, info.slot && info.slot.equip);
+      var dayList = info.days.join(' / ');
+      var srcText = info.isAmrap ? '末组记录' : '最佳工作组';
       e1.push({
-        key: k, name: info.name, day: info.day.id, equip: equip, unit: unitOf(equip), series: series, regLine: regLine, n: pts.length,
+        key: k, name: info.name, day: info.day.id, days: info.days.slice(), isAmrap: info.isAmrap,
+        equip: equip, unit: unitOf(equip), series: series, regLine: regLine,
+        n: pts.length, weeksN: weekPeaks.length, hasReg: !!reg,
         best: best ? fmtW(Math.round(best[1] * 10) / 10) : '—', bestDate: best ? best[2] : '',
         slope: reg ? (reg.slope >= 0 ? '+' : '') + reg.slope.toFixed(2) : '—',
         r2: reg ? reg.r2.toFixed(2) : '—',
-        predict: reg ? fmtW(Math.round(reg.predict(P.totalWeeks) * 10) / 10) : '—',
+        predict: reg ? fmtW(Math.round(reg.predict(totalWeeks) * 10) / 10) : '—',
         oneRM: oneRM, vs1RM: best && oneRM ? Math.round((best[1] / oneRM - 1) * 1000) / 10 : null,
-        sampleTip: pts.length < 2 ? '至少 2 次有效记录才能回归' : pts.length < 4 ? '样本较少，趋势仅供参考' : ''
+        emptyHint: '每次 ' + dayList + ' 的' + srcText + '会估算一次 1RM，至少跨 2 个训练周才能画出趋势线',
+        sampleTip: weekPeaks.length < 2 ? '至少跨越 2 个训练周才能回归趋势' : weekPeaks.length < 4 ? '样本较少，趋势仅供参考' : ''
       });
     });
 
-    // 每个训练日各动作的每周重量（复刻 Excel 折线图 K:O 列）
-    var weightTrend = db.days.map(function (d) {
-      var cols = d.slots.map(function (s, si) {
+    // 每个训练日各负重动作的每周重量（剔除有氧/自重/减载与跨永久换动作历史，过滤纯有氧日）
+    var weightTrend = [];
+    (db.days || []).forEach(function (d) {
+      var cnt = rp.counts[d.id] || 0;
+      var cols = [];
+      var unitsSeen = {};
+      (d.slots || []).forEach(function (s, si) {
+        var ef = effectiveSlot(db, s, cnt + 1, rp.hist);
+        var curSlot = (ef && ef.slot) || s;
+        var eq = equipOf(curSlot.name, curSlot.equip);
+        if (curSlot.prog === 'cardio' || eq === '有氧' || eq === '自重') return;
         var arr = [];
-        for (var w = 1; w <= Math.max(P.totalWeeks, weeks); w++) arr.push(null);
+        for (var w2 = 1; w2 <= totalWeeks; w2++) arr.push(null);
         S.forEach(function (s2) {
-          if (s2.rec.day === d.id) { var it = s2.items[si]; if (!it.sub && it.judgment !== '跳过' && it.inputMode !== 'cardio') arr[s2.week - 1] = it.weight; }
+          if (s2.rec.day !== d.id) return;
+          var it = null;
+          for (var ii = 0; ii < s2.items.length; ii++) { if (s2.items[ii].slotId === s.id) { it = s2.items[ii]; break; } }
+          if (!it) it = s2.items[si];
+          if (!it || it.sub || it.deload || it.waveDeload || it.judgment === '跳过' || it.inputMode === 'cardio') return;
+          if (it.name !== curSlot.name) return;
+          if (Number(it.weight) > 0) arr[s2.week - 1] = it.weight;
         });
-        var cnt = rp.counts[d.id] || 0, ef = effectiveSlot(db, s, cnt + 1, rp.hist);
-        if (cnt < arr.length && s.prog !== 'cardio') {
-          var nextSt = startState(s, rp.states[s.id], ef, cnt + 1, progressionOf(db, s));
+        if (cnt < arr.length) {
+          var nextSt = startState(s, rp.states[s.id], ef, cnt + 1, progressionOf(db, curSlot));
           var nextW = nextSt.weight;
-          if (ef.slot.prog === 'w531') nextW = waveTop(nextSt.weight, cnt + 1, (ef.slot.scheme && ef.slot.scheme.inc) || 2.5);
-          else if (ef.slot.scheme && ef.slot.scheme.link && rp.states[ef.slot.scheme.link]) nextW = ceilTo(rp.states[ef.slot.scheme.link].weight * (ef.slot.scheme.pct || 0.5), (ef.slot.scheme && ef.slot.scheme.inc) || 2.5);
-          arr[cnt] = nextW; // 下一次计划重量
+          if (curSlot.prog === 'w531') nextW = waveTop(nextSt.weight, cnt + 1, (curSlot.scheme && curSlot.scheme.inc) || 2.5);
+          else if (curSlot.scheme && curSlot.scheme.link && rp.states[curSlot.scheme.link]) nextW = ceilTo(rp.states[curSlot.scheme.link].weight * (curSlot.scheme.pct || 0.5), (curSlot.scheme && curSlot.scheme.inc) || 2.5);
+          if (Number(nextW) > 0 && !(curSlot.prog === 'w531' && waveWeek(cnt + 1) === 4)) arr[cnt] = nextW;
         }
-        return { name: ef.slot.name, tier: s.tier, badge: slotBadge(ef.slot.prog ? ef.slot : s), data: arr };
+        var u = unitOf(eq);
+        unitsSeen[u] = 1;
+        cols.push({ name: curSlot.name, tier: s.tier, badge: slotBadge(curSlot, profile.progression), equip: eq, unit: u, data: arr });
       });
-      return { day: d.id, name: d.name, cols: cols, nextIdx: rp.counts[d.id] || 0 };
+      if (!cols.length) return;
+      var mixedUnit = Object.keys(unitsSeen).length > 1;
+      cols.forEach(function (col) {
+        col.legend = mixedUnit && col.unit !== 'kg' ? (col.name + ' (' + col.unit.replace('kg ', '') + ')') : col.name;
+      });
+      weightTrend.push({ day: d.id, name: d.name, cols: cols, nextIdx: cnt });
     });
 
     // 体重
     var bw = S.filter(function (s) { return s.rec.bw; }).map(function (s) { return { date: s.rec.date, v: Number(s.rec.bw) }; });
 
-    // 个人纪录
-    // 个人纪录：按实际做过的动作统计（含替换、更换后的动作）
+    // 全模态个人最佳纪录（负重：最高重量+真实单位；自重：最佳次数；有氧：最长分钟）
     var prMap = {}, prs = [];
-    S.forEach(function (s2) { s2.items.forEach(function (it) {
-      if (it.deload || it.judgment === '跳过' || it.inputMode === 'cardio' || !(it.weight > 0)) return;
-      var cur = prMap[it.name];
-      if (!cur || it.weight > cur.weight) prMap[it.name] = { weight: it.weight, tier: it.tier, badge: it.badge, day: s2.rec.day, date: s2.rec.date };
-    }); });
-    Object.keys(prMap).forEach(function (n) { var x = prMap[n]; prs.push({ day: x.day, tier: x.tier, badge: x.badge, tierColor: TIER_COLORS[x.tier], name: n, w: fmtW(x.weight), wn: x.weight, date: x.date.slice(5) }); });
-    prs.sort(function (a, b) { return a.tier === b.tier ? b.wn - a.wn : (a.tier < b.tier ? -1 : 1); });
+    S.forEach(function (s2) {
+      s2.items.forEach(function (it) {
+        if (it.deload || it.waveDeload || it.judgment === '跳过') return;
+        var eq = equipOf(it.name, it.equip);
+        var kind = it.inputMode === 'cardio' || eq === '有氧' ? 'cardio' : (eq === '自重' ? 'bw' : 'weight');
+        var val = 0, unit = 'kg';
+        if (kind === 'cardio') {
+          val = Number(it.minutes != null ? it.minutes : it.input) || 0;
+          unit = '分钟';
+        } else if (kind === 'bw') {
+          var bwLast = (it.tier === 'T2' || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
+          val = bwLast !== null && bwLast > 0 ? bwLast : (Number(it.workReps) || 0);
+          unit = '次';
+        } else {
+          val = Number(it.weight) || 0;
+          unit = unitOf(eq);
+        }
+        if (!(val > 0)) return;
+        var cur = prMap[it.name];
+        if (!cur || val > cur.val) {
+          prMap[it.name] = { val: val, kind: kind, unit: unit, equip: eq, tier: it.tier || (kind === 'cardio' ? 'C' : 'T3'), badge: it.badge || slotBadge(it, profile.progression), day: s2.rec.day, date: s2.rec.date };
+        }
+      });
+    });
+    Object.keys(prMap).forEach(function (n) {
+      var x = prMap[n];
+      prs.push({
+        day: x.day, tier: x.tier, badge: x.badge, tierColor: TIER_COLORS[x.tier] || '#6B7280',
+        name: n, kind: x.kind, equip: x.equip, unit: x.unit,
+        w: x.kind === 'weight' ? fmtW(x.val) : String(Math.round(x.val)), wn: x.val, date: x.date.slice(5)
+      });
+    });
+    prs.sort(function (a, b) {
+      var ra = TIER_RANK[a.tier] || 9, rb = TIER_RANK[b.tier] || 9;
+      if (ra !== rb) return ra - rb;
+      return b.wn - a.wn;
+    });
+
+    // 指标汇总与 4 卡自适应 KPI 契约
+    var planned = Math.max(1, (Number(P.totalWeeks) || 8) * Math.max(1, (db.days || []).length));
+    var progress = Math.min(100, Math.round(S.length / planned * 100));
+    var rateOf = function (st) { return st && st.n ? Math.round(st.ok / st.n * 100) : null; };
+    var t1Rate = rateOf(tierStat.T1), t2Rate = rateOf(tierStat.T2), t3Rate = rateOf(tierStat.T3), cardioRate = rateOf(tierStat.C);
+    var overallRate = allHitN ? Math.round(allHitOk / allHitN * 100) : null;
+    var volText = totalVol >= 1000 ? (totalVol / 1000).toFixed(1) + ' t' : Math.round(totalVol) + ' kg';
+    var avgCardio = cardioSessions ? Math.round(cardioMinutes / cardioSessions) : 0;
+
+    var card1 = {
+      key: 'sessions', label: '训练次数', value: String(S.length), unit: '/ ' + planned,
+      sub: profile.continuous && S.length > planned ? ('已进行至第 ' + maxWeek + ' 周') : '',
+      progress: progress
+    };
+    var card2;
+    if (profile.mode === 'cardio') {
+      card2 = {
+        key: 'cardio', label: '累计有氧', value: String(Math.round(cardioMinutes)), unit: '分钟',
+        sub: cardioSessions ? ('均 ' + avgCardio + ' 分钟 / 次') : '完成有氧后统计'
+      };
+    } else if (profile.mode === 'bodyweight' && !(totalVol > 0)) {
+      card2 = {
+        key: 'reps', label: '累计次数', value: String(reps), unit: '次',
+        sub: '记体重后自动算吨位'
+      };
+    } else {
+      card2 = {
+        key: 'volume', label: '累计容量', value: volText, unit: '',
+        sub: profile.hasCardio ? (reps + ' 次 · 有氧 ' + Math.round(cardioMinutes) + ' 分钟') : (reps + ' 次')
+      };
+    }
+    var card3 = profile.mode === 'cardio'
+      ? {
+          key: 'progress', label: '有氧达标', value: String(tierStat.C.ok), unit: '次', accent: true,
+          sub: '未达标 ' + Math.max(0, tierStat.C.n - tierStat.C.ok)
+        }
+      : {
+          key: 'progress', label: ups > judged['加重'] ? '推进' : '加重', value: String(ups), unit: '次', accent: true,
+          sub: '预警 ' + warns
+        };
+    var card4;
+    if (profile.mode === 'cardio') {
+      card4 = {
+        key: 'rate', label: '有氧达标率', value: cardioRate === null ? null : cardioRate + '%',
+        sub: '累计 ' + cardioSessions + ' 次'
+      };
+    } else {
+      var primaryTier = profile.tiers[0] || { key: 'T1', label: profile.tierLabels.T1 };
+      var secondaryTier = profile.tiers[1] || null;
+      var primaryRate = rateOf(tierStat[primaryTier.key]);
+      var subRateText;
+      if (secondaryTier) {
+        var sr = rateOf(tierStat[secondaryTier.key]);
+        subRateText = secondaryTier.label + ' 达标 ' + (sr === null ? '暂无' : sr + '%');
+      } else if (profile.hasCardio) {
+        subRateText = '有氧 达标 ' + (cardioRate === null ? '暂无' : cardioRate + '%');
+      } else {
+        subRateText = '全项 达标 ' + (overallRate === null ? '暂无' : overallRate + '%');
+      }
+      card4 = {
+        key: 'rate', label: primaryTier.label + ' 达标率', value: primaryRate === null ? null : primaryRate + '%',
+        sub: subRateText
+      };
+    }
+
+    var stacks = profile.tiers.map(function (t) {
+      return { key: t.key, name: t.label, color: t.color, data: volByTier[t.key] || [] };
+    });
+    var cardio = profile.hasCardio ? {
+      totalMinutes: Math.round(cardioMinutes),
+      sessions: cardioSessions,
+      avgMinutes: avgCardio,
+      okCount: tierStat.C.ok,
+      missCount: Math.max(0, tierStat.C.n - tierStat.C.ok),
+      labels: labels,
+      data: cardioByWeek,
+      windowStart: windowStart,
+      windowEnd: windowEnd
+    } : null;
 
     return {
+      profile: profile,
       kpi: {
-        sessions: S.length, planned: P.totalWeeks * db.days.length,
-        progress: Math.min(100, Math.round(S.length / (P.totalWeeks * db.days.length) * 100)),
-        volume: totalVol >= 1000 ? (totalVol / 1000).toFixed(1) + ' t' : Math.round(totalVol) + ' kg',
-        reps: reps, adds: judged['加重'],
-        t1Rate: t1n ? Math.round(t1ok / t1n * 100) : null, t2Rate: t2n ? Math.round(t2ok / t2n * 100) : null,
-        t3Add: t3add, warns: judged['建议降阶'] + judged['降阶'] + judged['退阶'] + judged['重置']
+        sessions: S.length, planned: planned, progress: progress,
+        volume: volText, volumeKg: Math.round(totalVol), reps: reps,
+        adds: judged['加重'], ups: ups, warns: warns,
+        t1Rate: t1Rate, t2Rate: t2Rate, t3Rate: t3Rate, t3Add: t3add,
+        overallRate: overallRate, cardioMinutes: Math.round(cardioMinutes), cardioRate: cardioRate,
+        cards: [card1, card2, card3, card4]
       },
-      pie: pie, pieTotal: pie.reduce(function (a, b) { return a + b.value; }, 0),
-      volume: { labels: labels, stacks: (function () {
-        var pid = progressionOf(db).id;
-        var volName = function (tier) {
-          if (pid === 'w531' && tier === 'T2') return tierLabel('fixed', tier);
-          if (pid === 'w531' && tier === 'T3') return tierLabel('dual', tier);
-          return tierLabel(pid, tier);
-        };
-        return [
-          { name: volName('T1'), color: TIER_COLORS.T1, data: v1 },
-          { name: volName('T2'), color: TIER_COLORS.T2, data: v2 },
-          { name: volName('T3'), color: TIER_COLORS.T3, data: v3 }];
-      })() },
-      e1rm: e1, weightTrend: weightTrend, bw: bw, prs: prs, totalWeeks: Math.max(P.totalWeeks, weeks)
+      pie: pie, pieTotal: pieSum,
+      volume: { labels: labels, stacks: stacks, windowStart: windowStart, windowEnd: windowEnd },
+      cardio: cardio,
+      e1rm: e1, weightTrend: weightTrend, bw: bw, prs: prs, totalWeeks: totalWeeks
     };
   }
 
@@ -2990,7 +3273,7 @@
       ss.forEach(function (s) {
         s.items.forEach(function (it) {
           if (it.judgment === '加重') adds++;
-          if (['建议降阶', '降阶', '退阶', '重置'].indexOf(it.judgment) >= 0) warns++;
+          if (classifyJudgment(it, !!s.rec.deload) === 'warn') warns++;
         });
       });
       var t1 = ss.map(function (s) {
@@ -3005,8 +3288,8 @@
       prevVol = vol || prevVol;
     }
 
-    // 主项进度表：每个 T1 主项一行（起始 → 下次、最近末组、当前阶段、最佳 e1RM）
-    var liftTable = [], lifts0 = liftSlots(db);
+    // 主项进度表：每个可估算主项一行（起始 → 下次、最近末组、当前阶段、最佳 e1RM）
+    var liftTable = [], lifts0 = liftSlots(db, rp);
     Object.keys(lifts0).forEach(function (key) {
       var info = lifts0[key], hist = [];
       S.forEach(function (s) { s.items.forEach(function (it) { if (info.slotIds.indexOf(it.slotId) >= 0 && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
@@ -3030,7 +3313,7 @@
     if (!S.length) insights.push({ type: 'info', text: '还没有训练记录。去「训练」页完成' + firstDayName + '，数据会自动长出来。' });
     else {
       insights.push({ type: 'info', text: '已完成 ' + k.sessions + '/' + k.planned + ' 次训练（' + k.progress + '%），累计容量 ' + k.volume + '，共 ' + k.adds + ' 次加重。' + (k.warns ? '' : '目前没有预警，节奏正常。') });
-      var lifts = liftSlots(db);
+      var lifts = liftSlots(db, rp);
       Object.keys(lifts).forEach(function (key) {
         var info = lifts[key], hist = [];
         S.forEach(function (s) { s.items.forEach(function (it) { if (info.slotIds.indexOf(it.slotId) >= 0 && it.judgment !== '跳过' && !it.deload && !it.sub && it.name === info.name) hist.push(it); }); });
@@ -3066,7 +3349,7 @@
         });
       }
       stats.e1rm.forEach(function (e) {
-        if (e.n >= 2 && e.slope !== '—') insights.push({ type: 'trend', text: e.name + ' e1RM 回归斜率 ' + e.slope + ' kg/周，按此趋势第 ' + P.totalWeeks + ' 周约 ' + e.predict + 'kg' + (e.n < 4 ? '（样本少，参考）' : '') + '。' });
+        if (e.hasReg && e.slope !== '—') insights.push({ type: 'trend', text: e.name + ' e1RM 回归斜率 ' + e.slope + ' ' + (e.unit || 'kg') + '/周，按此趋势第 ' + stats.totalWeeks + ' 周约 ' + e.predict + (e.unit || 'kg') + ((e.weeksN || e.n) < 4 ? '（样本少，参考）' : '') + '。' });
       });
       if (weekCards.length >= 2) {
         var lw = weekCards[weekCards.length - 1];
@@ -3083,18 +3366,15 @@
     insights.forEach(function (i) { i.icon = INS_ICON[i.type] || 'i'; });
     var pRules = progressionRules(curProg.id);
 
-    // ---------- 复盘：去重后的分析包装（Web 趋势页「复盘」专用；上方旧字段保持不变供小程序） ----------
+    // ---------- 复盘：去重后的分析包装（Web 趋势页「复盘」专用；与趋势页共用 classifyJudgment 语义底座） ----------
     // 原则：不复读趋势页的累计量与 e1RM 回归，只给节奏结论、近况结构、下步关注与按周明细入口。
-    var WARN_J = ['建议降阶', '降阶', '退阶', '重置', '减轻', '未完成'];
-    var UP_J = ['加重', '纪录', '建议负重'];
-    var isWarnItem = function (j, isDeload) { return WARN_J.indexOf(j) >= 0 || (!isDeload && j === '减载'); };
-    var isUpItem = function (j) { return UP_J.indexOf(j) >= 0; };
     var recapLogs = logs.map(function (l) {
       var adds = 0, ups = 0, warns = 0;
       l.items.forEach(function (it) {
+        var sem = it.sem || classifyJudgment(it, l.deload);
         if (it.j === '加重') adds++;
-        if (isUpItem(it.j)) ups++;
-        if (isWarnItem(it.j, l.deload)) warns++;
+        if (sem === 'progress') ups++;
+        if (sem === 'warn') warns++;
       });
       var out = {}; Object.keys(l).forEach(function (key) { out[key] = l[key]; });
       out.adds = adds; out.ups = ups; out.warns = warns;
@@ -3110,10 +3390,12 @@
     var recent = { sessions: recentSessions.length, total: 0, ups: 0, adds: 0, holds: 0, warns: 0 };
     recentSessions.forEach(function (s) { s.items.forEach(function (it) {
       if (it.judgment === '跳过' || it.deload || it.sub) return;
-      if (isWarnItem(it.judgment, false)) { recent.total++; recent.warns++; return; }
+      var sem = classifyJudgment(it, false);
+      if (sem === 'skip') return;
+      if (sem === 'warn') { recent.total++; recent.warns++; return; }
       if (it.inputMode === 'cardio' || it.inputMode === 'fixed') return;
       recent.total++;
-      if (isUpItem(it.judgment)) { recent.ups++; if (it.judgment === '加重') recent.adds++; }
+      if (sem === 'progress') { recent.ups++; if (it.judgment === '加重') recent.adds++; }
       else recent.holds++;
     }); });
     var upRate = recent.total ? Math.round(recent.ups / recent.total * 100) : null;
@@ -4564,6 +4846,7 @@
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
     evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
+    TIER_RANK: TIER_RANK, classifyJudgment: classifyJudgment, isHitOk: isHitOk, derivePlanProfile: derivePlanProfile,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
     setBaseline: setBaseline, baselineList: baselineList, libValue: libValue, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,

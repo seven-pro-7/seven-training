@@ -7,7 +7,7 @@
 
   var REP_CAP = (GZ && GZ.E1RM_REP_CAP) || 10;   // 标准 Epley 有效区间上限（2–10 次）
   var MAX_REPS = (GZ && GZ.E1RM_MAX_REPS) || 15; // 高次数分段衰减硬上限
-  var TIER_ORDER = { T1: 1, T2: 2, T3: 3 };
+  var TIER_ORDER = (GZ && GZ.TIER_RANK) || { T1: 1, T2: 2, T3: 3, C: 4 };
 
   function r1(v) { return Math.round(v * 10) / 10; }
   function hasEntry(e, deload) {
@@ -32,7 +32,7 @@
    * 自重与有氧动作没有外加重量，不估算。返回 null 表示这次不能估。
    */
   function estimate(it) {
-    if (!it || it.deload || it.judgment === '跳过' || it.inputMode === 'cardio') return null;
+    if (!it || it.deload || it.waveDeload || it.judgment === '跳过' || it.inputMode === 'cardio') return null;
     var equip = GZ.equipOf(it.name, it.equip), w = Number(it.weight) || 0;
     if (equip === '自重' || equip === '有氧' || w <= 0) return null;
     if (it.e1rm > 0) {
@@ -97,14 +97,20 @@
     rp.sessions.forEach(function (s, idx) {
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
-        if (!hasEntry(e, s.rec.deload) || it.deload || it.judgment === '跳过' || it.inputMode === 'cardio') return;
-        var equip = GZ.equipOf(it.name, it.equip), bw = equip === '自重';
-        var est = estimate(it);
-        var last = (it.tier === 'T2' || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
+        if (!hasEntry(e, s.rec.deload) || it.deload || it.judgment === '跳过') return;
+        var equip = GZ.equipOf(it.name, it.equip);
+        var isCardio = it.inputMode === 'cardio' || equip === '有氧';
+        var bw = equip === '自重';
+        var est = isCardio || it.waveDeload ? null : estimate(it);
+        var last = (isCardio || it.tier === 'T2' || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
+        var minutes = isCardio ? Math.max(0, Number(it.minutes != null ? it.minutes : it.input) || 0) : 0;
         var pt = {
           sid: s.rec.id, date: s.rec.date, md: md(s.rec.date), day: s.rec.day, week: s.week, order: idx,
-          tier: it.tier, badge: it.badge || it.tier, stage: it.stage, equip: equip, bw: bw, weight: Number(it.weight) || 0,
-          sets: Number(it.sets) || 0, reps: repsOf(it), last: last, volume: Number(it.volume) || 0,
+          tier: it.tier || (isCardio ? 'C' : 'T3'), badge: it.badge || it.tier, stage: it.stage, equip: equip,
+          bw: bw, isCardio: isCardio, modality: isCardio ? 'cardio' : (bw ? 'bodyweight' : 'weighted'),
+          waveDeload: !!it.waveDeload, minutes: minutes,
+          weight: isCardio ? 0 : (Number(it.weight) || 0),
+          sets: Number(it.sets) || 0, reps: isCardio ? 0 : repsOf(it), last: last, volume: isCardio ? 0 : (Number(it.volume) || 0),
           e1rm: est ? est.v : null, e1kind: est ? est.kind : '', e1conf: est ? est.conf : '', e1capped: est ? est.capped : false,
           judgment: it.judgment, input: it.input, lift: it.lift || '', sub: !!it.sub
         };
@@ -117,18 +123,25 @@
 
   function dayNum(d) { var p = d.split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
 
-  /** 动作清单：按档位（T1 → T3）、再按最近练的先后 */
+  /** 动作清单：按档位（T1 → T3 → 有氧）、再按最近练的先后 */
   function list(db, rp) {
     rp = rp || GZ.replay(db);
     var c = collect(rp), out = [];
     c.order.forEach(function (name) {
-      var pts = c.byName[name], lastPt = pts[pts.length - 1], bestW = 0, bestE = 0, vol = 0;
-      pts.forEach(function (p) { if (p.weight > bestW) bestW = p.weight; if (p.e1rm && p.e1rm > bestE) bestE = p.e1rm; vol += p.volume; });
-      out.push({ name: name, tier: lastPt.tier, equip: lastPt.equip, bw: lastPt.bw, n: pts.length, lastDate: lastPt.date,
-        lastWeight: lastPt.weight, bestWeight: bestW, bestE1: bestE ? r1(bestE) : null, volume: Math.round(vol) });
+      var pts = c.byName[name], lastPt = pts[pts.length - 1], bestW = 0, bestE = 0, vol = 0, bestMin = 0;
+      pts.forEach(function (p) {
+        if (!p.waveDeload && p.weight > bestW) bestW = p.weight;
+        if (p.e1rm && p.e1rm > bestE) bestE = p.e1rm;
+        if (p.minutes > bestMin) bestMin = p.minutes;
+        vol += p.volume;
+      });
+      out.push({ name: name, tier: lastPt.tier, equip: lastPt.equip, bw: lastPt.bw, isCardio: lastPt.isCardio,
+        modality: lastPt.modality, n: pts.length, lastDate: lastPt.date,
+        lastWeight: lastPt.weight, bestWeight: bestW, bestMinutes: bestMin, bestE1: bestE ? r1(bestE) : null, volume: Math.round(vol) });
     });
     out.sort(function (a, b) {
-      if (a.tier !== b.tier) return TIER_ORDER[a.tier] - TIER_ORDER[b.tier];
+      var ra = TIER_ORDER[a.tier] || 9, rb = TIER_ORDER[b.tier] || 9;
+      if (ra !== rb) return ra - rb;
       return a.lastDate < b.lastDate ? 1 : a.lastDate > b.lastDate ? -1 : 0;
     });
     return out;
@@ -177,10 +190,12 @@
     var tip = isCardio ? '完成第一次训练后，这里会显示每次时长。'
       : bw ? '自重动作没有外加重量，不估算 1RM。完成第一次训练后，这里会显示次数走势。'
       : '完成第一次训练后，这里会生成重量走势、每次容量和估算 1RM。';
+    var modality = isCardio ? 'cardio' : (bw ? 'bodyweight' : 'weighted');
     return {
-      name: name, tier: primary, tierLabel: labelOf, tiers: tiers, days: days, equip: equip, bw: bw, isCardio: isCardio,
+      name: name, tier: primary, tierLabel: labelOf, tiers: tiers, days: days, equip: equip, bw: bw, isCardio: isCardio, modality: modality,
       unit: GZ.unitOf(equip || '杠铃'), n: 0, firstDate: '', lastDate: '',
-      bestWeight: null, lastWeight: null, bestE1: null, bestE1rm: null, latestE1: null,
+      bestWeight: null, lastWeight: null, bestMinutes: null, totalMinutes: 0, avgMinutes: 0, okCount: 0,
+      bestE1: null, bestE1rm: null, latestE1: null,
       e1Delta: null, delta: null, e1Count: 0, e1Kind: '', primary: primary, e1Capped: false,
       slope: null, r2: null, ref: ref, vsRef: null,
       volume: 0, avgVolume: 0, reps: 0, adds: 0, bestVolume: null,
@@ -189,46 +204,55 @@
     };
   }
 
-  /** 单个动作的详情：曲线、容量、估算 1RM 趋势。没有记录时也返回同一结构。 */
+  /** 单个动作的详情：曲线、容量、估算 1RM 趋势（支持负重 / 自重 / 有氧三模态）。没有记录时也返回同一结构。 */
   function detail(db, name, rp) {
     if (!name) return null;
     rp = rp || GZ.replay(db);
     var c = collect(rp), pts = c.byName[name];
     if (!pts || !pts.length) return blankDetail(db, name, rp);
     var P = db.params || {}, first = pts[0], lastPt = pts[pts.length - 1];
-    var bw = lastPt.bw, tiers = {}, days = {};
+    var bw = lastPt.bw, isCardio = !!lastPt.isCardio, modality = isCardio ? 'cardio' : (bw ? 'bodyweight' : 'weighted');
+    var tiers = {}, days = {};
     var labelOf = {};
     pts.forEach(function (p) { if (!labelOf[p.tier]) labelOf[p.tier] = p.badge || p.tier; tiers[p.tier] = 1; days[p.day] = 1; });
-    var tierList = Object.keys(tiers).sort();
+    var tierList = Object.keys(tiers).sort(function (a, b) { return (TIER_ORDER[a] || 9) - (TIER_ORDER[b] || 9); });
     var allE1 = pts.filter(function (p) { return p.e1rm; });
-    // 同一个动作可能同时出现在 T1 和 T2（如杠铃深蹲）。估算 1RM 以最可靠的档位为准：T1 末组 AMRAP > T2 > T3；
+    // 同一个动作可能同时出现在多个层级（如主项与变式）。估算 1RM 以最可靠的档位为准（T1 > T2 > T3）；
     // 其他档位的点仍画在图上做参考，但不参与最佳值、变化量与趋势线
     var primary = tierList.filter(function (t) { return allE1.some(function (p) { return p.tier === t; }); })[0] || lastPt.tier;
-    var bestW = null, bestE = null, vol = 0, reps = 0, adds = 0, bestV = null;
+    var bestW = null, bestE = null, bestMin = null, vol = 0, reps = 0, adds = 0, bestV = null, totalMinutes = 0, okCount = 0;
     pts.forEach(function (p) {
-      if (!bestW || p.weight >= bestW.weight) bestW = p;
+      if (!isCardio && !p.waveDeload && (!bestW || p.weight >= bestW.weight)) bestW = p;
+      if (isCardio && p.minutes > 0 && (!bestMin || p.minutes >= bestMin.minutes)) bestMin = p;
       if (p.e1rm && p.tier === primary && (!bestE || p.e1rm >= bestE.e1rm)) bestE = p;
-      if (!bestV || p.volume > bestV.volume) bestV = p;
-      vol += p.volume; reps += p.reps; if (p.judgment === '加重') adds++;
+      if (!isCardio && (!bestV || p.volume > bestV.volume)) bestV = p;
+      vol += p.volume; reps += p.reps; totalMinutes += p.minutes || 0;
+      if (p.judgment === '加重') adds++;
+      if (p.judgment === '完成') okCount++;
     });
     var e1pts = allE1.filter(function (p) { return p.tier === primary; });
     // 趋势：以相隔天数（周）为横轴，至少 3 个点才给回归，避免两点连线被当成规律
     var reg = null;
-    if (e1pts.length >= 3) {
+    if (!isCardio && !bw && e1pts.length >= 3) {
       var d0 = dayNum(e1pts[0].date);
       reg = GZ.linreg(e1pts.map(function (p) { return [(dayNum(p.date) - d0) / 7, p.e1rm]; }));
       if (reg && dayNum(e1pts[e1pts.length - 1].date) === d0) reg = null;
     }
     var latestE = e1pts.length ? e1pts[e1pts.length - 1] : null, firstE = e1pts.length ? e1pts[0] : null;
-    var lift = lastPt.lift, ref = lift && P.oneRM && P.oneRM[lift] ? P.oneRM[lift] : null;
+    var lift = lastPt.lift, ref = !isCardio && !bw && lift && P.oneRM && P.oneRM[lift] ? P.oneRM[lift] : null;
     var tip = '';
-    if (bw) tip = '自重动作没有外加重量，不估算 1RM；曲线显示' + (lastPt.tier === 'T2' ? '总次数' : '末组次数') + '。';
+    if (isCardio) tip = '有氧动作按每次实际时长记录，不估算 1RM、不计力量吨位。';
+    else if (bw) tip = '自重动作没有外加重量，不估算 1RM；曲线显示' + (lastPt.last === null ? '总次数' : '末组次数') + '。';
     else if (!e1pts.length) tip = '这个动作还没有可以估算 1RM 的记录。';
     else if (e1pts.length < 2) tip = '再练一次就能看到估算 1RM 的变化。';
     else if (e1pts.length < 4) tip = '样本较少，趋势仅供参考。';
-    if (!bw && tierList.length > 1 && allE1.length) tip = (tip ? tip + ' ' : '') + '这个动作同时出现在 ' + tierList.map(function (t) { return labelOf[t] || t; }).join('、') + '，最佳值与趋势以 ' + (labelOf[primary] || primary) + ' 为准，其他档位的点仅作参考。';
+    if (!isCardio && !bw && tierList.length > 1 && allE1.length) tip = (tip ? tip + ' ' : '') + '这个动作同时出现在 ' + tierList.map(function (t) { return labelOf[t] || t; }).join('、') + '，最佳值与趋势以 ' + (labelOf[primary] || primary) + ' 为准，其他档位的点仅作参考。';
     var capped = e1pts.some(function (p) { return p.e1capped; });
-    function perfOf(p) { return bw ? (p.last !== null ? p.last : p.reps) : p.weight; }
+    function perfOf(p) {
+      if (isCardio) return p.minutes;
+      if (bw) return p.last !== null ? p.last : p.reps;
+      return p.waveDeload ? null : p.weight;
+    }
     var byTier = {};
     tierList.forEach(function (t) {
       byTier[t] = {
@@ -245,10 +269,15 @@
       reg: reg ? pts.map(function (p) { return p.e1rm && p.tier === primary ? r1(reg.predict((dayNum(p.date) - dayNum(e1pts[0].date)) / 7)) : null; }) : null
     };
     return {
-      name: name, tier: lastPt.tier, tierLabel: labelOf, tiers: Object.keys(tiers).sort(), days: Object.keys(days), equip: lastPt.equip, bw: bw,
+      name: name, tier: lastPt.tier, tierLabel: labelOf, tiers: tierList, days: Object.keys(days), equip: lastPt.equip,
+      bw: bw, isCardio: isCardio, modality: modality,
       unit: GZ.unitOf(lastPt.equip), n: pts.length, firstDate: first.date, lastDate: lastPt.date,
       bestWeight: bestW ? { v: bestW.weight, date: bestW.date } : null,
       lastWeight: lastPt.weight,
+      bestMinutes: bestMin ? { v: bestMin.minutes, date: bestMin.date } : null,
+      totalMinutes: Math.round(totalMinutes),
+      avgMinutes: pts.length ? Math.round(totalMinutes / pts.length) : 0,
+      okCount: okCount,
       bestE1: bestE ? { v: bestE.e1rm, date: bestE.date } : null,
       latestE1: latestE ? { v: latestE.e1rm, date: latestE.date, kind: latestE.e1kind } : null,
       e1Delta: latestE && firstE && e1pts.length >= 2 ? r1(latestE.e1rm - firstE.e1rm) : null,
@@ -261,7 +290,7 @@
       labels: series.labels, weights: series.perf, e1rms: series.e1rm, volumes: series.volume,
       bestE1rm: bestE ? { v: bestE.e1rm, date: bestE.date } : null,
       delta: latestE && firstE && e1pts.length >= 2 ? r1(latestE.e1rm - firstE.e1rm) : null,
-      isCardio: lastPt.equip === '有氧', tip: tip
+      tip: tip
     };
   }
 
