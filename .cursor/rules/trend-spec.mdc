@@ -1,0 +1,32 @@
+---
+description: 趋势 Tab 与多计划统计底座规范。禁止单计划硬编码，统一判定语义、计划能力画像、三模态动作趋势与切换安全。
+alwaysApply: true
+---
+
+# 统一数据趋势规范
+
+完整规范见 `docs/trend-data-spec.md`。修改趋势计算（`source/utils/engine.js` 的 `buildStats` / `liftSlots` / `buildReview`、`source/utils/insight.js`、`source/utils/chart.js`）或双端趋势页（`source/preview/app-h5.js`、`source/pages/stats/`）时，必须遵守以下硬性约束：
+
+## 1. 禁止模板/进阶特判，统一走计划能力画像
+
+- 趋势展示与分层命名一律由 `derivePlanProfile(db)` 从当前计划的 `db.days` 槽位与 `slotBadge` 推导，**不得**在统计或界面里写 `pid === 'w531'`、`isGZ` 或具体模板 ID 的 `if/else` 分支。
+- 计划不存在的模态与分层必须干净隐藏：无负重主项不画 e1RM 卡，无负重日不画重量走势，无 T2/T3 不画对应容量图例，纯有氧计划以周有氧时长为主负荷图。
+
+## 2. 判定语义单一事实源
+
+- 「趋势」与「复盘」共用 `classifyJudgment(it, isSessionDeload)` 与 `isHitOk(it, isSessionDeload)`：
+  - `progress`：`加重`、`纪录`、`建议负重`
+  - `steady`：`完成`、非失败 `保持`、计划内减载
+  - `warn`：`建议降阶`、`降阶`、`退阶`、`重置`、`减轻`、`未完成`、非计划减载周的 `减载`、线性失败后的 `保持`（`inputMode === 'linear' && nextFail > 0`）
+  - `skip`：`跳过`、`替换`
+- 5/3/1 第 4 周减载标记 `waveDeload: true`：保留周期末 TM 进阶判定，但从 e1RM、重量走势与最高重量 PR 排除。
+
+## 3. 统一公式与三模态口径
+
+- **e1RM 与回归**：共用 `GZ.estimateE1RM` / `GZ.bestSetE1RM`；主项按 `s.lift || ('ex:' + effectiveName)` 去重（禁止按 `s.id` 拆出重复 Tab）；趋势首页按**每周峰值**做线性回归且要求至少跨 2 个不同周；预测周与坐标轴统一为 `s.totalWeeks`；`录入 1RM` 图例仅在 `cur.oneRM > 0` 时渲染。
+- **重量走势**：仅收录外加负重槽位（剔除自重、有氧、`deload` / `waveDeload`），按 `slotId` 匹配且不跨永久换动作连线；纯有氧日自动过滤；色板索引必须取模。
+- **PR 榜单与动作详情**：同时支持 `weighted`（带真实单位 `kg` / `kg 单只` / `kg 外加`）、`bodyweight`（`次`）、`cardio`（`分钟`）三模态，分层排序用显式权重 `{ T1: 1, T2: 2, T3: 3, C: 4 }`。
+
+## 4. 切换安全
+
+- 切换计划时必须重置趋势子状态，且 H5 与小程序渲染前均须对 `lift` / `day` 索引做边界裁剪，防止多练日计划切到少练日计划越界崩溃。

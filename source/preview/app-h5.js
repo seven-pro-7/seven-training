@@ -612,8 +612,8 @@
   }
   /** 计划栏的操作：数据页与回顾页共用 */
   function viewAct(act, el) {
-    if (act === 'viewplan') { var db = load(); S.view.pid = el.value === GZ.activePid(db) ? null : el.value; S.stats.ex = null; S.review.share = null; S.review.open = {}; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
-    if (act === 'viewcur') { S.view.pid = null; S.stats.ex = null; S.review.share = null; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
+    if (act === 'viewplan') { var db = load(); S.view.pid = el.value === GZ.activePid(db) ? null : el.value; S.stats.lift = 0; S.stats.day = 0; S.stats.ex = null; S.review.share = null; S.review.open = {}; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
+    if (act === 'viewcur') { S.view.pid = null; S.stats.lift = 0; S.stats.day = 0; S.stats.ex = null; S.review.share = null; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
     return null;
   }
 
@@ -3372,6 +3372,7 @@
     t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.result = null; t.celebrate = null; t.focusKey = '';
     clearTrainDays();
     S.plan.cycle = 0; S.plan.ov = 0; S.plan.slot = null; S.plan.detail = null;
+    S.stats.lift = 0; S.stats.day = 0; S.stats.ex = null;
     S.view.pid = null;
     openBootUncertain = false;
     persistOpen();
@@ -3524,40 +3525,89 @@
     if (act === 'edit') { return startEdit(ds.id); }
   }
 
-  // ================= 数据 =================
+  // ================= 数据（多计划统一趋势规范） =================
+  function statsPicker(items, cur, act, maxSeg) {
+    if (items.length <= (maxSeg || 4)) return seg(items, cur, act);
+    return '<div class="chip-row" role="tablist">' + items.map(function (it, i) {
+      return '<button type="button" class="chip' + (i === cur ? ' on' : '') + '" data-act="' + act + '" data-i="' + i + '" aria-pressed="' + (i === cur) + '">' + it.html + '</button>';
+    }).join('') + '</div>';
+  }
   function renderStats(skipBar) {
-    var s = GZ.buildStats(viewDb()), st = S.stats, k = s.kpi, cur = s.e1rm[st.lift], h = skipBar ? '' : planBar();
+    var s = GZ.buildStats(viewDb()), st = S.stats, k = s.kpi, prof = s.profile || { mode: 'strength' };
+    if (!s.e1rm.length) st.lift = 0;
+    else if (st.lift < 0 || st.lift >= s.e1rm.length) st.lift = 0;
+    if (!s.weightTrend.length) st.day = 0;
+    else if (st.day < 0 || st.day >= s.weightTrend.length) st.day = 0;
+    var cur = s.e1rm[st.lift] || null;
+    var h = skipBar ? '' : planBar();
     S._stats = s;
-    h += '<div class="kpis"><div class="kpi"><span class="k-l">训练次数</span><div><span class="num kv">' + k.sessions + '</span><span class="ku">/ ' + k.planned + '</span></div><div class="kbar"><div class="kin" style="width:' + k.progress + '%"></div></div></div>' +
-      '<div class="kpi"><span class="k-l">累计容量</span><span class="num kv">' + k.volume + '</span><span class="ks">' + k.reps + ' 次</span></div>' +
-      '<div class="kpi"><span class="k-l">加重</span><div><span class="num kv accent">' + k.adds + '</span><span class="ku">次</span></div><span class="ks">预警 ' + k.warns + '</span></div>' +
-      '<div class="kpi"><span class="k-l">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T1') + ' 达标率</span>' + (k.t1Rate === null ? '<span class="kv-na">暂无</span>' : '<span class="num kv">' + k.t1Rate + '%</span>') + '<span class="ks">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T2') + ' 完成 ' + (k.t2Rate === null ? '暂无' : k.t2Rate + '%') + '</span></div></div>';
-    h += '<div class="card">' + seg(s.e1rm.map(function (e) { return { html: e.name }; }), st.lift, 'lift');
-    if (cur) {
-      h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? esc(cur.unit || 'kg') : '') + '</span><span class="cap hero-d">' + cur.bestDate + '</span></div>';
-      if (cur.n < 2) {
-        var need = 2 - cur.n;
-        h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < cur.n ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-          '<div class="ec-t">再练 ' + need + ' 次' + esc(cur.name) + '就能看到趋势</div><div class="ec-s">每次 ' + cur.day + ' 的末组 AMRAP 会估算一次 1RM，至少 2 次才能画出趋势线</div></div>';
-      } else h += '<canvas id="c_e1" class="cv"></canvas>' +
-        '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">kg / 周</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">W' + s.totalWeeks + ' 预测</span></div></div>';
-      if (cur.sampleTip && cur.n >= 2) h += '<div class="tip">' + cur.sampleTip + '</div>';
+    var cards = (k && k.cards && k.cards.length) ? k.cards : [];
+    h += '<div class="kpis">' + cards.map(function (c) {
+      var valHtml = c.value === null || c.value === undefined
+        ? '<span class="kv-na">暂无</span>'
+        : '<div><span class="num kv' + (c.accent ? ' accent' : '') + '">' + esc(c.value) + '</span>' + (c.unit ? '<span class="ku">' + esc(c.unit) + '</span>' : '') + '</div>';
+      var barHtml = c.progress != null ? '<div class="kbar"><div class="kin" style="width:' + c.progress + '%"></div></div>' : '';
+      var subHtml = c.sub ? '<span class="ks">' + esc(c.sub) + '</span>' : '';
+      return '<div class="kpi"><span class="k-l">' + esc(c.label) + '</span>' + valHtml + barHtml + subHtml + '</div>';
+    }).join('') + '</div>';
+
+    if (s.e1rm.length && cur) {
+      var weeksN = cur.weeksN != null ? cur.weeksN : cur.n;
+      var unitTxt = cur.unit || 'kg';
+      var CC = Chart.COLORS || { main: '#2D8A5B', reg: '#E06A3C', ref: '#CBD0D8' };
+      h += '<div class="card">' + statsPicker(s.e1rm.map(function (e) { return { html: esc(e.name) }; }), st.lift, 'lift', 4);
+      h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? esc(unitTxt) : '') + '</span><span class="cap hero-d">' + esc(cur.bestDate) + '</span></div>';
+      if (weeksN < 2) {
+        var emptyTitle = weeksN === 1
+          ? ('已记录 1 周' + esc(cur.name) + '，再跨 1 周就能看到趋势')
+          : ('再跨 2 周记录' + esc(cur.name) + '就能看到趋势');
+        h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < weeksN ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+          '<div class="ec-t">' + emptyTitle + '</div><div class="ec-s">' + esc(cur.emptyHint || '至少跨 2 个训练周记录才能画出趋势线') + '</div></div>';
+      } else {
+        h += '<canvas id="c_e1" class="cv"></canvas>' +
+          '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">' + esc(unitTxt) + ' / 周</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">W' + s.totalWeeks + ' 预测</span></div></div>';
+      }
+      if (cur.sampleTip && weeksN >= 2) h += '<div class="tip">' + esc(cur.sampleTip) + '</div>';
       else if (cur.vs1RM !== null && cur.vs1RM > 3) h += '<div class="tip">已超过录入 1RM ' + cur.vs1RM + '%，可以在设置里更新 1RM</div>';
+      if (weeksN >= 2) {
+        h += '<div class="legend"><div class="lg"><div class="sw" style="background:' + CC.main + '"></div>e1RM</div>' +
+          (cur.hasReg ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') +
+          (cur.oneRM > 0 ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>';
+      }
+      h += '<button class="ex-link" data-act="exopen" data-name="' + esc(cur.name) + '">查看「' + esc(cur.name) + '」的完整详情 ›</button></div>';
     }
-    var CC = Chart.COLORS || { main: '#2D8A5B', reg: '#E06A3C', ref: '#CBD0D8' };
-    h += (cur && cur.n >= 2 ? '<div class="legend"><div class="lg"><div class="sw" style="background:' + CC.main + '"></div>e1RM</div><div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div><div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div></div>' : '') +
-      (cur ? '<button class="ex-link" data-act="exopen" data-name="' + esc(cur.name) + '">查看「' + esc(cur.name) + '」的完整详情 ›</button>' : '') + '</div>';
-    var wt = s.weightTrend[st.day];
-    h += '<div class="card"><div class="card-title"><span class="t">重量走势</span><span class="s">空心点为下次计划</span></div>' +
-      seg(s.weightTrend.map(function (d) { return { html: '<span class="num">' + d.day + '</span>' }; }), st.day, 'wday') +
-      '<canvas id="c_w" class="cv"></canvas><div class="legend">' + wt.cols.map(function (c, i) { return '<div class="lg"><div class="sw" style="background:' + Chart.PALETTE[i] + '"></div>' + c.name + '</div>'; }).join('') + '</div></div>';
-    h += '<div class="card"><div class="card-title"><span class="t">每周容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
-      s.volume.stacks.map(function (x) { return '<div class="lg"><div class="sw" style="background:' + x.color + '"></div>' + x.name + '</div>'; }).join('') + '</div></div>';
+
+    if (s.weightTrend.length) {
+      var wt = s.weightTrend[st.day];
+      h += '<div class="card"><div class="card-title"><span class="t">重量走势</span><span class="s">空心点为下次计划</span></div>' +
+        statsPicker(s.weightTrend.map(function (d) { return { html: '<span class="num">' + esc(d.day) + '</span>' }; }), st.day, 'wday', 5) +
+        '<canvas id="c_w" class="cv"></canvas><div class="legend">' + wt.cols.map(function (c, i) {
+          return '<div class="lg"><div class="sw" style="background:' + Chart.PALETTE[i % Chart.PALETTE.length] + '"></div>' + esc(c.legend || c.name) + '</div>';
+        }).join('') + '</div></div>';
+    }
+
+    if (prof.mode !== 'cardio' && s.volume && s.volume.stacks && s.volume.stacks.length) {
+      h += '<div class="card"><div class="card-title"><span class="t">每周容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
+        s.volume.stacks.map(function (x) { return '<div class="lg"><div class="sw" style="background:' + x.color + '"></div>' + esc(x.name) + '</div>'; }).join('') + '</div></div>';
+    }
+
+    if (s.cardio) {
+      var cSub = s.cardio.totalMinutes > 0 ? ('累计 ' + s.cardio.totalMinutes + ' 分钟') : '分钟';
+      h += '<div class="card"><div class="card-title"><span class="t">每周有氧时长</span><span class="s">' + esc(cSub) + '</span></div><canvas id="c_cardio" class="cv"></canvas></div>';
+    }
+
     h += '<div class="card"><div class="card-title"><span class="t">判定分布</span><span class="s">全部训练日</span></div><div class="row"><canvas id="c_p" class="cv-sq"></canvas><div class="pie-list">' +
-      (s.pie.length ? s.pie.map(function (x) { return '<div class="pl"><div class="sw" style="background:' + x.color + '"></div><span class="pl-l">' + x.label + '</span><span class="num pl-v">' + x.value + '</span><span class="pl-p num">' + x.pct + '%</span></div>'; }).join('') : '<div class="cap">暂无判定</div>') + '</div></div></div>';
-    h += '<div class="sec-h">动作 · 最高重量</div><div class="list">' +
-      (s.prs.length ? s.prs.map(function (x) { return '<div class="cell pr tap" data-act="exopen" data-name="' + esc(x.name) + '" role="button" aria-label="查看' + esc(x.name) + '的详情">' + tier(x.tier, x.badge) + '<div class="pr-main"><span>' + x.name + '</span><span class="pr-sub">' + x.day + ' · ' + x.date + '</span></div><span class="num pr-w">' + x.w + '<span class="pr-u"> kg</span></span><span class="chev">›</span></div>'; }).join('') : '<div class="empty-tip">完成训练后显示</div>') + '</div>' +
-      (s.prs.length ? '<div class="sec-f">点任意一个动作，查看它的重量曲线、容量和估算 1RM 趋势。</div>' : '');
+      (s.pie.length ? s.pie.map(function (x) { return '<div class="pl"><div class="sw" style="background:' + x.color + '"></div><span class="pl-l">' + esc(x.label) + '</span><span class="num pl-v">' + x.value + '</span><span class="pl-p num">' + x.pct + '%</span></div>'; }).join('') : '<div class="cap">暂无判定</div>') + '</div></div></div>';
+
+    var prTitle = prof.mode === 'cardio' ? '有氧 · 最长时长' : ((prof.hasCardio || prof.hasBodyweight) ? '动作 · 最佳纪录' : '动作 · 最高重量');
+    var prFoot = prof.mode === 'cardio' ? '点任意有氧项目，查看它的时长走势与历史记录。' : '点任意一个动作，查看它的走势曲线、容量与历史记录。';
+    h += '<div class="sec-h">' + prTitle + '</div><div class="list">' +
+      (s.prs.length ? s.prs.map(function (x) {
+        return '<div class="cell pr tap" data-act="exopen" data-name="' + esc(x.name) + '" role="button" aria-label="查看' + esc(x.name) + '的详情">' +
+          tier(x.tier, x.badge) + '<div class="pr-main"><span>' + esc(x.name) + '</span><span class="pr-sub">' + esc(x.day) + ' · ' + esc(x.date) + '</span></div>' +
+          '<span class="num pr-w">' + esc(x.w) + '<span class="pr-u"> ' + esc(x.unit || 'kg') + '</span></span><span class="chev">›</span></div>';
+      }).join('') : '<div class="empty-tip">完成训练后显示</div>') + '</div>' +
+      (s.prs.length ? '<div class="sec-f">' + prFoot + '</div>' : '');
     if (s.bw.length >= 2) h += '<div class="sec-h">体重</div><div class="card"><canvas id="c_bw" class="cv short"></canvas></div>';
     return h;
   }
@@ -3590,7 +3640,7 @@
         Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: sw, emptyText: '暂无数据', progress: prog });
       } else if (id === 'c_ex_e') {
         var ser = [];
-        if (d.ref && d.primary === 'T1') ser.push({ color: CC.ref, data: (se.labels || []).map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
+        if (d.ref > 0) ser.push({ color: CC.ref, data: (se.labels || []).map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
         if (se.reg) ser.push({ color: CC.reg, data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
         if (multi) d.tiers.forEach(function (t) { if (t !== d.primary) ser.push({ color: col(t), data: tierData(se, t, 'e1rm'), width: 1.4, connect: true }); });
         ser.push({ color: multi ? col(d.primary) : CC.main, data: multi ? tierData(se, d.primary, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : CC.mainFill, connect: true });
@@ -3604,14 +3654,15 @@
     var s = S._stats, st = S.stats, P = Chart.presets;
     if (!s) return;
     if (id === 'c_e1' && s.e1rm[st.lift]) P.e1rm(c.ctx, c.w, c.h, s.e1rm[st.lift], s.totalWeeks, prog);
-    else if (id === 'c_w') P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks, prog);
+    else if (id === 'c_w' && s.weightTrend[st.day]) P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks, prog);
     else if (id === 'c_v') P.volume(c.ctx, c.w, c.h, s.volume, prog);
+    else if (id === 'c_cardio' && s.cardio && P.cardio) P.cardio(c.ctx, c.w, c.h, s.cardio, prog);
     else if (id === 'c_p') P.pie(c.ctx, c.w, c.h, s, prog);
     else if (id === 'c_bw') P.bw(c.ctx, c.w, c.h, s.bw, prog);
   }
   function drawStats(progress) {
     if (S.tab === 'stats' && S.data.seg !== 0 && !S.stats.ex) return;
-    ['c_e1', 'c_w', 'c_v', 'c_p', 'c_bw'].forEach(function (id) {
+    ['c_e1', 'c_w', 'c_v', 'c_cardio', 'c_p', 'c_bw'].forEach(function (id) {
       var p = progress != null ? progress : (_chartDone[id] ? 1 : 0);
       drawSingleChart(id, p);
     });
@@ -3634,7 +3685,7 @@
       _chartDone = {};
       _cardRevealed = {};
     }
-    var ids = isEx ? ['c_ex_w', 'c_ex_e', 'c_ex_v'] : ['c_e1', 'c_w', 'c_v', 'c_p', 'c_bw'];
+    var ids = isEx ? ['c_ex_w', 'c_ex_e', 'c_ex_v'] : ['c_e1', 'c_w', 'c_v', 'c_cardio', 'c_p', 'c_bw'];
     var canvases = ids.map(function (id) { return document.getElementById(id); }).filter(Boolean);
     if (motionReduce() || !Chart.animate || document.hidden) {
       canvases.forEach(function (el) { _chartDone[el.id] = true; drawSingleChart(el.id, 1); });
@@ -3741,9 +3792,21 @@
     S.stats._subIn = false;
     var kp = function (l, v, u, sub) { return '<div class="ex-k"><span class="ex-kl">' + l + '</span><span class="ex-kv"><b class="num">' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</span><span class="ex-ks">' + sub + '</span></div>'; };
     var dt = function (x) { return x.slice(5).replace('-', '月') + '日'; };
-    var perfLabel = d.bw ? '次数走势' : '重量走势';
+    var perfLabel = d.isCardio ? '时长走势' : (d.bw ? '次数走势' : '重量走势');
     var kpis;
-    if (!d.n) {
+    if (d.isCardio) {
+      kpis = !d.n
+        ? '<div class="ex-kpis">' +
+          kp('最长时长', '—', '', '尚未开始') +
+          kp('累计时长', '0', '分钟', '尚未开始') +
+          kp('均次时长', '—', '', '尚未开始') +
+          kp('已记录训练', '0', '次', '尚未开始') + '</div>'
+        : '<div class="ex-kpis">' +
+          kp('最长时长', d.bestMinutes ? d.bestMinutes.v : '—', d.bestMinutes ? '分钟' : '', d.bestMinutes ? dt(d.bestMinutes.date) : '暂无') +
+          kp('累计时长', d.totalMinutes, '分钟', '共 ' + d.n + ' 次') +
+          kp('均次时长', d.avgMinutes, '分钟', '单次平均') +
+          kp('记录次数', d.n, '次', '达标 ' + (d.okCount || 0) + ' 次') + '</div>';
+    } else if (!d.n) {
       kpis = '<div class="ex-kpis">' +
         kp('最佳估算 1RM', '—', '', '尚未开始') +
         kp('最重训练重量', '—', '', '尚未开始') +
@@ -3751,29 +3814,37 @@
         kp('已记录训练', '0', '次', '尚未开始') + '</div>';
     } else {
       var unit = d.bw ? '次' : d.unit.replace(' 单只', '').replace(' 外加', '');
+      var bestWVal = d.bestWeight ? fmtKg(d.bestWeight.v) : '—';
+      var bestWSub = d.bestWeight ? dt(d.bestWeight.date) : '暂无';
       kpis = '<div class="ex-kpis">' +
-        kp(d.bw ? '最近次数' : '最佳重量', d.bw ? d.points[d.points.length - 1].last !== null ? d.points[d.points.length - 1].last : d.points[d.points.length - 1].reps : fmtKg(d.bestWeight.v), d.bw ? '次' : unit, d.bw ? dt(d.lastDate) : dt(d.bestWeight.date)) +
+        kp(d.bw ? '最近次数' : '最佳重量', d.bw ? (d.points[d.points.length - 1].last !== null ? d.points[d.points.length - 1].last : d.points[d.points.length - 1].reps) : bestWVal, d.bw ? '次' : (d.bestWeight ? unit : ''), d.bw ? dt(d.lastDate) : bestWSub) +
         kp('估算 1RM', d.bestE1 ? fmtKg(d.bestE1.v) : '—', d.bestE1 ? unit : '', d.bw ? '自重不估算' : d.bestE1 ? '最佳 · ' + dt(d.bestE1.date) : '暂无') +
         kp('累计容量', d.bw ? '—' : (d.volume >= 1000 ? (d.volume / 1000).toFixed(2) : d.volume), d.bw ? '' : (d.volume >= 1000 ? 't' : 'kg'), d.bw ? '自重不计 kg' : '均 ' + d.avgVolume.toLocaleString('zh-CN') + ' kg / 次') +
         kp('记录次数', d.n, '次', d.adds ? '加重 ' + d.adds + ' 次' : '首次 ' + dt(d.firstDate)) + '</div>';
     }
     var e1sec = '';
-    if (!d.bw) {
+    if (!d.isCardio && !d.bw) {
+      var unitSlope = (d.unit || 'kg') + ' / 周';
       var delta = !d.n
-        ? '<div class="mini"><div class="mi"><span class="num mi-v">—</span><span class="mi-l">首次至今 kg</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">kg / 周</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">R²</span></div>' + (d.ref ? '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">对比录入 1RM</span></div>' : '') + '</div>'
-        : (d.e1Delta === null ? '' : '<div class="mini"><div class="mi"><span class="num mi-v ' + (d.e1Delta > 0 ? 'accent' : '') + '">' + (d.e1Delta > 0 ? '+' : '') + d.e1Delta + '</span><span class="mi-l">首次至今 kg</span></div>' +
-          (d.slope !== null ? '<div class="mi"><span class="num mi-v">' + (d.slope >= 0 ? '+' : '') + d.slope + '</span><span class="mi-l">kg / 周</span></div><div class="mi"><span class="num mi-v">' + d.r2 + '</span><span class="mi-l">R²</span></div>' : '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">趋势需 3 次</span></div>') +
+        ? '<div class="mini"><div class="mi"><span class="num mi-v">—</span><span class="mi-l">首次至今 ' + esc(d.unit || 'kg') + '</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">' + esc(unitSlope) + '</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">R²</span></div>' + (d.ref ? '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">对比录入 1RM</span></div>' : '') + '</div>'
+        : (d.e1Delta === null ? '' : '<div class="mini"><div class="mi"><span class="num mi-v ' + (d.e1Delta > 0 ? 'accent' : '') + '">' + (d.e1Delta > 0 ? '+' : '') + d.e1Delta + '</span><span class="mi-l">首次至今 ' + esc(d.unit || 'kg') + '</span></div>' +
+          (d.slope !== null ? '<div class="mi"><span class="num mi-v">' + (d.slope >= 0 ? '+' : '') + d.slope + '</span><span class="mi-l">' + esc(unitSlope) + '</span></div><div class="mi"><span class="num mi-v">' + d.r2 + '</span><span class="mi-l">R²</span></div>' : '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">趋势需 3 次</span></div>') +
           (d.vsRef !== null ? '<div class="mi"><span class="num mi-v">' + (d.vsRef > 0 ? '+' : '') + d.vsRef + '%</span><span class="mi-l">对比录入 1RM</span></div>' : '') + '</div>');
       var CC = Chart.COLORS || { main: '#2D8A5B', reg: '#E06A3C', ref: '#CBD0D8' };
       e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM 趋势</span>' + (d.latestE1 ? '<span class="ex-src">' + esc(d.e1Kind) + '</span>' : '') + '</div>' +
         '<canvas id="c_ex_e" class="cv"></canvas>' +
-        '<div class="legend">' + (d.tiers.length > 1 ? d.tiers.map(function (t) { var lb = (d.tierLabel && d.tierLabel[t]) || t; return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || CC.main) + '"></div>' + lb + (t === d.primary ? ' · 估算以此为准' : '') + '</div>'; }).join('') : '<div class="lg"><div class="sw" style="background:' + CC.main + '"></div>估算 1RM</div>') + (d.slope !== null ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') + (d.ref && d.primary === 'T1' ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>' +
+        '<div class="legend">' + (d.tiers.length > 1 ? d.tiers.map(function (t) { var lb = (d.tierLabel && d.tierLabel[t]) || t; return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || CC.main) + '"></div>' + esc(lb) + (t === d.primary ? ' · 估算以此为准' : '') + '</div>'; }).join('') : '<div class="lg"><div class="sw" style="background:' + CC.main + '"></div>估算 1RM</div>') + (d.slope !== null ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') + (d.ref > 0 ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>' +
         delta + (d.tip ? '<p class="ss-hint">' + esc(d.tip) + '</p>' : '') + '</div>';
-    } else e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM</span></div><p class="ss-empty">' + esc(d.tip) + '</p></div>';
-    var volsec = d.bw ? '' : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">每次容量</span>' + (d.bestVolume ? '<span class="ex-src">最高 ' + d.bestVolume.v.toLocaleString('zh-CN') + ' kg</span>' : '') + '</div><canvas id="c_ex_v" class="cv"></canvas>' + (d.tiers.length > 1 ? '<div class="legend">' + d.tiers.map(function (t) { return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || '#2D8A5B') + '"></div>' + esc((d.tierLabel && d.tierLabel[t]) || t) + '</div>'; }).join('') + '</div>' : '') + '</div>';
+    } else if (d.bw) {
+      e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM</span></div><p class="ss-empty">' + esc(d.tip) + '</p></div>';
+    }
+    var volsec = (d.bw || d.isCardio) ? '' : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">每次容量</span>' + (d.bestVolume ? '<span class="ex-src">最高 ' + d.bestVolume.v.toLocaleString('zh-CN') + ' kg</span>' : '') + '</div><canvas id="c_ex_v" class="cv"></canvas>' + (d.tiers.length > 1 ? '<div class="legend">' + d.tiers.map(function (t) { return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || '#2D8A5B') + '"></div>' + esc((d.tierLabel && d.tierLabel[t]) || t) + '</div>'; }).join('') + '</div>' : '') + '</div>';
     var rows = d.n ? d.recent.map(function (p) {
-      var main = d.bw ? (p.last !== null ? '末组 ' + p.last + ' 次' : '共 ' + p.reps + ' 次') : fmtKg(p.weight) + ' kg × ' + p.reps + ' 次';
-      return '<div class="ex-row"><span class="ex-d num">' + p.md + '</span><span class="ex-m"><b>' + esc(main) + '</b><i>' + esc(p.day + ' · ' + p.stage + (p.volume ? ' · ' + Math.round(p.volume).toLocaleString('zh-CN') + ' kg' : '')) + '</i></span><span class="ex-e">' + (p.e1rm ? '<b class="num">' + fmtKg(p.e1rm) + '</b><i>1RM</i>' : '<i>—</i>') + '</span><span class="jtag" style="color:' + (GZ.JUDGE_COLORS ? GZ.JUDGE_COLORS[p.judgment] || '#6B7280' : '#6B7280') + '">' + esc(p.judgment) + '</span></div>';
+      var main = d.isCardio ? (p.minutes + ' 分钟')
+        : d.bw ? (p.last !== null ? '末组 ' + p.last + ' 次' : '共 ' + p.reps + ' 次')
+        : fmtKg(p.weight) + ' ' + (d.unit || 'kg') + ' × ' + p.reps + ' 次';
+      var e1Cell = d.isCardio ? '' : ('<span class="ex-e">' + (p.e1rm ? '<b class="num">' + fmtKg(p.e1rm) + '</b><i>1RM</i>' : '<i>—</i>') + '</span>');
+      return '<div class="ex-row"><span class="ex-d num">' + p.md + '</span><span class="ex-m"><b>' + esc(main) + '</b><i>' + esc(p.day + ' · ' + p.stage + (p.volume ? ' · ' + Math.round(p.volume).toLocaleString('zh-CN') + ' kg' : '')) + '</i></span>' + e1Cell + '<span class="jtag" style="color:' + (GZ.JUDGE_COLORS ? GZ.JUDGE_COLORS[p.judgment] || '#6B7280' : '#6B7280') + '">' + esc(p.judgment) + '</span></div>';
     }).join('') : '';
     var hist = d.n
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
@@ -3783,6 +3854,7 @@
     var methodNote = isGzEx
       ? '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。T1 取当次所有有效工作组的最高估算值；T2 按实际完成次数 ÷ 组数；T3 按末组次数。自重动作不估算。'
       : '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。主项与双重进阶取当次所有有效工作组的最高估算值；固定组次按单组有效次数折算。自重与有氧动作不估算。';
+    var methodHtml = d.isCardio ? '' : ('<details class="quote-source ex-method"><summary>估算方法</summary><p>' + methodNote + '</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>');
     return '<div class="subpage ex-page' + enter + '">' +
       subpageTop('exclose', label, '返回' + label) +
       '<div class="sub-scroll">' +
@@ -3791,8 +3863,7 @@
       exerciseFold(db, d.name) +
       kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
-      e1sec + volsec + hist +
-      '<details class="quote-source ex-method"><summary>估算方法</summary><p>' + methodNote + '</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>' +
+      e1sec + volsec + hist + methodHtml +
       '</div></div>';
   }
   function statsAct(act, ds, el) {

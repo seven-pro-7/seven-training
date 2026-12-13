@@ -2590,3 +2590,12 @@
   .qm-subpage-ghost { animation: qm-fade-out 150ms linear forwards !important; }
 }
 
+/* Trend card horizontal chip selector (>4 main lifts or >5 weighted days) */
+.app .pg-stats .card .chip-row {
+  margin-bottom: 12px;
+  padding: 2px 0 4px;
+}
+.app .pg-stats .card .chip {
+  white-space: nowrap;
+}
+
