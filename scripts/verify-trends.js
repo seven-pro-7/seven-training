@@ -103,7 +103,14 @@ function testAll12Templates() {
     assert.strictEqual(s0.kpi.cards.length, 4, `${cat.id} KPI 卡必须为 4 张`);
     assert.strictEqual(s0.kpi.warns, 0);
 
-    // 校验非 GZCLP 模板的 KPI 标签与容量图例不得泄漏 T1/T2/T3
+    // 校验 profile.roles / roleLabels 完整且全部为合法通用角色
+    assert.ok(Array.isArray(s0.profile.roles), `${cat.id} profile.roles 应为数组`);
+    for (const r of s0.profile.roles) {
+      assert.ok(GZ.ROLE_ORDER.includes(r.key), `${cat.id} 非法 role key: ${r.key}`);
+      assert.ok(r.label && r.color, `${cat.id} profile.roles 缺 label/color: ${JSON.stringify(r)}`);
+    }
+
+    // 校验非 GZCLP 模板的 KPI 标签、profile.roleLabels 与容量图例不得泄漏 T1/T2/T3
     if (cat.id !== 'gzclp') {
       for (const c of s0.kpi.cards) {
         assert.ok(!/\bT[123]\b/.test(c.label + ' ' + (c.sub || '')), `${cat.id} KPI 不得泄漏 T1/T2/T3: ${JSON.stringify(c)}`);
@@ -111,6 +118,22 @@ function testAll12Templates() {
       for (const st of s0.volume.stacks) {
         assert.ok(!/^T[123]$/.test(st.name), `${cat.id} 容量分层不得泄漏 T1/T2/T3: ${st.name}`);
       }
+      for (const rk of Object.keys(s0.profile.roleLabels || {})) {
+        const lbl = s0.profile.roleLabels[rk];
+        assert.ok(!/\bT[123]\b/.test(lbl), `${cat.id} roleLabels 不得泄漏 T1/T2/T3: ${rk}=${lbl}`);
+      }
+      // 通用计划（非 5/3/1、非 GZCLP）严格采用「主项 / 辅助 / 孤立 / 有氧」
+      if (cat.id !== '531') {
+        assert.strictEqual(s0.profile.roleLabels.main, '主项', `${cat.id} main 标签应为 主项`);
+        assert.strictEqual(s0.profile.roleLabels.assist, '辅助', `${cat.id} assist 标签应为 辅助`);
+        assert.strictEqual(s0.profile.roleLabels.accessory, '孤立', `${cat.id} accessory 标签应为 孤立`);
+        assert.strictEqual(s0.profile.roleLabels.cardio, '有氧', `${cat.id} cardio 标签应为 有氧`);
+      }
+    } else {
+      assert.strictEqual(s0.profile.roleLabels.main, 'T1');
+      assert.strictEqual(s0.profile.roleLabels.assist, 'T2');
+      assert.strictEqual(s0.profile.roleLabels.accessory, 'T3');
+      assert.strictEqual(s0.profile.roleLabels.cardio, '有氧');
     }
 
     // 校验 e1RM 主项无重复名称、无自重/有氧混入
@@ -143,12 +166,23 @@ function testAll12Templates() {
       }
     }
 
-    // 校验全模态 PR 均有有效单位，且每个动作都可打开 Insight.detail
+    // 校验全模态 PR 均有有效单位、role/badge 且按 ROLE_RANK 排序，每个动作都可打开 Insight.detail
     assert.ok(s3.prs.length > 0, `${cat.id} 模拟 3 周后应有 PR`);
+    assert.ok(s3.kpi.roleRates && typeof s3.kpi.roleRates === 'object', `${cat.id} 缺少 kpi.roleRates`);
+    let prevRank = 0;
     for (const pr of s3.prs) {
       assert.ok(pr.unit && typeof pr.unit === 'string', `${cat.id} PR 缺单位: ${JSON.stringify(pr)}`);
+      assert.ok(GZ.ROLE_ORDER.includes(pr.role), `${cat.id} PR 缺合法 role: ${JSON.stringify(pr)}`);
+      assert.ok(pr.badge && pr.roleColor, `${cat.id} PR 缺 badge/roleColor: ${JSON.stringify(pr)}`);
+      if (cat.id !== 'gzclp') {
+        assert.ok(!/\bT[123]\b/.test(pr.badge), `${cat.id} PR badge 不得泄漏 T1/T2/T3: ${pr.badge}`);
+      }
+      const rank = GZ.ROLE_RANK[pr.role] || 9;
+      assert.ok(rank >= prevRank, `${cat.id} PR 未按 ROLE_RANK 排序: ${pr.name}(${pr.role})`);
+      prevRank = rank;
       const det = Insight.detail(db0, pr.name);
       assert.ok(det && det.n > 0, `${cat.id} 动作详情异常: ${pr.name}`);
+      assert.ok(Array.isArray(det.roles) && det.roles.every((rk) => GZ.ROLE_ORDER.includes(rk)), `${cat.id} 动作详情 roles 异常: ${pr.name}`);
       if (pr.kind === 'cardio') {
         assert.strictEqual(det.isCardio, true, `${cat.id} 有氧详情应标记 isCardio`);
         assert.ok(det.totalMinutes > 0 && det.bestMinutes && det.bestMinutes.v > 0);
@@ -163,7 +197,7 @@ function testAll12Templates() {
     }
     if (cat.id === 'sl5x5') {
       assert.strictEqual(s3.volume.stacks.length, 1, 'SL 5×5 仅应有 1 个容量分层');
-      assert.ok(s3.kpi.cards[3].sub.includes('全项'), 'SL 5×5 无 T2 时 KPI4 副指标应回退全项');
+      assert.ok(s3.kpi.cards[3].sub.includes('全项'), 'SL 5×5 无辅助槽位时 KPI4 副指标应回退全项');
       assert.ok(s3.kpi.warns >= 1, 'SL 5×5 第 2 周线性失败后应计入预警');
     }
     if (cat.id === 'liss3' || cat.id === 'hybrid4') {
@@ -188,9 +222,9 @@ function testWaveDeloadAndRegressionAndSwap() {
   const w4Sessions = rp.sessions.filter((s) => s.week === 4);
   assert.ok(w4Sessions.length > 0);
   for (const s of w4Sessions) {
-    const t1 = s.items.find((it) => it.tier === 'T1');
-    assert.strictEqual(t1.waveDeload, true, '5/3/1 第 4 周主项应标记 waveDeload');
-    assert.strictEqual(t1.e1rm, null, '5/3/1 第 4 周主项 e1rm 应为 null');
+    const mainItem = s.items.find((it) => it.role === 'main');
+    assert.strictEqual(mainItem.waveDeload, true, '5/3/1 第 4 周主项应标记 waveDeload');
+    assert.strictEqual(mainItem.e1rm, null, '5/3/1 第 4 周主项 e1rm 应为 null');
   }
   const s531 = GZ.buildStats(db531);
   const wtD1 = s531.weightTrend[0].cols[0];
@@ -240,8 +274,8 @@ function makePureCardioDb() {
     progression: 'cardio',
     params: { totalWeeks: 8, deloadEvery: 0 },
     days: [
-      { id: 'C1', title: '二区跑', slots: [{ id: 'C1_1', tier: 'C', name: '二区慢跑', prog: 'cardio', cardioMin: 40, sets: 1, reps: 40, equip: '有氧', weight: 0 }] },
-      { id: 'C2', title: '单车日', slots: [{ id: 'C2_1', tier: 'C', name: '固定单车', prog: 'cardio', cardioMin: 35, sets: 1, reps: 35, equip: '有氧', weight: 0 }] }
+      { id: 'C1', title: '二区跑', slots: [{ id: 'C1_1', role: 'cardio', name: '二区慢跑', prog: 'cardio', cardioMin: 40, sets: 1, reps: 40, equip: '有氧', weight: 0 }] },
+      { id: 'C2', title: '单车日', slots: [{ id: 'C2_1', role: 'cardio', name: '固定单车', prog: 'cardio', cardioMin: 35, sets: 1, reps: 35, equip: '有氧', weight: 0 }] }
     ]
   });
   return db;
@@ -256,8 +290,8 @@ function makePureBodyweightDb() {
     params: { totalWeeks: 8, deloadEvery: 0 },
     days: [
       { id: 'B1', title: '推拉自重', slots: [
-        { id: 'B1_1', tier: 'T1', name: '引体向上', prog: 'dual', equip: '自重', scheme: { sets: 3, repMin: 6, repMax: 10, step: 2.5, weight: 0 } },
-        { id: 'B1_2', tier: 'T2', name: '俯卧撑', prog: 'dual', equip: '自重', scheme: { sets: 3, repMin: 10, repMax: 15, step: 2.5, weight: 0 } }
+        { id: 'B1_1', role: 'main', name: '引体向上', prog: 'dual', equip: '自重', scheme: { sets: 3, repMin: 6, repMax: 10, step: 2.5, weight: 0 } },
+        { id: 'B1_2', role: 'assist', name: '俯卧撑', prog: 'dual', equip: '自重', scheme: { sets: 3, repMin: 10, repMax: 15, step: 2.5, weight: 0 } }
       ] }
     ]
   });
@@ -319,7 +353,7 @@ async function testWebPlanSwitching() {
     progression: 'cardio',
     params: { totalWeeks: 8, deloadEvery: 0 },
     days: [
-      { id: 'C1', title: '二区跑', slots: [{ id: 'C1_1', tier: 'C', name: '二区慢跑', prog: 'cardio', cardioMin: 40, sets: 1, reps: 40, equip: '有氧', weight: 0 }] }
+      { id: 'C1', title: '二区跑', slots: [{ id: 'C1_1', role: 'cardio', name: '二区慢跑', prog: 'cardio', cardioMin: 40, sets: 1, reps: 40, equip: '有氧', weight: 0 }] }
     ]
   });
   simulateWeeks(db, 2, 0);
@@ -491,10 +525,154 @@ async function testWebPlanSwitching() {
   }
 }
 
+function testLegacyTierArchiveMigration() {
+  // 构造完整旧 Schema 档案：days[].slots[].tier、slot.changes[].tier、programs[].snap.days[].slots[].tier、
+  // records[].entries[id].slotTier、customLib[].tier、exerciseBaselines[name].lastTier
+  const legacy = {
+    version: 3,
+    daysVersion: 8,
+    params: {
+      bodyWeight: 75, barWeight: 20, rounding: 2.5,
+      oneRM: { squat: 120, bench: 90, deadlift: 140, ohp: 55 },
+      totalWeeks: 8, weeksPerCycle: 8, deloadEvery: 0,
+      progression: 'dual'
+    },
+    days: [
+      {
+        id: 'D1', name: '全身 A',
+        slots: [
+          {
+            id: 'D1_1', tier: 'T1', name: '杠铃深蹲', equip: '杠铃', prog: 'dual',
+            scheme: { sets: 3, repMin: 5, repMax: 8, step: 2.5 },
+            init: { type: 'fixed', value: 80 },
+            changes: [{ fromWeek: 3, name: '前蹲', equip: '杠铃', weight: 65, tier: 'T1' }]
+          },
+          {
+            id: 'D1_2', tier: 'T2', name: '罗马尼亚硬拉', equip: '杠铃', prog: 'dual',
+            scheme: { sets: 3, repMin: 8, repMax: 12, step: 2.5 },
+            init: { type: 'fixed', value: 60 },
+            changes: [{ fromWeek: 2, name: '高位下拉', equip: '器械', weight: 45, tier: 'T2' }]
+          },
+          {
+            id: 'D1_3', tier: 'T3', name: '哑铃侧平举', equip: '哑铃', prog: 'dual',
+            scheme: { sets: 3, repMin: 12, repMax: 15, step: 1 },
+            init: { type: 'fixed', value: 8 }
+          },
+          {
+            id: 'D1_4', tier: 'C', name: '二区慢跑', equip: '有氧', prog: 'cardio',
+            cardioMin: 30, sets: 1, reps: 30, init: { type: 'fixed', value: 0 }
+          }
+        ]
+      }
+    ],
+    programs: [
+      {
+        id: 'p-active', template: 'custom_dual', name: '旧双进计划', progression: 'dual',
+        status: 'active', startedAt: '2026-03-01', endedAt: '', snap: null
+      },
+      {
+        id: 'p-paused', template: 'gzclp', name: '旧 GZCLP 暂停计划', progression: 'gzclp',
+        status: 'paused', startedAt: '2026-01-01', endedAt: '2026-02-28',
+        snap: {
+          daysVersion: 8,
+          params: { totalWeeks: 12, weeksPerCycle: 12, progression: 'gzclp' },
+          days: [
+            {
+              id: 'A1', name: '下肢蹲主导',
+              slots: [
+                { id: 'A1_1', tier: 'T1', name: '杠铃深蹲', equip: '杠铃', step: 't1l', init: { type: 'pct', base: 'squat', pct: 0.85 } },
+                { id: 'A1_2', tier: 'T2', name: '罗马尼亚硬拉', equip: '杠铃', step: 't2l', init: { type: 'model' } },
+                { id: 'A1_3', tier: 'T3', name: '哑铃侧平举', equip: '哑铃', step: 't3u', init: { type: 'model' } }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    records: [
+      {
+        id: 'r-leg-1', programId: 'p-active', date: '2026-03-05', day: 'D1', bw: 75, createdAt: 100,
+        entries: {
+          D1_1: { v: 8, sets: [8, 8, 8], w: 80, slotTier: 'T1' },
+          D1_2: { v: 10, sets: [10, 10, 10], w: 60, slotTier: 'T2' },
+          D1_3: { v: 15, sets: [15, 15, 15], w: 8, slotTier: 'T3' },
+          D1_4: { v: 35, slotTier: 'C' }
+        }
+      }
+    ],
+    customLib: [
+      { name: '自建箱式深蹲', tier: 'T1', part: '下肢·蹲', equip: '杠铃', ref: 'squat', ratio: 0.85, inc: 2.5 },
+      { name: '自建划船机', tier: '', part: '有氧', equip: '有氧', ref: '', ratio: 0, inc: 0 }
+    ],
+    exerciseBaselines: {
+      '杠铃深蹲': { lastWeight: 80, lastTier: 'T1', equip: '杠铃', source: 'trained', lastDate: '2026-03-05', updatedAt: 100 },
+      '哑铃侧平举': { lastWeight: 8, lastTier: 'T3', equip: '哑铃', source: 'manual', lastDate: '2026-03-05', updatedAt: 101 }
+    }
+  };
+
+  const db = GZ.normalize(legacy);
+
+  // 1. 当前计划 slots 与 changes 全部迁移至 role 且清理旧 tier 字段
+  const expectedRoles = ['main', 'assist', 'accessory', 'cardio'];
+  db.days[0].slots.forEach((s, i) => {
+    assert.strictEqual(s.role, expectedRoles[i], `slot ${s.id} role 迁移错误`);
+    assert.strictEqual(s.tier, undefined, `slot ${s.id} 不应残留旧 tier`);
+    (s.changes || []).forEach((ch) => {
+      assert.strictEqual(ch.role, expectedRoles[i], `slot ${s.id} change role 迁移错误`);
+      assert.strictEqual(ch.tier, undefined, `slot ${s.id} change 不应残留旧 tier`);
+    });
+  });
+
+  // 2. 暂停计划 snap.days[].slots[] 全部迁移至 role 且清理旧 tier 字段
+  const paused = db.programs.find((p) => p.id === 'p-paused');
+  assert.deepStrictEqual(paused.snap.days[0].slots.map((s) => s.role), ['main', 'assist', 'accessory']);
+  paused.snap.days[0].slots.forEach((s) => assert.strictEqual(s.tier, undefined));
+
+  // 3. records[].entries[id].slotTier -> slotRole 且清理旧 slotTier
+  const ents = db.records[0].entries;
+  assert.strictEqual(ents.D1_1.slotRole, 'main');
+  assert.strictEqual(ents.D1_2.slotRole, 'assist');
+  assert.strictEqual(ents.D1_3.slotRole, 'accessory');
+  assert.strictEqual(ents.D1_4.slotRole, 'cardio');
+  Object.keys(ents).forEach((k) => assert.strictEqual(ents[k].slotTier, undefined, `entry ${k} 不应残留旧 slotTier`));
+
+  // 4. customLib[].tier -> role 且清理旧 tier（自定义动作不占四大项 main，自动归为 assist；空 tier 有氧归为 cardio）
+  assert.strictEqual(db.customLib[0].role, 'assist');
+  assert.strictEqual(db.customLib[0].tier, undefined);
+  assert.strictEqual(db.customLib[1].role, 'cardio');
+  assert.strictEqual(db.customLib[1].tier, undefined);
+
+  // 5. exerciseBaselines[name].lastTier -> lastRole 且清理旧 lastTier
+  assert.strictEqual(db.exerciseBaselines['杠铃深蹲'].lastRole, 'main');
+  assert.strictEqual(db.exerciseBaselines['杠铃深蹲'].lastTier, undefined);
+  assert.strictEqual(db.exerciseBaselines['哑铃侧平举'].lastRole, 'accessory');
+  assert.strictEqual(db.exerciseBaselines['哑铃侧平举'].lastTier, undefined);
+
+  // 6. 迁移后 replay / buildStats / buildTrain / Insight.detail 全部无损运行且非 GZCLP 零 T1/T2/T3 泄漏
+  const st = GZ.buildStats(db);
+  checkNoBadNumbers(st, 'legacy_migrated');
+  assert.deepStrictEqual(st.profile.roles.map((r) => r.key), ['main', 'assist', 'accessory']);
+  assert.deepStrictEqual(st.volume.stacks.map((x) => x.name), ['主项', '辅助', '孤立']);
+  assert.strictEqual(st.cardio.totalMinutes, 35);
+  st.prs.forEach((pr) => {
+    assert.ok(!/\bT[123]\b/.test(pr.badge), '迁移后的非 GZCLP PR 不得泄漏 T1/T2/T3: ' + pr.badge);
+  });
+  const det = Insight.detail(db, '杠铃深蹲');
+  assert.ok(det && det.n === 1 && det.roles.includes('main'));
+
+  // 7. 幂等校验：二次 normalize(db) 结果完全一致
+  const snapBefore = JSON.stringify(db);
+  const db2 = GZ.normalize(JSON.parse(snapBefore));
+  assert.strictEqual(JSON.stringify(db2), snapBefore, 'normalize(db) 角色迁移必须严格幂等');
+
+  console.log('ok  旧 Schema 档案（tier/slotTier/lastTier/snap/changes/customLib）导入 normalize(db) 无损幂等迁移校验通过');
+}
+
 (async () => {
   testAll12Templates();
   testWaveDeloadAndRegressionAndSwap();
   testSyntheticCardioAndBodyweight();
+  testLegacyTierArchiveMigration();
   await testWebPlanSwitching();
   console.log('trends verify ok');
 })().catch((e) => { console.error(e); process.exit(1); });
