@@ -166,7 +166,7 @@
         <view wx:if="{{open[item.id]}}" class="log-body">
           <view class="sess-list">
             <view class="sess-row" wx:for="{{item.items}}" wx:for-item="it" wx:key="name">
-              <text class="tier t-{{it.tier}}">{{it.badge || it.tier}}</text>
+              <text class="tier r-{{it.role}}">{{it.badge || it.role}}</text>
               <view class="sess-main">
                 <text class="sess-name">{{it.name}}</text>
                 <text class="sess-sub">{{it.detail}}</text>

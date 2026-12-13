@@ -167,7 +167,7 @@
         </view>
         <view class="sess-list">
           <view class="sess-row" wx:for="{{vm.lockedInfo.items}}" wx:key="name">
-            <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
+            <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
             <view class="sess-main">
               <text class="sess-name">{{item.name}}</text>
               <text class="sess-sub">{{item.detail}}</text>

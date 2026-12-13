@@ -106,14 +106,14 @@ Page({
     if (!it) { this.swapState = null; return; }
     const ctx = GZ.swapContext(db, this.day, s.slotId);
     this.swapState = {
-      show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, category: ctx.category, fit: s.fit || 'plan',
-      badgeLabel: it.badge || GZ.slotBadge(db, it.tier),
+      show: true, slotId: s.slotId, dayId: this.day, slotRole: it.role, category: ctx.category, fit: s.fit || 'plan',
+      badgeLabel: it.badge || GZ.roleLabel(GZ.progressionOf(db).id, it.role),
       q: s.q || '', sel: s.sel || '', scope: s.scope || 'once', weightTouched: !!s.weightTouched,
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId,
       week: ctx.week, weight: s.weightTouched ? s.weight : ctx.weightText
     };
     if (s.sel) {
-      const rec = GZ.recommendWeight(db, s.sel, it.tier, { preferLast: true });
+      const rec = GZ.recommendWeight(db, s.sel, it.role, { preferLast: true });
       if (!s.weightTouched) this.swapState.weight = String(rec.weight);
       this.swapState.recText = rec.text;
       this.swapState.recUnit = rec.unit;
@@ -322,8 +322,8 @@ Page({
     if (!it) return;
     const db = this.db(), ctx = GZ.swapContext(db, this.day, slot);
     this.swapState = {
-      show: true, slotId: slot, dayId: this.day, slotTier: it.tier, category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once',
-      badgeLabel: it.badge || GZ.slotBadge(db, it.tier),
+      show: true, slotId: slot, dayId: this.day, slotRole: it.role, category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once',
+      badgeLabel: it.badge || GZ.roleLabel(GZ.progressionOf(db).id, it.role),
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId, week: ctx.week, weight: ctx.weightText
     };
     this.setData({ moreOpen: false });
@@ -348,7 +348,7 @@ Page({
     const s = this.swapState, name = e.currentTarget.dataset.name;
     if (name === s.curName) return this.closeSwap();
     s.sel = name;
-    const rec = GZ.recommendWeight(this.db(), name, s.slotTier, { preferLast: true });
+    const rec = GZ.recommendWeight(this.db(), name, s.slotRole, { preferLast: true });
     s.weight = String(rec.weight);
     s.weightTouched = false;
     s.recText = rec.text; s.recUnit = rec.unit; s.recNote = rec.note; s.recSourceLabel = rec.sourceLabel || ''; s.selEquip = rec.equip;

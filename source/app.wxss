@@ -98,10 +98,10 @@ page {
 .seg-i, .tabs .tab { position: relative; flex: 1; text-align: center; padding: 14rpx 0; font-size: 26rpx; font-weight: 500; color: var(--label2); border-radius: 999rpx; white-space: nowrap; }
 .seg-i.on, .tabs .tab.on { background: var(--card); color: var(--label); font-weight: 700; box-shadow: 0 2rpx 8rpx rgba(20, 20, 20, 0.08); }
 
-/* 层级标签 */
+/* 角色徽章 */
 .tier { display: inline-flex; align-items: center; justify-content: center; height: 38rpx; padding: 0 12rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 700; flex-shrink: 0; box-sizing: border-box; }
-.t-T1 { color: var(--label); background: var(--fill); }
-.t-T2, .t-T3, .t-C { color: var(--label2); background: var(--fill2); }
+.r-main { color: var(--label); background: var(--fill); }
+.r-assist, .r-accessory, .r-cardio { color: var(--label2); background: var(--fill2); }
 
 /* 器械类型：去彩虹化，统一中性微标签，避免干扰主数据 */
 .equip-tag { display: inline-flex; align-items: center; height: 34rpx; padding: 0 10rpx; border-radius: 10rpx; font-size: 20rpx; font-weight: 600; line-height: 34rpx; flex-shrink: 0; color: #4B5563; background: var(--fill); }

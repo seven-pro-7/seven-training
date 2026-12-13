@@ -31,7 +31,7 @@
 
     <view class="re-card {{item.skip ? 'is-skip' : ''}}" wx:for="{{items}}" wx:key="slotId">
       <view class="re-head">
-        <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
+        <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
         <view class="re-name-wrap">
           <text class="re-name">{{item.name}}</text>
           <text class="re-scheme">{{item.repsText}}{{item.sub ? ' · 替换 ' + item.planName : ''}}</text>
