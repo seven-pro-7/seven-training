@@ -21,37 +21,38 @@
   <view class="list">
     <view class="cell" wx:for="{{lifts}}" wx:key="key">
       <text class="flex1">{{item.name}} 1RM</text>
-      <text class="tm" wx:if="{{showTM}}">TM {{item.tm}}</text>
       <input class="f-in num" type="digit" value="{{item.oneRM}}" data-k="oneRM.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
-    </view>
-    <view class="cell" wx:if="{{showTM}}">
-      <text class="flex1">当前计划 TM 比例</text>
-      <input class="f-in num" type="digit" value="{{tmPct}}" data-k="tmRatio" data-pct="1" placeholder-class="num-ph" bindblur="onParam" />
-      <text class="f-u">%</text>
     </view>
     <view class="cell">
       <text class="flex1">当前体重</text>
       <input class="f-in num" type="digit" value="{{p.bodyWeight}}" data-k="bodyWeight" placeholder="可选" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
     </view>
+    <view class="cell"><text class="flex1">取整档位</text><input class="f-in num" type="digit" value="{{p.rounding}}" data-k="rounding" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
+    <view class="cell"><text class="flex1">杠铃杆重</text><input class="f-in num" type="digit" value="{{p.barWeight}}" data-k="barWeight" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
   </view>
-  <view class="sec-f">四大项 1RM、体重与器材参数是所有计划共用的基础底座，切换计划保持不变。各计划完全独立运行，仅按自己的目标次数与比例从底座换算起步重量，互不干扰；「我的基线」里手动录入的辅助器械重量会在辅助槽位优先沿用。</view>
+  <view class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人基础数据，独立于任何训练计划，切换计划保持不变。</view>
   <view class="list">
     <view class="cell tap" bindtap="openBaselines"><text class="flex1">我的基线</text><text class="val">{{baselineText}}</text><text class="chev">›</text></view>
   </view>
 
-  <view class="sec-h">{{isGz ? '加重步幅与器材' : '器材与取整'}}</view>
-  <view class="list">
-    <view class="cell" wx:if="{{isGz}}" wx:for="{{steps}}" wx:key="key">
-      <text class="flex1">{{item.label}}</text>
-      <input class="f-in num" type="digit" value="{{item.v}}" data-k="steps.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
-      <text class="f-u">kg</text>
+  <block wx:if="{{showTM || isGz}}">
+    <view class="sec-h">当前计划参数</view>
+    <view class="list">
+      <view class="cell" wx:if="{{showTM}}">
+        <text class="flex1">TM 比例</text>
+        <input class="f-in num" type="digit" value="{{tmPct}}" data-k="tmRatio" data-pct="1" placeholder-class="num-ph" bindblur="onParam" />
+        <text class="f-u">%</text>
+      </view>
+      <view class="cell" wx:if="{{isGz}}" wx:for="{{steps}}" wx:key="key">
+        <text class="flex1">{{item.label}}</text>
+        <input class="f-in num" type="digit" value="{{item.v}}" data-k="steps.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
+        <text class="f-u">kg</text>
+      </view>
+      <view class="cell" wx:if="{{isGz}}"><text class="flex1">T3 加重阈值</text><input class="f-in num" type="number" value="{{p.t3Threshold}}" data-k="t3Threshold" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">次</text></view>
     </view>
-    <view class="cell" wx:if="{{isGz}}"><text class="flex1">T3 加重阈值</text><input class="f-in num" type="number" value="{{p.t3Threshold}}" data-k="t3Threshold" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">次</text></view>
-    <view class="cell"><text class="flex1">取整档位</text><input class="f-in num" type="digit" value="{{p.rounding}}" data-k="rounding" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
-    <view class="cell"><text class="flex1">杠铃杆重</text><input class="f-in num" type="digit" value="{{p.barWeight}}" data-k="barWeight" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
-  </view>
+  </block>
 
   <block wx:if="{{isGz}}">
     <view class="sec-h">判定规则</view>
@@ -85,7 +86,7 @@
 
   <view class="sec-h">动作</view>
   <view class="list">
-    <view class="cell tap" bindtap="openLib"><text class="flex1">动作库</text><text class="val">{{libCount}} 个{{customCount ? ' · 自定义 ' + customCount : ''}}</text><text class="chev">›</text></view>
+    <view class="cell tap" bindtap="openLib"><text class="flex1">动作库</text><text class="val">{{libCount}} 个</text><text class="chev">›</text></view>
   </view>
 
   <view class="sec-h">训练日动作</view>

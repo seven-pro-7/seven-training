@@ -1125,9 +1125,13 @@
     var map = (db && db.exerciseBaselines) || {};
     return Object.keys(map).map(function (name) {
       var b = map[name];
+      var lb = libFindIn(db, name);
+      var part = (lb && lb.part) || '';
+      var pat = patternOfPart(part);
       return {
         name: name, lastWeight: b.lastWeight, weightText: fmtW(b.lastWeight),
-        lastDate: b.lastDate || '', lastTier: b.lastTier, equip: b.equip, source: b.source, unit: unitOf(b.equip)
+        lastDate: b.lastDate || '', lastTier: b.lastTier, equip: b.equip, source: b.source, unit: unitOf(b.equip),
+        part: part, pattern: pat.id, patternLabel: pat.label
       };
     }).sort(function (a, b) {
       if (a.lastDate !== b.lastDate) return a.lastDate < b.lastDate ? 1 : -1;
@@ -3385,11 +3389,15 @@
     var hint = prog.id === 'fixed' ? '同一主动作的固定容量。' : prog.id === 'w531' ? '百分比波浪的主项。' : prog.id === 'linear' ? '完成规定次数就加重。' : '全部做到区间上限才加重。';
     return { key: prog.id + ':' + label, label: label, hint: hint, names: (prog.id === 'fixed' || prog.id === 'w531') ? [name || slot.name] : null, part: part, locked: false };
   }
-  function libRow(db, x, cur, tierHint) {
-    var rc = recommendWeight(db, x.name, tierHint || x.tier || 'T3', { preferLast: false });
+  function libRow(db, x, cur, tierHint, isCatalog) {
+    var rc = isCatalog
+      ? recommendWeight(db, x.name, null, { preferLast: false, pct: 0.65 })
+      : recommendWeight(db, x.name, tierHint || x.tier || 'T3', { preferLast: false });
     var pat = patternOfPart(x.part);
+    var base = isCatalog ? libValue(db && db.exerciseBaselines, x.name) : null;
+    var hasBase = !!(base && base.lastWeight > 0);
     return { name: x.name, tier: x.tier || '', pattern: pat.id, patternLabel: pat.label, part: x.part, equip: x.equip, desc: x.desc, custom: !!x.custom, current: x.name === (LIB_ALIAS[cur] || cur),
-      last: '', rec: rc.text, recUnit: rc.unit, recNote: rc.note, isBW: x.equip === '自重' };
+      last: '', rec: rc.text, recUnit: rc.unit, recNote: rc.note, isBW: x.equip === '自重', hasBase: hasBase, baseWeight: hasBase ? fmtW(base.lastWeight) : '' };
   }
   function matchQuery(x, q) {
     if (!q) return true;
@@ -3435,6 +3443,7 @@
     }
     var all = libUnique(db), cat = opts.category || null, fit = opts.fit || 'plan';
     var pattern = opts.pattern || '', part = opts.part || '', equip = opts.equip || '';
+    var isCatalog = !!(opts.catalog && !cat);
     var list = all.filter(function (x) {
       if (cat) return inPlanCategory(x, cat, fit) && matchQuery(x, q);
       if (pattern && patternOfPart(x.part).id !== pattern) return false;
@@ -3442,9 +3451,11 @@
       if (equip && x.equip !== equip) return false;
       return matchQuery(x, q);
     }).map(function (x) {
-      var row = libRow(db, x, cur, cat && cat.locked ? 'T1' : (x.tier || 'T3'));
-      var last = libValue(lastW, x.name);
-      row.last = last !== undefined ? fmtW(last) : '';
+      var row = libRow(db, x, cur, cat && cat.locked ? 'T1' : (x.tier || 'T3'), isCatalog);
+      if (!isCatalog) {
+        var last = libValue(lastW, x.name);
+        row.last = last !== undefined ? fmtW(last) : '';
+      }
       return row;
     });
     if (cat && cat.names) {

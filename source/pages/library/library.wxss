@@ -11,9 +11,20 @@
 .lib-guide-sheet { padding-bottom: 0; }
 .lib-weight { margin-top: 32rpx; }
 .lib-weight .f-in { min-height: 44px; }
-.lib-add, .lib-del { font-size: 26rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
-.lib-del { color: var(--red); margin-left: 8rpx; }
-.add-btn { margin-top: 32rpx; }
+.lib-seg { margin-bottom: 24rpx; }
+.lib-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 4rpx 16rpx; }
+.lib-bar-n { font-size: 24rpx; color: var(--label2); }
+.lib-reset { font-size: 25rpx; font-weight: 600; color: var(--mint-deep); }
+.base-row { padding: 20rpx 24rpx; gap: 16rpx; }
+.base-open { flex: 1; min-width: 0; }
+.base-n { display: flex; flex-wrap: wrap; align-items: center; gap: 10rpx; font-size: 30rpx; color: var(--label); }
+.base-n .b { font-weight: 600; }
+.base-s { margin-top: 6rpx; font-size: 24rpx; color: var(--label2); }
+.empty-card { padding: 56rpx 40rpx; border-radius: 32rpx; background: var(--card); border: 2rpx solid var(--line); text-align: center; }
+.empty-card-t { font-size: 32rpx; font-weight: 600; color: var(--label); }
+.empty-card-s { margin: 16rpx auto 32rpx; font-size: 26rpx; line-height: 1.5; color: var(--label2); }
+.accent-pill { display: inline-block; padding: 16rpx 36rpx; border-radius: 999rpx; background: var(--mint-soft); color: var(--mint-deep); font-size: 28rpx; font-weight: 600; }
+.lib-del { font-size: 26rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: var(--red); margin-left: 8rpx; }
 .f-l { width: 120rpx; color: var(--label); }
 .f-v { flex: 1; text-align: right; font-size: 30rpx; color: var(--label); }
 .f-v.val { color: var(--label2); }
