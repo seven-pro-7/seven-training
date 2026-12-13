@@ -3,8 +3,12 @@ const store = require('../../utils/store.js');
 const Share = require('../../utils/share.js');
 
 function libNames(db) {
-  const m = { T1: [], T2: [], T3: [] };
-  GZ.libAll(db).forEach((x) => { if (!m[x.tier] || m[x.tier].indexOf(x.name) >= 0) return; m[x.tier].push(x.name); });
+  const m = { main: [], assist: [], accessory: [], cardio: [] };
+  GZ.libAll(db).forEach((x) => {
+    const rk = GZ.normalizeRole ? GZ.normalizeRole(x.role, x.equip) : (x.role || 'accessory');
+    if (!m[rk] || m[rk].indexOf(x.name) >= 0) return;
+    m[rk].push(x.name);
+  });
   return m;
 }
 const LIFT_NAMES = GZ.LIFT_ORDER.map((k) => GZ.LIFTS[k]);
@@ -60,7 +64,7 @@ function syncOpenTargets(targets, opts) {
 }
 
 Page({
-  data: { p: null, profile: { name: '', handle: '', signature: '', showWeight: false }, lifts: [], steps: [], days: [], dIdx: 0, libNames: { T1: [], T2: [], T3: [] }, libCount: 0, customCount: 0, liftNames: LIFT_NAMES, showImport: false, recordCount: 0, tmPct: 90, backupText: '', ruleNote: '' },
+  data: { p: null, profile: { name: '', handle: '', signature: '', showWeight: false }, lifts: [], steps: [], days: [], dIdx: 0, libNames: { main: [], assist: [], accessory: [], cardio: [] }, libCount: 0, customCount: 0, liftNames: LIFT_NAMES, showImport: false, recordCount: 0, tmPct: 90, backupText: '', ruleNote: '' },
   onShow() { this.refresh(); },
 
   refresh() {
@@ -70,11 +74,12 @@ Page({
       id: d.id, name: d.name,
       slots: d.slots.map((s) => {
         const wk = (rp.counts[d.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
-        const tierList = names[s.tier] || [];
-        const list = tierList.indexOf(ef.slot.name) < 0 ? [ef.slot.name].concat(tierList) : tierList;
-        const eq = GZ.equipOf(ef.slot.name, ef.slot.equip), rec = GZ.recommendWeight(db, ef.slot.name, s.tier, { preferLast: false, slot: s });
+        const rk = GZ.slotRole(s);
+        const roleList = names[rk] || [];
+        const list = roleList.indexOf(ef.slot.name) < 0 ? [ef.slot.name].concat(roleList) : roleList;
+        const eq = GZ.equipOf(ef.slot.name, ef.slot.equip), rec = GZ.recommendWeight(db, ef.slot.name, rk, { preferLast: false, slot: s });
         return {
-        id: s.id, tier: s.tier, badge: GZ.slotBadge(s, curProg), name: ef.slot.name, equip: eq, equipLabel: eq + (eq === '哑铃' ? '·单只' : eq === '负重' ? '·外加' : ''),
+        id: s.id, role: rk, badge: GZ.slotBadge(s, curProg), name: ef.slot.name, equip: eq, equipLabel: eq + (eq === '哑铃' ? '·单只' : eq === '负重' ? '·外加' : ''),
         recText: rec.text + (rec.unit === '自重' ? '' : ' ' + rec.unit), recNote: rec.note, recWeight: rec.weight,
         init: s.init, opts: list, optIdx: list.indexOf(ef.slot.name),
         changeText: ef.change ? '第 ' + ef.change.fromWeek + ' 周起更换 · 原 ' + s.name : '',
@@ -90,7 +95,7 @@ Page({
     const showTM = isGz || isWave;
     const pRules = GZ.progressionRules ? GZ.progressionRules(curProg) : { name: curProg, summary: '' };
     this.setData({
-      p: P, profile: Share.profile(P.shareProfile), isGz, isWave, showTM, mainLabel: GZ.tierLabel(curProg, 'T1'), progName: pRules.name, progSummary: pRules.summary, ruleNote: isGz ? GZ.ruleModeNote(P) : '', days, libCount: GZ.libAll(db).length, customCount: db.customLib.length, recordCount: db.records.length, tmPct: Math.round((P.tmRatio || 0.9) * 100), backupText: GZ.backupLabel(store.lastBackup()),
+      p: P, profile: Share.profile(P.shareProfile), isGz, isWave, showTM, mainLabel: GZ.roleLabel(curProg, 'main'), progName: pRules.name, progSummary: pRules.summary, ruleNote: isGz ? GZ.ruleModeNote(P) : '', days, libCount: GZ.libUnique(db).length, customCount: db.customLib.length, recordCount: db.records.length, tmPct: Math.round((P.tmRatio || 0.9) * 100), backupText: GZ.backupLabel(store.lastBackup()),
       baselineText: Object.keys(db.exerciseBaselines || {}).length ? Object.keys(db.exerciseBaselines).length + ' 个' : '练过自动记下',
       lifts: GZ.LIFT_ORDER.map((k) => ({ key: k, name: GZ.LIFTS[k], oneRM: P.oneRM[k], tm: GZ.fmtW(GZ.tm(P, k)) })),
       steps: isGz && P.steps ? GZ.STEP_KEYS.map((s) => ({ key: s.key, label: s.label, note: s.note, v: P.steps[s.key] })) : []
@@ -146,8 +151,8 @@ Page({
     this.refresh();
     wx.showToast({ title: r && r.base ? '已更换为 ' + name : '第 ' + r.fromWeek + ' 周起改为 ' + name, icon: 'none' });
   },
-  openLib() { wx.navigateTo({ url: '/pages/library/library' }); },
-  openBaselines() { wx.navigateTo({ url: '/pages/library/library' }); },
+  openLib() { wx.navigateTo({ url: '/pages/library/library?tab=lib' }); },
+  openBaselines() { wx.navigateTo({ url: '/pages/library/library?tab=base' }); },
   onInitType(e) {
     const si = Number(e.currentTarget.dataset.si), v = e.currentTarget.dataset.v;
     this.slotMut(si, (s, db) => {
@@ -161,7 +166,7 @@ Page({
   onFixed(e) { const v = parseFloat(e.detail.value); if (isNaN(v)) return; this.slotMut(Number(e.currentTarget.dataset.si), (s) => { s.init.value = v; }); },
   onApplyRec(e) {
     const si = Number(e.currentTarget.dataset.si), di = this.data.dIdx, view = this.data.days[di].slots[si];
-    const db = store.load(), day = db.days[di], s = day.slots[si], rec = GZ.recommendWeight(db, view.name, s.tier, { preferLast: false, slot: s });
+    const db = store.load(), day = db.days[di], s = day.slots[si], rec = GZ.recommendWeight(db, view.name, GZ.slotRole(s), { preferLast: false, slot: s });
     const wk = (GZ.replay(db).counts[day.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
     let synced = [];
     if (ef.change) {

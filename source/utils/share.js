@@ -186,7 +186,7 @@
         setReps.push(Math.max(0, Number(v) || 0));
         setWeights.push(baseW);
       });
-    } else if (it.inputMode === 'fixed' || (it.tier === 'T2' && !it.inputMode)) {
+    } else if (it.inputMode === 'fixed' || (it.role === 'assist' && !it.inputMode)) {
       if (e && e.v === '完成') {
         var t2Sets = Math.max(1, Number(nsets) || 1);
         var t2Reps = Number(it.reps) || 0;
@@ -347,7 +347,7 @@
           e.groups.forEach(function (g) { var gr = Math.max(0, Number(g.reps) || 0); repsTotal += gr; bestSet = Math.max(bestSet, gr); });
         } else if (Array.isArray(e && e.sets) && e.sets.length) {
           e.sets.forEach(function (v) { var vr = Math.max(0, Number(v) || 0); repsTotal += vr; bestSet = Math.max(bestSet, vr); });
-        } else if (it.tier === 'T2' && !it.inputMode) {
+        } else if (it.role === 'assist' && !it.inputMode) {
           repsTotal = e && e.v === '完成' ? nsets * (Number(it.reps) || 0) : (Number(it.actualReps) || 0);
           bestSet = e && e.v === '完成' ? (Number(it.reps) || 0) : Math.round(repsTotal / Math.max(1, nsets));
         } else {
@@ -369,12 +369,12 @@
         if (liftKey && pass && eq !== '自重') {
           var w = Number(it.weight) || 0;
           if (w > 0) {
-            if (it.tier === 'T1' || it.lift) {
+            if (it.role === 'main' || it.lift) {
               lifts[liftKey] = Math.max(lifts[liftKey] || 0, w);
             }
             var topReps = Number(it.input) || Number(it.reps) || 1;
-            var est = topReps > 1 ? Math.round(w * (1 + Math.min(12, topReps) / 30) * 10) / 10 : w;
-            e1rm[liftKey] = Math.max(e1rm[liftKey] || 0, est);
+            var rawEst = it.e1rm > 0 ? it.e1rm : (GZ && GZ.estimateE1RM ? GZ.estimateE1RM(w, topReps) : (topReps > 1 ? w * (1 + Math.min(10, topReps) / 30) : w));
+            if (rawEst > 0) e1rm[liftKey] = Math.max(e1rm[liftKey] || 0, Math.round(rawEst * 10) / 10);
           }
         }
       });
@@ -489,7 +489,7 @@
         if (it.inputMode === 'cardio') { nreps = 0; }
         else if (it.deload) { nreps = nsets * it.reps; estimated = true; }
         else if (it.workReps != null && !isNaN(Number(it.workReps))) { nreps = Number(it.workReps); }
-        else if (it.tier === 'T2') {
+        else if (!it.inputMode && it.role === 'assist') {
           nreps = it.actualReps;
           if (e.v !== '完成' && it.actualReps == null) nreps = 0;
         }
@@ -502,7 +502,7 @@
           : isCardio ? (it.input + ' 分钟')
           : it.inputMode === 'sets' ? ('各组 ' + it.input)
           : it.inputMode === 'fixed' ? '完成'
-          : (it.tier === 'T2' && !it.inputMode) ? (e.v === '完成' ? '完成' : (it.actualReps == null ? '未完成 · 未记次数' : '实际 ' + it.actualReps + ' 次'))
+          : (it.role === 'assist' && !it.inputMode) ? (e.v === '完成' ? '完成' : (it.actualReps == null ? '未完成 · 未记次数' : '实际 ' + it.actualReps + ' 次'))
           : '末组 ' + it.input + ' 次';
         if (it.judgment === '加重') adds++;
         var recordedVolume = Number(it.volume) || 0;
@@ -512,7 +512,8 @@
           delta = Math.round((Number(it.nextWeight) - Number(w)) * 100) / 100;
         }
         var bd = extractRowBreakdown(it, e, equip, w, nsets, nreps, recordedVolume, isCardio, bw);
-        rows.push({ day: s.rec.day, tier: it.tier, badge: it.badge || it.tier, name: it.name, equip: equip, isCardio: isCardio,
+        var rk = isCardio ? 'cardio' : (it.role || 'accessory');
+        rows.push({ day: s.rec.day, role: rk, badge: it.badge || (GZ.ROLE_NAME && GZ.ROLE_NAME[rk]) || rk, name: it.name, equip: equip, isCardio: isCardio,
           load: load, stage: it.stage, result: result, added: it.judgment === '加重',
           reps: nreps, sets: isCardio ? 0 : nsets, judgment: it.judgment, volume: recordedVolume, delta: delta, mark: progMark(it.judgment, delta),
           work: isCardio ? load : (load + (it.stage ? ' × ' + it.stage : '')),
@@ -627,7 +628,7 @@
       chipInk: warm ? '#B84A20' : '#2D8A5B',
       soft: '#F3F3F4',
       down: '#B84A20',
-      tier: { T1: '#2D8A5B', T2: '#8CCFA9', T3: '#CBD0D8', C: '#3B6E9C' }
+      role: (GZ && GZ.ROLE_COLORS) || { main: '#2D8A5B', assist: '#8CCFA9', accessory: '#CBD0D8', cardio: '#3B6E9C' }
     };
   }
   var PW = 1080, PX = 56, PGAP = 20, PIN = 1080 - 112, PR = 28;
@@ -737,7 +738,7 @@
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, PW, height || 6400);
   }
-  function tierColor(pal, tier) { return pal.tier[tier] || pal.accent; }
+  function roleColor(pal, role) { return (pal.role && pal.role[role]) || pal.accent; }
   function paintFun(ctx, pal, y, spec) {
     var width = PIN - 64;
     var raw = (spec.emoji ? spec.emoji + '  ' : '') + (spec.text || '');
@@ -805,7 +806,7 @@
     palette: palette, bentoCard: bentoCard, cardHead: cardHead, heroNum: heroNum, chip: chip,
     paintMini: paintMini, paintSection: paintSection, paintIdentity: paintIdentity, paintFun: paintFun,
     paintBadges: paintBadges, openPoster: openPoster, closePoster: closePoster, fillRound: fillRound,
-    ellipsis: ellipsis, tierColor: tierColor, volHero: volHero, progMark: progMark, trimNum: trimNum, cnDate: cnDate,
+    ellipsis: ellipsis, roleColor: roleColor, volHero: volHero, progMark: progMark, trimNum: trimNum, cnDate: cnDate,
     roundPath: roundPath
   };
 

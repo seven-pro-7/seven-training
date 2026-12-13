@@ -26,12 +26,15 @@
     return n.replace(/[·•].*$/, '').replace(/(主导|优先)$/, '').trim() || n;
   }
 
-  function sessionStamp(date, weekInCycle, cycle, dayId) {
-    var p = String(date || '').split('-');
-    if (p.length < 3 || !p[0] || !p[1] || !p[2]) return String(dayId || '');
+  function sessionStamp(date, weekInCycle, cycle, dayId, opts) {
     var week = Math.max(1, Number(weekInCycle) || 1);
     var cyc = Number(cycle) || 1;
     var weekText = cyc > 1 ? ('第' + cyc + '轮第' + week + '周') : ('第' + week + '周');
+    if (opts && opts.isNextWeek) {
+      return '下周训练 · ' + weekText + ' · ' + (dayId || '');
+    }
+    var p = String(date || '').split('-');
+    if (p.length < 3 || !p[0] || !p[1] || !p[2]) return String(dayId || '');
     return p[0].slice(-2) + '.' + p[1] + '.' + p[2] + ' · ' + weekText + ' · ' + (dayId || '');
   }
 
@@ -121,7 +124,7 @@
     o = o || {};
     var name = shortLift(o.name);
     if (o.skipped) return name + '先跳过，接着下一项。';
-    if (o.ready) return '今天的动作都记好了。';
+    if (o.ready) return o.isNextWeek ? '下周这一练的动作都记好了。' : '今天的动作都记好了。';
     if (o.logged) return name + '已经记完。';
     var done = Number(o.done) || 0;
     var sets = Number(o.sets) || 0;
@@ -129,6 +132,7 @@
     if (done > 0 && sets > 0 && done >= sets) return name + '的组数已点完，记下结果就能完成。';
     if (o.editing) return '正在修改这次记录。';
     if (o.started) return '接着练' + name + '。';
+    if (o.isNextWeek) return '本周训练已完成，下面展示下周的' + dayFocus(o.dayName) + '计划。';
     return '今天练' + dayFocus(o.dayName) + '，先从' + name + '开始。';
   }
 

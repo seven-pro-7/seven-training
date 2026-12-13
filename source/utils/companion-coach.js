@@ -182,6 +182,22 @@
       { id: 'hr1', text: '今天的动作都记好了。' },
       { id: 'hr2', text: '全部动作已完成，准备收官。' }
     ],
+    homeReadyNextWeek: [
+      { id: 'hrnw1', text: '下周这一练的动作都记好了。' },
+      { id: 'hrnw2', text: '全部动作已完成，准备收官。' }
+    ],
+    homeNextWeek: [
+      { id: 'hnw1', text: '本周训练已全部完成，下面先看看下周的{focus}安排。' },
+      { id: 'hnw2', text: '这周圆满收官！以下是下周 {weekText} 的计划，先好好恢复。' },
+      { id: 'hnw3', text: '本周任务已清空，下周从{lift}{load}起步，想提前练也可以。' },
+      { id: 'hnw4', text: '这周稳稳达标，下面展示的是下周训练，不急着今天开练。' },
+      { id: 'hnw5', text: '本周全勤达成，下周轮到{focus}，好好吃睡等下一周。' }
+    ],
+    homeNextWeekDeload: [
+      { id: 'hnwd1', text: '本周训练已完成，下周是减载周，先好好恢复。' },
+      { id: 'hnwd2', text: '这周任务圆满收官，下周减载轻重量打磨技术。' },
+      { id: 'hnwd3', text: '本周已全部练完，下周安排了减载恢复，不着急开练。' }
+    ],
     homeStartedPartial: [
       { id: 'hsp1', text: '{lift}已记 {done}/{sets} 组，接着第 {nextSet} 组。' },
       { id: 'hsp2', text: '节奏在线，{lift}还剩 {leftSets} 组收尾。' },
@@ -412,7 +428,9 @@
       return { text: editText, mood: 'idle', bucket: 'homeEditing', id: 'edit' };
     }
     if (ctx.ready) {
-      var rReady = choose(picker, 'homeReady', date + '|' + day + '|ready', POOLS.homeReady, {});
+      var readyPool = vm.isNextWeek ? POOLS.homeReadyNextWeek : POOLS.homeReady;
+      var readyBucket = vm.isNextWeek ? 'homeReadyNextWeek' : 'homeReady';
+      var rReady = choose(picker, readyBucket, date + '|' + day + '|ready', readyPool, {});
       return { text: rReady.text, mood: 'idle', bucket: rReady.bucket, id: rReady.id };
     }
     if (ctx.started) {
@@ -440,6 +458,20 @@
     var totalRecords = Number(ctx.totalRecords) || 0;
     if (totalRecords === 0) {
       return { text: '练完一组，再点亮对应组。', mood: 'idle', bucket: 'homeFirstEver', id: 'onboard' };
+    }
+
+    if (vm.isNextWeek) {
+      var nwVars = {
+        focus: dayFocus(vm.dayName || day),
+        lift: shortLift(targetIt && targetIt.name),
+        load: loadPhrase(targetIt),
+        weekText: vm.weekText || ('第' + (vm.weekInCycle || vm.week || 2) + '周'),
+        total: Number(vm.total) || ((vm.items && vm.items.length) || 0)
+      };
+      var nwPool = vm.deload ? POOLS.homeNextWeekDeload : POOLS.homeNextWeek;
+      var nwBucket = vm.deload ? 'homeNextWeekDeload' : 'homeNextWeek';
+      var rNw = choose(picker, nwBucket, date + '|' + day + '|nw|' + (vm.week || ''), nwPool, nwVars);
+      return { text: rNw.text, mood: 'idle', bucket: rNw.bucket, id: rNw.id };
     }
 
     var progRecords = Number(ctx.progRecords) || 0;

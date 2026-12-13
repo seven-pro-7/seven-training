@@ -2,6 +2,7 @@ const GZ = require('../../utils/engine.js');
 const Home = require('../../utils/home-copy.js');
 const SL = require('../../utils/set-log.js');
 const Recap = require('../../utils/recap.js');
+const Guide = require('../../utils/mini-exercise-guide');
 const store = require('../../utils/store.js');
 const app = getApp();
 
@@ -100,27 +101,26 @@ Page({
     const s = this.swapState;
     if (!s || !s.show || !s.slotId || s.curName) return;
     const db = this.db();
-    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     const it = (vm.items || []).find((x) => x.slotId === s.slotId);
     if (!it) { this.swapState = null; return; }
     const ctx = GZ.swapContext(db, this.day, s.slotId);
-    const keep = { q: s.q, sel: s.sel, scope: s.scope, weight: s.weight, weightTouched: !!s.weightTouched, tier: s.tier };
     this.swapState = {
-      show: true, slotId: s.slotId, dayId: this.day, slotTier: it.tier, badgeLabel: it.badge || GZ.slotBadge(db, it.tier), tier: keep.tier || it.tier,
-      q: keep.q || '', sel: keep.sel || '', scope: keep.scope || 'once', weightTouched: keep.weightTouched,
+      show: true, slotId: s.slotId, dayId: this.day, slotRole: it.role, category: ctx.category, fit: s.fit || 'plan',
+      badgeLabel: it.badge || GZ.roleLabel(GZ.progressionOf(db).id, it.role),
+      q: s.q || '', sel: s.sel || '', scope: s.scope || 'once', weightTouched: !!s.weightTouched,
       curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId,
-      rotates: ctx.rotates, week: ctx.week, weight: keep.weight || ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW
+      week: ctx.week, weight: s.weightTouched ? s.weight : ctx.weightText
     };
-    if (keep.sel) {
-      const rec = GZ.recommendWeight(db, keep.sel, it.tier, { preferLast: true });
-      if (!keep.weightTouched) this.swapState.weight = String(rec.weight);
+    if (s.sel) {
+      const rec = GZ.recommendWeight(db, s.sel, it.role, { preferLast: true });
+      if (!s.weightTouched) this.swapState.weight = String(rec.weight);
       this.swapState.recText = rec.text;
       this.swapState.recUnit = rec.unit;
       this.swapState.recNote = rec.note;
       this.swapState.recSourceLabel = rec.sourceLabel || '';
       this.swapState.selEquip = rec.equip;
     }
-    this.renderSwap();
   },
   foldLogInputs() {
     if (!this.draft || !this.logOn || this.logHold == null || this.logHoldReps == null || String(this.logHoldReps).trim() === '') return;
@@ -139,7 +139,7 @@ Page({
     if (!this.draft) this.draft = this.drafts[this.day] || GZ.blankDraft(db, this.day);
     this.drafts[this.day] = this.draft;
     if (this.deload === undefined && this.deloads && this.deloads[this.day]) this.deload = true;
-    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     const items = vm.items || [];
     let focus = this.focus;
     if (!focus || !items.some((x) => x.slotId === focus)) {
@@ -169,9 +169,11 @@ Page({
     const home = {
       prompt: Home.guidePrompt({
         dayName: vm.dayName, name: curItem && curItem.name, done: curItem && curItem.done, sets: curItem && curItem.sets,
-        logged: loggedCur, skipped: curItem && curItem.skip, ready: ready, started: started, editing: vm.editing
+        logged: loggedCur, skipped: curItem && curItem.skip, ready: ready, started: started, editing: vm.editing,
+        isNextWeek: !!vm.isNextWeek
       }),
-      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day),
+      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
+      isNextWeek: !!vm.isNextWeek,
       index: pos.index, total: pos.total, started: started, ready: ready,
       mode: mode,
       cta: Home.ctaLabel({ ready: false, editing: vm.editing, started: started, name: curItem && curItem.name }),
@@ -187,14 +189,25 @@ Page({
     else if (vm.day === vm.recommended) goalStatus = '待开练';
     const log = this.logOn ? this.viewLog(vm) : null;
     if (this.logOn && !log) this.logOn = false;
-    this.setData({
+    const patch = {
       vm, exBlocks, focus, goalStatus, home, log,
       saveFail: !!this.saveFail,
       profileName: (sp.name || '').trim() || 'Seven',
       profileAvatar: sp.avatar || '',
       expanded: !!this.expanded,
       moreOpen: !!this.moreOpen
-    });
+    };
+    // 图解只跟随当前工作组。调次数时不重复生成或传输图片，也不进训练草稿。
+    if (log && log.screen === 'work') {
+      if (!this.data.logGuide || this.data.logGuide.name !== log.name || this.data.log.slot !== log.slot) {
+        patch.logGuide = Guide.detail(log.name, GZ.libFindIn(db, log.name));
+        patch.tipsOpen = false;
+      }
+    } else if (this.data.logGuide) {
+      patch.logGuide = null;
+      patch.tipsOpen = false;
+    }
+    this.setData(patch);
     this.persistOpen();
     this.rehydrateSwap();
     if (this._restored) {
@@ -309,10 +322,10 @@ Page({
     if (!it) return;
     const db = this.db(), ctx = GZ.swapContext(db, this.day, slot);
     this.swapState = {
-      show: true, slotId: slot, dayId: this.day, slotTier: it.tier, badgeLabel: it.badge || GZ.slotBadge(db, it.tier), tier: it.tier, q: '', sel: '', scope: 'once',
-      curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW
+      show: true, slotId: slot, dayId: this.day, slotRole: it.role, category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once',
+      badgeLabel: it.badge || GZ.roleLabel(GZ.progressionOf(db).id, it.role),
+      curName: it.name, planName: it.planName, isSub: it.sub, editing: !!this.recordId, week: ctx.week, weight: ctx.weightText
     };
-    this.renderSwap();
     this.setData({ moreOpen: false });
     this.persistOpen();
     this._navLock = true;
@@ -321,15 +334,6 @@ Page({
       url: '/pages/exercise-swap/exercise-swap',
       complete: () => { this._navLock = false; }
     });
-  },
-  renderSwap() {
-    const s = this.swapState;
-    if (!s) return;
-    const db = this.db();
-    s.lib = GZ.buildLibrary(db, { tier: s.tier, q: s.q, current: s.curName });
-    if (s.lib && s.lib.list) {
-      s.lib.list.forEach((item) => { item.badge = GZ.slotBadge(db, item.tier); });
-    }
   },
   closeSwap() {
     if (this.swapState) {
@@ -340,13 +344,11 @@ Page({
     }
     this.persistOpen();
   },
-  swapTier(e) { if (this.swapState.slotTier === 'T1') return; this.swapState.tier = e.currentTarget.dataset.t; this.renderSwap(); },
-  swapQ(e) { this.swapState.q = e.detail.value; this.renderSwap(); this.persistOpen(); },
   swapPick(e) {
     const s = this.swapState, name = e.currentTarget.dataset.name;
     if (name === s.curName) return this.closeSwap();
     s.sel = name;
-    const rec = GZ.recommendWeight(this.db(), name, s.slotTier, { preferLast: true });
+    const rec = GZ.recommendWeight(this.db(), name, s.slotRole, { preferLast: true });
     s.weight = String(rec.weight);
     s.weightTouched = false;
     s.recText = rec.text; s.recUnit = rec.unit; s.recNote = rec.note; s.recSourceLabel = rec.sourceLabel || ''; s.selEquip = rec.equip;
@@ -644,7 +646,7 @@ Page({
   },
   finishIfReady() {
     if (this.recordId || this._saving || this.saveFail || (this.data && this.data.result)) return;
-    const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
+    const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     if (vm.locked || !(vm.total > 0 && vm.filled === vm.total)) return;
     this.save();
   },
@@ -673,6 +675,7 @@ Page({
     Object.keys(en).forEach((k) => { delete en[k]; });
     Object.assign(en, next);
   },
+  toggleTips() { this.setData({ tipsOpen: !this.data.tipsOpen }); },
   openLog(slot) {
     this.logOn = true;
     this.logSlot = slot;
@@ -734,15 +737,17 @@ Page({
     const corRepsVal = bag.reps != null ? bag.reps : g.reps;
     const repIdx = showReps !== '' && showReps != null ? Math.max(0, Math.min(cap, Number(showReps) || 0)) : Math.max(0, Math.min(cap, Number(target.reps) || 0));
     const corRepIdx = corRepsVal !== '' && corRepsVal != null ? Math.max(0, Math.min(cap, Number(corRepsVal) || 0)) : 0;
+    const listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
     return {
       screen, slot: it.slotId, name: it.name, scheme: Home.schemeLine(it), badge: it.badge || '',
-      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day),
+      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
       showWeight: !it.isBW && !it.isCardio,
       weight: pending.weight, unit: it.unitText || 'kg',
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
       collapsedIndex: index > 0 ? index - 1 : 0,
-      backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : '返回今日列表'),
+      backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText),
+      listBackText: listBackText,
       target: iconHint ? '末组请填实际次数' : ('目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次')),
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
       iconHint: iconHint,
@@ -762,7 +767,7 @@ Page({
       showUndo: ci === groups.length - 1,
       failTitle: '第 ' + (fail.index + 1) + ' 组还没有记到本机',
       failKeep: (fail.weight != null ? fail.weight : '') + ' kg × ' + fail.reps + ' 次',
-      nextLabel: nxt ? ('下一动作 · ' + Home.shortLift(nxt.name)) : '返回今日列表',
+      nextLabel: nxt ? ('下一动作 · ' + Home.shortLift(nxt.name)) : listBackText,
       nextSlot: nxt ? nxt.slotId : '',
       engineJudgment: p ? p.judgment : '',
       engineNext: p ? ('下次 ' + p.nextWeight + ' kg · ' + p.nextStage) : '',

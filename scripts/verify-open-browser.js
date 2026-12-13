@@ -122,14 +122,23 @@ var CHECK_LIST_AND_DETAIL = `(async function () {
   var snap = openSnap();
   if (!snap || !snap.log || String(snap.log.holdReps) !== '11') throw new Error('详情末组次数没进草稿 ' + JSON.stringify(snap && snap.log));
   var before = records();
-  click('.set-top [data-act=me]');
+  click('.set-top .back-btn');
+  await wait(120);
+  click('.tb-item[data-tab=stats]');
+  await wait(120);
+  click('.pg-head [data-act=me]');
   await wait(250);
-  snap = openSnap();
-  if (!snap || !snap.log || String(snap.log.holdReps) !== '11') throw new Error('去设置后末组次数丢了 ' + JSON.stringify(snap && snap.log));
   var trainTab = document.querySelector('.tb-item[data-tab=train]');
   if (!trainTab) throw new Error('没有训练页标签');
   trainTab.click();
-  await wait(250);
+  await wait(180);
+  click('[data-act=qmopen]');
+  await wait(150);
+  dots = document.querySelectorAll('[data-act=logdot]');
+  dots[dots.length - 1].click();
+  await wait(80);
+  snap = openSnap();
+  if (!snap || !snap.log || String(snap.log.holdReps) !== '11') throw new Error('去设置回来后末组次数丢了 ' + JSON.stringify(snap && snap.log));
   reps = document.querySelector('[data-act=logreps]');
   if (!reps || reps.value !== '11') throw new Error('从设置回来次数不在 ' + (reps && reps.value));
   if (records() !== before) throw new Error('切设置时写成了训练记录');
@@ -164,8 +173,6 @@ var CHECK_WEIGHT_EDIT = `(async function () {
   var beforeText = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
   click('[data-act=qmopen]');
   await wait(120);
-  click('[data-act=logwedit]');
-  await wait(60);
   var wBefore = Number(document.querySelector('[data-act=logw]').value);
   click('[data-act=logstep][data-k=logw][data-d="1"]');
   await wait(80);
@@ -175,16 +182,14 @@ var CHECK_WEIGHT_EDIT = `(async function () {
   await wait(120);
   var listAfterStep = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
   if (listAfterStep.indexOf(String(wStepped)) < 0) throw new Error('步进改重返回列表未同步：期望含 ' + wStepped + '，实际 ' + listAfterStep + '（原 ' + beforeText + '）');
-  // 2) 单动作页直接输入重量 -> .big-kg 实时更新 -> 返回列表立即同步
+  // 2) 单动作页直接输入重量 -> 实时同步 -> 返回列表立即同步
   click('[data-act=qmopen]');
   await wait(120);
-  click('[data-act=logwedit]');
-  await wait(60);
   var typedW = wStepped + 5;
   typeInto('[data-act=logw]', String(typedW));
   await wait(40);
-  var liveBig = (document.querySelector('.set-screen .big-kg') || {}).textContent || '';
-  if (liveBig !== String(typedW)) throw new Error('直接输入重量时大号重量未同步：' + liveBig);
+  var liveW = (document.querySelector('.set-screen [data-act=logw]') || {}).value || '';
+  if (liveW !== String(typedW)) throw new Error('直接输入重量未同步：' + liveW);
   click('[data-act=logback]');
   await wait(120);
   var listAfterType = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
@@ -317,8 +322,9 @@ var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
   }
   click('.qm-item[data-slot="A1_1"] [data-act="qmopen"]');
   await sleep(140);
-  var big75 = (document.querySelector('.set-screen .big-kg') || {}).textContent || '';
-  if (big75.trim() !== '75') {
+  var wEl75 = document.querySelector('.set-screen [data-act="logw"]');
+  var big75 = wEl75 ? wEl75.value : ((document.querySelector('.set-screen .work-static') || {}).textContent || '');
+  if (String(big75).trim() !== '75') {
     throw new Error('计划页改重 75 未反向同步到今日单动作页: ' + big75);
   }
   click('[data-act="logback"]');
@@ -341,8 +347,6 @@ var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
   await sleep(100);
   click('[data-act="swapok"]');
   await sleep(140);
-  click('[data-act="logwedit"]');
-  await sleep(100);
   type('[data-act="logw"]', '95');
   await sleep(100);
   click('[data-act="logback"]');
@@ -358,8 +362,6 @@ var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
   await sleep(120);
   click('[data-act="qmopen"][data-slot="A1_1"]');
   await sleep(120);
-  click('[data-act="logwedit"]');
-  await sleep(100);
   type('[data-act="logw"]', '60');
   await sleep(100);
   click('[data-act="logback"]');
@@ -384,6 +386,7 @@ async function main() {
     '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
     '--user-data-dir=/tmp/seven-open-' + Date.now(), '--remote-debugging-port=9355', 'about:blank'
   ], { stdio: 'ignore' });
+  process.on('exit', function () { chrome.kill(); });
   var ver = null;
   for (var i = 0; i < 40; i++) {
     await sleep(200);

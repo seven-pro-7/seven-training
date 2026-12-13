@@ -1,3 +1,7 @@
+.stats-head { display: flex; align-items: center; justify-content: space-between; margin: 4rpx 0 20rpx; }
+.stats-title { font-size: 52rpx; font-weight: 700; color: var(--ink); letter-spacing: -1rpx; }
+.gear-btn { width: 80rpx; height: 80rpx; border-radius: 40rpx; background: var(--card); border: 2rpx solid var(--line); display: flex; align-items: center; justify-content: center; }
+.gear-dot { width: 30rpx; height: 30rpx; border: 3rpx solid #141414; border-radius: 50%; box-shadow: inset 0 0 0 7rpx #fff, inset 0 0 0 11rpx #141414; }
 .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 20rpx; margin-bottom: 24rpx; }
 .kpi { background: var(--card); border: 2rpx solid var(--line); border-radius: 32rpx; padding: 26rpx 28rpx; display: flex; flex-direction: column; }
 .k-l { font-size: 24rpx; font-weight: 600; color: var(--label2); }
@@ -23,3 +27,5 @@
 .pr-sub { font-size: 24rpx; color: var(--label2); }
 .pr-w { font-size: 34rpx; font-weight: 700; }
 .pr-u { font-size: 22rpx; font-weight: 500; color: var(--label2); }
+.seg-scroll { overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; }
+.seg-scroll .seg-i { flex: 0 0 auto; padding: 0 24rpx; white-space: nowrap; }

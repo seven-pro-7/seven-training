@@ -52,9 +52,9 @@
         sets += isets;
         reps += ireps;
         exBars.push({ name: it.name, volume: iv });
-        if (it.tier !== 'T1' || it.deload) return;
+        if (it.role !== 'main' || it.deload) return;
         var w = Number(it.weight) || 0;
-        var row = mains[it.name] || { name: it.name, badge: it.badge || GZ.tierLabel(GZ.progressionOf(db).id, 'T1'), tier: it.tier, weight: 0, e1: 0, adds: 0 };
+        var row = mains[it.name] || { name: it.name, badge: it.badge || GZ.roleLabel(GZ.progressionOf(db).id, 'main'), role: it.role, weight: 0, e1: 0, adds: 0 };
         if (w >= row.weight) row.weight = w;
         if (it.e1rm && it.e1rm > row.e1) row.e1 = Math.round(it.e1rm * 10) / 10;
         if (it.judgment === '加重') row.adds++;
@@ -81,7 +81,7 @@
       return { id: d.id, on: cur.some(function (s) { return s.rec.day === d.id; }) };
     });
     var prog = GZ.progressionOf(db).id;
-    var mainLabel = GZ.tierLabel(prog, 'T1');
+    var mainLabel = GZ.roleLabel(prog, 'main');
     var weekText = GZ.weekText(week, db.params);
     var p = Share.profile(db.params.shareProfile);
     var volT = (volume / 1000).toFixed(2);

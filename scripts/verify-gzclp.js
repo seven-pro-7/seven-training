@@ -285,11 +285,11 @@ check('四天都有背部拉动，16 个 T2/T3 不重复，候选池和槽位一
     d.slots.forEach(function (s) {
       var lb = GZ.libFindIn(db, s.name);
       assert.ok(lb, s.name);
-      if (s.tier !== 'T1') aux.push(s.name);
+      if (s.role !== 'main') aux.push(s.name);
       if (lb.part === '上肢·水平拉' || lb.part === '上肢·垂直拉') pulls[d.id] += 1;
-      if (s.tier === 'T2' && lb.part === '下肢·蹲') squatT2 += 1;
-      if (s.tier === 'T2' && lb.part === '下肢·髋铰链') hingeT2 += 1;
-      if (s.tier !== 'T1') {
+      if (s.role === 'assist' && lb.part === '下肢·蹲') squatT2 += 1;
+      if (s.role === 'assist' && lb.part === '下肢·髋铰链') hingeT2 += 1;
+      if (s.role !== 'main') {
         var pool = GZ.ROTATION[s.id];
         assert.ok(pool, 'missing rotation ' + s.id);
         assert.strictEqual(pool.pool[0], s.name, s.id + ' pool should start at ' + s.name);
@@ -302,7 +302,7 @@ check('四天都有背部拉动，16 个 T2/T3 不重复，候选池和槽位一
   assert.strictEqual(hingeT2, 1);
   assert.strictEqual(slotOf(db, 'A1_2').name, '罗马尼亚硬拉');
   assert.strictEqual(slotOf(db, 'A1_2').init.type, 'model');
-  assert.strictEqual(GZ.initWeight(slotOf(db, 'A1_2'), db.params), GZ.modelWeight(db.params, GZ.libFindIn(db, '罗马尼亚硬拉'), 'T2').weight);
+  assert.strictEqual(GZ.initWeight(slotOf(db, 'A1_2'), db.params), GZ.modelWeight(db.params, GZ.libFindIn(db, '罗马尼亚硬拉'), 'assist').weight);
   assert.strictEqual(GZ.initWeight(slotOf(db, 'A1_2'), db.params), 50);
   assert.strictEqual(slotOf(db, 'A1_2').step, 't2l');
   assert.strictEqual(slotOf(db, 'B1_2').name, '上斜哑铃卧推');
@@ -553,7 +553,7 @@ check('哑铃容量按单只 ×2，高脚杯不翻倍；自重看当次体重；
   var row = ev(slotOf(db, 'B2_3'), { stage: '3×10', weight: 20, fail: 0, last3x10: 20 }, { v: '完成' });
   assert.strictEqual(row.volume, 1200);
   assert.strictEqual(row.loadFactor, 2);
-  var goblet = ev({ id: 'x', tier: 'T2', name: '高脚杯深蹲', equip: '哑铃', step: 't2l' }, { stage: '3×10', weight: 24, fail: 0, last3x10: 24 }, { v: '完成' });
+  var goblet = ev({ id: 'x', role: 'assist', name: '高脚杯深蹲', equip: '哑铃', step: 't2l' }, { stage: '3×10', weight: 24, fail: 0, last3x10: 24 }, { v: '完成' });
   assert.strictEqual(goblet.volume, 720);
   assert.strictEqual(goblet.loadFactor, 1);
   var bar = ev(slotOf(db, 'A1_2'), { stage: '3×10', weight: 40, fail: 0, last3x10: 40 }, { v: '完成' });
@@ -674,10 +674,10 @@ check('零记录动作仍返回同一份趋势详情', function () {
   assert.deepStrictEqual(row.weights, []);
   assert.deepStrictEqual(row.e1rms, []);
   assert.deepStrictEqual(row.volumes, []);
-  assert.ok(row.tiers.indexOf('T2') >= 0);
+  assert.ok(row.roles.indexOf('assist') >= 0);
   assert.strictEqual(row.bw, false);
   assert.strictEqual(row.isCardio, false);
-  assert.ok(row.series.byTier.T2);
+  assert.ok(row.series.byRole.assist);
   assert.strictEqual(Insight.detail(db, ''), null);
   assert.strictEqual(GZ.exerciseDetail(db, '单臂哑铃划船').n, 0);
 });
@@ -685,18 +685,18 @@ check('零记录动作仍返回同一份趋势详情', function () {
 check('个人基线：瀑布、回写、播种、旧客户端合并', function () {
   var db = GZ.normalize(GZ.defaults(false));
   assert.deepStrictEqual(db.exerciseBaselines, {});
-  var model = GZ.recommendWeight(db, '平板卧推', 'T1', { preferLast: false });
+  var model = GZ.recommendWeight(db, '平板卧推', 'main', { preferLast: false });
   assert.strictEqual(model.source, 'model');
   assert.strictEqual(model.sourceLabel, '公式');
-  var cardio = GZ.recommendWeight(db, '跑步机坡走', 'T3');
+  var cardio = GZ.recommendWeight(db, '跑步机坡走', 'accessory');
   assert.strictEqual(cardio.source, 'cardio');
-  var bw = GZ.recommendWeight(db, '引体向上', 'T2');
+  var bw = GZ.recommendWeight(db, '引体向上', 'assist');
   assert.strictEqual(bw.source, 'bodyweight');
   assert.ok(GZ.setBaseline(db, '引体向上', 10).error);
   assert.ok(GZ.setBaseline(db, '跑步机坡走', 10).error);
 
   GZ.setBaseline(db, '平板卧推', 82.5, { source: 'manual', date: '2026-10-01' });
-  var base = GZ.recommendWeight(db, '平板卧推', 'T1', { preferLast: false });
+  var base = GZ.recommendWeight(db, '平板卧推', 'main', { preferLast: false });
   assert.strictEqual(base.source, 'baseline');
   assert.strictEqual(base.sourceLabel, '个人基线');
   assert.strictEqual(base.weight, 82.5);
@@ -704,13 +704,13 @@ check('个人基线：瀑布、回写、播种、旧客户端合并', function (
   GZ.saveRecord(db, { date: '2026-10-20', day: 'A2', entries: { A2_1: { v: 5, w: 70 } } });
   assert.strictEqual(db.exerciseBaselines['平板卧推'].lastWeight, 70);
   assert.strictEqual(db.exerciseBaselines['平板卧推'].source, 'trained');
-  assert.strictEqual(db.exerciseBaselines['平板卧推'].lastTier, 'T1');
+  assert.strictEqual(db.exerciseBaselines['平板卧推'].lastRole, 'main');
   assert.strictEqual(db.exerciseBaselines['平板卧推'].lastDate, '2026-10-20');
-  var last = GZ.recommendWeight(db, '平板卧推', 'T1', { preferLast: true });
+  var last = GZ.recommendWeight(db, '平板卧推', 'main', { preferLast: true });
   assert.strictEqual(last.source, 'last');
   assert.strictEqual(last.sourceLabel, '上次');
   assert.strictEqual(last.weight, 70);
-  var seeded = GZ.recommendWeight(db, '平板卧推', 'T1', { preferLast: false });
+  var seeded = GZ.recommendWeight(db, '平板卧推', 'main', { preferLast: false });
   assert.strictEqual(seeded.source, 'baseline');
   assert.strictEqual(seeded.weight, 70);
 
@@ -761,10 +761,10 @@ check('个人基线不改 GZCLP 模型周；新计划主项按周期公式计算
   GZ.saveRecord(db, { date: '2026-10-20', day: 'A2', entries: { A2_1: { v: 5, w: 60 } } });
   assert.strictEqual(db.exerciseBaselines['平板卧推'].lastWeight, 60);
   GZ.setBaseline(db, '平板卧推', 82.5, { source: 'manual', date: '2026-10-21' });
-  var last = GZ.recommendWeight(db, '平板卧推', 'T1', { preferLast: true });
+  var last = GZ.recommendWeight(db, '平板卧推', 'main', { preferLast: true });
   assert.strictEqual(last.source, 'last');
   assert.strictEqual(last.weight, 60);
-  var seeded = GZ.recommendWeight(db, '平板卧推', 'T1', { preferLast: false });
+  var seeded = GZ.recommendWeight(db, '平板卧推', 'main', { preferLast: false });
   assert.strictEqual(seeded.source, 'baseline');
   assert.strictEqual(seeded.weight, 82.5);
   var benchNow = GZ.buildTrain(db, { day: 'A2' }).items.filter(function (it) { return it.name === '平板卧推'; })[0];
@@ -775,16 +775,16 @@ check('个人基线不改 GZCLP 模型周；新计划主项按周期公式计算
   var gz = GZ.templateDef(db, 'gzclp');
   gz.days.forEach(function (d) {
     d.slots.forEach(function (s) {
-      if (s.tier === 'T1') {
+      if (s.role === 'main') {
         assert.strictEqual(s.init.type, 'pct', s.id);
         return;
       }
       assert.strictEqual(s.init.type, 'model', s.id);
-      assert.strictEqual(GZ.initWeight(s, db.params), GZ.modelWeight(db.params, GZ.libFindIn(db, s.name), s.tier).weight, s.name);
+      assert.strictEqual(GZ.initWeight(s, db.params), GZ.modelWeight(db.params, GZ.libFindIn(db, s.name), s.role).weight, s.name);
     });
   });
   var rdl = GZ.buildTrain(db, { day: 'A1' }).items.filter(function (it) { return it.name === '罗马尼亚硬拉'; })[0];
-  var rdlModel = GZ.modelWeight(db.params, GZ.libFindIn(db, '罗马尼亚硬拉'), 'T2').weight;
+  var rdlModel = GZ.modelWeight(db.params, GZ.libFindIn(db, '罗马尼亚硬拉'), 'assist').weight;
   assert.strictEqual(rdl.weight, rdlModel);
   assert.notStrictEqual(rdl.weight, 90);
   assert.strictEqual(rdl.recSourceLabel, '');
@@ -794,11 +794,11 @@ check('个人基线不改 GZCLP 模型周；新计划主项按周期公式计算
   var phul = GZ.templateDef(db, 'phul');
   var bench = null, incline = null;
   phul.days.forEach(function (d) { d.slots.forEach(function (s) {
-    if (s.name === '平板卧推' && s.tier === 'T1') bench = s;
+    if (s.name === '平板卧推' && s.role === 'main') bench = s;
     if (s.name === '上斜哑铃卧推') incline = s;
   }); });
   assert.strictEqual(bench.init.value, 50); // 70 * 70% = 49 -> 50，不误用 82.5
-  assert.strictEqual(incline.init.value, GZ.modelWeight(db.params, GZ.libFindIn(db, '上斜哑铃卧推'), 'T2', null, GZ.repRangePct(incline.scheme.repMin, incline.scheme.repMax)).weight);
+  assert.strictEqual(incline.init.value, GZ.modelWeight(db.params, GZ.libFindIn(db, '上斜哑铃卧推'), 'assist', null, GZ.repRangePct(incline.scheme.repMin, incline.scheme.repMax)).weight);
 
   GZ.setBaseline(db, '站姿实力推', 40, { source: 'manual', date: '2026-10-21' });
   GZ.setBaseline(db, '高位下拉', 55, { source: 'manual', date: '2026-10-21' });
@@ -861,12 +861,12 @@ check('多计划完全剥离 GZCLP 与共享 1RM 底座：切计划保留 1RM、
   assert.strictEqual(GZ.templatePreview(db2, 'phul').days[1].slots[0].weight, '55 kg'); // 80 × 70% = 56 -> 55 kg
   assert.strictEqual(GZ.templatePreview(db2, '531').days[3].slots[0].weight, 'TM 70 kg'); // floor(80 × 0.9, 2.5) = 70 kg
 
-  // 4) 非 GZCLP 计划内换动作走 weightFromBase(slotTargetPct)，不走 GZCLP TIER_PCT(76.5%) 或 GZCLP e1rm
+  // 4) 非 GZCLP 计划内换动作走 weightFromBase(slotTargetPct)，不走 GZCLP GZCLP_ROLE_PCT(76.5%) 或 GZCLP e1rm
   var phulDb = GZ.normalize(GZ.defaults(false));
   phulDb.params.oneRM.squat = 100;
   GZ.startProgram(phulDb, GZ.templateDef(phulDb, 'phul'));
   var sqSlot = phulDb.days[1].slots[0]; // 4x3-5 (70%)
-  var swapRec = GZ.recommendWeight(phulDb, '前蹲', sqSlot.tier, { preferLast: false, baselineMode: 'none', slot: sqSlot, e1rm: { squat: 150 } });
+  var swapRec = GZ.recommendWeight(phulDb, '前蹲', sqSlot.role, { preferLast: false, baselineMode: 'none', slot: sqSlot, e1rm: { squat: 150 } });
   var expectedFront = GZ.weightFromBase(phulDb.params, GZ.libFindIn(phulDb, '前蹲'), 0.70).weight;
   assert.strictEqual(swapRec.weight, expectedFront); // 100 × 0.82 × 0.70 = 57.4 -> 57.5，忽略 GZCLP e1rm=150 与 TIER_PCT=76.5%
   assert.strictEqual(expectedFront, 57.5);
@@ -942,7 +942,7 @@ check('计划模板：动作都在库里，起始重量走推荐模型', functio
     def.days.forEach(function (d) {
       var names = {};
       d.slots.forEach(function (s) {
-        var key = s.name + ':' + (s.prog || s.tier);
+        var key = s.name + ':' + (s.prog || s.role);
         assert.ok(!names[key], c.id + ' ' + d.id + ' repeats ' + s.name);
         names[key] = 1;
         var lb = GZ.libFindIn(db, s.name);
@@ -960,12 +960,12 @@ check('计划模板：动作都在库里，起始重量走推荐模型', functio
   var gz = GZ.templateDef(db, 'gzclp');
   gz.days.forEach(function (d) {
     d.slots.forEach(function (s) {
-      if (s.tier === 'T1') {
+      if (s.role === 'main') {
         assert.strictEqual(s.init.type, 'pct');
         assert.strictEqual(s.init.pct, 0.85);
       } else {
         assert.strictEqual(s.init.type, 'model', s.id);
-        assert.strictEqual(GZ.initWeight(s, db.params), GZ.modelWeight(db.params, GZ.libFindIn(db, s.name), s.tier).weight);
+        assert.strictEqual(GZ.initWeight(s, db.params), GZ.modelWeight(db.params, GZ.libFindIn(db, s.name), s.role).weight);
       }
     });
   });
@@ -1012,7 +1012,7 @@ check('5/3/1：训练最大重量向下取整，工作组向上取整，两轮�
   assert.strictEqual(card.items[0].dots[2].amrap, true);
   assert.strictEqual(card.items[0].dots[0].amrap, false);
   var wave = GZ.PROGRESSIONS.w531.evaluate;
-  var slot = { id: 'F1M', tier: 'T1', name: '站姿实力推', equip: '杠铃', prog: 'w531', scheme: { step: 2.5, inc: 2.5 }, lift: 'ohp' };
+  var slot = { id: 'F1M', role: 'main', name: '站姿实力推', equip: '杠铃', prog: 'w531', scheme: { step: 2.5, inc: 2.5 }, lift: 'ohp' };
   var held = wave(slot, { stage: '第4周', weight: 87.5, fail: 0, cycleMiss: 0 }, { v: 4 }, db.params, false, 4);
   assert.strictEqual(held.judgment, '保持');
   assert.strictEqual(held.nextWeight, 87.5);
@@ -1029,7 +1029,7 @@ check('5/3/1：训练最大重量向下取整，工作组向上取整，两轮�
 });
 
 check('双重进阶：自重做满上限建议负重，不再显示加重', function () {
-  var s = { id: 'x', tier: 'T2', name: '引体向上', equip: '自重', prog: 'dual', scheme: { sets: 3, repMin: 6, repMax: 10, step: 0 } };
+  var s = { id: 'x', role: 'assist', name: '引体向上', equip: '自重', prog: 'dual', scheme: { sets: 3, repMin: 6, repMax: 10, step: 0 } };
   var r = GZ.PROGRESSIONS.dual.evaluate(s, { stage: '6–10', weight: 0, fail: 0 }, { sets: [10, 10, 10] }, P(), false);
   assert.strictEqual(r.judgment, '建议负重');
   assert.strictEqual(r.nextWeight, 0);
@@ -1111,7 +1111,7 @@ check('哑铃阶梯：10 kg 及以下保留细档，10–20 每 2 kg，20 kg 起
   assert.strictEqual(ev(curl, { stage: '3×15+', weight: 10, fail: 0 }, { v: 25 }).nextWeight, 12);
   assert.strictEqual(ev(curl, { stage: '3×15+', weight: 8, fail: 0 }, { v: 25 }).nextWeight, 9);
   assert.strictEqual(ev(curl, { stage: '3×15+', weight: 22.5, fail: 0 }, { v: 10 }).nextWeight, 22.5);
-  var row = { id: 'x', tier: 'T2', name: '单臂哑铃划船', equip: '哑铃', prog: 'dual', scheme: { sets: 3, repMin: 8, repMax: 12, step: 2 } };
+  var row = { id: 'x', role: 'assist', name: '单臂哑铃划船', equip: '哑铃', prog: 'dual', scheme: { sets: 3, repMin: 8, repMax: 12, step: 2 } };
   var dualUp = GZ.PROGRESSIONS.dual.evaluate(row, { stage: '8–12', weight: 20, fail: 0 }, { sets: [12, 12, 12] });
   assert.strictEqual(dualUp.nextWeight, 22.5);
   var dualDown = GZ.PROGRESSIONS.dual.evaluate(row, { stage: '8–12', weight: 22.5, fail: 0 }, { sets: [6, 8, 8] });
@@ -1129,7 +1129,7 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
   assert.deepStrictEqual(GZ.EQUIP_RULE['杠铃'], { inc: 2.5, step: 2.5, incL: 2.5, stepL: 5 });
   names.forEach(function (name) {
     var row = GZ.LIB.filter(function (x) { return x.name === name; })[0];
-    var slot = { name: name, equip: '杠铃', tier: 'T3', step: 't3u' };
+    var slot = { name: name, equip: '杠铃', role: 'accessory', step: 't3u' };
     assert.strictEqual(row.inc, 2.5, name);
     assert.strictEqual(GZ.incOf(slot, params), 2.5, name);
     assert.strictEqual(GZ.stepOf(slot, params), 2.5, name);
@@ -1155,7 +1155,7 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
     });
   });
 
-  var cable = { name: '绳索侧平举', equip: '器械', tier: 'T3', step: 't3u' };
+  var cable = { name: '绳索侧平举', equip: '器械', role: 'accessory', step: 't3u' };
   assert.strictEqual(GZ.LIB.filter(function (x) { return x.name === '绳索侧平举'; })[0].inc, 1.25);
   assert.strictEqual(GZ.incOf(cable, params), 1.25);
   assert.strictEqual(GZ.stepOf(cable, params), 1.25);
@@ -1183,7 +1183,7 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
   assert.strictEqual(info.wStepText, '2.5');
   assert.strictEqual(GZ.nudgeWeight(info.name, info.equip, 21.25, 1, info.wStep), 22.5);
   assert.strictEqual(GZ.nudgeWeight(info.name, info.equip, 21.25, -1, info.wStep), 20);
-  var stepSlot = { name: '杠铃弯举', equip: '杠铃', tier: 'T3', step: 't3u' };
+  var stepSlot = { name: '杠铃弯举', equip: '杠铃', role: 'accessory', step: 't3u' };
   assert.strictEqual('每次 +' + GZ.stepOf(stepSlot, db.params) + ' kg · 按 ' + GZ.incOf(stepSlot, db.params) + ' kg 档', '每次 +2.5 kg · 按 2.5 kg 档');
 
   var seen = 0;
@@ -1209,18 +1209,18 @@ check('杠铃孤立按双侧配片：总重一档 2.5，加减和进阶都不留
   assert.ok(named('ppl', '面拉').length >= 1);
   assert.ok(named('fierce5', '面拉').length >= 1);
 
-  var dual = { id: 'x', tier: 'T3', name: 'EZ杆弯举', equip: '杠铃', prog: 'dual', scheme: { sets: 3, repMin: 8, repMax: 12, step: 1.25 } };
+  var dual = { id: 'x', role: 'accessory', name: 'EZ杆弯举', equip: '杠铃', prog: 'dual', scheme: { sets: 3, repMin: 8, repMax: 12, step: 1.25 } };
   var dualUp = GZ.PROGRESSIONS.dual.evaluate(dual, { stage: '8–12', weight: 20, fail: 0 }, { sets: [12, 12, 12] });
   var dualDown = GZ.PROGRESSIONS.dual.evaluate(dual, { stage: '8–12', weight: 22.5, fail: 0 }, { sets: [6, 8, 8] });
   var dualOff = GZ.PROGRESSIONS.dual.evaluate(dual, { stage: '8–12', weight: 21.25, fail: 0 }, { sets: [12, 12, 12] });
   assert.strictEqual(dualUp.nextWeight, 22.5);
   assert.strictEqual(dualDown.nextWeight, 20);
   assert.strictEqual(dualOff.nextWeight, 25);
-  var face = { id: 'f', tier: 'T3', name: '面拉', equip: '器械', prog: 'dual', scheme: { sets: 3, repMin: 12, repMax: 15, step: 1.25 } };
+  var face = { id: 'f', role: 'accessory', name: '面拉', equip: '器械', prog: 'dual', scheme: { sets: 3, repMin: 12, repMax: 15, step: 1.25 } };
   var faceUp = GZ.PROGRESSIONS.dual.evaluate(face, { stage: '12–15', weight: 20, fail: 0 }, { sets: [15, 15, 15] });
   assert.strictEqual(faceUp.nextWeight, 21.25);
 
-  var lin = { id: 'l', tier: 'T3', name: '仰卧臂屈伸', equip: '杠铃', prog: 'linear', scheme: { sets: 3, reps: 8, step: 1.25, inc: 1.25 } };
+  var lin = { id: 'l', role: 'accessory', name: '仰卧臂屈伸', equip: '杠铃', prog: 'linear', scheme: { sets: 3, reps: 8, step: 1.25, inc: 1.25 } };
   var linUp = GZ.PROGRESSIONS.linear.evaluate(lin, { weight: 20, fail: 0 }, { v: 8 });
   var linCut = GZ.PROGRESSIONS.linear.evaluate(lin, { weight: 20, fail: 2 }, { v: 5 });
   assert.strictEqual(linUp.nextWeight, 22.5);
@@ -1337,7 +1337,7 @@ check('重量全盘同步：计划矩阵、总览、详情预览、同计划同�
   ['A1', 'B1', 'A2', 'B2'].forEach(function (dayId, idx) {
     var dObj = delDb.days.filter(function (x) { return x.id === dayId; })[0];
     var e = {};
-    dObj.slots.forEach(function (s) { e[s.id] = s.tier === 'T2' ? { v: '完成' } : { v: s.tier === 'T1' ? 5 : 18 }; });
+    dObj.slots.forEach(function (s) { e[s.id] = s.role === 'assist' ? { v: '完成' } : { v: s.role === 'main' ? 5 : 18 }; });
     GZ.saveRecord(delDb, { id: 'r_d' + idx, date: '2026-10-0' + (idx + 1), day: dayId, deload: false, entries: e });
   });
   var delVm = GZ.buildTrain(delDb, { day: 'A1' });
@@ -1610,7 +1610,7 @@ check('5/3/1 BBB Forever 编排、纯有氧日矩阵、PPL 双深蹲聚合与自
   assert.strictEqual(sqRow.n, 2);
 
   // dualEvaluate 自重动作 0kg 未达下限不反增成 2.5kg
-  var bwSlot = { id: 'SC_BW', tier: 'T3', name: '山羊挺身', equip: '自重', prog: 'dual', scheme: { sets: 3, repMin: 12, repMax: 15, step: 0 } };
+  var bwSlot = { id: 'SC_BW', role: 'accessory', name: '山羊挺身', equip: '自重', prog: 'dual', scheme: { sets: 3, repMin: 12, repMax: 15, step: 0 } };
   var bwFail = GZ.PROGRESSIONS.dual.evaluate(bwSlot, { stage: '12–15', weight: 0, fail: 0 }, { sets: [6, 6, 6] });
   assert.strictEqual(bwFail.judgment, '未完成');
   assert.strictEqual(bwFail.nextWeight, 0);
@@ -1619,7 +1619,7 @@ check('5/3/1 BBB Forever 编排、纯有氧日矩阵、PPL 双深蹲聚合与自
   var legDb = GZ.normalize(GZ.defaults(false));
   legDb.programs.push({
     id: 'leg-pp4', template: 'pp4', name: '推拉 4 天', progression: 'dual', status: 'paused', startedAt: '2026-01-01', endedAt: '',
-    snap: { days: [{ id: 'P1', name: '推 A', slots: [{ id: 'P1_1', tier: 'T1', name: '平板卧推', equip: '杠铃', prog: 'dual', scheme: { sets: 3, repMin: 6, repMax: 8, step: 2.5 }, init: { type: 'fixed', value: 50 } }] }], params: { oneRM: legDb.params.oneRM, totalWeeks: 8, weeksPerCycle: 8, progression: 'dual' }, daysVersion: 8 }
+    snap: { days: [{ id: 'P1', name: '推 A', slots: [{ id: 'P1_1', role: 'main', name: '平板卧推', equip: '杠铃', prog: 'dual', scheme: { sets: 3, repMin: 6, repMax: 8, step: 2.5 }, init: { type: 'fixed', value: 50 } }] }], params: { oneRM: legDb.params.oneRM, totalWeeks: 8, weeksPerCycle: 8, progression: 'dual' }, daysVersion: 8 }
   });
   var legPreview = GZ.templatePreview(legDb, 'pp4');
   assert.ok(legPreview && legPreview.days.length === 1 && legPreview.days[0].id === 'P1');

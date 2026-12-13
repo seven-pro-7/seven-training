@@ -1,3 +1,5 @@
+const GZ = require('../../utils/engine');
+const Guide = require('../../utils/mini-exercise-guide');
 const app = getApp();
 
 function trainHost() {
@@ -10,10 +12,9 @@ function trainHost() {
 }
 
 Page({
-  data: { swap: null, progression: '' },
+  data: { swap: null, rows: [], thumbs: {}, guide: null },
 
-  onLoad() { this.sync(); },
-  onShow() { this.sync(); },
+  onShow() { this.sync(true); },
   onUnload() {
     const host = trainHost();
     if (host && host.swapState && host.swapState.show) {
@@ -21,28 +22,34 @@ Page({
     }
   },
 
-  sync() {
+  sync(refreshRows) {
     const host = trainHost();
     if (!host || !host.swapState) return;
-    host.renderSwap();
-    const vm = host.data.vm;
-    this.setData({
-      swap: host.swapState,
-      progression: (vm && vm.progression) || ''
-    });
+    const db = host.db(), swap = host.swapState;
+    const patch = { swap };
+    if (refreshRows) {
+      const lib = GZ.buildLibrary(db, { category: swap.category, fit: swap.fit, q: swap.q, current: swap.curName });
+      patch.rows = Guide.list(this, lib.list);
+    }
+    if (swap.sel && (!this.data.guide || this.data.guide.name !== swap.sel)) {
+      patch.guide = Guide.detail(swap.sel, GZ.libFindIn(db, swap.sel));
+    }
+    this.setData(patch);
   },
 
   swapQ(e) {
     const host = trainHost();
     if (!host) return;
-    host.swapQ(e);
-    this.setData({ swap: host.swapState });
+    host.swapState.q = e.detail.value;
+    host.persistOpen();
+    this.sync(true);
   },
-  swapTier(e) {
+  swapFit(e) {
     const host = trainHost();
-    if (!host) return;
-    host.swapTier(e);
-    this.setData({ swap: host.swapState });
+    if (!host || host.swapState.category.locked) return;
+    host.swapState.fit = e.currentTarget.dataset.fit;
+    host.persistOpen();
+    this.sync(true);
   },
   swapPick(e) {
     const host = trainHost();
@@ -54,7 +61,7 @@ Page({
       return;
     }
     host.swapPick(e);
-    this.setData({ swap: host.swapState });
+    this.sync(false);
   },
   swapScope(e) {
     const host = trainHost();

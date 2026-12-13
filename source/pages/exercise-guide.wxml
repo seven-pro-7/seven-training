@@ -1,0 +1,21 @@
+<template name="exercise-row">
+  <image class="guide-thumb" src="{{thumb}}" mode="aspectFit" lazy-load aria-hidden="true" />
+  <view class="flex1">
+    <view class="guide-name">{{row.name}}<text class="equip-tag">{{row.equip}}{{row.equip === '哑铃' ? '·单只' : row.equip === '负重' ? '·外加' : ''}}</text></view>
+    <view class="guide-part">{{row.patternLabel}} · {{row.part}}{{row.custom ? ' · 自定义' : ''}}</view>
+    <view class="lib-rec" wx:if="{{row.equip === '有氧' || row.isBW}}">{{row.recNote}}</view>
+    <view class="lib-rec num" wx:else>推荐 {{row.rec}} {{row.recUnit}}{{row.last ? ' · 上次 ' + row.last + ' ' + row.recUnit : ''}}</view>
+  </view>
+</template>
+
+<template name="exercise-tips">
+  <view class="guide-reference" wx:if="{{guide.reference}}">参考动作：{{guide.reference}}</view>
+  <view class="guide-line"><text class="guide-label">主练</text><text class="flex1">{{guide.primary}}</text></view>
+  <view class="guide-line" wx:if="{{guide.secondary}}"><text class="guide-label">辅助</text><text class="flex1">{{guide.secondary}}</text></view>
+  <view class="guide-cues">
+    <view class="guide-line" wx:for="{{guide.cues}}" wx:key="*this">
+      <text class="guide-label">{{index === 0 ? '准备' : index === 1 ? '动作' : '呼吸'}}</text>
+      <text class="flex1">{{item}}</text>
+    </view>
+  </view>
+</template>

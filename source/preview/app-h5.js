@@ -12,31 +12,97 @@
     { id: 'plan', title: '计划' }, { id: 'settings', title: '设置' }
   ];
   function libNames(db) {
-    var m = { T1: [], T2: [], T3: [] };
-    GZ.libAll(db).forEach(function (x) { if (!m[x.tier] || m[x.tier].indexOf(x.name) >= 0) return; m[x.tier].push(x.name); });
+    var m = { main: [], assist: [], accessory: [], cardio: [] };
+    GZ.libAll(db).forEach(function (x) {
+      var rk = GZ.normalizeRole ? GZ.normalizeRole(x.role, x.equip) : (x.role || 'accessory');
+      if (!m[rk] || m[rk].indexOf(x.name) >= 0) return;
+      m[rk].push(x.name);
+    });
     return m;
   }
+  function exerciseGuide(db, name) {
+    return window.GZExerciseGuide.get(name, GZ.libFindIn(db, name));
+  }
+  function exerciseThumb(guide) {
+    return '<span class="ex-thumb" aria-hidden="true">' +
+      window.GZExerciseMotion.renderSvg(guide.motionId, 0.65, { thumbnail: true }) + '</span>';
+  }
+  function exerciseStage(guide, showEquipment) {
+    return '<div class="ex-stage" data-motion="' + esc(guide.motionId) + '">' +
+      '<div class="ex-figure" role="img" aria-label="' + esc(guide.refName) + '动作示范">' +
+        window.GZExerciseMotion.renderSvg(guide.motionId, 0) + '</div>' +
+      (showEquipment ? '<span class="ex-equipment">' + esc(guide.equipLabel) + '</span>' : '') +
+      '<div class="ex-controls"><button type="button" data-ex-play aria-label="暂停">暂停</button>' +
+        '<button type="button" data-ex-slow aria-label="半速播放" aria-pressed="false">0.5×</button></div></div>';
+  }
+  function exerciseCues(guide) {
+    var labels = ['准备', '动作', '呼吸'];
+    return '<div class="ex-cues">' +
+      (guide.fallback ? '<div class="ex-reference">参考动作：' + esc(guide.refName) + '</div>' : '') +
+      '<dl><dt>主练</dt><dd>' + esc(guide.primary.join('、')) + '</dd>' +
+      (guide.secondary.length ? '<dt>辅助</dt><dd>' + esc(guide.secondary.join('、')) + '</dd>' : '') + '</dl>' +
+      '<dl>' + guide.cues.map(function (cue, i) {
+        return '<dt>' + (labels[i] || '要点') + '</dt><dd>' + esc(cue) + '</dd>';
+      }).join('') + '</dl></div>';
+  }
+  function exerciseFold(db, name) {
+    var guide = exerciseGuide(db, name);
+    return '<details class="ex-guide ex-fold"><summary>' + exerciseThumb(guide) +
+      '<span class="flex1">动作图解<small>' + esc(guide.equipLabel) + '</small></span>' + EXPAND + '</summary>' +
+      exerciseStage(guide, false) + exerciseCues(guide) + '</details>';
+  }
   function libRows(lib, opts) {
+    opts = opts || {};
     if (!lib.list.length) return '<div class="empty-tip">' + (opts.empty || '没有找到相关动作') + '</div>';
     return lib.list.map(function (x) {
+      var guide = window.GZExerciseGuide.get(x.name, x);
       var right = opts.pick
         ? (x.current ? '<span class="lib-cur">当前</span>' : '') + (opts.sel === x.name ? '<span class="lib-ck">✓</span>' : '')
-        : (x.custom ? '<span class="lib-del" data-act="libdel" data-name="' + esc(x.name) + '">删除</span>' : '');
-      return '<div class="cell ' + (opts.pick ? 'tap ' : '') + 'lib-row ' + (opts.sel === x.name ? 'sel' : '') + '"' + (opts.pick ? ' data-act="swappick" data-name="' + esc(x.name) + '"' : '') + '>' +
-        '<div class="flex1"><div class="lib-n">' + esc(x.name) + equipTag(x.equip) + (x.custom ? '<span class="lib-c">自定义</span>' : '') + '</div>' +
-        '<div class="lib-s">' + esc(x.patternLabel || '') + (x.part ? ' · ' + esc(x.part) : '') + (x.last ? ' · ' + (opts.pick ? '上次 ' : '最近 ') + x.last + ' ' + esc(x.recUnit) : '') + '</div>' +
-        (opts.pick ? '' : '<div class="lib-d">' + esc(x.desc || '') + '</div>') +
-        (x.equip === '有氧'
-          ? '<div class="lib-rec">' + esc(x.recNote) + '</div>'
-          : '<div class="lib-rec">推荐 ' + esc(x.rec) + (x.recUnit === '自重' ? '' : ' ' + esc(x.recUnit)) + ' · ' + esc(x.recNote) + '</div>') + '</div>' + right + '</div>';
+        : (x.custom ? '' : CHEV);
+      var weight = x.equip !== '有氧' && !x.isBW;
+      var recLine;
+      if (opts.catalog) {
+        recLine = !weight ? esc(x.recNote)
+          : (x.hasBase
+            ? '<span class="lib-base-tag">基线 ' + esc(x.baseWeight + ' ' + x.recUnit) + '</span>'
+            : '参考 ' + esc(x.rec + ' ' + x.recUnit));
+      } else {
+        recLine = weight
+          ? '推荐 ' + esc(x.rec + ' ' + x.recUnit) + (x.last ? ' · 上次 ' + esc(x.last + ' ' + x.recUnit) : '')
+          : esc(x.recNote);
+      }
+      return '<div class="cell lib-row' + (opts.sel === x.name ? ' sel' : '') + '">' +
+        '<button type="button" class="lib-open" data-act="' + (opts.pick ? 'swappick' : 'libdetail') + '" data-name="' + esc(x.name) + '">' +
+          exerciseThumb(guide) + '<span class="lib-info"><span class="lib-n"><b>' + esc(x.name) + '</b>' + equipTag(x.equip) + '</span>' +
+          '<span class="lib-s">' + esc(x.patternLabel) + ' · ' + esc(guide.primary.join('、')) + '</span>' +
+          '<span class="lib-rec num">' + recLine +
+          '</span></span>' + right + '</button>' +
+        (!opts.pick && x.custom ? '<button type="button" class="lib-del" data-act="libdel" data-name="' + esc(x.name) + '" aria-label="删除' + esc(x.name) + '">删除</button>' : '') + '</div>';
     }).join('');
   }
-  function baselineBlock(db) {
-    var rows = GZ.baselineList(db);
-    if (!rows.length) return '<div class="sec-h">我的基线</div><div class="sec-f">练过的动作会自动出现在这里。</div>';
-    return '<div class="sec-h">我的基线</div><div class="list">' + rows.map(function (b) {
-      return '<div class="cell"><span class="tier t-' + b.lastTier + '">' + esc(b.lastTier) + '</span><span class="flex1">' + esc(b.name) + '<span class="val"> · ' + esc(b.lastDate) + '</span></span>' +
-        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '" placeholder=" "><span class="f-u">kg</span></div>';
+  function baselineRowsHtml(db, q) {
+    var all = GZ.baselineList(db);
+    var kw = String(q || '').trim();
+    var rows = !kw ? all : all.filter(function (b) {
+      return b.name.indexOf(kw) >= 0 || (b.equip || '').indexOf(kw) >= 0 || (b.patternLabel || '').indexOf(kw) >= 0 || (b.part || '').indexOf(kw) >= 0;
+    });
+    if (!all.length) {
+      return '<div class="empty-card"><p class="empty-card-t">还没有记录动作基线</p><p class="empty-card-s">有重量的训练动作会自动沉淀到这里，也可以在动作库中点开任意动作手动录入。</p>' +
+        '<button type="button" class="btn-small accent-pill" data-act="libtab" data-v="lib">浏览动作库</button></div>';
+    }
+    if (!rows.length) {
+      return '<div class="empty-tip">没有找到匹配的基线动作</div>';
+    }
+    return '<div class="list">' + rows.map(function (b) {
+      var guide = exerciseGuide(db, b.name);
+      var meta = [b.patternLabel, b.lastDate, b.source === 'manual' ? '手动' : ''].filter(Boolean).join(' · ');
+      return '<div class="cell base-row">' +
+        '<button type="button" class="base-open" data-act="libdetail" data-name="' + esc(b.name) + '">' +
+          exerciseThumb(guide) +
+          '<span class="base-info"><span class="base-n"><b>' + esc(b.name) + '</b>' + equipTag(b.equip) + '</span>' +
+          '<span class="base-s">' + esc(meta) + '</span></span></button>' +
+        '<label class="base-in-wrap"><input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(b.name) + '" value="' + esc(b.weightText) + '" placeholder=" " aria-label="' + esc(b.name) + '基线重量"><span class="f-u">kg</span></label>' +
+      '</div>';
     }).join('') + '</div>';
   }
   function baselineCountText(db) {
@@ -252,7 +318,7 @@
     live.show = true;
     if (!keep.sel) return;
     live.sel = keep.sel;
-    var sr = GZ.recommendWeight(load(), keep.sel, live.slotTier, { preferLast: true });
+    var sr = GZ.recommendWeight(load(), keep.sel, live.slotRole, { preferLast: true });
     live.weight = keep.weightTouched ? keep.weight : String(sr.weight);
     live.weightTouched = keep.weightTouched;
     live.recText = sr.text; live.recUnit = sr.unit; live.recNote = sr.note; live.recSourceLabel = sr.sourceLabel || ''; live.selEquip = sr.equip;
@@ -520,11 +586,11 @@
   function fmtSec(s) { s = Math.max(0, s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
   function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove('show'); }, 1800); }
   function confirmBox(title, content, ok) { if (window.confirm(title + '\n\n' + content)) ok(); }
-  function tier(t, badge) { return '<span class="tier t-' + t + '">' + esc(badge || t) + '</span>'; }
+  function roleTag(r, badge) { return '<span class="tier r-' + esc(r || 'accessory') + '">' + esc(badge || r) + '</span>'; }
   /** 计划总览的完成详情、数据 → 记录的展开行，用同一套 HTML。 */
   function sessionRows(items) {
     return '<div class="sess-list">' + items.map(function (it) {
-      return '<div class="sess-row">' + tier(it.tier, it.badge) +
+      return '<div class="sess-row">' + roleTag(it.role, it.badge) +
         '<div class="sess-main"><span class="sess-name">' + esc(it.name) + '</span><span class="sess-sub">' + esc(it.detail) + '</span>' +
         (it.context ? '<span class="sess-ctx">' + esc(it.context) + '</span>' : '') + '</div>' +
         '<div class="sess-right"><span class="jtag" style="color:' + it.color + '">' + esc(it.j) + '</span>' +
@@ -546,7 +612,7 @@
     train: { day: null, draft: null, recordId: null, deload: undefined, date: GZ.today(), bw: '', note: '', result: null, createdAt: null },
     edit: null,
     view: { pid: null },
-    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', pattern: '', part: '', equip: '', q: '', add: null },
+    plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', libTab: 'lib', pattern: '', part: '', equip: '', q: '', baseQ: '', libDetail: '' },
     onboard: { step: 1, force: false, returnTab: '' }
   };
   function gateOnboard() { return false; }
@@ -578,8 +644,8 @@
   }
   /** 计划栏的操作：数据页与回顾页共用 */
   function viewAct(act, el) {
-    if (act === 'viewplan') { var db = load(); S.view.pid = el.value === GZ.activePid(db) ? null : el.value; S.stats.ex = null; S.review.share = null; S.review.open = {}; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
-    if (act === 'viewcur') { S.view.pid = null; S.stats.ex = null; S.review.share = null; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
+    if (act === 'viewplan') { var db = load(); S.view.pid = el.value === GZ.activePid(db) ? null : el.value; S.stats.lift = 0; S.stats.day = 0; S.stats.ex = null; S.review.share = null; S.review.open = {}; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
+    if (act === 'viewcur') { S.view.pid = null; S.stats.lift = 0; S.stats.day = 0; S.stats.ex = null; S.review.share = null; S.review.filter = 'all'; S.review.weekOpen = {}; return true; }
     return null;
   }
 
@@ -623,7 +689,7 @@
     if (!t.draft) t.draft = t.recordId ? GZ.blankDraft(db, t.day) : (t.drafts[t.day] || GZ.blankDraft(db, t.day));
     if (!t.recordId) t.drafts[t.day] = t.draft;
     if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
-    return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload });
+    return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload, date: t.date || shDate() });
   }
   function entry(slot) { var d = S.train.draft; return d[slot] || (d[slot] = { v: null, done: 0 }); }
 
@@ -671,7 +737,6 @@
     if (S.train) S.train._listIn = false;
     return '<div class="muse-home' + enter + (live ? ' session-live' : ' session-ready') + '">' +
       '<div class="home-wash" aria-hidden="true"></div>' +
-      '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button>' +
       '<div class="home-scroll">' + inner + '</div></div>' + (extra || '');
   }
   function flagHtml(it) {
@@ -1033,15 +1098,18 @@
     var index = (en.groups || []).length;
     var target = SL.targetOf(it, Math.min(index, it.sets - 1));
     var pending = en.pending || SL.defaultPending(en, it);
-    var stamp = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day);
+    var stamp = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
     var enter = t._detailIn ? ' qm-enter' : '';
     t._detailIn = false;
     var h = '<div class="set-screen' + enter + ' screen-' + screen + '">';
     h += '<div class="set-wash" aria-hidden="true"></div>';
     var backAct = screen === 'correct' ? 'logwork' : 'logback';
-    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : '返回今日列表');
+    var listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
+    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText);
+    var showTopMeta = screen === 'work' || screen === 'correct' || screen === 'gate';
     h += '<div class="set-top"><button type="button" class="back-btn" data-act="' + backAct + '" aria-label="' + backLabel + '">' + BACK + '</button>';
-    h += '<button type="button" class="gear-btn" data-act="me" aria-label="设置">' + GEAR + '</button></div>';
+    if (showTopMeta) h += '<p class="set-meta' + (vm.isNextWeek ? ' is-next-week' : '') + '">' + esc(stamp) + '</p>';
+    h += '</div>';
     h += '<div class="set-scroll">';
     if (screen === 'rest') {
       var left = restLeft();
@@ -1095,15 +1163,14 @@
       }
       h += '</div><div class="log-bottom">';
       if (nxt) h += '<button type="button" class="home-cta" data-act="lognext" data-slot="' + nxt.slotId + '">下一动作 · ' + esc(Home.shortLift(nxt.name)) + '</button>';
-      else h += '<button type="button" class="home-cta" data-act="logback">返回今日列表</button>';
-      if (nxt) h += '<button type="button" class="text-link" data-act="logback">返回今日列表</button>';
+      else h += '<button type="button" class="home-cta" data-act="logback">' + listBackText + '</button>';
+      if (nxt) h += '<button type="button" class="text-link" data-act="logback">' + listBackText + '</button>';
       h += '</div>';
     } else if (screen === 'correct') {
       var ci = t.log.correct || 0;
       var g = (en.groups || [])[ci] || { reps: 0, weight: it.weight };
       var shownReps = en.correctPending && en.correctPending.reps != null ? en.correctPending.reps : g.reps;
       var shownW = en.correctPending && en.correctPending.weight != null ? en.correctPending.weight : g.weight;
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">更正第 ' + (ci + 1) + ' 组</h2>';
       h += '<p class="set-scheme">' + esc(it.name) + ' · ' + esc(Home.schemeLine(it)) + '</p>';
       var corOk = shownReps != null && String(shownReps).trim() !== '';
@@ -1129,7 +1196,6 @@
       var gateOk = String(rawGate).trim() !== '';
       var gateIdx = amrapPendingIndex(it);
       if (gateIdx < 0) gateIdx = Math.max(0, it.sets - 1);
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
       h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
       h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
       h += '<p class="block-label">第 ' + (gateIdx + 1) + ' 组目标 ' + esc(goalLabel(it, gateIdx)) + ' ' + unitWord(it) + '</p>';
@@ -1143,17 +1209,13 @@
       var amrap = SL.isAmrapIndex(it, cur);
       var showReps = t.log && t.log.hold != null ? (t.log.holdReps || '') : pending.reps;
       var viewTarget = SL.targetOf(it, cur);
-      h += '<p class="set-meta">' + esc(stamp) + '</p>';
-      h += '<h2 class="set-name">' + esc(it.name) + '</h2>';
-      h += '<p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p>';
-      if (!it.isBW && !it.isCardio) {
-        h += '<div class="weight-row"><span class="big-kg">' + esc(pending.weight) + '</span><span class="unit">' + esc(it.unitText || 'kg') + '</span>';
-        if (it.canAdjust) h += '<button type="button" class="w-adjust" data-act="logwedit">' + (t.log.wedit ? '完成' : '调整') + '</button>';
-        h += '</div>';
-        if (it.canAdjust && t.log.wedit) h += '<div class="w-adjust-panel"><p class="block-label">调整重量</p>' + stepperHtml('logw', pending.weight, it.unitText || 'kg') + '</div>';
+      h += '<div class="set-head"><h2 class="set-name">' + esc(it.name) + '</h2><p class="set-scheme">' + esc(Home.schemeLine(it)) + '</p></div>';
+      if (screen === 'work' && !(t.miss && t.miss.slot === it.slotId)) {
+        var guide = exerciseGuide(load(), it.name);
+        h += '<div class="ex-guide ex-log-guide">' + exerciseStage(guide, true) +
+          '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
       }
-      h += logDots(it, en, cur);
-      h += '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p>';
+      h += '<div class="set-path-wrap">' + logDots(it, en, cur) + '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p></div>';
       var samePrev = index > 0 && en.groups.every(function (g) { return g.reps === en.groups[0].reps && g.weight === en.groups[0].weight; });
       if (amrap && samePrev) {
         h += '<div class="set-log"><button type="button" class="set-log-row" data-act="logfix" data-i="' + (index - 1) + '"><span>第 1–' + index + ' 组</span><b>均 ' + esc(en.groups[0].weight) + ' kg × ' + esc(en.groups[0].reps) + '</b><span class="fix">更正</span></button></div>';
@@ -1165,16 +1227,37 @@
         });
         h += '</div>';
       }
-      h += '<div class="rep-panel">';
-      if (t.log && t.log.iconHint && amrap) h += '<p class="target">末组请填实际次数</p>';
-      else h += '<p class="target">目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + (it.isCardio ? '分钟' : '次') + '</p>';
-      h += stepperHtml('logreps', showReps, it.isCardio ? '分钟' : '次');
+      var repUnit = it.isCardio ? '分钟' : '次';
+      var repEmpty = showReps == null || String(showReps).trim() === '';
+      var repPh = it.isCardio ? '选择分钟' : '选择次数';
+      var targetText = (t.log && t.log.iconHint && amrap)
+        ? '末组请填实际次数'
+        : ('目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + repUnit);
+      h += '<div class="rep-panel"><div class="work-card">';
+      if (!it.isBW && !it.isCardio) {
+        var wUnit = it.unitText || 'kg';
+        var wVal = pending.weight == null ? '' : pending.weight;
+        h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span><span class="work-sub">' + esc(wUnit) + '</span></div>';
+        if (it.canAdjust) {
+          h += '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="-1" aria-label="减轻">−</button>' +
+            '<input class="st-val work-val num" inputmode="decimal" data-act="logw" value="' + esc(wVal) + '" placeholder=" " aria-label="重量 ' + esc(wUnit) + '">' +
+            '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="1" aria-label="加重">+</button></div>';
+        } else {
+          h += '<div class="work-ctrl is-static"><span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span></div>';
+        }
+        h += '</div>';
+      }
+      h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">' + (it.isCardio ? '时长' : '次数') + '</span><span class="work-sub target">' + targetText + '</span></div>' +
+        '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="-1" aria-label="减少">−</button>' +
+        '<select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="' + esc(repUnit) + '">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select>' +
+        '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="1" aria-label="增加">+</button></div></div>';
+      h += '</div>';
       if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
       else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
       h += '</div></div><div class="log-bottom">';
-      var can = showReps != null && String(showReps).trim() !== '';
+      var can = !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
-      h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多操作</span></button></div>';
+      h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多</span></button></div>';
       h += '</div>';
     }
     h += '</div>';
@@ -1808,7 +1891,8 @@
       return {
         text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
           : (vm.editing ? Home.guidePrompt({ editing: true, name: focusItem && focusItem.name })
-          : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。')),
+          : (ready ? (vm.isNextWeek ? '下周这一练的动作都记好了。' : '今天的动作都记好了。')
+          : (vm.isNextWeek ? '本周训练已完成，下面展示下周的训练安排。' : '练完一组，再点亮对应组。'))),
         mood: 'idle'
       };
     }
@@ -1857,7 +1941,9 @@
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
-    h += '<div class="session-context"><p class="when-line">' + esc(Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day)) + '</p></div>';
+    var stampText = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
+    h += '<div class="session-context' + (vm.isNextWeek ? ' is-next-week' : '') + '"><p class="when-line">' + esc(stampText) + '</p>' +
+      (vm.isNextWeek ? '<span class="next-week-pill">本周已完成</span>' : '') + '</div>';
     if (vm.locked && vm.lockedInfo) {
       var L = vm.lockedInfo;
       h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">本周 ' + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
@@ -1935,7 +2021,7 @@
         var sw = t.swap;
         if (ds.name === sw.curName) { dismissSwap(); return true; }
         sw.sel = ds.name;
-        var sr = GZ.recommendWeight(load(), ds.name, sw.slotTier, { preferLast: true });
+        var sr = GZ.recommendWeight(load(), ds.name, sw.slotRole, { preferLast: true });
         sw.weight = String(sr.weight); sw.weightTouched = false; sw.recText = sr.text; sw.recUnit = sr.unit; sw.recNote = sr.note; sw.recSourceLabel = sr.sourceLabel || ''; sw.selEquip = sr.equip;
         return true;
       case 'swapscope': t.swap.scope = ds.s; return true;
@@ -2136,7 +2222,7 @@
         t.open = ds.keep === '1' ? true : !t.open;
         t.more = '';
         return true;
-      case 'me': leaveTrainTab(); S.tab = 'settings'; if (S.settings) S.settings.view = ''; render(); return false;
+      case 'me': return openSettings('train');
       case 'more': t.more = t.more === ds.slot ? '' : ds.slot; return true;
       case 'step':
         en = entry(ds.slot); vm = trainVM();
@@ -2511,23 +2597,25 @@
   function openSwap(slot) {
     var t = S.train, vm = trainVM(), it = vm.items.filter(function (x) { return x.slotId === slot; })[0];
     var ctx = GZ.swapContext(load(), t.day, slot);
-    t.swap = { show: true, slotId: slot, dayId: t.day, slotTier: (ctx && ctx.tier) || (it && it.tier) || 'T3', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
+    t.swap = { show: true, slotId: slot, dayId: t.day, slotRole: (ctx && ctx.role) || (it && it.role) || 'accessory', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
       isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW };
   }
   function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
   function updateSwapList() {
     var el = document.getElementById('swapList'), sw = S.train.swap; if (!el) return;
-    el.innerHTML = '<div class="list">' + libRows(swapLib(), { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div>';
+    el.innerHTML = '<div class="list">' + libRows(swapLib(), { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div>';
     var sg = document.getElementById('swapSeg'); if (sg) sg.style.display = sw.q ? 'none' : '';
   }
   function renderSwap() {
     var t = S.train, sw = t.swap, lib = swapLib(), cat = sw.category, h = '';
     var enter = t._subIn ? ' qm-enter' : '';
     t._subIn = false;
+    var vm = trainVM();
     var backLabel = t.log ? '记组' : '今天';
+    var backAria = t.log ? '返回记组页' : (vm && vm.isNextWeek ? '返回下周列表' : '返回今日列表');
     var rightAct = sw.isSub ? '<button type="button" class="sub-top-act" data-act="swaprestore">恢复 ' + esc(sw.planName) + '</button>' : '';
     h += '<div class="subpage swap-page' + enter + '">' +
-      subpageTop('closeswap', backLabel, t.log ? '返回记组页' : '返回今日列表', rightAct) +
+      subpageTop('closeswap', backLabel, backAria, rightAct) +
       '<div class="sub-scroll' + (sw.sel ? ' has-foot' : '') + '">' +
       '<p class="sub-kicker">' + esc(cat.label) + ' · 当前 ' + esc(sw.curName) + (sw.planName !== sw.curName ? '（原 ' + esc(sw.planName) + '）' : '') + '</p>' +
       '<h1 class="sub-title">更换动作</h1>' +
@@ -2536,16 +2624,20 @@
         ? '<div class="sec-f t1-only">' + esc(cat.hint) + '</div>'
         : '<div id="swapSeg"' + (sw.q ? ' style="display:none"' : '') + '>' + seg(fitChoices(cat).map(function (x) { x.on = (x.data.indexOf('"' + sw.fit + '"') >= 0); return x; }), -1, 'swapfit') + '</div>' +
           (cat.hint ? '<div class="sec-f">' + esc(cat.hint) + '</div>' : '')) +
-      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到，可在「我的 → 动作库」添加自定义动作' }) + '</div></div>' +
+      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div></div>' +
       '</div>';
     if (sw.sel) {
+      var guide = exerciseGuide(load(), sw.sel);
       h += '<div class="sub-foot swap-dock">';
       if (!sw.editing) h += seg([{ html: '仅本次', on: sw.scope === 'once', data: ' data-s="once"' }, { html: '以后都用', on: sw.scope === 'perm', data: ' data-s="perm"' }], -1, 'swapscope', 'swap-scope');
-      h += '<div class="swap-rec">' + equipTag(sw.selEquip) + '<div><div class="swap-rec-v">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div><div class="swap-rec-n">' + esc(sw.recSourceLabel || '') + (sw.recSourceLabel && sw.recNote ? ' · ' : '') + esc(sw.recNote) + '</div></div></div>';
-      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
+      h += '<div class="swap-rec">' + exerciseStage(guide, false) +
+        '<div class="swap-info"><b>' + esc(sw.sel) + '</b><div class="swap-equip">' + esc(guide.equipLabel) + '</div>' +
+        (sw.selEquip === '有氧' ? '' : '<div class="swap-rec-v num">推荐 ' + esc(sw.recText) + (sw.recUnit === '自重' ? '' : ' ' + esc(sw.recUnit)) + '</div>') +
+        '<div class="swap-rec-n">' + esc(sw.recNote) + '</div></div></div>';
+      if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重' && sw.selEquip !== '有氧') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
-        ? '本次用推荐重量练「' + esc(sw.sel) + '」，记录容量，不改变「' + esc(sw.planName) + '」的阶段和重量。'
-        : '从第 ' + sw.week + ' 周起，这个位置改为「' + esc(sw.sel) + '」，仍按「' + esc(sw.category.label) + '」进阶；历史记录保持不变。') + '</div>' +
+        ? '仅替换本次训练，不改变「' + esc(sw.planName) + '」的阶段和重量。'
+        : '从第 ' + sw.week + ' 周起替换，仍按「' + esc(sw.category.label) + '」进阶，保留历史记录。') + '</div>' +
         '<button type="button" class="btn-primary swap-ok" data-act="swapok">确认更换</button></div>';
     }
     return h + '</div>';
@@ -2709,7 +2801,7 @@
       var judgeColor = it.skip ? '#6B7280' : (it.preview ? it.preview.color : '#6B7280');
       var c = '<div class="re-card' + (it.skip ? ' is-skip' : '') + '" data-slot="' + esc(it.slotId) + '">' +
         '<div class="re-head">' +
-        '<span class="tier t-' + esc(it.tier) + '">' + esc(it.badge || it.tier) + '</span>' +
+        roleTag(it.role, it.badge) +
         '<div class="re-name-wrap"><div class="re-name">' + esc(it.name) + '</div>' +
         '<div class="re-scheme">' + esc(it.repsText + (it.sub ? ' · 替换 ' + it.planName : '')) + '</div></div>' +
         '<div class="re-head-r"><span class="jtag re-judge" style="color:' + judgeColor + '">' + esc(judge) + '</span>' +
@@ -3038,12 +3130,12 @@
     if (S.stats.ex) return renderExerciseSheet('计划');
     if (p.view === 'lib') return renderPlanLib();
     if (p.view === 'browse') return renderPlanBrowse();
-    var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle }), h = '';
+    var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle, date: shDate() }), h = '';
     var live = !cur || cur.status === 'active', holding = cur && cur.status === 'paused';
     h += planStatusCard(cur);
     h += '<div class="list plan-lib-entry"><div class="cell tap" data-act="openlib" role="button"><span class="flex1">计划库</span><span class="chev">›</span></div></div>';
     if (live) {
-      h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">下一次训练</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
+      h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">' + (vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练') + '</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
         '<span class="cap">' + vm.next.weekText + (vm.next.deload ? ' · 减载周' : '') + '</span></div><div class="go-btn" data-act="go" data-day="' + vm.next.day + '">去训练</div></div>' +
         (vm.continuous
           ? '<div class="prog"><div class="row between"><span class="cap">第 ' + vm.next.week + ' 周进度</span><span class="cap"><span class="num strong">' + vm.weekDone + '</span> / ' + vm.weekPlanned + ' 次 · ' + vm.weekProgress + '%</span></div>' +
@@ -3091,7 +3183,7 @@
       seg(vm.overview.map(function (o) { return { html: '<span class="num">' + o.day + '</span>' }; }), p.ov, 'ov') +
       ov.slots.map(function (s) {
         return '<div class="ov-row tap" data-act="exopen" data-name="' + esc(s.name) + '" role="button" aria-label="查看' + esc(s.name) + '的数据趋势">' +
-          tier(s.tier, s.badge) +
+          roleTag(s.role, s.badge) +
           '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + s.stage + (s.fail > 0 ? '<span class="amber"> · 预警 ' + s.fail + '</span>' : '') + '</span></div>' +
           '<div class="ov-right"><span class="num ov-w">' + s.weight + (s.isCardio || s.isBW ? '' : '<span class="ov-u"> kg</span>') + '</span><span class="ov-last"><span style="color:' + s.lastColor + '">' + s.last + '</span>' + (s.gain ? '<span class="green"> ' + s.gain + '</span>' : '') + '</span></div>' +
           '<span class="chev">›</span></div>';
@@ -3135,7 +3227,8 @@
       subpageTop('slotclose', '计划', '返回计划总览') +
       '<div class="sub-scroll has-foot">' +
       '<p class="sub-kicker">' + esc(info.dayId) + ' · ' + esc(info.dayName) + '</p>' +
-      '<div class="slot-head">' + (info.category ? '<span class="tier">' + esc(info.category.label) + '</span>' : tier(info.tier, info.badge)) + '<span class="slot-name">' + esc(info.name) + '</span>' + equipTag(info.equip) + '</div>' +
+      '<div class="slot-head">' + (info.category ? '<span class="tier r-' + esc(info.role || 'accessory') + '">' + esc(info.category.label) + '</span>' : roleTag(info.role, info.badge)) + '<span class="slot-name">' + esc(info.name) + '</span>' + equipTag(info.equip) + '</div>' +
+      exerciseFold(load(), info.name) +
       '<div class="slot-now"><div class="slot-wbox"><span class="num slot-wv">' + (info.canAdjust ? info.weightText : '自重') + '</span><span class="slot-wu">' + (info.canAdjust ? esc(info.unitText) : '') + '</span></div>' +
       '<div class="slot-meta"><span class="slot-reps">' + esc(info.repsText) + '</span>' +
       '<span class="slot-when">' + (info.adjusted ? '已手动调整 · ' : '') + '下次 ' + info.when + ' · ' + esc(info.weekText) + '</span></div></div>';
@@ -3223,7 +3316,7 @@
     prev.days.forEach(function (d) {
       h += '<div class="card"><div class="card-title"><span class="t"><span class="num">' + esc(d.id) + '</span> ' + esc(d.name) + '</span></div>';
       d.slots.forEach(function (s) {
-        h += '<div class="ov-row">' + tier(s.tier, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + '</span></div>' +
+        h += '<div class="ov-row">' + roleTag(s.role, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + '</span></div>' +
           '<div class="ov-right"><span class="num ov-w">' + esc(s.weight) + '</span></div></div>';
       });
       h += '</div>';
@@ -3311,6 +3404,7 @@
     t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.result = null; t.celebrate = null; t.focusKey = '';
     clearTrainDays();
     S.plan.cycle = 0; S.plan.ov = 0; S.plan.slot = null; S.plan.detail = null;
+    S.stats.lift = 0; S.stats.day = 0; S.stats.ex = null;
     S.view.pid = null;
     openBootUncertain = false;
     persistOpen();
@@ -3320,7 +3414,7 @@
     if (act === 'swappick' && p.slot && p.slot.mode === 'pick') {
       var inf2 = p.slot.info;
       if (ds.name === inf2.name) { p.slot.mode = 'info'; return true; }
-      var dbp = load(), rw = GZ.recommendWeight(dbp, ds.name, inf2.tier, { preferLast: true });
+      var dbp = load(), rw = GZ.recommendWeight(dbp, ds.name, inf2.role, { preferLast: true });
       var rs = GZ.swapSlot(dbp, p.slot.day, p.slot.slot, ds.name, rw.weight);
       if (rs && rs.error) { toast(rs.error); return false; }
       save(dbp);
@@ -3463,40 +3557,89 @@
     if (act === 'edit') { return startEdit(ds.id); }
   }
 
-  // ================= 数据 =================
+  // ================= 数据（多计划统一趋势规范） =================
+  function statsPicker(items, cur, act, maxSeg) {
+    if (items.length <= (maxSeg || 4)) return seg(items, cur, act);
+    return '<div class="chip-row" role="tablist">' + items.map(function (it, i) {
+      return '<button type="button" class="chip' + (i === cur ? ' on' : '') + '" data-act="' + act + '" data-i="' + i + '" aria-pressed="' + (i === cur) + '">' + it.html + '</button>';
+    }).join('') + '</div>';
+  }
   function renderStats(skipBar) {
-    var s = GZ.buildStats(viewDb()), st = S.stats, k = s.kpi, cur = s.e1rm[st.lift], h = skipBar ? '' : planBar();
+    var s = GZ.buildStats(viewDb()), st = S.stats, k = s.kpi, prof = s.profile || { mode: 'strength' };
+    if (!s.e1rm.length) st.lift = 0;
+    else if (st.lift < 0 || st.lift >= s.e1rm.length) st.lift = 0;
+    if (!s.weightTrend.length) st.day = 0;
+    else if (st.day < 0 || st.day >= s.weightTrend.length) st.day = 0;
+    var cur = s.e1rm[st.lift] || null;
+    var h = skipBar ? '' : planBar();
     S._stats = s;
-    h += '<div class="kpis"><div class="kpi"><span class="k-l">训练次数</span><div><span class="num kv">' + k.sessions + '</span><span class="ku">/ ' + k.planned + '</span></div><div class="kbar"><div class="kin" style="width:' + k.progress + '%"></div></div></div>' +
-      '<div class="kpi"><span class="k-l">累计容量</span><span class="num kv">' + k.volume + '</span><span class="ks">' + k.reps + ' 次</span></div>' +
-      '<div class="kpi"><span class="k-l">加重</span><div><span class="num kv accent">' + k.adds + '</span><span class="ku">次</span></div><span class="ks">预警 ' + k.warns + '</span></div>' +
-      '<div class="kpi"><span class="k-l">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T1') + ' 达标率</span>' + (k.t1Rate === null ? '<span class="kv-na">暂无</span>' : '<span class="num kv">' + k.t1Rate + '%</span>') + '<span class="ks">' + GZ.tierLabel(GZ.progressionOf(viewDb()).id, 'T2') + ' 完成 ' + (k.t2Rate === null ? '暂无' : k.t2Rate + '%') + '</span></div></div>';
-    h += '<div class="card">' + seg(s.e1rm.map(function (e) { return { html: e.name }; }), st.lift, 'lift');
-    if (cur) {
-      h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? 'kg' : '') + '</span><span class="cap hero-d">' + cur.bestDate + '</span></div>';
-      if (cur.n < 2) {
-        var need = 2 - cur.n;
-        h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < cur.n ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-          '<div class="ec-t">再练 ' + need + ' 次' + esc(cur.name) + '就能看到趋势</div><div class="ec-s">每次 ' + cur.day + ' 的末组 AMRAP 会估算一次 1RM，至少 2 次才能画出趋势线</div></div>';
-      } else h += '<canvas id="c_e1" class="cv"></canvas>' +
-        '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">kg / 周</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">W' + s.totalWeeks + ' 预测</span></div></div>';
-      if (cur.sampleTip && cur.n >= 2) h += '<div class="tip">' + cur.sampleTip + '</div>';
+    var cards = (k && k.cards && k.cards.length) ? k.cards : [];
+    h += '<div class="kpis">' + cards.map(function (c) {
+      var valHtml = c.value === null || c.value === undefined
+        ? '<span class="kv-na">暂无</span>'
+        : '<div><span class="num kv' + (c.accent ? ' accent' : '') + '">' + esc(c.value) + '</span>' + (c.unit ? '<span class="ku">' + esc(c.unit) + '</span>' : '') + '</div>';
+      var barHtml = c.progress != null ? '<div class="kbar"><div class="kin" style="width:' + c.progress + '%"></div></div>' : '';
+      var subHtml = c.sub ? '<span class="ks">' + esc(c.sub) + '</span>' : '';
+      return '<div class="kpi"><span class="k-l">' + esc(c.label) + '</span>' + valHtml + barHtml + subHtml + '</div>';
+    }).join('') + '</div>';
+
+    if (s.e1rm.length && cur) {
+      var weeksN = cur.weeksN != null ? cur.weeksN : cur.n;
+      var unitTxt = cur.unit || 'kg';
+      var CC = Chart.COLORS || { main: '#2D8A5B', reg: '#E06A3C', ref: '#CBD0D8' };
+      h += '<div class="card">' + statsPicker(s.e1rm.map(function (e) { return { html: esc(e.name) }; }), st.lift, 'lift', 4);
+      h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? esc(unitTxt) : '') + '</span><span class="cap hero-d">' + esc(cur.bestDate) + '</span></div>';
+      if (weeksN < 2) {
+        var emptyTitle = weeksN === 1
+          ? ('已记录 1 周' + esc(cur.name) + '，再跨 1 周就能看到趋势')
+          : ('再跨 2 周记录' + esc(cur.name) + '就能看到趋势');
+        h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < weeksN ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+          '<div class="ec-t">' + emptyTitle + '</div><div class="ec-s">' + esc(cur.emptyHint || '至少跨 2 个训练周记录才能画出趋势线') + '</div></div>';
+      } else {
+        h += '<canvas id="c_e1" class="cv"></canvas>' +
+          '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">' + esc(unitTxt) + ' / 周</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">W' + s.totalWeeks + ' 预测</span></div></div>';
+      }
+      if (cur.sampleTip && weeksN >= 2) h += '<div class="tip">' + esc(cur.sampleTip) + '</div>';
       else if (cur.vs1RM !== null && cur.vs1RM > 3) h += '<div class="tip">已超过录入 1RM ' + cur.vs1RM + '%，可以在设置里更新 1RM</div>';
+      if (weeksN >= 2) {
+        h += '<div class="legend"><div class="lg"><div class="sw" style="background:' + CC.main + '"></div>e1RM</div>' +
+          (cur.hasReg ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') +
+          (cur.oneRM > 0 ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>';
+      }
+      h += '<button class="ex-link" data-act="exopen" data-name="' + esc(cur.name) + '">查看「' + esc(cur.name) + '」的完整详情 ›</button></div>';
     }
-    var CC = Chart.COLORS || { main: '#2D8A5B', reg: '#E06A3C', ref: '#CBD0D8' };
-    h += (cur && cur.n >= 2 ? '<div class="legend"><div class="lg"><div class="sw" style="background:' + CC.main + '"></div>e1RM</div><div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div><div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div></div>' : '') +
-      (cur ? '<button class="ex-link" data-act="exopen" data-name="' + esc(cur.name) + '">查看「' + esc(cur.name) + '」的完整详情 ›</button>' : '') + '</div>';
-    var wt = s.weightTrend[st.day];
-    h += '<div class="card"><div class="card-title"><span class="t">重量走势</span><span class="s">空心点为下次计划</span></div>' +
-      seg(s.weightTrend.map(function (d) { return { html: '<span class="num">' + d.day + '</span>' }; }), st.day, 'wday') +
-      '<canvas id="c_w" class="cv"></canvas><div class="legend">' + wt.cols.map(function (c, i) { return '<div class="lg"><div class="sw" style="background:' + Chart.PALETTE[i] + '"></div>' + c.name + '</div>'; }).join('') + '</div></div>';
-    h += '<div class="card"><div class="card-title"><span class="t">每周容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
-      s.volume.stacks.map(function (x) { return '<div class="lg"><div class="sw" style="background:' + x.color + '"></div>' + x.name + '</div>'; }).join('') + '</div></div>';
+
+    if (s.weightTrend.length) {
+      var wt = s.weightTrend[st.day];
+      h += '<div class="card"><div class="card-title"><span class="t">重量走势</span><span class="s">空心点为下次计划</span></div>' +
+        statsPicker(s.weightTrend.map(function (d) { return { html: '<span class="num">' + esc(d.day) + '</span>' }; }), st.day, 'wday', 5) +
+        '<canvas id="c_w" class="cv"></canvas><div class="legend">' + wt.cols.map(function (c, i) {
+          return '<div class="lg"><div class="sw" style="background:' + Chart.PALETTE[i % Chart.PALETTE.length] + '"></div>' + esc(c.legend || c.name) + '</div>';
+        }).join('') + '</div></div>';
+    }
+
+    if (prof.mode !== 'cardio' && s.volume && s.volume.stacks && s.volume.stacks.length) {
+      h += '<div class="card"><div class="card-title"><span class="t">每周容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
+        s.volume.stacks.map(function (x) { return '<div class="lg"><div class="sw" style="background:' + x.color + '"></div>' + esc(x.name) + '</div>'; }).join('') + '</div></div>';
+    }
+
+    if (s.cardio) {
+      var cSub = s.cardio.totalMinutes > 0 ? ('累计 ' + s.cardio.totalMinutes + ' 分钟') : '分钟';
+      h += '<div class="card"><div class="card-title"><span class="t">每周有氧时长</span><span class="s">' + esc(cSub) + '</span></div><canvas id="c_cardio" class="cv"></canvas></div>';
+    }
+
     h += '<div class="card"><div class="card-title"><span class="t">判定分布</span><span class="s">全部训练日</span></div><div class="row"><canvas id="c_p" class="cv-sq"></canvas><div class="pie-list">' +
-      (s.pie.length ? s.pie.map(function (x) { return '<div class="pl"><div class="sw" style="background:' + x.color + '"></div><span class="pl-l">' + x.label + '</span><span class="num pl-v">' + x.value + '</span><span class="pl-p num">' + x.pct + '%</span></div>'; }).join('') : '<div class="cap">暂无判定</div>') + '</div></div></div>';
-    h += '<div class="sec-h">动作 · 最高重量</div><div class="list">' +
-      (s.prs.length ? s.prs.map(function (x) { return '<div class="cell pr tap" data-act="exopen" data-name="' + esc(x.name) + '" role="button" aria-label="查看' + esc(x.name) + '的详情">' + tier(x.tier, x.badge) + '<div class="pr-main"><span>' + x.name + '</span><span class="pr-sub">' + x.day + ' · ' + x.date + '</span></div><span class="num pr-w">' + x.w + '<span class="pr-u"> kg</span></span><span class="chev">›</span></div>'; }).join('') : '<div class="empty-tip">完成训练后显示</div>') + '</div>' +
-      (s.prs.length ? '<div class="sec-f">点任意一个动作，查看它的重量曲线、容量和估算 1RM 趋势。</div>' : '');
+      (s.pie.length ? s.pie.map(function (x) { return '<div class="pl"><div class="sw" style="background:' + x.color + '"></div><span class="pl-l">' + esc(x.label) + '</span><span class="num pl-v">' + x.value + '</span><span class="pl-p num">' + x.pct + '%</span></div>'; }).join('') : '<div class="cap">暂无判定</div>') + '</div></div></div>';
+
+    var prTitle = prof.mode === 'cardio' ? '有氧 · 最长时长' : ((prof.hasCardio || prof.hasBodyweight) ? '动作 · 最佳纪录' : '动作 · 最高重量');
+    var prFoot = prof.mode === 'cardio' ? '点任意有氧项目，查看它的时长走势与历史记录。' : '点任意一个动作，查看它的走势曲线、容量与历史记录。';
+    h += '<div class="sec-h">' + prTitle + '</div><div class="list">' +
+      (s.prs.length ? s.prs.map(function (x) {
+        return '<div class="cell pr tap" data-act="exopen" data-name="' + esc(x.name) + '" role="button" aria-label="查看' + esc(x.name) + '的详情">' +
+          roleTag(x.role, x.badge) + '<div class="pr-main"><span>' + esc(x.name) + '</span><span class="pr-sub">' + esc(x.day) + ' · ' + esc(x.date) + '</span></div>' +
+          '<span class="num pr-w">' + esc(x.w) + '<span class="pr-u"> ' + esc(x.unit || 'kg') + '</span></span><span class="chev">›</span></div>';
+      }).join('') : '<div class="empty-tip">完成训练后显示</div>') + '</div>' +
+      (s.prs.length ? '<div class="sec-f">' + prFoot + '</div>' : '');
     if (s.bw.length >= 2) h += '<div class="sec-h">体重</div><div class="card"><canvas id="c_bw" class="cv short"></canvas></div>';
     return h;
   }
@@ -3522,20 +3665,20 @@
     if (id.indexOf('c_ex_') === 0) {
       if (!S.stats || !S.stats.ex) return;
       var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex); if (!d) return;
-      var se = d.series, multi = d.tiers.length > 1, CC = Chart.COLORS || { main: '#2D8A5B', mainFill: 'rgba(91,184,135,0.22)', reg: '#E06A3C', ref: '#CBD0D8' }, col = function (t) { return TIER_HEX[t] || CC.main; };
+      var se = d.series, roles = d.roles || [], multi = roles.length > 1, CC = Chart.COLORS || { main: '#2D8A5B', mainFill: 'rgba(91,184,135,0.22)', reg: '#E06A3C', ref: '#CBD0D8' }, col = function (rk) { return ROLE_HEX[rk] || CC.main; };
       if (id === 'c_ex_w') {
-        var sw = multi ? d.tiers.map(function (t) { return { color: col(t), data: tierData(se, t, 'perf'), width: 2.2, connect: true }; })
+        var sw = multi ? roles.map(function (rk) { return { color: col(rk), data: roleData(se, rk, 'perf'), width: 2.2, connect: true }; })
           : [{ color: CC.main, data: se.perf || [], width: 2.5, fill: CC.mainFill, connect: true }];
         Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: sw, emptyText: '暂无数据', progress: prog });
       } else if (id === 'c_ex_e') {
         var ser = [];
-        if (d.ref && d.primary === 'T1') ser.push({ color: CC.ref, data: (se.labels || []).map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
+        if (d.ref > 0) ser.push({ color: CC.ref, data: (se.labels || []).map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
         if (se.reg) ser.push({ color: CC.reg, data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
-        if (multi) d.tiers.forEach(function (t) { if (t !== d.primary) ser.push({ color: col(t), data: tierData(se, t, 'e1rm'), width: 1.4, connect: true }); });
-        ser.push({ color: multi ? col(d.primary) : CC.main, data: multi ? tierData(se, d.primary, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : CC.mainFill, connect: true });
+        if (multi) roles.forEach(function (rk) { if (rk !== d.primaryRole) ser.push({ color: col(rk), data: roleData(se, rk, 'e1rm'), width: 1.4, connect: true }); });
+        ser.push({ color: multi ? col(d.primaryRole) : CC.main, data: multi ? roleData(se, d.primaryRole, 'e1rm') : (se.e1rm || []), width: 2.5, fill: multi ? undefined : CC.mainFill, connect: true });
         Chart.line(c.ctx, c.w, c.h, { labels: se.labels || [], series: ser, emptyText: '还没有可估算的记录', progress: prog });
       } else if (id === 'c_ex_v') {
-        Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: (d.tiers || []).map(function (t) { return { name: t, color: col(t), data: tierData(se, t, 'volume') }; }), emptyText: '暂无容量数据', progress: prog });
+        Chart.bars(c.ctx, c.w, c.h, { labels: se.labels || [], stacks: roles.map(function (rk) { return { name: (d.roleLabel && d.roleLabel[rk]) || rk, color: col(rk), data: roleData(se, rk, 'volume') }; }), emptyText: '暂无容量数据', progress: prog });
       }
       return;
     }
@@ -3543,14 +3686,15 @@
     var s = S._stats, st = S.stats, P = Chart.presets;
     if (!s) return;
     if (id === 'c_e1' && s.e1rm[st.lift]) P.e1rm(c.ctx, c.w, c.h, s.e1rm[st.lift], s.totalWeeks, prog);
-    else if (id === 'c_w') P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks, prog);
+    else if (id === 'c_w' && s.weightTrend[st.day]) P.weight(c.ctx, c.w, c.h, s.weightTrend[st.day], s.totalWeeks, prog);
     else if (id === 'c_v') P.volume(c.ctx, c.w, c.h, s.volume, prog);
+    else if (id === 'c_cardio' && s.cardio && P.cardio) P.cardio(c.ctx, c.w, c.h, s.cardio, prog);
     else if (id === 'c_p') P.pie(c.ctx, c.w, c.h, s, prog);
     else if (id === 'c_bw') P.bw(c.ctx, c.w, c.h, s.bw, prog);
   }
   function drawStats(progress) {
     if (S.tab === 'stats' && S.data.seg !== 0 && !S.stats.ex) return;
-    ['c_e1', 'c_w', 'c_v', 'c_p', 'c_bw'].forEach(function (id) {
+    ['c_e1', 'c_w', 'c_v', 'c_cardio', 'c_p', 'c_bw'].forEach(function (id) {
       var p = progress != null ? progress : (_chartDone[id] ? 1 : 0);
       drawSingleChart(id, p);
     });
@@ -3573,7 +3717,7 @@
       _chartDone = {};
       _cardRevealed = {};
     }
-    var ids = isEx ? ['c_ex_w', 'c_ex_e', 'c_ex_v'] : ['c_e1', 'c_w', 'c_v', 'c_p', 'c_bw'];
+    var ids = isEx ? ['c_ex_w', 'c_ex_e', 'c_ex_v'] : ['c_e1', 'c_w', 'c_v', 'c_cardio', 'c_p', 'c_bw'];
     var canvases = ids.map(function (id) { return document.getElementById(id); }).filter(Boolean);
     if (motionReduce() || !Chart.animate || document.hidden) {
       canvases.forEach(function (el) { _chartDone[el.id] = true; drawSingleChart(el.id, 1); });
@@ -3661,28 +3805,40 @@
     };
     body.addEventListener('scroll', _chartScrollFn, { passive: true });
   }
-  var TIER_HEX = GZ.TIER_COLORS || { T1: '#2D8A5B', T2: '#8CCFA9', T3: '#CBD0D8', C: '#3B6E9C' };
+  var ROLE_HEX = GZ.ROLE_COLORS || { main: '#2D8A5B', assist: '#8CCFA9', accessory: '#CBD0D8', cardio: '#3B6E9C' };
   /** 数据页可切到其他计划的只读快照；计划总览始终看当前计划，和当前状态同一份数据。 */
   function exerciseDb() {
     if (S.tab === 'stats') return viewDb();
     return load();
   }
-  function tierData(se, t, key) {
-    var b = se.byTier && se.byTier[t];
+  function roleData(se, rk, key) {
+    var b = se.byRole && se.byRole[rk];
     return (b && b[key]) || [];
   }
   function fmtKg(v) { return GZ.fmtW(Math.round(v * 10) / 10); }
   function renderExerciseSheet(backLabel) {
-    var d = GZ.exerciseDetail(exerciseDb(), S.stats.ex);
+    var db = exerciseDb(), d = GZ.exerciseDetail(db, S.stats.ex);
     if (!d) { S.stats.ex = null; return ''; }
     var label = backLabel || (S.tab === 'plan' ? '计划' : '趋势');
     var enter = S.stats._subIn ? ' qm-enter' : '';
     S.stats._subIn = false;
     var kp = function (l, v, u, sub) { return '<div class="ex-k"><span class="ex-kl">' + l + '</span><span class="ex-kv"><b class="num">' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</span><span class="ex-ks">' + sub + '</span></div>'; };
     var dt = function (x) { return x.slice(5).replace('-', '月') + '日'; };
-    var perfLabel = d.bw ? '次数走势' : '重量走势';
+    var perfLabel = d.isCardio ? '时长走势' : (d.bw ? '次数走势' : '重量走势');
     var kpis;
-    if (!d.n) {
+    if (d.isCardio) {
+      kpis = !d.n
+        ? '<div class="ex-kpis">' +
+          kp('最长时长', '—', '', '尚未开始') +
+          kp('累计时长', '0', '分钟', '尚未开始') +
+          kp('均次时长', '—', '', '尚未开始') +
+          kp('已记录训练', '0', '次', '尚未开始') + '</div>'
+        : '<div class="ex-kpis">' +
+          kp('最长时长', d.bestMinutes ? d.bestMinutes.v : '—', d.bestMinutes ? '分钟' : '', d.bestMinutes ? dt(d.bestMinutes.date) : '暂无') +
+          kp('累计时长', d.totalMinutes, '分钟', '共 ' + d.n + ' 次') +
+          kp('均次时长', d.avgMinutes, '分钟', '单次平均') +
+          kp('记录次数', d.n, '次', '达标 ' + (d.okCount || 0) + ' 次') + '</div>';
+    } else if (!d.n) {
       kpis = '<div class="ex-kpis">' +
         kp('最佳估算 1RM', '—', '', '尚未开始') +
         kp('最重训练重量', '—', '', '尚未开始') +
@@ -3690,46 +3846,56 @@
         kp('已记录训练', '0', '次', '尚未开始') + '</div>';
     } else {
       var unit = d.bw ? '次' : d.unit.replace(' 单只', '').replace(' 外加', '');
+      var bestWVal = d.bestWeight ? fmtKg(d.bestWeight.v) : '—';
+      var bestWSub = d.bestWeight ? dt(d.bestWeight.date) : '暂无';
       kpis = '<div class="ex-kpis">' +
-        kp(d.bw ? '最近次数' : '最佳重量', d.bw ? d.points[d.points.length - 1].last !== null ? d.points[d.points.length - 1].last : d.points[d.points.length - 1].reps : fmtKg(d.bestWeight.v), d.bw ? '次' : unit, d.bw ? dt(d.lastDate) : dt(d.bestWeight.date)) +
-        kp('估算 1RM', d.bestE1 ? fmtKg(d.bestE1.v) : '—', d.bestE1 ? 'kg' : '', d.bw ? '自重不估算' : d.bestE1 ? '最佳 · ' + dt(d.bestE1.date) : '暂无') +
+        kp(d.bw ? '最近次数' : '最佳重量', d.bw ? (d.points[d.points.length - 1].last !== null ? d.points[d.points.length - 1].last : d.points[d.points.length - 1].reps) : bestWVal, d.bw ? '次' : (d.bestWeight ? unit : ''), d.bw ? dt(d.lastDate) : bestWSub) +
+        kp('估算 1RM', d.bestE1 ? fmtKg(d.bestE1.v) : '—', d.bestE1 ? unit : '', d.bw ? '自重不估算' : d.bestE1 ? '最佳 · ' + dt(d.bestE1.date) : '暂无') +
         kp('累计容量', d.bw ? '—' : (d.volume >= 1000 ? (d.volume / 1000).toFixed(2) : d.volume), d.bw ? '' : (d.volume >= 1000 ? 't' : 'kg'), d.bw ? '自重不计 kg' : '均 ' + d.avgVolume.toLocaleString('zh-CN') + ' kg / 次') +
         kp('记录次数', d.n, '次', d.adds ? '加重 ' + d.adds + ' 次' : '首次 ' + dt(d.firstDate)) + '</div>';
     }
     var e1sec = '';
-    if (!d.bw) {
+    if (!d.isCardio && !d.bw) {
+      var unitSlope = (d.unit || 'kg') + ' / 周';
       var delta = !d.n
-        ? '<div class="mini"><div class="mi"><span class="num mi-v">—</span><span class="mi-l">首次至今 kg</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">kg / 周</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">R²</span></div>' + (d.ref ? '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">对比录入 1RM</span></div>' : '') + '</div>'
-        : (d.e1Delta === null ? '' : '<div class="mini"><div class="mi"><span class="num mi-v ' + (d.e1Delta > 0 ? 'accent' : '') + '">' + (d.e1Delta > 0 ? '+' : '') + d.e1Delta + '</span><span class="mi-l">首次至今 kg</span></div>' +
-          (d.slope !== null ? '<div class="mi"><span class="num mi-v">' + (d.slope >= 0 ? '+' : '') + d.slope + '</span><span class="mi-l">kg / 周</span></div><div class="mi"><span class="num mi-v">' + d.r2 + '</span><span class="mi-l">R²</span></div>' : '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">趋势需 3 次</span></div>') +
+        ? '<div class="mini"><div class="mi"><span class="num mi-v">—</span><span class="mi-l">首次至今 ' + esc(d.unit || 'kg') + '</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">' + esc(unitSlope) + '</span></div><div class="mi"><span class="num mi-v">—</span><span class="mi-l">R²</span></div>' + (d.ref ? '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">对比录入 1RM</span></div>' : '') + '</div>'
+        : (d.e1Delta === null ? '' : '<div class="mini"><div class="mi"><span class="num mi-v ' + (d.e1Delta > 0 ? 'accent' : '') + '">' + (d.e1Delta > 0 ? '+' : '') + d.e1Delta + '</span><span class="mi-l">首次至今 ' + esc(d.unit || 'kg') + '</span></div>' +
+          (d.slope !== null ? '<div class="mi"><span class="num mi-v">' + (d.slope >= 0 ? '+' : '') + d.slope + '</span><span class="mi-l">' + esc(unitSlope) + '</span></div><div class="mi"><span class="num mi-v">' + d.r2 + '</span><span class="mi-l">R²</span></div>' : '<div class="mi"><span class="num mi-v">—</span><span class="mi-l">趋势需 3 次</span></div>') +
           (d.vsRef !== null ? '<div class="mi"><span class="num mi-v">' + (d.vsRef > 0 ? '+' : '') + d.vsRef + '%</span><span class="mi-l">对比录入 1RM</span></div>' : '') + '</div>');
       var CC = Chart.COLORS || { main: '#2D8A5B', reg: '#E06A3C', ref: '#CBD0D8' };
       e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM 趋势</span>' + (d.latestE1 ? '<span class="ex-src">' + esc(d.e1Kind) + '</span>' : '') + '</div>' +
         '<canvas id="c_ex_e" class="cv"></canvas>' +
-        '<div class="legend">' + (d.tiers.length > 1 ? d.tiers.map(function (t) { var lb = (d.tierLabel && d.tierLabel[t]) || t; return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || CC.main) + '"></div>' + lb + (t === d.primary ? ' · 估算以此为准' : '') + '</div>'; }).join('') : '<div class="lg"><div class="sw" style="background:' + CC.main + '"></div>估算 1RM</div>') + (d.slope !== null ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') + (d.ref && d.primary === 'T1' ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>' +
+        '<div class="legend">' + ((d.roles || []).length > 1 ? d.roles.map(function (rk) { var lb = (d.roleLabel && d.roleLabel[rk]) || rk; return '<div class="lg"><div class="sw" style="background:' + (ROLE_HEX[rk] || CC.main) + '"></div>' + esc(lb) + (rk === d.primaryRole ? ' · 估算以此为准' : '') + '</div>'; }).join('') : '<div class="lg"><div class="sw" style="background:' + CC.main + '"></div>估算 1RM</div>') + (d.slope !== null ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.reg + '"></div>回归趋势</div>' : '') + (d.ref > 0 ? '<div class="lg"><div class="sw dash" style="border-color:' + CC.ref + '"></div>录入 1RM</div>' : '') + '</div>' +
         delta + (d.tip ? '<p class="ss-hint">' + esc(d.tip) + '</p>' : '') + '</div>';
-    } else e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM</span></div><p class="ss-empty">' + esc(d.tip) + '</p></div>';
-    var volsec = d.bw ? '' : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">每次容量</span>' + (d.bestVolume ? '<span class="ex-src">最高 ' + d.bestVolume.v.toLocaleString('zh-CN') + ' kg</span>' : '') + '</div><canvas id="c_ex_v" class="cv"></canvas>' + (d.tiers.length > 1 ? '<div class="legend">' + d.tiers.map(function (t) { return '<div class="lg"><div class="sw" style="background:' + (TIER_HEX[t] || '#2D8A5B') + '"></div>' + esc((d.tierLabel && d.tierLabel[t]) || t) + '</div>'; }).join('') + '</div>' : '') + '</div>';
+    } else if (d.bw) {
+      e1sec = '<div class="ss-sec"><div class="ss-h"><span class="ss-t">估算 1RM</span></div><p class="ss-empty">' + esc(d.tip) + '</p></div>';
+    }
+    var volsec = (d.bw || d.isCardio) ? '' : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">每次容量</span>' + (d.bestVolume ? '<span class="ex-src">最高 ' + d.bestVolume.v.toLocaleString('zh-CN') + ' kg</span>' : '') + '</div><canvas id="c_ex_v" class="cv"></canvas>' + ((d.roles || []).length > 1 ? '<div class="legend">' + d.roles.map(function (rk) { return '<div class="lg"><div class="sw" style="background:' + (ROLE_HEX[rk] || '#2D8A5B') + '"></div>' + esc((d.roleLabel && d.roleLabel[rk]) || rk) + '</div>'; }).join('') + '</div>' : '') + '</div>';
     var rows = d.n ? d.recent.map(function (p) {
-      var main = d.bw ? (p.last !== null ? '末组 ' + p.last + ' 次' : '共 ' + p.reps + ' 次') : fmtKg(p.weight) + ' kg × ' + p.reps + ' 次';
-      return '<div class="ex-row"><span class="ex-d num">' + p.md + '</span><span class="ex-m"><b>' + esc(main) + '</b><i>' + esc(p.day + ' · ' + p.stage + (p.volume ? ' · ' + Math.round(p.volume).toLocaleString('zh-CN') + ' kg' : '')) + '</i></span><span class="ex-e">' + (p.e1rm ? '<b class="num">' + fmtKg(p.e1rm) + '</b><i>1RM</i>' : '<i>—</i>') + '</span><span class="jtag" style="color:' + (GZ.JUDGE_COLORS ? GZ.JUDGE_COLORS[p.judgment] || '#6B7280' : '#6B7280') + '">' + esc(p.judgment) + '</span></div>';
+      var main = d.isCardio ? (p.minutes + ' 分钟')
+        : d.bw ? (p.last !== null ? '末组 ' + p.last + ' 次' : '共 ' + p.reps + ' 次')
+        : fmtKg(p.weight) + ' ' + (d.unit || 'kg') + ' × ' + p.reps + ' 次';
+      var e1Cell = d.isCardio ? '' : ('<span class="ex-e">' + (p.e1rm ? '<b class="num">' + fmtKg(p.e1rm) + '</b><i>1RM</i>' : '<i>—</i>') + '</span>');
+      return '<div class="ex-row"><span class="ex-d num">' + p.md + '</span><span class="ex-m"><b>' + esc(main) + '</b><i>' + esc(p.day + ' · ' + p.stage + (p.volume ? ' · ' + Math.round(p.volume).toLocaleString('zh-CN') + ' kg' : '')) + '</i></span>' + e1Cell + '<span class="jtag" style="color:' + (GZ.JUDGE_COLORS ? GZ.JUDGE_COLORS[p.judgment] || '#6B7280' : '#6B7280') + '">' + esc(p.judgment) + '</span></div>';
     }).join('') : '';
     var hist = d.n
       ? '<div class="ss-sec"><div class="ss-h"><span class="ss-t">最近记录</span><span class="ex-src">共 ' + d.n + ' 次</span></div><div class="ex-rows">' + rows + '</div></div>'
       : '<div class="ss-sec"><div class="ss-h"><span class="ss-t">全部记录</span><span class="ex-src">共 0 次</span></div><p class="ss-empty">还没有训练记录。完成第一次训练后，这里会列出全部记录。</p></div>';
-    var isGzEx = GZ.progressionOf(exerciseDb()).id === 'gzclp';
+    var isGzEx = GZ.progressionOf(db).id === 'gzclp';
+    var capN = Insight.REP_CAP || 10, maxN = Insight.MAX_REPS || 15;
     var methodNote = isGzEx
-      ? '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。T1 取末组 AMRAP；T2 取实际完成次数 ÷ 组数；T3 取末组次数，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重动作不估算。'
-      : '1RM 用 Epley 公式估算：重量 × (1 + 次数 ÷ 30)。线性与波浪主项取末组实际次数；双重进阶与固定组次按单组有效次数计，超过 ' + Insight.REP_CAP + ' 次按 ' + Insight.REP_CAP + ' 次计（高次数会让公式偏高，所以偏保守）。自重与有氧动作不估算。';
+      ? '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。T1 取当次所有有效工作组的最高估算值；T2 按实际完成次数 ÷ 组数；T3 按末组次数。自重动作不估算。'
+      : '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。主项与双重进阶取当次所有有效工作组的最高估算值；固定组次按单组有效次数折算。自重与有氧动作不估算。';
+    var methodHtml = d.isCardio ? '' : ('<details class="quote-source ex-method"><summary>估算方法</summary><p>' + methodNote + '</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>');
     return '<div class="subpage ex-page' + enter + '">' +
       subpageTop('exclose', label, '返回' + label) +
       '<div class="sub-scroll">' +
       '<h1 class="sub-title">' + esc(d.name) + '</h1>' +
-      '<p class="ex-sub">' + (d.tiers || []).map(function (t) { return tier(t, (d.tierLabel && d.tierLabel[t]) || t); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p>' +
+      '<p class="ex-sub">' + (d.roles || []).map(function (rk) { return roleTag(rk, (d.roleLabel && d.roleLabel[rk]) || rk); }).join(' ') + '<span>' + esc(d.equip) + ' · ' + esc((d.days || []).join(' / ')) + ' · ' + d.n + ' 次记录</span></p>' +
+      exerciseFold(db, d.name) +
       kpis +
       '<div class="ss-sec"><div class="ss-h"><span class="ss-t">' + perfLabel + '</span></div><canvas id="c_ex_w" class="cv"></canvas></div>' +
-      e1sec + volsec + hist +
-      '<details class="quote-source ex-method"><summary>估算方法</summary><p>' + methodNote + '</p><p>估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</p></details>' +
+      e1sec + volsec + hist + methodHtml +
       '</div></div>';
   }
   function statsAct(act, ds, el) {
@@ -3771,7 +3937,7 @@
     var db = viewDb(), vm = GZ.buildReview(db), r = S.review, rc = vm.recap || { status: {}, metrics: [], actions: [], lifts: [], weekGroups: [] }, h = '';
     S._review = vm;
     var gzReview = (db.params.progression || 'gzclp') === 'gzclp';
-    var mainLab = rc.mainLabel || GZ.tierLabel(GZ.progressionOf(db).id, 'T1');
+    var mainLab = rc.mainLabel || GZ.roleLabel(GZ.progressionOf(db).id, 'main');
     if (!vm.logs.length) {
       h += '<div class="card recap-diag"><div class="recap-top"><span class="recap-status info">刚开始</span></div>' +
         '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按周复盘。</p>' +
@@ -3865,7 +4031,15 @@
     else h += renderGoalsHub();
     return h;
   }
+  function openSettings(fromTab) {
+    if (fromTab === 'train') leaveTrainTab();
+    if (S.settings) { S.settings.view = ''; S.settings.returnTab = fromTab || 'stats'; }
+    S.tab = 'settings';
+    render();
+    return false;
+  }
   function dataAct(act, ds, el) {
+    if (act === 'me') return openSettings('stats');
     if (act === 'dseg') { S.data.seg = Number(ds.i); return true; }
     if (act === 'gtab') { S.data.gtab = Number(ds.i) === 1 ? 1 : 0; return true; }
     var r = statsAct(act, ds, el); if (r !== undefined) return r;
@@ -4691,33 +4865,65 @@
 
   // ================= 设置 =================
   function lastBackup() { return Number(localStorage.getItem(BK) || 0); }
+  function renderLibDetail(db, name) {
+    var item = GZ.libFindIn(db, name), guide = window.GZExerciseGuide.get(name, item);
+    var refRec = GZ.recommendWeight(db, name, null, { preferLast: false, baselineMode: 'none', pct: 0.65 });
+    var base = GZ.libValue(db.exerciseBaselines, name);
+    var weighted = refRec.equip !== '自重' && refRec.equip !== '有氧';
+    var backTitle = S.settings.libTab === 'base' ? '我的基线' : '动作库';
+    var weight = weighted ? '<div class="list lib-weights">' +
+      '<label class="cell"><span class="flex1">我的基线' + (base ? '<small>' + esc(base.lastDate) + '</small>' : '') + '</span>' +
+        '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(name) + '" value="' + (base ? esc(GZ.fmtW(base.lastWeight)) : '') + '" placeholder="未记录">' +
+        '<span class="f-u">' + esc(refRec.unit) + '</span></label>' +
+      '<div class="cell"><span class="flex1">1RM 换算参考</span><b class="num">' + esc(refRec.text + ' ' + refRec.unit) + '</b></div></div>' : '';
+    return '<div class="subpage lib-detail">' + subpageTop('libdetailback', backTitle) +
+      '<div class="sub-scroll"><h1 class="sub-title">' + esc(name) + '</h1>' +
+      (item ? '<p class="lib-desc">' + esc(item.part) + '</p>' : '') +
+      '<section class="ex-guide">' + exerciseStage(guide, true) + '<h2>动作要点</h2>' + exerciseCues(guide) + '</section>' +
+      weight + '<div class="sec-f">' + esc(base ? '个人基线独立于任何训练计划，修改后立即保存；参考值按个人四大项 1RM 换算。' : refRec.note) + '</div></div></div>';
+  }
   function renderLibrary() {
-    var db = load(), st = S.settings, lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), h = '';
-    h += '<div class="lib-back" data-act="libback">‹ 设置</div><div class="pg-title">动作库</div>';
-    h += baselineBlock(db);
-    h += '<div class="search"><span class="search-ic">⌕</span><input class="search-in" data-act="libq" value="' + esc(st.q) + '" placeholder="搜索动作、部位或器械"></div>';
-    h += '<div class="filter-lab">动作模式</div>' + chips([{ id: '', k: 'pattern', label: '全部', on: !st.pattern }].concat(lib.patterns.map(function (x) { return { id: x.id, k: 'pattern', label: x.label, n: x.n, on: st.pattern === x.id }; })), 'libfilter');
-    h += '<div class="filter-lab">部位</div>' + chips([{ id: '', k: 'part', label: '全部', on: !st.part }].concat(lib.parts.map(function (x) { return { id: x.id, k: 'part', label: x.label, n: x.n, on: st.part === x.id }; })), 'libfilter');
-    h += '<div class="filter-lab">器械</div>' + chips([{ id: '', k: 'equip', label: '全部', on: !st.equip }].concat(lib.equips.map(function (x) { return { id: x.id, k: 'equip', label: x.id, n: x.n, on: st.equip === x.id }; })), 'libfilter');
-    h += '<div id="libList"><div class="list">' + libRows(lib, {}) + '</div></div>';
-    h += '<button class="btn-primary add-btn" data-act="libadd">添加自定义动作</button><div class="sec-f" style="text-align:center">动作库按动作模式和部位管理，不绑定计划层级。换动作时，按当前计划该位置的分类来选。</div>';
-    if (st.add) {
-      var a = st.add;
-      h += '<div class="mask" data-act="addclose"><div class="sheet" data-stop="1"><div class="grabber"></div><div class="sheet-title">添加动作</div><div class="list">' +
-        '<div class="cell"><span class="f-l">名称</span><input class="f-v" data-act="addname" maxlength="16" value="' + esc(a.name) + '" placeholder="例如：史密斯卧推"></div>' +
-        '<label class="cell tap pick-cell"><span class="f-l">部位</span><span class="f-v val">' + esc(a.part) + '</span><span class="chev">›</span><select data-act="addpart">' + GZ.PARTS.map(function (x) { return '<option ' + (x === a.part ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-        '<label class="cell tap pick-cell"><span class="f-l">器械</span><span class="f-v val">' + esc(a.equip) + '</span><span class="chev">›</span><select data-act="addequip">' + GZ.EQUIPS.map(function (x) { return '<option ' + (x === a.equip ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-        '<div class="cell"><span class="f-l">说明</span><input class="f-v" data-act="adddesc" maxlength="30" value="' + esc(a.desc) + '" placeholder="可选"></div></div>' +
-        '<div class="sec-f">部位决定它在动作库里的动作模式。主项、变式、孤立等角色由各训练计划的位置决定，不写在动作本身。</div>' +
-        '<div class="sheet-btns"><div class="btn-ghost" data-act="addclose">取消</div><div class="btn-ghost solid" data-act="adddo">添加</div></div></div></div>';
+    var db = load(), st = S.settings;
+    if (st.libDetail) return renderLibDetail(db, st.libDetail);
+    var tab = st.libTab === 'base' ? 'base' : 'lib';
+    var allLibCount = GZ.libUnique(db).length;
+    var baseCount = Object.keys((db && db.exerciseBaselines) || {}).length;
+    var h = '';
+    h += '<div class="lib-back" data-act="libback">‹ 设置</div><div class="pg-title">' + (tab === 'base' ? '我的基线' : '动作库') + '</div>';
+    h += seg([
+      { html: '动作库 · ' + allLibCount, on: tab === 'lib', data: ' data-v="lib"' },
+      { html: '我的基线' + (baseCount ? ' · ' + baseCount : ''), on: tab === 'base', data: ' data-v="base"' }
+    ], -1, 'libtab', 'lib-seg');
+    if (tab === 'base') {
+      if (baseCount >= 5 || st.baseQ) {
+        h += '<div class="search lib-search"><span class="search-ic">⌕</span><input class="search-in" data-act="baseq" value="' + esc(st.baseQ || '') + '" placeholder="搜索已记录动作、模式或器械">' +
+          (st.baseQ ? '<button type="button" class="search-clr" data-act="baseqclear" aria-label="清除搜索">×</button>' : '') + '</div>';
+      }
+      h += '<div id="baseList">' + baselineRowsHtml(db, st.baseQ) + '</div>';
+      if (baseCount) h += '<div class="sec-f">基线按动作本身记录，不区分训练计划或层级；点击动作可查看图解，修改重量后立即保存。</div>';
+      return h;
     }
+    var lib = GZ.buildLibrary(db, { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q });
+    var hasFilter = !!(st.q || st.pattern || st.part || st.equip);
+    h += '<div class="search lib-search"><span class="search-ic">⌕</span><input class="search-in" data-act="libq" value="' + esc(st.q) + '" placeholder="搜索动作、部位或器械">' +
+      (st.q ? '<button type="button" class="search-clr" data-act="libqclear" aria-label="清除搜索">×</button>' : '') + '</div>';
+    h += chips([{ id: '', k: 'pattern', label: '全部模式', on: !st.pattern }].concat(lib.patterns.map(function (x) { return { id: x.id, k: 'pattern', label: x.label, n: x.n, on: st.pattern === x.id }; })), 'libfilter');
+    if (st.pattern && lib.parts.length > 1) {
+      h += chips([{ id: '', k: 'part', label: '全部部位', on: !st.part }].concat(lib.parts.map(function (x) { return { id: x.id, k: 'part', label: x.label, n: x.n, on: st.part === x.id }; })), 'libfilter');
+    }
+    h += chips([{ id: '', k: 'equip', label: '全部器械', on: !st.equip }].concat(lib.equips.map(function (x) { return { id: x.id, k: 'equip', label: x.id, n: x.n, on: st.equip === x.id }; })), 'libfilter');
+    h += '<div class="lib-bar"><span id="libCount" class="lib-bar-n">共 ' + lib.list.length + ' 个动作</span>' +
+      (hasFilter ? '<button type="button" class="lib-reset" data-act="libreset">重置筛选</button>' : '') + '</div>';
+    h += '<div id="libList"><div class="list">' + libRows(lib, { catalog: true }) + '</div></div>';
     return h;
   }
   function renderSettings() {
     if (S.settings.view === 'lib') return renderLibrary();
-    var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100), rp = GZ.replay(db), names = libNames(db);
+    var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100);
     var inp = function (k, v, unit, extra, ph) { return '<input class="f-in num" inputmode="decimal" data-act="param" data-k="' + k + '" ' + (extra || '') + ' value="' + v + '" placeholder="' + (ph || ' ') + '"><span class="f-u">' + unit + '</span>'; };
-    h += '<div class="lib-back" data-act="meback">‹ 训练</div><div class="pg-title">我的</div>';
+    var retTab = (S.settings && S.settings.returnTab) || 'stats';
+    var retLabel = retTab === 'train' ? '今天' : (retTab === 'plan' ? '计划' : '趋势');
+    h += '<div class="lib-back" data-act="meback">‹ ' + retLabel + '</div><div class="pg-title">我的</div>';
     h += '\u0000base\u0000';
     var cp = window.CompanionView ? CompanionView.pref() : { motion: true, comfort: true };
     h += '<div class="sec-h">训练伙伴</div><div class="list">' +
@@ -4735,17 +4941,20 @@
       '<div class="cell"><span class="flex1">卡片公开当天体重</span><label class="ios-sw green"><input type="checkbox" data-act="profileweight" ' + (pp.showWeight ? 'checked' : '') + '><i></i></label></div></div>' +
       '<div class="sec-f">昵称、性别、ID、头像、签名会出现在名片相关能力里。体重默认隐藏；不显示训练备注、云仓库或令牌。名片随私人云同步保存。输入后离开字段自动保存。</div>';
     h += '<div class="sec-h">基础数据底座 · 全计划共用</div><div class="list">' +
-      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span>' + (showTM ? '<span class="tm">TM ' + GZ.fmtW(GZ.tm(P, k)) + '</span>' : '') + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
-      (showTM ? '<div class="cell"><span class="flex1">当前计划 TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' : '') +
-      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div></div>' +
-      '<div class="sec-f">四大项 1RM、体重与器材参数是所有计划共用的基础底座，切换计划保持不变。各计划完全独立运行，仅按自己的目标次数与比例从底座换算起步重量，互不干扰；「我的基线」里手动录入的辅助器械重量会在辅助槽位优先沿用。</div>' +
-      '<div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
-    h += '\u0000adv\u0000';
-    h += '<div class="sec-h">' + (isCurGz ? '加重步幅与器材' : '器材与取整') + '</div><div class="list">' +
-      (isCurGz && P.steps ? GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') : '') +
-      (isCurGz ? '<div class="cell"><span class="flex1">T3 加重阈值</span>' + inp('t3Threshold', P.t3Threshold, '次') + '</div>' : '') +
+      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
+      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div>' +
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
-      '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>';
+      '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>' +
+      '<div class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人基础数据，独立于任何训练计划，切换计划保持不变。</div>' +
+      '<div class="list"><div class="cell tap" data-act="openbase"><span class="flex1">我的基线</span><span class="val">' + baselineCountText(db) + '</span><span class="chev">›</span></div></div>';
+    h += '\u0000adv\u0000';
+    if (showTM || isCurGz) {
+      h += '<div class="sec-h">当前计划参数</div><div class="list">' +
+        (showTM ? '<div class="cell"><span class="flex1">TM 比例</span>' + inp('tmRatio', tmPct, '%', 'data-pct="1"') + '</div>' : '') +
+        (isCurGz && P.steps ? GZ.STEP_KEYS.map(function (s) { return '<div class="cell"><span class="flex1">' + s.label + '</span>' + inp('steps.' + s.key, P.steps[s.key], 'kg') + '</div>'; }).join('') : '') +
+        (isCurGz ? '<div class="cell"><span class="flex1">T3 加重阈值</span>' + inp('t3Threshold', P.t3Threshold, '次') + '</div>' : '') +
+        '</div>';
+    }
     if (isCurGz) {
       h += '<div class="sec-h">进阶规则</div>' +
         '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应多档加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive === true ? 'checked' : '') + '><i></i></label></div></div>' +
@@ -4756,8 +4965,7 @@
         '<div class="sec-f">' + esc(pRules.summary) + '</div>';
     }
     h += '\u0000act\u0000';
-    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libAll(db).length + ' 个' +
-      (db.customLib.length ? ' · 自定义 ' + db.customLib.length : '') + '</span><span class="chev">›</span></div></div>';
+    h += '<div class="sec-h">动作</div><div class="list"><div class="cell tap" data-act="openlib"><span class="flex1">动作库</span><span class="val">' + GZ.libUnique(db).length + ' 个</span><span class="chev">›</span></div></div>';
     h += '\u0000sync\u0000';
     var sc = Sync.cfg();
     h += '<div class="sec-h" id="syncSec">云同步</div>';
@@ -4794,7 +5002,7 @@
     // 重新排列：常用在上，高级参数折叠
     var parts = {}, cur0 = 'base';
     h.split('\u0000').forEach(function (x, i) { if (i % 2 === 1) cur0 = x; else parts[cur0] = (parts[cur0] || '') + x; });
-    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">' + (isCurGz ? '加重步幅 · 取整 · 判定规则' : '取整 · 杆重 · 进阶策略') + '</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
+    var advHead = '<div class="list adv-head"><div class="cell tap" data-act="advtoggle"><span class="flex1">高级设置</span><span class="val">' + (isCurGz ? 'TM 比例 · 加重步幅 · 判定规则' : (showTM ? 'TM 比例 · 进阶策略' : '进阶策略')) + '</span><span class="chev">' + (st.adv ? '⌃' : '›') + '</span></div></div>';
     return (parts.base || '') + (parts.sync || '') + (parts.act || '') + (parts.data || '') + advHead + (st.adv ? '<div class="adv-body">' + (parts.adv || '') + '</div>' : '') + (parts.danger || '');
   }
   function setPath(o, p, v) { var ks = p.split('.'); for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; }
@@ -4818,11 +5026,6 @@
     try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; S.edit = null; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
     catch (e) { toast('文件内容不正确'); }
   }
-  function syncAddInputs() {
-    var a = S.settings.add; if (!a) return;
-    var n = document.querySelector('[data-act=addname]'), d = document.querySelector('[data-act=adddesc]');
-    if (n) a.name = n.value; if (d) a.desc = d.value;
-  }
   function settingsAct(act, ds, el) {
     var st = S.settings, si = Number(ds.si);
     var slotMut = function (fn) { return mutate(function (db) { fn(db.days[st.d].slots[si], db); }); };
@@ -4843,7 +5046,11 @@
         if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(ds.k || '')) syncParamChangeToOpenDraft();
         return true;
       case 'adaptsw': return mutate(function (db) { db.params.adaptive = el.checked; }, el.checked ? '已开启：按末组次数自适应加重' : '已关闭：固定步幅加重');
-      case 'openlib': st.view = 'lib'; st.q = ''; render(); return false;
+      case 'openlib': st.view = 'lib'; st.libTab = 'lib'; st.q = ''; st.libDetail = ''; render(); return false;
+      case 'openbase': st.view = 'lib'; st.libTab = 'base'; st.baseQ = ''; st.libDetail = ''; render(); return false;
+      case 'libtab': st.libTab = ds.v === 'base' ? 'base' : 'lib'; st.libDetail = ''; return true;
+      case 'libdetail': st.libDetail = ds.name; return true;
+      case 'libdetailback': st.libDetail = ''; return true;
       case 'basew':
         var bv = parseFloat(el.value);
         if (!(bv > 0)) { toast('重量需要大于 0'); return true; }
@@ -4855,34 +5062,39 @@
         if (berr) { toast(berr); return true; }
         toast('基线已更新');
         return true;
-      case 'libback': st.view = ''; st.add = null; render(); return false;
-      case 'meback': S.tab = 'train'; render(); return false;
+      case 'libback': st.view = ''; st.libDetail = ''; render(); return false;
+      case 'meback': S.tab = (S.settings && S.settings.returnTab) || 'stats'; render(); return false;
       case 'compmotion': if (window.CompanionView) CompanionView.setMotion(!!el.checked); return false;
       case 'compcomfort': if (window.CompanionView) CompanionView.setComfort(!!el.checked); return false;
       case 'libfilter':
         if (ds.k === 'pattern') {
           st.pattern = ds.v;
           if (ds.v && st.part && GZ.patternOfPart(st.part).id !== ds.v) st.part = '';
+          if (!ds.v) st.part = '';
         } else st[ds.k] = ds.v;
+        return true;
+      case 'libreset':
+        st.q = ''; st.pattern = ''; st.part = ''; st.equip = '';
+        return true;
+      case 'libqclear':
+        st.q = '';
         return true;
       case 'libq':
         st.q = el.value;
-        var ll = document.getElementById('libList'); if (ll) ll.innerHTML = '<div class="list">' + libRows(GZ.buildLibrary(load(), { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q }), {}) + '</div>';
+        var libRes = GZ.buildLibrary(load(), { catalog: true, pattern: st.pattern, part: st.part, equip: st.equip, q: st.q });
+        var ll = document.getElementById('libList'); if (ll) ll.innerHTML = '<div class="list">' + libRows(libRes, { catalog: true }) + '</div>';
+        var lc = document.getElementById('libCount'); if (lc) lc.textContent = '共 ' + libRes.list.length + ' 个动作';
+        return false;
+      case 'baseqclear':
+        st.baseQ = '';
+        return true;
+      case 'baseq':
+        st.baseQ = el.value;
+        var bl = document.getElementById('baseList'); if (bl) bl.innerHTML = baselineRowsHtml(load(), st.baseQ);
         return false;
       case 'libdel':
         confirmBox('删除「' + ds.name + '」？', '已经练过的记录会保留；正在使用它的训练位置仍按原名显示。', function () { var dbd = load(); GZ.removeCustomEx(dbd, ds.name); save(dbd); render(true); });
         return false;
-      case 'libadd': st.add = { name: '', desc: '', part: st.part || '上肢·水平推', equip: st.equip || '杠铃' }; return true;
-      case 'addclose': st.add = null; return true;
-      case 'addname': st.add.name = el.value; return false;
-      case 'adddesc': st.add.desc = el.value; return false;
-      case 'addpart': st.add.part = el.value; return true;
-      case 'addequip': st.add.equip = el.value; return true;
-      case 'adddo':
-        syncAddInputs();
-        var dba = load(), err = GZ.addCustomEx(dba, st.add);
-        if (err) { toast(err); return false; }
-        save(dba); st.pattern = GZ.patternOfPart(st.add.part).id; st.part = st.add.part; st.equip = ''; st.q = ''; st.add = null; render(); toast('已添加'); return false;
       case 'advtoggle': st.adv = !st.adv; return true;
       case 'export': exportFile(); return false;
       case 'syncconnect':
@@ -5334,6 +5546,7 @@
     }
     if (S.tab === 'plan') return !!(S.plan.detail || S.plan.slot || S.stats.ex);
     if (S.tab === 'stats') return !!(S.stats.ex || S.review.wall);
+    if (S.tab === 'settings') return S.settings.view === 'lib' && !!S.settings.libDetail;
     return false;
   }
   function routeStack() {
@@ -5356,7 +5569,10 @@
       if (S.stats.ex) st.push('stats/ex:' + S.stats.ex);
       else if (S.review.wall) st.push('stats/wall');
     } else if (S.tab === 'settings') {
-      if (S.settings.view === 'lib') st.push('settings/lib');
+      if (S.settings.view === 'lib') {
+        st.push('settings/lib');
+        if (S.settings.libDetail) st.push('settings/lib/detail:' + S.settings.libDetail);
+      }
     } else if (S.tab === 'tools') {
       if (S.plan.view === 'browse') st.push('tools/browse:' + S.plan.tpl);
     }
@@ -5430,6 +5646,7 @@
       if (tb) tb.style.display = 'none';
       document.getElementById('navTitle').textContent = S.onboard.step === 2 ? '训练方向' : '建立档案';
       body.innerHTML = '<div class="pg-onboard"><div class="page">' + renderOnboarding() + '</div></div>';
+      if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
       body.scrollTop = keepScroll ? y : 0;
       navState();
       syncHistory();
@@ -5440,8 +5657,12 @@
     var isLib = S.tab === 'settings' && S.settings.view === 'lib';
     var planLib = !subpage && S.tab === 'plan' && S.plan.view === 'lib';
     var planBrowse = !subpage && (S.tab === 'plan' || S.tab === 'tools') && S.plan.view === 'browse';
-    document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? '动作库' : planLib ? '计划库' : planBrowse ? '计划详情' : title;
-    var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage ? '' : '<div class="pg-title">' + title + '</div>';
+    document.getElementById('navTitle').textContent = editing ? '修改记录' : isLib ? (S.settings.libTab === 'base' ? '我的基线' : '动作库') : planLib ? '计划库' : planBrowse ? '计划详情' : title;
+    var bigTitle = S.tab === 'train' || S.tab === 'settings' || isLib || planLib || planBrowse || subpage
+      ? ''
+      : (S.tab === 'stats'
+        ? '<div class="pg-head"><div class="pg-title">' + title + '</div><button type="button" class="gear-btn pg-gear" data-act="me" aria-label="设置">' + GEAR + '</button></div>'
+        : '<div class="pg-title">' + title + '</div>');
     var shareHtml = S.review.share ? renderShareModal() : '';
     var badgeCardHtml = S.review.badgeCard ? renderBadgeCardModal() : '';
     var goalSheetHtml = S.review.goalSheet ? renderGoalSheet() : '';
@@ -5453,6 +5674,13 @@
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
     body.innerHTML = pageHtml;
+    if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
+    if (isLib && !subpage) {
+      body.querySelectorAll('[data-act="libfilter"].on').forEach(function (chip) {
+        var row = chip.parentElement;
+        row.scrollLeft = chip.getBoundingClientRect().left - row.getBoundingClientRect().left - 12;
+      });
+    }
     var nextStack = routeStack(), nextRoute = nextStack.join('|'), nextDepth = nextStack.length;
     if (nextRoute !== _lastRoute) {
       if (nextDepth > _lastDepth) {
@@ -5548,8 +5776,8 @@
       persistOpen();
       return;
     }
-    if (type === 'input' && ['swapq', 'libq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
-    if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'slotq')) return;
+    if (type === 'input' && ['swapq', 'libq', 'baseq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
+    if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'baseq' || el.dataset.act === 'slotq')) return;
     if (el.classList.contains('mask') && e.target.closest('[data-stop]')) return;
     var prevTab = S.tab;
     var actName = el.dataset.act;

@@ -14,7 +14,7 @@ page {
 }
 
 .sub-body.has-dock {
-  padding-bottom: 540rpx;
+  padding-bottom: calc(54vh + 24rpx);
 }
 
 .sub-kicker {
@@ -76,51 +76,13 @@ page {
   color: #141414;
 }
 
-.seg-n {
-  font-size: 20rpx;
-  color: #6B7280;
-  margin-left: 6rpx;
-  font-weight: 500;
-}
-
 .swap-list .cell {
   min-height: 104rpx;
+  padding: 24rpx;
 }
 
 .lib-row.sel {
   background: #F3F3F4;
-}
-
-.lib-n {
-  font-size: 30rpx;
-  font-weight: 500;
-  color: #141414;
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.lib-t {
-  height: 30rpx;
-  font-size: 18rpx;
-  padding: 0 8rpx;
-}
-
-.lib-c {
-  font-size: 20rpx;
-  color: #6B7280;
-}
-
-.lib-s {
-  font-size: 24rpx;
-  color: #6B7280;
-  margin-top: 4rpx;
-}
-
-.lib-rec {
-  font-size: 22rpx;
-  color: #6B7280;
-  margin-top: 4rpx;
 }
 
 .lib-cur {
@@ -138,29 +100,37 @@ page {
 
 .swap-rec {
   display: flex;
-  align-items: flex-start;
-  gap: 14rpx;
-  padding: 18rpx 22rpx;
-  margin: 12rpx 0;
-  border-radius: 20rpx;
+  align-items: center;
+  gap: 16rpx;
+  padding: 16rpx 24rpx;
+  margin: 16rpx 0;
+  border-radius: 32rpx;
   background: #FFFFFF;
   border: 1rpx solid #E8E8EE;
 }
 
+.swap-figure {
+  width: 34%;
+  height: 168rpx;
+  flex-shrink: 0;
+}
+
 .swap-rec-v {
-  font-size: 27rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: #141414;
 }
 
 .swap-rec-n {
-  font-size: 21rpx;
+  font-size: 24rpx;
   color: #6B7280;
   margin-top: 2rpx;
 }
 
 .seg-i {
-  min-height: 80rpx;
+  min-height: 44px;
+  box-sizing: border-box;
+  white-space: normal;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -177,17 +147,25 @@ page {
   bottom: 0;
   max-height: 54vh;
   overflow-y: auto;
-  padding: 20rpx 40rpx calc(28rpx + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+  padding: 16rpx 40rpx calc(24rpx + env(safe-area-inset-bottom));
   background: #F8F8F8;
   border-top: 1rpx solid #E8E8EE;
   box-sizing: border-box;
 }
 
 .swap-scope {
-  margin-top: 0;
+  margin: 0;
+}
+
+.swap-dock .sec-f {
+  padding-top: 0;
 }
 
 .sub-primary {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 -8rpx 0 var(--bg), 0 12rpx 0 var(--bg);
   width: 100%;
   min-height: 96rpx;
   line-height: 96rpx;

@@ -3,7 +3,7 @@
   <view class="card next-card">
     <view class="row">
       <view class="flex1">
-        <text class="cap">下一次训练</text>
+        <text class="cap">{{vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练'}}</text>
         <view class="next-t"><text class="num accent">{{vm.next.day}}</text> {{vm.next.name}}</view>
         <text class="cap">{{vm.next.weekText}}{{vm.next.deload ? ' · 减载周' : ''}}</text>
       </view>
@@ -63,7 +63,7 @@
       <view wx:for="{{vm.overview}}" wx:key="day" class="seg-i {{ovIdx === index ? 'on' : ''}}" data-i="{{index}}" bindtap="onOv"><text class="num">{{item.day}}</text></view>
     </view>
     <view class="ov-row" wx:for="{{vm.overview[ovIdx].slots}}" wx:key="id">
-      <text class="tier t-{{item.tier}}">{{item.badge || item.tier}}</text>
+      <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
       <view class="ov-main">
         <text class="ovn">{{item.name}}</text>
         <text class="ov-sub">{{item.stage}}<text class="amber" wx:if="{{item.fail > 0}}"> · 预警 {{item.fail}}</text></text>

@@ -23,14 +23,14 @@
   var DEFAULT_PAGE = 'cover';
 
   var MUSCLE_REGIONS = [
-    { id: 'quads', label: '股四头', view: 'front', parts: ['下肢·蹲', '下肢·单腿', '下肢·伸膝'] },
+    { id: 'quads', label: '股四头', view: 'front', parts: ['下肢·蹲', '下肢·单腿', '下肢·伸膝', '下肢·髋内收'] },
     { id: 'glutes_ham', label: '臀与后链', view: 'back', parts: ['下肢·髋铰链', '下肢·髋伸', '下肢·屈膝', '下肢·髋外展', '下背·伸髋'] },
     { id: 'calves', label: '小腿', view: 'both', parts: ['下肢·踝'] },
     { id: 'chest', label: '胸', view: 'front', parts: ['上肢·水平推', '上肢·水平内收'] },
     { id: 'back', label: '背', view: 'back', parts: ['上肢·水平拉', '上肢·垂直拉', '肩·斜方'] },
-    { id: 'shoulders', label: '肩', view: 'both', parts: ['上肢·垂直推', '肩·中束', '肩·后束'] },
+    { id: 'shoulders', label: '肩', view: 'both', parts: ['上肢·垂直推', '肩·前束', '肩·中束', '肩·后束'] },
     { id: 'arms', label: '手臂', view: 'both', parts: ['上肢·屈肘', '上肢·伸肘'] },
-    { id: 'core', label: '核心', view: 'front', parts: ['核心·屈曲', '核心·屈髋', '核心'] }
+    { id: 'core', label: '核心', view: 'front', parts: ['核心·屈曲', '核心·屈髋', '核心·抗伸展', '核心·旋转', '核心'] }
   ];
 
   function normTheme(id) {
@@ -256,8 +256,8 @@
       return isValidItem(targetSess, it) && it.inputMode !== 'cardio' && Number(it.weight) > 0;
     });
     candidates.sort(function (a, b) {
-      var rankA = a.tier === 'T1' ? 0 : a.tier === 'T2' ? 1 : 2;
-      var rankB = b.tier === 'T1' ? 0 : b.tier === 'T2' ? 1 : 2;
+      var rankA = (GZ.ROLE_RANK && GZ.ROLE_RANK[a.role]) || 9;
+      var rankB = (GZ.ROLE_RANK && GZ.ROLE_RANK[b.role]) || 9;
       if (rankA !== rankB) return rankA - rankB;
       if ((a.judgment === '加重') !== (b.judgment === '加重')) return a.judgment === '加重' ? -1 : 1;
       return (Number(b.volume) || 0) - (Number(a.volume) || 0);
@@ -297,7 +297,7 @@
       picked.push({
         name: cand.name,
         slotId: cand.slotId,
-        badge: cand.badge || (GZ.tierLabel ? GZ.tierLabel(progId, cand.tier || 'T1') : '主项'),
+        badge: cand.badge || (GZ.roleLabel ? GZ.roleLabel(progId, cand.role || 'main') : '主项'),
         unit: 'kg',
         currentWeight: curW,
         startWeight: firstW,
@@ -321,14 +321,17 @@
       (s.items || []).forEach(function (it) {
         if (!isValidItem(s, it) || it.inputMode === 'cardio' || !(Number(it.weight) > 0)) return;
         var prev = nameMap[it.name];
-        if (!prev || (it.tier === 'T1' && prev.tier !== 'T1') || (it.tier === prev.tier && Number(it.weight) > prev.weight)) {
-          nameMap[it.name] = { name: it.name, slotId: it.slotId, tier: it.tier, badge: it.badge || (GZ.tierLabel ? GZ.tierLabel(progId, it.tier || 'T1') : '主项'), weight: Number(it.weight), nextW: nextWeightOf(it), added: it.judgment === '加重' };
+        var rk = it.role || 'accessory';
+        var curRank = (GZ.ROLE_RANK && GZ.ROLE_RANK[rk]) || 9;
+        var prevRank = prev ? ((GZ.ROLE_RANK && GZ.ROLE_RANK[prev.role]) || 9) : 99;
+        if (!prev || curRank < prevRank || (curRank === prevRank && Number(it.weight) > prev.weight)) {
+          nameMap[it.name] = { name: it.name, slotId: it.slotId, role: rk, badge: it.badge || (GZ.roleLabel ? GZ.roleLabel(progId, rk) : '主项'), weight: Number(it.weight), nextW: nextWeightOf(it), added: it.judgment === '加重' };
         }
       });
     });
     var list = Object.keys(nameMap).map(function (k) { return nameMap[k]; }).sort(function (a, b) {
-      var ra = a.tier === 'T1' ? 0 : a.tier === 'T2' ? 1 : 2;
-      var rb = b.tier === 'T1' ? 0 : b.tier === 'T2' ? 1 : 2;
+      var ra = (GZ.ROLE_RANK && GZ.ROLE_RANK[a.role]) || 9;
+      var rb = (GZ.ROLE_RANK && GZ.ROLE_RANK[b.role]) || 9;
       return ra - rb || b.weight - a.weight;
     }).slice(0, maxCurves);
 
