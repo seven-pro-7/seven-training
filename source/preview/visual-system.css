@@ -1623,27 +1623,27 @@
     transform: scale(0.68);
     background: #5BB887;
     border-color: #5BB887;
-    color: #141414;
+    color: #FFFFFF;
     box-shadow: 0 0 0 0 rgba(91, 184, 135, 0.55);
   }
   38% {
     transform: scale(1.26);
     background: #5BB887;
     border-color: #5BB887;
-    color: #141414;
+    color: #FFFFFF;
     box-shadow: 0 0 0 7px rgba(91, 184, 135, 0.28);
   }
   72% {
     transform: scale(0.95);
-    background: #1C3528;
-    border-color: #1C3528;
+    background: #2D8A5B;
+    border-color: #2D8A5B;
     color: #FFFFFF;
     box-shadow: 0 0 0 11px rgba(91, 184, 135, 0);
   }
   100% {
     transform: scale(1);
-    background: #141414;
-    border-color: #141414;
+    background: #2D8A5B;
+    border-color: #2D8A5B;
     color: #FFFFFF;
     box-shadow: 0 0 0 0 rgba(91, 184, 135, 0);
   }

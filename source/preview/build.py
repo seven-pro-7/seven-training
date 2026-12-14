@@ -95,7 +95,7 @@ body { margin: 0; padding: 0; position: fixed; inset: 0; width: 100%; height: 10
 .app .pg-train .w-edit { color: var(--label2); background: var(--fill); font-weight: 500; border-radius: 999px; }
 .app .pg-train .st-btn { color: var(--label); }
 .app .pg-train .dot.amrap { box-shadow: inset 0 0 0 1.5px var(--label3); color: var(--label2); background: transparent; width: auto; min-width: 30px; padding: 0 9px; border-radius: 15px; }
-.app .pg-train .dot.amrap.on { background: var(--ink); color: #FFFFFF; box-shadow: none; }
+.app .pg-train .dot.amrap.on { background: #2D8A5B; color: #FFFFFF; box-shadow: none; }
 .app .pg-train .st-val::placeholder { color: var(--label3); }
 .app .pg-train .ex-row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 8px; min-height: 52px; }
 .app .pg-train .ex-row.is-fin .exr-n { color: var(--label2); }

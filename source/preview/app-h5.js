@@ -298,6 +298,7 @@
       restoredOpen = stripped;
     }
     GZ.applyOpenSession(S.train, restoredOpen);
+    if (S.train.log && S.train.log.screen === 'rest') S.train.log.screen = 'work';
     syncTrainToday();
     rehydrateSwap();
     rehydrateRest();
@@ -1086,15 +1087,37 @@
       var wNow = en.pending && en.pending.weightTouched && en.pending.weight != null ? en.pending.weight : SL.setWeight(it, en, (en.groups || []).length);
       en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: wNow, touched: true });
     }
-    var screen = forced || 'work';
+    var screen = (forced === 'rest' ? 'work' : forced) || 'work';
     if (!forced && (en.groups || []).length >= it.sets) screen = 'done';
     var fromList = !t.log;
     t.log = { slot: slot, screen: screen, correct: null };
     if (fromList) t._detailIn = true;
   }
+  function inlineDetailRestHtml(it) {
+    if (!rest.show || !rest.until) return '';
+    if (rest.slot && rest.slot !== it.slotId) return '';
+    var left = restLeft();
+    if (left <= 0) return '';
+    var pct = Math.max(0, Math.min(100, left / (rest.total || 1) * 100));
+    var urgent = left <= 10;
+    return '<div class="inline-rest-wrap">' +
+      '<div class="inline-rest' + (urgent ? ' is-urgent' : '') + '" role="status" aria-label="组间休息倒计时">' +
+      '<div class="inline-rest-info">' +
+      '<span class="inline-rest-dot" aria-hidden="true"></span>' +
+      '<span class="inline-rest-label">组间休息</span>' +
+      '<span class="rest-clock num" aria-live="polite">' + fmtSec(left) + '</span>' +
+      '</div>' +
+      '<div class="inline-rest-actions">' +
+      '<button type="button" class="inline-rest-btn" data-act="logrest" data-d="-30" aria-label="减少 30 秒">−30</button>' +
+      '<button type="button" class="inline-rest-btn" data-act="logrest" data-d="30" aria-label="增加 30 秒">+30</button>' +
+      '<button type="button" class="inline-rest-btn is-skip" data-act="logrestskip">跳过</button>' +
+      '</div>' +
+      '<div class="inline-rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + pct + '%"></i></div>' +
+      '</div></div>';
+  }
   function renderSetLog(vm) {
     var ctx = logCtx(vm); if (!ctx) { S.train.log = null; return renderTrain(); }
-    var t = S.train, it = ctx.it, en = ctx.en, screen = t.log.screen || 'work';
+    var t = S.train, it = ctx.it, en = ctx.en, screen = (t.log.screen === 'rest' ? 'work' : t.log.screen) || 'work';
     var index = (en.groups || []).length;
     var target = SL.targetOf(it, Math.min(index, it.sets - 1));
     var pending = en.pending || SL.defaultPending(en, it);
@@ -1105,40 +1128,13 @@
     h += '<div class="set-wash" aria-hidden="true"></div>';
     var backAct = screen === 'correct' ? 'logwork' : 'logback';
     var listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
-    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText);
+    var backLabel = screen === 'correct' ? '取消更正，回到这一组' : listBackText;
     var showTopMeta = screen === 'work' || screen === 'correct' || screen === 'gate';
     h += '<div class="set-top"><button type="button" class="back-btn" data-act="' + backAct + '" aria-label="' + backLabel + '">' + BACK + '</button>';
     if (showTopMeta) h += '<p class="set-meta' + (vm.isNextWeek ? ' is-next-week' : '') + '">' + esc(stamp) + '</p>';
     h += '</div>';
     h += '<div class="set-scroll">';
-    if (screen === 'rest') {
-      var left = restLeft();
-      var nextN = index + 1;
-      var restUrgent = left > 0 && left <= 10;
-      var restUnit = it.inputType === 'cardio' ? '分钟' : '次';
-      var restCue = Coach ? Coach.restLine({
-        date: t.date, day: vm.day, slotId: it.slotId, doneIndex: index,
-        nextSet: nextN, targetText: target.text, unitWord: restUnit,
-        isCardio: it.inputType === 'cardio', urgent: restUrgent
-      }) : null;
-      if (restCue) {
-        h += '<div class="set-coach is-rest' + (restUrgent ? ' is-urgent' : '') + '">' +
-          '<div class="set-coach-slot' + (restUrgent ? ' is-urgent' : '') + '" id="companionSlot" data-comp-size="S" data-comp-scene="rest" data-comp-mood="' + (restUrgent ? 'listen' : 'idle') + '" aria-hidden="true"></div>' +
-          '<p class="set-coach-line" data-rest-coach="1" data-day="' + esc(vm.day) + '" data-slot="' + esc(it.slotId) + '" data-done="' + index + '" data-next="' + nextN + '" data-target="' + esc(target.text) + '" data-unit="' + restUnit + '" data-cardio="' + (it.inputType === 'cardio' ? '1' : '0') + '" data-urgent="' + (restUrgent ? '1' : '0') + '">' + esc(restCue.text) + '</p></div>';
-      }
-      h += '<p class="rest-kicker">第 ' + index + ' 组已记在本机</p>';
-      h += '<div class="rest-clock" aria-live="polite">' + fmtSec(left) + '</div>';
-      h += '<div class="rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + Math.max(0, Math.min(100, left / (rest.total || 1) * 100)) + '%"></i></div>';
-      h += '<p class="rest-name">' + esc(it.name) + ' · 组间休息</p>';
-      h += '<p class="rest-next">接着第 ' + nextN + ' 组 · 目标 ' + esc(target.text) + (it.inputType === 'cardio' ? ' 分钟' : ' 次') + '</p>';
-      h += '</div><div class="log-bottom rest-controls">';
-      h += '<button type="button" data-act="logrest" data-d="-30">−30</button>';
-      h += '<button type="button" class="rest-skip" data-act="logrestskip">跳过休息</button>';
-      h += '<button type="button" data-act="logrest" data-d="30">+30</button>';
-      h += '<p class="rest-suggest">' + esc(it.badge || '') + ' 建议 ' + Math.round((it.rest || 0) / 60) + ' 分钟</p>';
-      h += '<button type="button" class="text-link" data-act="logundo">撤销这一组</button>';
-      h += '</div>';
-    } else if (screen === 'done' || screen === 'miss') {
+    if (screen === 'done' || screen === 'miss') {
       var p = it.preview;
       var nxt = Home.nextExercise(vm, it.slotId);
       var exCue = Coach ? Coach.exerciseLine({ date: t.date, day: vm.day, slotId: it.slotId, item: it, screen: screen, deload: !!vm.deload }) : null;
@@ -1254,7 +1250,7 @@
       h += '</div>';
       if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
       else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
-      h += '</div></div><div class="log-bottom">';
+      h += '</div></div>' + inlineDetailRestHtml(it) + '<div class="log-bottom">';
       var can = !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
       h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多</span></button></div>';
@@ -1553,8 +1549,8 @@
     if (result.entry && result.entry.groups && result.entry.groups[result.index]) {
       syncWeightToPlan(vm, ctx.it, result.entry, result.entry.groups[result.index].weight);
     }
-    if (result.last) t.log.screen = 'done';
-    else { t.log.screen = 'rest'; beginRest(ctx.it.rest || 60, ctx.it.name, ctx.it.slotId); }
+    if (result.last) { clearRestSlot(ctx.it.slotId); t.log.screen = 'done'; }
+    else { t.log.screen = 'work'; beginRest(ctx.it.rest || 60, ctx.it.name, ctx.it.slotId); }
     return true;
   }
   function applyWrite(it, next, prev) {
@@ -1626,7 +1622,7 @@
       t.log.hold = null;
       t.log.holdReps = '';
       t.log.iconHint = false;
-      t.log.screen = 'rest';
+      t.log.screen = 'work';
       t.log.more = false;
     }
     beginRest(it.rest || 60, it.name, it.slotId, { list: opts.surface !== 'detail' });
@@ -2127,7 +2123,7 @@
         if (!missVals.length && t.miss) missVals = t.miss.values.slice();
         return saveActuals(ds.slot || (t.miss && t.miss.slot), missVals);
       case 'qmrest':
-        openSetLog(ds.slot, 'rest');
+        openSetLog(ds.slot, 'work');
         return true;
       case 'qmretry': return retryQuick();
       case 'logmore':
@@ -2144,11 +2140,6 @@
         t._focusSel = '.more-btn';
         return true;
       case 'logback':
-        if (t.log && t.log.screen === 'rest') {
-          clearRestSlot(t.log.slot);
-          t.log.screen = 'work';
-          return true;
-        }
         if (t.log && t.log.screen === 'correct') {
           var cancelCtx = logCtx(trainVM());
           if (cancelCtx) cancelCtx.en.correctPending = null;
@@ -2977,38 +2968,26 @@
     return false;
   }
   function restLeft() { return rest.until ? Math.max(0, Math.ceil((rest.until - Date.now()) / 1000)) : 0; }
+  function isInlineDetailRest() {
+    if (!rest.show || !rest.until) return false;
+    if (S.tab !== 'train' || !S.train.log) return false;
+    var sc = S.train.log.screen || 'work';
+    if (sc !== 'work' && sc !== 'rest') return false;
+    return !rest.slot || rest.slot === S.train.log.slot;
+  }
   function tickRest() {
     if (!rest.show || !rest.until) return;
     rest.left = restLeft();
     if (rest.left <= 0) { finishRest(true); return; }
-    if (S.train.log && S.train.log.screen === 'rest') {
-      var num = document.querySelector('.rest-clock');
-      var bar = document.querySelector('.rest-fill');
+    if (isInlineDetailRest()) {
+      var barWrap = document.querySelector('.inline-rest');
+      var num = barWrap ? barWrap.querySelector('.rest-clock') : document.querySelector('.rest-clock');
+      var bar = barWrap ? barWrap.querySelector('.rest-fill') : document.querySelector('.rest-fill');
       if (num) num.textContent = fmtSec(rest.left);
-      if (bar) bar.style.width = Math.max(0, Math.min(100, rest.left / rest.total * 100)) + '%';
-      var restUrgent = rest.left > 0 && rest.left <= 10;
-      if (window.CompanionView && CompanionView.setRestUrgent) CompanionView.setRestUrgent(restUrgent);
-      var coachWrap = document.querySelector('.set-coach.is-rest');
-      if (coachWrap) coachWrap.classList.toggle('is-urgent', restUrgent);
-      var coachEl = document.querySelector('[data-rest-coach="1"]');
-      if (coachEl && Coach) {
-        var flag = restUrgent ? '1' : '0';
-        if (coachEl.dataset.urgent !== flag) {
-          coachEl.dataset.urgent = flag;
-          var nextCue = Coach.restLine({
-            date: S.train.date || shDate(),
-            day: coachEl.dataset.day || S.train.day || '',
-            slotId: coachEl.dataset.slot || '',
-            doneIndex: Number(coachEl.dataset.done) || 0,
-            nextSet: Number(coachEl.dataset.next) || 1,
-            targetText: coachEl.dataset.target || '',
-            unitWord: coachEl.dataset.unit || '次',
-            isCardio: coachEl.dataset.cardio === '1',
-            urgent: restUrgent
-          });
-          if (nextCue && nextCue.text) coachEl.textContent = nextCue.text;
-        }
-      }
+      if (bar) bar.style.width = Math.max(0, Math.min(100, rest.left / (rest.total || 1) * 100)) + '%';
+      if (barWrap) barWrap.classList.toggle('is-urgent', rest.left > 0 && rest.left <= 10);
+      var floatIn = document.getElementById('rest');
+      if (floatIn && floatIn.innerHTML) floatIn.innerHTML = '';
       return;
     }
     if (S.tab === 'train' && !S.train.log) {
@@ -3021,27 +3000,27 @@
     renderRest();
   }
   function finishRest(expired) {
-    var listed = !!rest.list || (S.tab === 'train' && !(S.train.log && S.train.log.screen === 'rest'));
+    var hadInline = isInlineDetailRest();
+    var listed = !!rest.list || (S.tab === 'train' && !S.train.log);
     clearInterval(rest.timer); rest.timer = null; rest.show = false; rest.until = 0; rest.list = false; companionBus('rest', { on: false });
-    var backToWork = S.train.log && S.train.log.screen === 'rest';
-    if (backToWork) S.train.log.screen = 'work';
+    if (S.train.log && S.train.log.screen === 'rest') S.train.log.screen = 'work';
     renderRest();
     if (expired) { toast('休息结束'); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
-    if (backToWork || listed) render(true);
+    if (hadInline || listed) render(true);
   }
   function beginRest(sec, name, slot, opts) {
     clearInterval(rest.timer); rest.show = true; rest.open = false; rest.total = sec; rest.name = name; rest.slot = slot || '';
     rest.list = !!(opts && opts.list);
     rest.until = Date.now() + sec * 1000; rest.left = sec; companionBus('rest', { on: true });
-    if (rest.list) {
+    if (rest.list || isInlineDetailRest()) {
       var el = document.getElementById('rest'); if (el) el.innerHTML = '';
-    } else if (!(S.train.log && S.train.log.screen === 'rest')) renderRest();
+    } else renderRest();
     rest.timer = setInterval(tickRest, 250);
   }
   function renderRest() {
     var el = document.getElementById('rest');
     if (!el) return;
-    if (!rest.show || (S.train.log && S.train.log.screen === 'rest') || (S.tab === 'train' && !S.train.log)) {
+    if (!rest.show || isInlineDetailRest() || (S.tab === 'train' && !S.train.log)) {
       if (el.innerHTML) el.innerHTML = '';
       return;
     }
@@ -6049,14 +6028,73 @@
         } else sheet.style.transform = '';
       });
     })();
-    if (window.visualViewport) {
-      var liftKb = function () {
-        var gap = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
-        document.documentElement.style.setProperty('--kb', gap + 'px');
-      };
-      window.visualViewport.addEventListener('resize', liftKb);
-      window.visualViewport.addEventListener('scroll', liftKb);
-    }
+    (function bindViewportKb() {
+      var root = document.documentElement;
+      var settleTimers = [];
+      function isTextInput(el) {
+        if (!el || el.nodeType !== 1) return false;
+        var tag = el.tagName;
+        if (tag === 'TEXTAREA') return true;
+        if (tag !== 'INPUT') return false;
+        var type = (el.type || 'text').toLowerCase();
+        return type !== 'checkbox' && type !== 'radio' && type !== 'button' && type !== 'submit' && type !== 'reset' && type !== 'range' && type !== 'file';
+      }
+      function resetKb() {
+        root.style.setProperty('--kb', '0px');
+      }
+      function liftKb() {
+        if (document.hidden || !window.visualViewport) {
+          resetKb();
+          return;
+        }
+        var vv = window.visualViewport;
+        var ih = window.innerHeight || root.clientHeight || 0;
+        if (!ih || !vv.height || vv.height < 160 || !isTextInput(document.activeElement)) {
+          resetKb();
+          return;
+        }
+        var gap = Math.max(0, Math.round(ih - vv.height - (vv.offsetTop || 0)));
+        if (gap < 100 || gap > ih * 0.55) {
+          resetKb();
+          return;
+        }
+        root.style.setProperty('--kb', Math.min(gap, Math.round(ih * 0.48)) + 'px');
+      }
+      function onResume() {
+        resetKb();
+        if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+        if (rest.show && rest.until) tickRest();
+        while (settleTimers.length) clearTimeout(settleTimers.pop());
+        [60, 220, 500].forEach(function (ms) {
+          settleTimers.push(setTimeout(function () {
+            liftKb();
+            if (!isTextInput(document.activeElement) && (window.scrollY || window.scrollX)) {
+              window.scrollTo(0, 0);
+            }
+          }, ms));
+        });
+      }
+      resetKb();
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', liftKb);
+        window.visualViewport.addEventListener('scroll', liftKb);
+      }
+      document.addEventListener('focusin', function () { setTimeout(liftKb, 60); });
+      document.addEventListener('focusout', function () {
+        setTimeout(function () {
+          if (!isTextInput(document.activeElement)) resetKb();
+          else liftKb();
+        }, 60);
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) resetKb();
+        else onResume();
+      });
+      window.addEventListener('pageshow', onResume);
+      window.addEventListener('focus', onResume);
+      window.addEventListener('resize', liftKb);
+      window.addEventListener('orientationchange', onResume);
+    })();
     boot().catch(function () {}).then(function () {
       bootReady = true;
       tryRestoreOpen();

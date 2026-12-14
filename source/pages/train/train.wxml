@@ -5,14 +5,7 @@
       <view class="back-btn" bindtap="logBack" aria-role="button" aria-label="{{log.backLabel}}">‹</view>
       <text class="set-meta" wx:if="{{log.screen === 'work' || log.screen === 'correct'}}">{{log.stamp}}</text>
     </view>
-    <view class="set-scroll" wx:if="{{log.screen === 'rest'}}">
-      <text class="rest-kicker">{{log.restKicker}}</text>
-      <text class="rest-clock">{{log.restText}}</text>
-      <view class="rest-track"><view class="rest-fill" style="width: {{log.restPct}}%"></view></view>
-      <text class="rest-name">{{log.name}} · 组间休息</text>
-      <text class="rest-next">{{log.restNext}}</text>
-    </view>
-    <view class="set-scroll" wx:elif="{{log.screen === 'done'}}">
+    <view class="set-scroll" wx:if="{{log.screen === 'done'}}">
       <text class="done-kicker">本动作已记下</text>
       <text class="set-name">{{log.name}}</text>
       <text class="set-scheme">{{log.scheme}}</text>
@@ -112,16 +105,22 @@
       </view>
       <text class="hint work-hint" wx:if="{{log.hint}}">{{log.hint}}</text>
     </view>
-    <view class="log-bottom" wx:if="{{log.screen === 'rest'}}">
-      <view class="rest-controls">
-        <view class="st-btn" data-d="-30" bindtap="logRest">−30</view>
-        <view class="rest-skip" bindtap="logSkipRest">跳过休息</view>
-        <view class="st-btn" data-d="30" bindtap="logRest">+30</view>
+    <view class="inline-rest-wrap" wx:if="{{log.restActive}}">
+      <view class="inline-rest {{log.restUrgent ? 'is-urgent' : ''}}">
+        <view class="inline-rest-info">
+          <view class="inline-rest-dot"></view>
+          <text class="inline-rest-label">组间休息</text>
+          <text class="rest-clock num">{{log.restText}}</text>
+        </view>
+        <view class="inline-rest-actions">
+          <view class="inline-rest-btn" data-d="-30" bindtap="logRest">−30</view>
+          <view class="inline-rest-btn" data-d="30" bindtap="logRest">+30</view>
+          <view class="inline-rest-btn is-skip" bindtap="logSkipRest">跳过</view>
+        </view>
+        <view class="inline-rest-track"><view class="rest-fill" style="width: {{log.restPct}}%"></view></view>
       </view>
-      <text class="rest-suggest">{{log.badge}} 建议 {{log.restMin}} 分钟</text>
-      <view class="text-link" bindtap="logUndo">撤销这一组</view>
     </view>
-    <view class="log-bottom" wx:elif="{{log.screen === 'done'}}">
+    <view class="log-bottom" wx:if="{{log.screen === 'done'}}">
       <button class="home-cta" wx:if="{{log.nextSlot}}" data-slot="{{log.nextSlot}}" bindtap="logNext">{{log.nextLabel}}</button>
       <button class="home-cta" wx:else bindtap="logBack">{{log.listBackText || '返回今日列表'}}</button>
       <view class="text-link" wx:if="{{log.nextSlot}}" bindtap="logBack">{{log.listBackText || '返回今日列表'}}</view>

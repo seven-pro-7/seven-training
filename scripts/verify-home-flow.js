@@ -233,7 +233,8 @@ var PAGE = `(async function () {
   await wait(40);
   click('[data-act=logsave]');
   await wait(100);
-  if (!document.querySelector('.rest-clock')) throw new Error('重试成功后没有休息');
+  if (!document.querySelector('.screen-work .inline-rest .rest-clock')) throw new Error('重试成功后没有在详情页内显示倒计时');
+  if (document.querySelector('.screen-rest')) throw new Error('不应进入独立倒计时页面');
   function hitAct(sel) {
     var el = document.querySelector(sel);
     if (!el) throw new Error('找不到 ' + sel);
@@ -243,12 +244,9 @@ var PAGE = `(async function () {
     if (!hit || !hit.closest(sel)) throw new Error(sel + ' 点不到');
   }
   hitAct('[data-act=logrestskip]');
-  hitAct('[data-act=logundo]');
-  click('.set-top .back-btn');
-  await wait(80);
-  if (document.querySelector('.rest-clock')) throw new Error('返回后还停在休息');
-  if (!document.querySelector('.set-screen')) throw new Error('休息页返回离开了详情');
-  if (!document.querySelector('[data-act=logfix]')) throw new Error('返回后不能更正刚记下的组');
+  hitAct('[data-act=logrest][data-d="-30"]');
+  hitAct('[data-act=logrest][data-d="30"]');
+  if (!document.querySelector('[data-act=logfix]')) throw new Error('详情页倒计时期间不能更正刚记下的组');
   click('[data-act=logfix]');
   await wait(50);
   if (!document.querySelector('[data-act=logundo]')) throw new Error('刚记下的一组不能撤销');
@@ -260,6 +258,7 @@ var PAGE = `(async function () {
   await wait(80);
   click('[data-act=logrestskip]');
   await wait(80);
+  if (document.querySelector('.rest-clock')) throw new Error('跳过休息后倒计时还在');
   window.__confirms = 0;
   window.confirm = function () { window.__confirms += 1; return false; };
   await openMore();
