@@ -699,12 +699,12 @@ Page({
     en.pending = SL.defaultPending(en, it);
     const groups = en.groups || [];
     const index = groups.length;
-    let screen = this.logScreen;
+    let screen = this.logScreen === 'rest' ? 'work' : this.logScreen;
     if (!screen) {
-      if (index >= it.sets) screen = 'done';
-      else if (this.restUntil && this.restSlot === it.slotId && this.restUntil > Date.now()) screen = 'rest';
-      else screen = 'work';
+      screen = index >= it.sets ? 'done' : 'work';
       this.logScreen = screen;
+    } else if (this.logScreen === 'rest') {
+      this.logScreen = 'work';
     }
     const cur = this.logHold != null ? this.logHold : Math.min(index, Math.max(it.sets - 1, 0));
     const target = SL.targetOf(it, cur);
@@ -746,7 +746,7 @@ Page({
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
       collapsedIndex: index > 0 ? index - 1 : 0,
-      backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'rest' ? '返回这一组' : listBackText),
+      backLabel: screen === 'correct' ? '取消更正，回到这一组' : listBackText,
       listBackText: listBackText,
       target: iconHint ? '末组请填实际次数' : ('目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次')),
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
@@ -754,6 +754,8 @@ Page({
       reps: showReps, repOptions, repIdx, corRepIdx, repsUnit: it.isCardio ? '分钟' : '次', repsPh: it.isCardio ? '选择分钟' : '选择次数',
       canSave: showReps != null && String(showReps).trim() !== '',
       cta: '记下第 ' + (cur + 1) + ' 组',
+      restActive: !!(screen === 'work' && left > 0 && (!this.restSlot || this.restSlot === it.slotId)),
+      restUrgent: left > 0 && left <= 10,
       restText: fmtSec(left),
       restPct: Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)),
       restKicker: '第 ' + index + ' 组已记在本机',
@@ -779,17 +781,22 @@ Page({
     if (!this.restUntil) return;
     this.timer = setInterval(() => {
       const left = this.restUntil ? Math.ceil((this.restUntil - Date.now()) / 1000) : 0;
+      const inDetail = !!(this.logSlot && (!this.logScreen || this.logScreen === 'work') && (!this.restSlot || this.restSlot === this.logSlot));
       if (left <= 0) {
         this.restUntil = 0;
         this.clearTimer();
-        if (this.logScreen === 'rest') {
-          this.logScreen = 'work';
-          wx.showToast({ title: '休息结束', icon: 'none' });
-          this.refresh();
-        }
+        wx.showToast({ title: '休息结束', icon: 'none' });
+        if (inDetail) this.refresh();
         return;
       }
-      if (this.logScreen === 'rest') this.setData({ 'log.restText': fmtSec(left), 'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)) });
+      if (inDetail) {
+        this.setData({
+          'log.restActive': true,
+          'log.restUrgent': left <= 10,
+          'log.restText': fmtSec(left),
+          'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100))
+        });
+      }
     }, 250);
   },
   logBack() {
@@ -797,13 +804,6 @@ Page({
       const en = this.entry(this.logSlot);
       en.correctPending = null;
       return this.logWork();
-    }
-    if (this.logScreen === 'rest') {
-      this.restUntil = 0;
-      this.clearTimer();
-      this.logScreen = 'work';
-      this.refresh();
-      return;
     }
     this.foldLogInputs();
     this.persistOpen();
@@ -914,7 +914,7 @@ Page({
     this.restUntil = Date.now() + (it.rest || 60) * 1000;
     this.restTotal = it.rest || 60;
     this.restSlot = it.slotId;
-    this.logScreen = 'rest';
+    this.logScreen = 'work';
     this.armRest();
     this.refresh();
   },
@@ -1011,7 +1011,7 @@ Page({
       this.restUntil = Date.now() + (it.rest || 60) * 1000;
       this.restTotal = it.rest || 60;
       this.restSlot = it.slotId;
-      this.logScreen = 'rest';
+      this.logScreen = 'work';
       this.armRest();
     }
     this.refresh();
@@ -1065,7 +1065,7 @@ Page({
     const left = Math.max(5, Math.ceil((this.restUntil - Date.now()) / 1000) + Number(e.currentTarget.dataset.d));
     this.restUntil = Date.now() + left * 1000;
     this.restTotal = Math.max(this.restTotal || 0, left);
-    this.setData({ 'log.restText': fmtSec(left), 'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)) });
+    this.setData({ 'log.restUrgent': left <= 10, 'log.restText': fmtSec(left), 'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)) });
   },
   logSkipRest() {
     this.restUntil = 0;

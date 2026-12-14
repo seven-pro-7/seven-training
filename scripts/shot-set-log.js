@@ -67,7 +67,7 @@ async function main() {
   }
   async function chromeOk(s, where) {
     var stage = await ev(s, `!!document.querySelector('.ex-log-guide .ex-stage svg')`);
-    if (stage !== (where === 'work' || where === 'amrap')) throw new Error(where + ' 图解显示状态不对');
+    if (stage !== (where === 'work' || where === 'amrap' || where === 'rest')) throw new Error(where + ' 图解显示状态不对');
     var info = await ev(s, `(function(){var b=document.querySelector('.set-top .back-btn'); var g=document.querySelector('.set-top .gear-btn'); if(!b) return 'missing'; if(g) return 'unexpected-gear'; var box=b.getBoundingClientRect(); var hit=document.elementFromPoint(box.left+box.width/2, box.top+box.height/2); var dots=[].map.call(document.querySelectorAll('.set-path .dot'), function(el){return el.textContent.trim();}).filter(Boolean); return JSON.stringify({w:Math.round(box.width),h:Math.round(box.height),hit:!!(hit&&hit.closest&&hit.closest('.back-btn')),dots:dots.join(',')});})()`);
     console.log(where, info);
     var o = JSON.parse(info);
@@ -133,7 +133,7 @@ async function main() {
   await sleep(100);
   if (!await ev(page.s, `document.querySelector('[data-ex-play]').hidden && !!document.querySelector('.ex-figure g[opacity=".2"]')`)) throw new Error('减弱动态未显示双影');
   await b.send('Emulation.setEmulatedMedia', {features:[]}, page.s);
-  console.log('commit1', await ev(page.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} document.querySelector('[data-act=logsave]').click(); await wait(200); return document.querySelector('.rest-kicker').textContent; })()`));
+  console.log('commit1', await ev(page.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} document.querySelector('[data-act=logsave]').click(); await wait(200); return document.querySelector('.screen-work .inline-rest .rest-clock').textContent; })()`));
   await chromeOk(page.s, 'rest');
   await shot(page.s, 'log-rest-390x844.png');
   await ev(page.s, `document.querySelector('[data-act=logrestskip]').click()`);
