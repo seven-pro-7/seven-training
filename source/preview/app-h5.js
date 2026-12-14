@@ -1093,26 +1093,18 @@
     t.log = { slot: slot, screen: screen, correct: null };
     if (fromList) t._detailIn = true;
   }
-  function inlineDetailRestHtml(it) {
+  function detailRestRow(it) {
     if (!rest.show || !rest.until) return '';
     if (rest.slot && rest.slot !== it.slotId) return '';
     var left = restLeft();
     if (left <= 0) return '';
-    var pct = Math.max(0, Math.min(100, left / (rest.total || 1) * 100));
     var urgent = left <= 10;
-    return '<div class="inline-rest-wrap">' +
-      '<div class="inline-rest' + (urgent ? ' is-urgent' : '') + '" role="status" aria-label="组间休息倒计时">' +
-      '<div class="inline-rest-info">' +
-      '<span class="inline-rest-dot" aria-hidden="true"></span>' +
-      '<span class="inline-rest-label">组间休息</span>' +
-      '<span class="rest-clock num" aria-live="polite">' + fmtSec(left) + '</span>' +
-      '</div>' +
-      '<div class="inline-rest-actions">' +
-      '<button type="button" class="inline-rest-btn" data-act="logrest" data-d="-30" aria-label="减少 30 秒">−30</button>' +
-      '<button type="button" class="inline-rest-btn" data-act="logrest" data-d="30" aria-label="增加 30 秒">+30</button>' +
-      '<button type="button" class="inline-rest-btn is-skip" data-act="logrestskip">跳过</button>' +
-      '</div>' +
-      '<div class="inline-rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + pct + '%"></i></div>' +
+    return '<div class="detail-rest' + (urgent ? ' is-urgent' : '') + '" role="status" aria-label="组间休息倒计时">' +
+      '<span class="detail-rest-left">休息 <time class="rest-clock num" aria-live="polite">' + fmtSec(left) + '</time></span>' +
+      '<div class="detail-rest-acts">' +
+      '<button type="button" data-act="logrest" data-d="-30" aria-label="减少 30 秒">−30</button>' +
+      '<button type="button" data-act="logrest" data-d="30" aria-label="增加 30 秒">+30</button>' +
+      '<button type="button" class="detail-rest-skip" data-act="logrestskip">跳过</button>' +
       '</div></div>';
   }
   function renderSetLog(vm) {
@@ -1212,6 +1204,43 @@
           '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
       }
       h += '<div class="set-path-wrap">' + logDots(it, en, cur) + '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p></div>';
+      h += detailRestRow(it);
+      var repUnit = it.isCardio ? '分钟' : '次';
+      var repEmpty = showReps == null || String(showReps).trim() === '';
+      var repPh = it.isCardio ? '选择分钟' : '选择次数';
+      var wUnit = it.unitText || 'kg';
+      var wVal = pending.weight == null ? '' : pending.weight;
+      h += '<div class="rep-panel">';
+      if (amrap) {
+        var targetText = (t.log && t.log.iconHint)
+          ? '末组请填实际次数'
+          : ('目标 <em>' + esc(viewTarget.text) + '</em> ' + repUnit);
+        h += '<div class="work-card is-amrap">';
+        if (!it.isCardio) {
+          h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span></div>' +
+            '<div class="work-ctrl is-static">' +
+            (it.isBW ? '<span class="work-static">自重</span>' : '<span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span>') +
+            '</div></div>';
+        }
+        h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">实际次数</span><span class="work-sub target">' + targetText + '</span></div>' +
+          '<div class="work-ctrl"><select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="实际次数">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select><span class="work-static-u">' + esc(repUnit) + '</span></div></div>';
+        h += '</div>';
+        if (t.log && t.log.iconHint) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
+        else h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
+      } else {
+        var targetVal = viewTarget.reps != null && viewTarget.reps !== '' ? viewTarget.reps : (showReps || viewTarget.text || '');
+        h += '<div class="work-card is-readonly"><div class="work-info-grid' + (it.isCardio ? ' is-single' : '') + '">';
+        if (!it.isCardio) {
+          h += '<div class="work-info-cell"><span class="work-info-k">' + (it.isBW ? '负重' : '当前重量') + '</span>' +
+            '<div class="work-info-val">' +
+            (it.isBW ? '<span class="work-info-n">自重</span>' : '<span class="work-info-n num">' + esc(wVal) + '</span><span class="work-info-u">' + esc(wUnit) + '</span>') +
+            '</div></div>';
+        }
+        h += '<div class="work-info-cell"><span class="work-info-k">' + (it.isCardio ? '本组目标' : '本组次数') + '</span>' +
+          '<div class="work-info-val"><span class="work-info-n num">' + esc(targetVal) + '</span><span class="work-info-u">' + esc(repUnit) + '</span></div></div>';
+        h += '</div></div>';
+      }
+      h += '</div>';
       var samePrev = index > 0 && en.groups.every(function (g) { return g.reps === en.groups[0].reps && g.weight === en.groups[0].weight; });
       if (amrap && samePrev) {
         h += '<div class="set-log"><button type="button" class="set-log-row" data-act="logfix" data-i="' + (index - 1) + '"><span>第 1–' + index + ' 组</span><b>均 ' + esc(en.groups[0].weight) + ' kg × ' + esc(en.groups[0].reps) + '</b><span class="fix">更正</span></button></div>';
@@ -1223,35 +1252,8 @@
         });
         h += '</div>';
       }
-      var repUnit = it.isCardio ? '分钟' : '次';
-      var repEmpty = showReps == null || String(showReps).trim() === '';
-      var repPh = it.isCardio ? '选择分钟' : '选择次数';
-      var targetText = (t.log && t.log.iconHint && amrap)
-        ? '末组请填实际次数'
-        : ('目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + repUnit);
-      h += '<div class="rep-panel"><div class="work-card">';
-      if (!it.isBW && !it.isCardio) {
-        var wUnit = it.unitText || 'kg';
-        var wVal = pending.weight == null ? '' : pending.weight;
-        h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span><span class="work-sub">' + esc(wUnit) + '</span></div>';
-        if (it.canAdjust) {
-          h += '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="-1" aria-label="减轻">−</button>' +
-            '<input class="st-val work-val num" inputmode="decimal" data-act="logw" value="' + esc(wVal) + '" placeholder=" " aria-label="重量 ' + esc(wUnit) + '">' +
-            '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="1" aria-label="加重">+</button></div>';
-        } else {
-          h += '<div class="work-ctrl is-static"><span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span></div>';
-        }
-        h += '</div>';
-      }
-      h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">' + (it.isCardio ? '时长' : '次数') + '</span><span class="work-sub target">' + targetText + '</span></div>' +
-        '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="-1" aria-label="减少">−</button>' +
-        '<select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="' + esc(repUnit) + '">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select>' +
-        '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="1" aria-label="增加">+</button></div></div>';
-      h += '</div>';
-      if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
-      else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
-      h += '</div></div>' + inlineDetailRestHtml(it) + '<div class="log-bottom">';
-      var can = !repEmpty;
+      h += '</div><div class="log-bottom">';
+      var can = !amrap || !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
       h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多</span></button></div>';
       h += '</div>';
@@ -2980,11 +2982,9 @@
     rest.left = restLeft();
     if (rest.left <= 0) { finishRest(true); return; }
     if (isInlineDetailRest()) {
-      var barWrap = document.querySelector('.inline-rest');
+      var barWrap = document.querySelector('.detail-rest');
       var num = barWrap ? barWrap.querySelector('.rest-clock') : document.querySelector('.rest-clock');
-      var bar = barWrap ? barWrap.querySelector('.rest-fill') : document.querySelector('.rest-fill');
       if (num) num.textContent = fmtSec(rest.left);
-      if (bar) bar.style.width = Math.max(0, Math.min(100, rest.left / (rest.total || 1) * 100)) + '%';
       if (barWrap) barWrap.classList.toggle('is-urgent', rest.left > 0 && rest.left <= 10);
       var floatIn = document.getElementById('rest');
       if (floatIn && floatIn.innerHTML) floatIn.innerHTML = '';
