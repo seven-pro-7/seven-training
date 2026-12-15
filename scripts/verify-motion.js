@@ -7,6 +7,7 @@ var http = require('http');
 var fs = require('fs');
 var path = require('path');
 var { spawn } = require('child_process');
+var GZ = require('../source/utils/engine.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var OUT = '/opt/cursor/artifacts';
@@ -136,8 +137,12 @@ async function main() {
     }
     await browser.send('Page.enable', {}, s);
     await browser.send('Runtime.enable', {}, s);
+    var seed = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `localStorage.setItem('training_db_v1', JSON.stringify(${JSON.stringify(GZ.defaults(false))}));`
+    }, s);
     await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
     await sleep(1600);
+    await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seed.result.identifier }, s);
     return { id: t.result.targetId, s: s };
   }
   async function run(session, expression) {

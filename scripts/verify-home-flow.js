@@ -7,6 +7,7 @@ var http = require('http');
 var fs = require('fs');
 var path = require('path');
 var { spawn } = require('child_process');
+var GZ = require('../source/utils/engine.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var OUT = '/opt/cursor/artifacts';
@@ -502,15 +503,21 @@ async function main() {
   var browser = await cdp(list.webSocketDebuggerUrl);
 
   async function openAt(w, h) {
-    var t = await browser.send('Target.createTarget', { url: 'about:blank' });
+    // 每个用例独立预置旧 GZCLP 档案，避免上一轮的 IndexedDB 记录或草稿串入。
+    var ctx = await browser.send('Target.createBrowserContext', {});
+    var t = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId: ctx.result.browserContextId });
     var a = await browser.send('Target.attachToTarget', { targetId: t.result.targetId, flatten: true });
     var s = a.result.sessionId;
     await browser.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, s);
     await browser.send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Shanghai' }, s);
     await browser.send('Page.enable', {}, s);
     await browser.send('Runtime.enable', {}, s);
+    var seed = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `localStorage.setItem('training_db_v1', JSON.stringify(${JSON.stringify(GZ.defaults(false))}));`
+    }, s);
     await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
     await sleep(2800);
+    await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seed.result.identifier }, s);
     return { id: t.result.targetId, s: s };
   }
   async function shot(session, name) {
@@ -537,17 +544,7 @@ async function main() {
     await browser.send('Target.closeTarget', { targetId: tab.id });
   }
 
-  async function resetTab(tab) {
-    var added = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: "try{indexedDB.deleteDatabase('seven-training');var raw=localStorage.getItem('training_db_v1');if(raw){var db=JSON.parse(raw);db.records=[];db.tomb={};db.cfgAt=Date.now()+86400000*30;localStorage.setItem('training_db_v1',JSON.stringify(db));}localStorage.setItem('training_open_v1',JSON.stringify({v:1,savedAt:Date.now()+86400000*30,day:'A1',drafts:{}}));}catch(e){}"
-    }, tab.s);
-    await browser.send('Page.reload', { ignoreCache: true }, tab.s);
-    await sleep(2800);
-    var ident = added && added.result && added.result.identifier;
-    if (ident) await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: ident }, tab.s);
-  }
   var flow = await openAt(390, 844);
-  await resetTab(flow);
   var raw = await run(flow.s, PAGE);
   console.log(raw);
   await shot(flow.s, 'home-after-save.png');
@@ -557,7 +554,6 @@ async function main() {
   await browser.send('Target.closeTarget', { targetId: flow.id });
 
   var icon = await openAt(390, 844);
-  await resetTab(icon);
   var iconRaw = await run(icon.s, `(async function () {
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function click(sel) { var el = document.querySelector(sel); if (!el) throw new Error('找不到 ' + sel); el.click(); }

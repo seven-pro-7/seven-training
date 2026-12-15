@@ -18,6 +18,7 @@ var fs = require('fs');
 var http = require('http');
 var path = require('path');
 var { spawn } = require('child_process');
+var GZ = require('../source/utils/engine.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var PORT = 8789;
@@ -275,6 +276,9 @@ async function run() {
     }
     if (!list) throw new Error('chrome 未启动');
     var browser = await cdp(list.webSocketDebuggerUrl);
+    var resetSource = `localStorage.removeItem('training_open_v1');
+      localStorage.setItem('training_db_v1', JSON.stringify(${JSON.stringify(GZ.defaults(false))}));
+      indexedDB.deleteDatabase('seven-training');`;
 
     var mobileViewports = [[390, 844], [375, 667], [360, 640], [320, 568]];
     for (var mi = 0; mi < mobileViewports.length; mi++) {
@@ -285,9 +289,7 @@ async function run() {
       await browser.send('Emulation.setDeviceMetricsOverride', { width: mw, height: mh, deviceScaleFactor: 2, mobile: true }, s);
       await browser.send('Page.enable', {}, s);
       await browser.send('Runtime.enable', {}, s);
-      var reset = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: "try{localStorage.removeItem('training_open_v1');localStorage.removeItem('training_db_v1');indexedDB.deleteDatabase('seven-training');}catch(e){}"
-      }, s);
+      var reset = await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: resetSource }, s);
       await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
       await sleep(1500);
       if (reset && reset.result && reset.result.identifier) {
@@ -312,9 +314,7 @@ async function run() {
       await browser.send('Emulation.setDeviceMetricsOverride', { width: dw, height: dh, deviceScaleFactor: 1, mobile: false }, s2);
       await browser.send('Page.enable', {}, s2);
       await browser.send('Runtime.enable', {}, s2);
-      var reset2 = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: "try{localStorage.removeItem('training_open_v1');localStorage.removeItem('training_db_v1');indexedDB.deleteDatabase('seven-training');}catch(e){}"
-      }, s2);
+      var reset2 = await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: resetSource }, s2);
       await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s2);
       await sleep(1500);
       if (reset2 && reset2.result && reset2.result.identifier) {

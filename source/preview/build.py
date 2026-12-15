@@ -422,6 +422,7 @@ if _muse.exists():
 _visual = pathlib.Path(__file__).with_name("visual-system.css")
 if _visual.exists():
     css.append(_visual.read_text(encoding="utf-8"))
+css.append(pathlib.Path(__file__).with_name("plan-picker.css").read_text(encoding="utf-8"))
 
 
 html = f"""<!DOCTYPE html>
@@ -438,7 +439,9 @@ html = f"""<!DOCTYPE html>
   <div id="rest"></div>
   <div id="toast" aria-live="polite"></div>
 </div></div>
+<script>{(ROOT / 'utils' / 'plan-catalog.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'engine.js').read_text()}</script>
+<script>{(ROOT / 'utils' / 'first-session.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'exercise-guide.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'exercise-motion.js').read_text()}</script>
 <script>{(ROOT / 'utils' / 'chart.js').read_text()}</script>
@@ -456,6 +459,7 @@ html = f"""<!DOCTYPE html>
 <script>{(ROOT / 'utils' / 'set-log.js').read_text()}</script>
 <script>{(ROOT / 'preview' / 'companion-view.js').read_text()}</script>
 <script>{(ROOT / 'preview' / 'exercise-stage.js').read_text()}</script>
+<script>{(ROOT / 'preview' / 'plan-picker.js').read_text()}</script>
 <script>{(ROOT / 'preview' / 'app-h5.js').read_text()}</script>
 </body></html>"""
 html = html.replace('<span>􀙇 􀛨</span>', '<span>●●● ▮</span>')

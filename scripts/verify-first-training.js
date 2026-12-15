@@ -1,0 +1,170 @@
+// Run with playwright-core on NODE_PATH and CHROME_BIN pointing at Chrome.
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+const GZ = require('../source/utils/engine');
+const url = pathToFileURL(path.resolve(__dirname, '../index.html')).href;
+const errors = [];
+let browser;
+async function page(seed, reduced = true) {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  p.setDefaultTimeout(3500);
+  p.on('dialog', d => d.accept());
+  p.on('pageerror', e => { console.error(e); errors.push(e.message); });
+  if (seed) await p.addInitScript(s => localStorage.setItem('training_db_v1', s), seed);
+  await p.goto(url);
+  await p.waitForSelector('#body > *');
+  return p;
+}
+const act = (p, name, v = '') => p.locator(`#body [data-act="${name}"]${v ? `[data-v="${v}"]` : ''}`).first().click();
+const state = (p, key = 'training_db_v1') => p.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+const content = p => p.locator('#body').innerText();
+const shot = (p, name) => process.env.SHOTS && p.screenshot({
+  path: path.join(process.env.SHOTS, 'first_' + name + '.png'), animations: 'disabled'
+});
+async function browse(p, id) {
+  await act(p, 'pick-list');
+  await p.locator(`#body [data-act=browse][data-id="${id}"]`).click();
+  await act(p, 'pick-start');
+}
+async function main() {
+  browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/local/bin/google-chrome', args: ['--no-sandbox'] });
+  const p = await page(null, false);
+  await shot(p, 'goals');
+  assert.deepEqual((await state(p)).programs, []);
+  await act(p, 'pick-goal', 'posture');
+  await act(p, 'pick-tab', '1');
+  await act(p, 'pick-goal', 'hips');
+  await act(p, 'pick-swap');
+  await act(p, 'pick-swap');
+  assert.match(await content(p), /主目标 · 体态/);
+  await act(p, 'pick-next');
+  for (const v of ['零基础', '居家徒手', '3', '15']) await act(p, 'pick-answer', v);
+  await act(p, 'pick-match');
+  await p.waitForSelector('.pk-hello');
+  await act(p, 'pick-skip');
+  assert.match(await content(p), /轻盈起步/);
+  await shot(p, 'recommendation');
+  await act(p, 'pick-week');
+  assert.equal(await p.locator('.pk-day').count(), 3);
+  await act(p, 'pick-back');
+  await act(p, 'pick-another');
+  assert.doesNotMatch(await content(p), /轻盈起步/);
+  assert.deepEqual((await state(p)).programs, []);
+  await act(p, 'pick-back');
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await act(p, 'pick-match');
+  await act(p, 'pick-start');
+  const db = await state(p);
+  assert.deepEqual(db.programs.map(c => c.template), ['light_start']);
+  assert.ok(!db.params.shareProfile?.gender);
+  assert.match(await content(p), /肩背活动/);
+  assert.equal(await p.locator('[data-act=logw]').count(), 0);
+  await p.selectOption('#body [data-act=logreps]', '8');
+  await act(p, 'logsave');
+  assert.ok((await state(p, 'training_first_session_v1')).firstLogAt);
+  await p.reload();
+  await p.waitForSelector('#body > *');
+  assert.match(await content(p), /肩背活动/);
+  assert.equal((await state(p)).programs.length, 1);
+  assert.ok(await state(p, 'training_open_v1'));
+  await p.close();
+
+  const lib = await page();
+  await act(lib, 'pick-list');
+  assert.equal(await lib.locator('#body [data-act=browse]').count(), 44);
+  await lib.fill('#body input[type=search]', '哑铃');
+  await act(lib, 'pick-filters');
+  await act(lib, 'pick-field', '4');
+  await act(lib, 'pick-filter', '2');
+  await act(lib, 'pick-apply');
+  assert.ok(await lib.locator('#body [data-id=db_two]').count());
+  assert.equal(await lib.locator('#body [data-id=db_build]').count(), 0);
+  await shot(lib, 'library');
+  await lib.reload();
+  await lib.waitForSelector('.pk-goals');
+  assert.deepEqual((await state(lib)).programs, []);
+  await act(lib, 'pick-unsure');
+  for (const v of ['零基础', '居家徒手', '6', '10']) await act(lib, 'pick-answer', v);
+  await act(lib, 'pick-match');
+  assert.match(await content(lib), /暂时没有完全匹配/);
+  assert.deepEqual((await state(lib)).programs, []);
+  await lib.close();
+
+  const walk = await page();
+  await browse(walk, 'walk_easy');
+  assert.equal(await walk.locator('[data-act=logw]').count(), 0);
+  await walk.selectOption('#body [data-act=logreps]', '7');
+  await act(walk, 'logsave');
+  await walk.waitForSelector('.fin-hero');
+  assert.match(await walk.locator('.fin-hero').innerText(), /7\s*分钟/);
+  assert.match(await walk.locator('.fin-hero').innerText(), /下一练/);
+  assert.equal((await state(walk)).records.length, 1);
+  assert.equal((await state(walk, 'training_first_session_v1')).saves.length, 1);
+  await act(walk, 'closeResult');
+  await walk.locator('.tb-item[data-tab=plan]').click();
+  await act(walk, 'openlib');
+  await walk.locator('#body [data-act=browse][data-id=walk_easy]').click();
+  await act(walk, 'pausecur');
+  await walk.locator('.tb-item[data-tab=train]').click();
+  assert.match(await content(walk), /探索其他计划/);
+  await act(walk, 'resumetpl');
+  assert.equal((await state(walk)).records.length, 1);
+  await walk.close();
+
+  const weights = await page();
+  await browse(weights, 'db_two');
+  assert.equal(await weights.inputValue('[data-act=logw]'), '1');
+  await weights.fill('[data-act=logw]', '4');
+  await act(weights, 'logback');
+  assert.equal((await state(weights)).days[0].slots[0].adjusts[0].weight, 4);
+  await weights.locator('.tb-item[data-tab=plan]').click();
+  await act(weights, 'openlib');
+  await weights.locator('#body [data-act=browse][data-id=sl5x5]').click();
+  await act(weights, 'starttpl');
+  assert.deepEqual((await state(weights)).programs.map(x => x.status), ['paused', 'active']);
+  await weights.locator('.tb-item[data-tab=plan]').click();
+  await act(weights, 'openlib');
+  await weights.locator('#body [data-act=browse][data-id=db_two]').click();
+  await act(weights, 'resumetpl');
+  assert.equal((await state(weights)).days[0].slots[0].adjusts[0].weight, 4);
+  assert.equal((await state(weights, 'training_open_v1')).programId, (await state(weights)).activeProgramId);
+  await weights.close();
+
+  const wave = await page();
+  await browse(wave, '531');
+  assert.deepEqual((await state(wave)).programs, []);
+  for (const key of GZ.LIFT_ORDER) {
+    await wave.fill(`[data-k="oneRM.${key}"]`, '50');
+    await wave.keyboard.press('Tab');
+  }
+  await act(wave, 'maxback');
+  await act(wave, 'pick-start');
+  assert.equal((await state(wave)).days[0].slots[0].scheme.weight, 45);
+  await wave.close();
+
+  const recovery = await page('{broken');
+  assert.match(await content(recovery), /恢复训练数据/);
+  assert.equal(await recovery.evaluate(() => localStorage.getItem('training_db_v1')), '{broken');
+  const file = recovery.waitForEvent('filechooser');
+  await act(recovery, 'restorefile');
+  await (await file).setFiles({ name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(GZ.defaults(false))) });
+  await recovery.waitForSelector('.muse-page');
+  assert.equal((await state(recovery)).programs[0].id, GZ.LEGACY_PID);
+  await recovery.close();
+  const narrow = await page();
+  await narrow.setViewportSize({ width: 320, height: 568 });
+  await act(narrow, 'pick-tab', '1');
+  await act(narrow, 'pick-all');
+  await act(narrow, 'pick-unsure');
+  await act(narrow, 'pick-answer', '家里有简单器械');
+  assert.ok(await narrow.locator('.plan-picker').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await narrow.goBack();
+  await narrow.waitForSelector('.pk-goals');
+  assert.deepEqual((await state(narrow)).programs, []);
+  await narrow.close();
+  assert.deepEqual(errors, []);
+  console.log('First training, restore, filters, interruption and real minutes OK');
+}
+main().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => browser?.close());

@@ -7,6 +7,7 @@ var http = require('http');
 var fs = require('fs');
 var path = require('path');
 var { spawn } = require('child_process');
+var GZ = require('../source/utils/engine.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var PORT = 8791;
@@ -291,7 +292,7 @@ var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
   click('.lib-card[data-id="gzclp"]');
   await sleep(140);
   var browseW = document.querySelector('.ov-row .ov-w');
-  if (!browseW || browseW.textContent.trim() !== '70 kg') {
+  if (!browseW || browseW.textContent.trim() !== '70 kg 总重') {
     throw new Error('计划详情预览没有同步实时重量: ' + (browseW && browseW.textContent));
   }
   click('[data-act="backlib"]');
@@ -401,8 +402,13 @@ async function main() {
   await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, s);
   await browser.send('Page.enable', {}, s);
   await browser.send('Runtime.enable', {}, s);
+  // 只在首次导航前预置旧档案，后续刷新读取测试实际保存的数据。
+  var seed = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `localStorage.setItem('training_db_v1', JSON.stringify(${JSON.stringify(GZ.defaults(false))}));`
+  }, s);
   await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
   await sleep(800);
+  await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seed.result.identifier }, s);
   async function run(expr) {
     var msg = await browser.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }, s);
     if (msg.result.exceptionDetails) {

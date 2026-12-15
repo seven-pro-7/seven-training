@@ -875,6 +875,7 @@
   }, { lift: 22 });
   motions.lying_leg_raise.path = arrow([186, 142], [124, 76], [182, 82]);
   motions.dead_bug.path = arrow([150, 106], [180, 134]);
+  motions.dead_bug.startAtZero = true;
 
   // 28. 绳索跪姿卷腹（躯干局部坐标系固定头与抓绳肘，彻底避免碰撞）
   register('绳索跪姿卷腹', '腹', [[144, 58], [162, 102], [166, 68]], t => {
@@ -939,6 +940,20 @@
     const theta = Math.PI * (t + (opposite ? 1 : 0));
     return [Math.cos(theta), Math.sin(theta)];
   }
+  register('步行', '股臀', [[145, 90], [178, 90]], (t, i, alternate) => {
+    const [step, swing] = stride(t, alternate);
+    const h = [108, 97 - 3 * swing * swing], s = add(h, 3, -43);
+    // 前脚落地后向后承重，另一条腿小幅离地向前摆，无腾空期。
+    const a = [108 + 20 * step, 162 - 8 * Math.max(0, -swing)];
+    const fa = [104 - 20 * step, 161 - 8 * Math.max(0, swing)];
+    const e = polar(s, 22, 99 + 27 * step), fe = polar(add(s, -4, -1), 22, 99 - 27 * step);
+    return body(s, h, ik2(h, a, 35, 34, -1), a, e, polar(e, 21, 74 + 27 * step), {
+      head: add(s, 2, -16),
+      fa, fk: ik2(add(h, -4, -1), fa, 35, 34, -1),
+      fe, fw: polar(fe, 21, 74 - 27 * step)
+    });
+  }, { continuous: true });
+
   register('跑步机匀速 跑步机坡走 楼梯机', '股臀', [[58, 82], [86, 58]], (t, i, alternate) => {
     const [step, swing] = stride(t, alternate), stairs = i === 2, slope = i === 1;
     const h = [106, (stairs ? 77 : 90) - 4 * Math.abs(swing)], s = add(h, 9, -41);
@@ -996,6 +1011,70 @@
     });
   });
 
+  // 33. 入门自重动作：用实际支点区分同类动作，避免套用负重器械图例。
+  register('椅子起坐 徒手深蹲', '股臀', [[63, 112], [80, 74]], (t, i) => {
+    const chair = i === 0, a = [114, 162];
+    // 椅上先前倾移重心再起身；徒手蹲下时双臂向前平举。
+    const rise = chair ? Math.max(0, (t - 0.2) / 0.8) : t;
+    const h = mix(chair ? [78, 126] : [89, 123], [112, 92], rise);
+    const lean = chair ? 8 + 28 * Math.min(1, t / 0.2) : 35;
+    const s = polar(h, 44, -88 + lean * (1 - rise));
+    const angle = chair ? 3 : 3 + 80 * t;
+    const e = polar(s, 22, angle), w = polar(e, 21, angle - 3);
+    return body(s, h, ik2(h, a, 36, 34, -1), a, e, w, {
+      head: add(s, 4 + 5 * (1 - rise), -16),
+      back: chair ? bench([52, 137], [96, 137]) + cushion([52, 135], [48, 85], 6) : ''
+    });
+  });
+  motions.chair_sit_to_stand.startAtZero = true;
+
+  const wall = x => line([x + 3, 23], [x + 3, floor], 6, steelLight) + line([x, 23], [x, floor], 2, steel);
+  register('靠墙俯卧撑', '胸臂', [[125, 27], [92, 27]], t => {
+    const a = [78, 162], s = polar(a, 111, -65 - 14 * t), h = mix(s, a, 0.39);
+    const w = [143, 59];
+    return body(s, h, mix(h, a, 0.5), a, ik2(s, w, 23, 22, 1), w, {
+      head: mix(s, h, -0.38), fw: add(w, 0, -1), back: wall(145)
+    });
+  });
+
+  register('跪姿俯卧撑', '胸臂', [[187, 147], [187, 111]], t => {
+    const k = [79, 160], a = [45, 160], s = polar(k, 78, -12 - 22 * t);
+    const h = mix(s, k, 0.56), w = [147, 163];
+    return body(s, h, k, a, ik2(s, w, 24, 23, 1), w, {
+      foot: [34, 162], back: line([26, 165], [188, 165], 3.5, steelLight)
+    });
+  }, { lift: 24 });
+
+  register('肩背活动', '肩背', [[149, 40], [119, 40]], t => {
+    const s = [100, 53], h = [100, 96], w = add(s, 43 - 33 * t, 1 + 19 * t);
+    return body(s, h, [102, 129], [100, 162], ik2(s, w, 22, 21, 1), w);
+  }, { startAtZero: true });
+
+  register('鸟狗式', '腹臀', [[161, 146], [193, 122], [185, 144]], (t, i, alternate) => {
+    const h = [98, 124], s = [143, 120];
+    // 每次先回到四点支撑再换边；近侧手臂与远侧腿同步伸展。
+    const arm = alternate ? 0 : t, leg = alternate ? t : 0;
+    const w = polar(s, 43, 90 - 82 * arm), fw = polar(add(s, -4, -1), 43, 90 - 82 * leg);
+    const k = polar(h, 36, 90 + 88 * leg), fk = polar(add(h, -4, -1), 36, 90 + 88 * arm);
+    const a = add(k, -34, 0), fa = add(fk, -34, 0);
+    return body(s, h, k, a, mix(s, w, 0.5), w, {
+      head: add(s, 16, -10), foot: add(a, -10, 2),
+      fe: mix(add(s, -4, -1), fw, 0.5), fw, fk, fa, ffoot: add(fa, -10, 2),
+      back: line([36, 165], [184, 165], 3.5, steelLight)
+    });
+  }, { lift: 30, startAtZero: true });
+  motions.bird_dog.path += arrow([52, 146], [21, 112], [28, 139]);
+
+  register('站姿提踵', '小腿', [[83, 160], [83, 137]], t => {
+    // 前掌固定，以脚尖为支点抬高脚跟；手只轻扶墙面。
+    const foot = [114, 163], a = polar(foot, 13, 184 + 46 * t);
+    const k = add(a, 1, -34), h = add(a, 0, -68), s = add(h, 0, -43);
+    const fw = [139, 57];
+    return body(s, h, k, a, add(s, 1, 22), add(s, 7, 42), {
+      head: add(s, 2, -16), foot, fw, fe: ik2(add(s, -4, -1), fw, 23, 22, 1), back: wall(141)
+    });
+  }, { startAtZero: true });
+
   function resolve(key, opts) {
     return motions[key] || motions[Guide.get(key, opts && opts.meta).motionId];
   }
@@ -1022,14 +1101,14 @@
     const m = resolve(key, opts);
     const cycle = Math.max(0, Number(seconds) || 0) / m.tempo;
     const alternate = Math.floor(cycle) % 2 === 1;
-    const u = m === motions.dead_bug ? (cycle + 0.5) % 1 : cycle % 1;
+    const u = m.startAtZero ? (cycle + 0.5) % 1 : cycle % 1;
     if (m.continuous) return draw(m, u, opts, alternate);
     const ease = x => (1 - Math.cos(Math.PI * x)) / 2;
     const end = 0.5 + (m.pause || 0.15);
     const t = u < 0.15 ? 1 : u < 0.5 ? 1 - ease((u - 0.15) / 0.35) : u < end ? 0 : ease((u - end) / (1 - end));
     return draw(m, t, opts, alternate);
   }
-  // 供验收脚本检查全部 105 动作的关节弯曲方向、骨长稳定性与视口边界。
+  // 供验收脚本检查全部动作的关节弯曲方向、骨长稳定性与视口边界。
   function _inspect(key, phase) {
     const m = resolve(key);
     const p = m.pose(phase, false);

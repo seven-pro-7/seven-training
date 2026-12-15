@@ -6,6 +6,7 @@ var http = require('http');
 var fs = require('fs');
 var path = require('path');
 var { spawn } = require('child_process');
+var GZ = require('../source/utils/engine.js');
 var ROOT = path.resolve(__dirname, '..');
 var OUT = '/opt/cursor/artifacts';
 var PORT = 8788;
@@ -56,8 +57,12 @@ async function main() {
     await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, s);
     await b.send('Page.enable', {}, s);
     await b.send('Runtime.enable', {}, s);
+    var seed = await b.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `localStorage.setItem('training_db_v1', JSON.stringify(${JSON.stringify(GZ.defaults(false))}));`
+    }, s);
     await b.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
     await sleep(1500);
+    await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seed.result.identifier }, s);
     return { id: t.result.targetId, s: s };
   }
   async function ev(s, expr) {
