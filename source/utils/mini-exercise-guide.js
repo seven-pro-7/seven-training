@@ -17,7 +17,7 @@ function detail(name, meta) {
   return {
     name, src: picture(guide.motionId, false), equipLabel: guide.equipLabel,
     primary: guide.primary.join('、'), secondary: guide.secondary.join('、'),
-    cues: guide.cues, reference: guide.fallback ? guide.refName : ''
+    cues: guide.cues, simpleCue: guide.simpleCue, reference: guide.fallback ? guide.refName : ''
   };
 }
 
