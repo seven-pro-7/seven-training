@@ -373,15 +373,20 @@
     ];
   }
 
+  // 器材起始档与动作加重步幅独立。杠铃总重优先取本人设置的杆重。
+  var START_LOAD = { '杠铃': 10, '哑铃': 1, '器械': 2.5, '负重': 0 };
+  function lightest(P, equip) {
+    return equip === '杠铃' && P.barWeight > 0 ? Number(P.barWeight) : START_LOAD[equip] || 0;
+  }
   function defaultParams() {
     return {
-      oneRM: { bench: 70, deadlift: 100, squat: 80, ohp: 30 },
+      oneRM: { bench: null, deadlift: null, squat: null, ohp: null },
       tmRatio: 0.9,
       steps: { t1u: 2.5, t1l: 5, t2u: 2.5, t2l: 5, t3u: 1.25, t3l: 2.5 },
       t3Threshold: 25,
       rounding: 2.5,
-      barWeight: 20,
-      bodyWeight: 70, // 自重/负重动作推算用（负重动作按体重百分比给起步）。训练卡上的「体重」会同步到这里
+      barWeight: START_LOAD['杠铃'],
+      bodyWeight: null,
       plates: [25, 20, 15, 10, 5, 2.5, 1.25],
       totalWeeks: 8,
       deloadEnabled: true,
@@ -408,13 +413,12 @@
   /** 空白档案默认无记录。withSeed 为 true 时写入第 1 周示例记录。 */
   // 旧版小程序与历史回放测试所用的 GZCLP 档案，不作为公开 H5 的初始数据。
   function defaults(withSeed) {
-    return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [], periodOverrides: { week: null, month: null } }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
+    // 旧版单计划样本，仅用于复现旧版和小程序；公开 H5 新建走 emptyProfile。
+    var sample = Object.assign(defaultParams(), { oneRM: { bench: 70, deadlift: 100, squat: 80, ohp: 30 }, barWeight: 20, bodyWeight: 70 });
+    return { version: VERSION, daysVersion: DAYS_VERSION, params: sample, days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [], periodOverrides: { week: null, month: null } }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
   }
   function emptyProfile() {
     var base = pickKeys(defaultParams(), BASE_KEYS);
-    base.oneRM = { bench: null, deadlift: null, squat: null, ohp: null };
-    base.bodyWeight = null;
-    base.barWeight = 10;
     return { version: VERSION, daysVersion: DAYS_VERSION, params: base, programs: [], activeProgramId: null,
       days: [], records: [], customLib: [], exerciseBaselines: {}, goals: normalizeGoals(null) };
   }
@@ -995,6 +999,7 @@
     if (s.init.type === 'fixed') return Number(s.init.value) || 0;
     if (s.init.type === 'model') return modelWeight(P, libFind(s.name), slotRole(s)).weight;
     if (s.init.type !== 'pct' || !s.init.base) return 0;
+    if (!(P.oneRM[s.init.base] > 0)) return lightest(P, equipOf(s.name, s.equip));
     var raw = tm(P, s.init.base) * s.init.pct;
     if (equipOf(s.name, s.equip) === '哑铃') return dumbbellSnap(raw, dumbbellFineInc(s.name, s.equip), 'round') || 0;
     return roundTo(raw, P.rounding);
@@ -1322,11 +1327,14 @@
     var est = opts.e1rm && opts.e1rm[base] ? fix(opts.e1rm[base] * 0.9) : 0;
     var fromE = est > rm;
     if (fromE) rm = est;
+    if (!(rm > 0) || !isFinite(rm)) {
+      return { weight: lightest(P, equip), base: base, oneRM: null, inc: inc, equip: equip, lightest: true };
+    }
     var ratioPct = pct > 0 ? pct : 0.55;
     var w = rm * lb.ratio * ratioPct;
-    if (equip === '负重') w = Math.max(w, (Number(P.bodyWeight) || 70) * 0.05); // 起步至少加体重 5%
+    if (equip === '负重' && P.bodyWeight > 0) w = Math.max(w, Number(P.bodyWeight) * 0.05);
     if (equip === '杠铃') {
-      var minBar = PAIRED_BAR[lb.name] ? 10 : (P.barWeight || 20);
+      var minBar = PAIRED_BAR[lb.name] ? 10 : lightest(P, equip);
       w = Math.max(w, minBar); // 曲杆/手臂孤立杆最低 10 kg，其余杠铃动作不低于奥杆
     }
     if (opts.minWeight > 0) w = Math.max(w, opts.minWeight);
@@ -1364,12 +1372,14 @@
     var pct = opts.pct > 0 ? opts.pct : (opts.slot ? slotTargetPct(opts.slot, progId) : (isGz ? (GZCLP_ROLE_PCT[normalizeRole(role || (lb && lb.role), equip)] || 0.65) : 0.55));
     var m = weightFromBase(P, lb, pct, { e1rm: isGz ? opts.e1rm : null, minWeight: opts.minWeight, equip: equip });
     if (m.bw) return { weight: 0, unit: unitOf(equip), text: '自重', source: 'bodyweight', sourceLabel: '', equip: equip, inc: 0, note: '以体重做次数，达到次数上限后再加重' };
+    if (m.lightest) return { weight: m.weight, unit: unitOf(equip), text: fmtW(m.weight), source: 'lightest', sourceLabel: '最轻档', equip: equip, inc: m.inc,
+      note: '按器材起始档预填，可直接调整' };
     return { weight: m.weight, unit: unitOf(equip), text: fmtW(m.weight), source: 'model', sourceLabel: REC_SOURCE_LABEL.model, equip: equip, inc: m.inc,
       note: LIFTS[m.base] + (m.fromE1rm ? ' 估算 1RM ' : ' 1RM ') + fmtW(m.oneRM) + ' × ' + Math.round(m.ratio * 100) + '% × ' + Math.round(m.pct * 100) + '%' };
   }
   /** 重量单位：哑铃按单只，负重按外加，自重无重量 */
   function unitOf(equip) {
-    return equip === '哑铃' ? 'kg 单只' : equip === '负重' ? 'kg 外加' : equip === '自重' ? '自重' : equip === '有氧' ? '分钟' : 'kg';
+    return equip === '杠铃' ? 'kg 总重' : equip === '哑铃' ? 'kg 单只' : equip === '负重' ? 'kg 外加' : equip === '自重' ? '自重' : equip === '有氧' ? '分钟' : 'kg';
   }
   var E1RM_REP_CAP = 10;   // 标准 Epley 有效区间上限（2–10 次）
   var E1RM_MAX_REPS = 15;  // 高次数分段衰减上限（10–15 次按 +1.5%/次，超过 15 次封顶）
@@ -1797,6 +1807,7 @@
    */
   function startProgram(db, def) {
     if (!def || !Array.isArray(def.days) || !def.days.length || !PROGRESSIONS[def.progression]) throw new Error('计划内容不完整');
+    if (def.needsMax || (def.template === '531' && !hasTrainingMax(db))) throw new Error('请先设置四项最大重量，或换一套计划');
     var cur = activeProgram(db);
     if (cur) freezeActive(db, cur.status === 'ended' ? 'ended' : 'paused');
     var id = def.id || ('p-' + uid().slice(1));
@@ -1989,7 +2000,8 @@
       if ((isBW && !(w > 0)) || !(step > 0)) {
         r.judgment = '未完成'; r.nextWeight = w; r.nextFail = 0;
       } else {
-        r.judgment = '减轻'; r.nextWeight = Math.max(step, advanceWeight(s.name, s.equip, w, -step, step)); r.nextFail = 0;
+        r.nextWeight = Math.min(w, Math.max(step, advanceWeight(s.name, s.equip, w, -step, step)));
+        r.judgment = r.nextWeight < w ? '减轻' : '保持'; r.nextFail = 0;
       }
     } else {
       r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0;
@@ -1997,7 +2009,7 @@
     r.delta = fix(r.nextWeight - planned);
     return applyLoadFactor(r);
   }
-  function linearEvaluate(s, st, e) {
+  function linearEvaluate(s, st, e, P) {
     var sc = s.scheme || { sets: 5, reps: 5, step: 2.5 };
     var step = atLeastPair(s.name, sc.step || 2.5), inc = atLeastPair(s.name, sc.inc || 2.5), planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
     var isAmrap = sc.amrap !== false;
@@ -2034,8 +2046,8 @@
       if (fails >= failLimit) {
         var eq = equipOf(s.name, s.equip);
         var cut = eq === '哑铃' ? dumbbellSnap(w * deloadRatio, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(w * deloadRatio, inc);
-        var minW = eq === '杠铃' ? (PAIRED_BAR[s.name] ? 10 : 20) : (eq === '哑铃' ? dumbbellFineInc(s.name, s.equip, inc) : inc);
-        r.judgment = '减载'; r.nextWeight = Math.max(minW, cut); r.nextFail = 0;
+        var minW = eq === '杠铃' ? (PAIRED_BAR[s.name] ? 10 : lightest(P || {}, eq)) : (eq === '哑铃' ? dumbbellFineInc(s.name, s.equip, inc) : inc);
+        r.judgment = '减载'; r.nextWeight = Math.min(w, Math.max(minW, cut)); r.nextFail = 0;
       }
       else { r.judgment = '保持'; r.nextWeight = w; r.nextFail = fails; }
     }
@@ -2696,7 +2708,7 @@
         if (e.ex === ef0.slot.name) { delete e.ex; }
         else {
           var subRec = recommendWeight(db, e.ex, slotRole(s0), { preferLast: true, rp: full, e1rm: hist && hist.e1rm, slot: s0 });
-          subDefault = subRec && subRec.weight > 0 ? subRec.weight : (lastW[e.ex] !== undefined ? lastW[e.ex] : st0.weight);
+          subDefault = subRec && subRec.weight != null ? subRec.weight : (lastW[e.ex] !== undefined ? lastW[e.ex] : st0.weight);
           if (subRec && (subRec.source === 'bodyweight' || subRec.source === 'cardio')) subDefault = subRec.weight;
           if (manualW(e) === null) e.w = subDefault;
         }
@@ -4392,7 +4404,10 @@
   /** 读取共享底座 1RM（只读用户设定的基础 1RM 底座，绝不再用 GZCLP 或其他计划的训练历史反推覆盖）。 */
   function baseOneRM(db, lift) {
     var rm = db && db.params && db.params.oneRM ? Number(db.params.oneRM[lift]) : 0;
-    return rm > 0 ? fix(rm) : (defaultParams().oneRM[lift] || 0);
+    return rm > 0 && isFinite(rm) ? fix(rm) : 0;
+  }
+  function hasTrainingMax(db) {
+    return LIFT_ORDER.every(function (lift) { return floorTo(baseOneRM(db, lift) * 0.9, 2.5) > 0; });
   }
   function baseParamsOf(db) {
     var dp = defaultParams();
@@ -4418,12 +4433,13 @@
     var lb = libFindIn(db, name);
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧' || equip === '自重') return 0;
+    if (lb && !baseOneRM(db, lb.base)) return recommendWeight(db, name, lb.role, { preferLast: false, pct: opts.pct }).weight;
     if (opts.allowManualBaseline) {
       var base = libValue(db.exerciseBaselines, name);
       if (base && base.source === 'manual' && base.lastWeight > 0) return fix(base.lastWeight);
     }
     var m = weightFromBase(db.params, lb, opts.pct, { minWeight: opts.minWeight, equip: equip });
-    return m && m.weight > 0 ? m.weight : (m && m.weight === 0 ? 0 : 20);
+    return m.weight;
   }
   function dualSlot(db, id, role, name, sets, lo, hi, step, lift, opts) {
     opts = opts || {};
@@ -4898,7 +4914,7 @@
               if (s.scheme && s.scheme.link && snapW[s.scheme.link] != null) {
                 w = ceilTo(snapW[s.scheme.link] * (s.scheme.pct || 0.5), (s.scheme && s.scheme.inc) || 2.5);
               }
-              var unit = eq === '哑铃' ? 'kg 单只' : eq === '负重' ? 'kg 外加' : 'kg';
+              var unit = unitOf(eq);
               var weight = s.prog === 'cardio' ? st.stage : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
               return { role: slotRole(s), badge: slotBadge(s, tplProgLive), name: s.name, equip: eq, text: schemeText(s), weight: weight, adjusted: !!st.adjusted };
             }) };
@@ -4912,11 +4928,11 @@
     var P = Object.assign(defaultParams(), pickKeys(db && db.params, BASE_KEYS), def.params || {}), byId = {};
     def.days.forEach(function (d) { d.slots.forEach(function (s) { byId[s.id] = s; }); });
     var tplProg = def.progression || (id === 'gzclp' ? 'gzclp' : 'dual');
-    return { id: cat.id, name: cat.name, daysLabel: cat.days, blurb: cat.blurb, progression: tplProg, live: false, days: def.days.map(function (d) {
+    return { id: cat.id, name: cat.name, daysLabel: cat.days, blurb: cat.blurb, progression: tplProg, needsMax: !!def.needsMax, live: false, days: def.days.map(function (d) {
       return { id: d.id, name: d.name, slots: d.slots.map(function (s) {
         var w = initWeight(s, P), eq = equipOf(s.name, s.equip), bw = eq === '自重';
         if (s.scheme && s.scheme.link && byId[s.scheme.link]) w = ceilTo(initWeight(byId[s.scheme.link], P) * (s.scheme.pct || 0.5), (s.scheme.inc) || 2.5);
-        var unit = eq === '哑铃' ? 'kg 单只' : eq === '负重' ? 'kg 外加' : 'kg';
+        var unit = unitOf(eq);
         var weight = s.prog === 'cardio' ? ((s.scheme && s.scheme.minutes || 20) + ' 分钟') : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
         return { role: slotRole(s), badge: slotBadge(s, tplProg), name: s.name, equip: eq, text: schemeText(s), weight: weight };
       }) };
@@ -4941,7 +4957,7 @@
       return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', adaptive: false } };
     }
     if (id === '531') {
-      return { template: '531', name: '5/3/1 BBB', progression: 'w531', days: fiveDays(db), params: { weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' } };
+      return { template: '531', name: '5/3/1 BBB', progression: 'w531', needsMax: !hasTrainingMax(db), days: fiveDays(db), params: { weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' } };
     }
     var built = {
       sl5x5: ['StrongLifts 5×5', 'linear', sl5x5Days, 12],

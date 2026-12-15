@@ -820,9 +820,9 @@ check('个人基线不改 GZCLP 模型周；新计划主项按周期公式计算
   var pvSl = GZ.templatePreview(db7, 'sl5x5');
   var pvF5 = GZ.templatePreview(db7, 'fierce5');
   var pvSc = GZ.templatePreview(db7, 'strongcurves');
-  assert.strictEqual(pvSl.days[0].slots[0].weight, '40 kg'); // 底座 80 × 50% = 40 kg
-  assert.strictEqual(pvF5.days[0].slots[0].weight, '47.5 kg'); // 底座 80 × 60% = 48 -> 47.5 kg
-  assert.strictEqual(pvSc.days[1].slots[0].weight, '45 kg'); // 底座 80 × 55% = 44 -> 45 kg
+  assert.strictEqual(pvSl.days[0].slots[0].weight, '40 kg 总重'); // 底座 80 × 50% = 40 kg
+  assert.strictEqual(pvF5.days[0].slots[0].weight, '47.5 kg 总重'); // 底座 80 × 60% = 48 -> 47.5 kg
+  assert.strictEqual(pvSc.days[1].slots[0].weight, '45 kg 总重'); // 底座 80 × 55% = 44 -> 45 kg
   assert.strictEqual(pvF5.days[1].slots[3].weight, '35 kg'); // 高位下拉 trained=50 不覆盖新周期第 1 周 35kg
 });
 
@@ -848,7 +848,7 @@ check('多计划完全剥离 GZCLP 与共享 1RM 底座：切计划保留 1RM、
   assert.strictEqual(db.params.oneRM.squat, 110);
   // 已开始的 Fierce 5 冻结起步重量不受改 1RM 影响，未开始的计划按最新底座 110 实时换算
   assert.strictEqual(GZ.buildTrain(db).items[0].weight, 60);
-  assert.strictEqual(GZ.templatePreview(db, 'sl5x5').days[0].slots[0].weight, '55 kg'); // 110 × 50%
+  assert.strictEqual(GZ.templatePreview(db, 'sl5x5').days[0].slots[0].weight, '55 kg 总重'); // 110 × 50%
   assert.strictEqual(GZ.templatePreview(db, '531').days[3].slots[0].weight, 'TM 97.5 kg'); // floor(110 × 0.9, 2.5) = 97.5
 
   // 3) GZCLP 高次 AMRAP 记录绝不偷改/覆盖共享 1RM 底座去推导其他计划
@@ -856,9 +856,9 @@ check('多计划完全剥离 GZCLP 与共享 1RM 底座：切计划保留 1RM、
   db2.params.oneRM.squat = 80;
   GZ.saveRecord(db2, { date: '2026-10-25', day: 'A1', entries: { A1_1: { v: 10, w: 80 } } }); // e1RM=106.7
   assert.strictEqual(GZ.baseOneRM(db2, 'squat'), 80);
-  assert.strictEqual(GZ.templatePreview(db2, 'sl5x5').days[0].slots[0].weight, '40 kg');
-  assert.strictEqual(GZ.templatePreview(db2, 'fierce5').days[0].slots[0].weight, '47.5 kg');
-  assert.strictEqual(GZ.templatePreview(db2, 'phul').days[1].slots[0].weight, '55 kg'); // 80 × 70% = 56 -> 55 kg
+  assert.strictEqual(GZ.templatePreview(db2, 'sl5x5').days[0].slots[0].weight, '40 kg 总重');
+  assert.strictEqual(GZ.templatePreview(db2, 'fierce5').days[0].slots[0].weight, '47.5 kg 总重');
+  assert.strictEqual(GZ.templatePreview(db2, 'phul').days[1].slots[0].weight, '55 kg 总重'); // 80 × 70% = 56 -> 55 kg
   assert.strictEqual(GZ.templatePreview(db2, '531').days[3].slots[0].weight, 'TM 70 kg'); // floor(80 × 0.9, 2.5) = 70 kg
 
   // 4) 非 GZCLP 计划内换动作走 weightFromBase(slotTargetPct)，不走 GZCLP GZCLP_ROLE_PCT(76.5%) 或 GZCLP e1rm
@@ -1317,7 +1317,7 @@ check('重量全盘同步：计划矩阵、总览、详情预览、同计划同�
   // 计划详情预览(templatePreview)对进行中计划应反映真实调整重量
   var prevLive = GZ.templatePreview(db, 'gzclp');
   assert.strictEqual(prevLive.live, true);
-  assert.strictEqual(prevLive.days[0].slots[0].weight, GZ.fmtW(newW) + ' kg');
+  assert.strictEqual(prevLive.days[0].slots[0].weight, GZ.fmtW(newW) + ' kg 总重');
 
   // 调回默认重量或 clearSlotAdjust 应清理冗余 adjusts
   var rReset = GZ.adjustSlot(db, 'A1', 'A1_1', baseW);
@@ -1375,7 +1375,7 @@ check('重量全盘同步：计划矩阵、总览、详情预览、同计划同�
   var prevPaused = GZ.templatePreview(db, 'gzclp');
   assert.strictEqual(prevPaused.live, true);
   assert.strictEqual(prevPaused.status, 'paused');
-  assert.strictEqual(prevPaused.days[0].slots[0].weight, GZ.fmtW(gzBefore) + ' kg');
+  assert.strictEqual(prevPaused.days[0].slots[0].weight, GZ.fmtW(gzBefore) + ' kg 总重');
   // 未开始的模板（phul）走预估，live=false
   var prevUnstarted = GZ.templatePreview(db, 'phul');
   assert.strictEqual(prevUnstarted.live, false);
