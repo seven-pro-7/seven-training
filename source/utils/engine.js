@@ -1447,7 +1447,7 @@
       for (i = 0; i < n; i++) if (arr[i] === null || arr[i] === undefined || arr[i] === '') return false;
       return true;
     }
-    if (s.prog === 'fixed') return e.v === '完成' || e.v === 1 || e.v === '1';
+    if (s.prog === 'fixed') return e.v === '完成' || e.v === '未完成' || e.v === 1 || e.v === '1';
     return hasValue(e);
   }
 
@@ -2108,7 +2108,15 @@
     var mw = manualW(e), w = mw !== null ? mw : st.weight, r = resultBase(s, st, w);
     r.manual = mw !== null; r.inputMode = 'fixed'; r.sets = sets; r.reps = sc.reps; r.autoWeight = st.weight; r.nextWeight = st.weight; r.nextStage = sets + '×' + sc.reps;
     var done = e && (e.v === '完成' || e.v === 1 || e.v === '1');
-    if (e && e.skip || !done) { r.judgment = '跳过'; r.workReps = 0; return r; }
+    var miss = e && e.v === '未完成';
+    if (e && e.skip || (!done && !miss)) { r.judgment = '跳过'; r.workReps = 0; return r; }
+    if (miss) {
+      var known = e.reps !== undefined && e.reps !== null && e.reps !== '';
+      var actual = known ? Number(e.reps) : null;
+      r.input = '未完成'; r.judgment = '未完成'; r.workReps = actual; r.actualReps = actual; r.repsKnown = actual != null;
+      r.volume = actual == null ? 0 : fix(w * actual);
+      return applyLoadFactor(r);
+    }
     r.input = '完成'; r.judgment = '完成'; r.workReps = sets * sc.reps; r.volume = fix(w * r.workReps);
     return applyLoadFactor(r);
   }

@@ -169,11 +169,13 @@ var CHECK_WEIGHT_EDIT = `(async function () {
   var pending = snap && snap.drafts && snap.drafts.A1 && snap.drafts.A1.A1_1 && snap.drafts.A1.A1_1.pending;
   if (!pending || String(pending.reps) !== '11') throw new Error('刷新后已折进草稿的末组次数丢了 ' + JSON.stringify(pending));
   if (document.body.innerText.indexOf('训练完成') >= 0) throw new Error('未提交却进入了训练完成');
-  // 1) 单动作页通过步进器改重 -> 返回列表立即同步
+  // 1) 单动作页点击当前重量展开快速修改 -> 步进器改重 -> 返回列表立即同步
   await expandSquat();
   var beforeText = (document.querySelector('.qm-item.is-open .qm-wt') || {}).textContent || '';
   click('[data-act=qmopen]');
   await wait(120);
+  click('[data-act=logqedit][data-k=weight]');
+  await wait(60);
   var wBefore = Number(document.querySelector('[data-act=logw]').value);
   click('[data-act=logstep][data-k=logw][data-d="1"]');
   await wait(80);
@@ -186,6 +188,8 @@ var CHECK_WEIGHT_EDIT = `(async function () {
   // 2) 单动作页直接输入重量 -> 实时同步 -> 返回列表立即同步
   click('[data-act=qmopen]');
   await wait(120);
+  click('[data-act=logqedit][data-k=weight]');
+  await wait(60);
   var typedW = wStepped + 5;
   typeInto('[data-act=logw]', String(typedW));
   await wait(40);
@@ -324,7 +328,7 @@ var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
   click('.qm-item[data-slot="A1_1"] [data-act="qmopen"]');
   await sleep(140);
   var wEl75 = document.querySelector('.set-screen [data-act="logw"]');
-  var big75 = wEl75 ? wEl75.value : ((document.querySelector('.set-screen .work-static') || {}).textContent || '');
+  var big75 = wEl75 ? wEl75.value : ((document.querySelector('.set-screen [data-live="w"], .set-screen .work-static') || {}).textContent || '');
   if (String(big75).trim() !== '75') {
     throw new Error('计划页改重 75 未反向同步到今日单动作页: ' + big75);
   }
@@ -348,6 +352,8 @@ var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
   await sleep(100);
   click('[data-act="swapok"]');
   await sleep(140);
+  click('[data-act="logqedit"][data-k="weight"]');
+  await sleep(60);
   type('[data-act="logw"]', '95');
   await sleep(100);
   click('[data-act="logback"]');
@@ -363,6 +369,8 @@ var CHECK_PLAN_BIDIRECTIONAL_SYNC = `(async () => {
   await sleep(120);
   click('[data-act="qmopen"][data-slot="A1_1"]');
   await sleep(120);
+  click('[data-act="logqedit"][data-k="weight"]');
+  await sleep(60);
   type('[data-act="logw"]', '60');
   await sleep(100);
   click('[data-act="logback"]');

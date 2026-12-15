@@ -389,7 +389,7 @@
     openBootUncertain = false;
     return writeJson(OPEN_KEY, snap) !== false;
   }
-  var LIVE_INPUT = { amrap: 1, setin: 1, '5rm': 1, reps: 1, winput: 1, logreps: 1, logw: 1, correps: 1, corw: 1, qreps: 1, qmiss: 1, gatereps: 1, swapw: 1, swapq: 1 };
+  var LIVE_INPUT = { amrap: 1, setin: 1, '5rm': 1, reps: 1, winput: 1, logreps: 1, logw: 1, correps: 1, corw: 1, qreps: 1, qmiss: 1, gatereps: 1, swapw: 1, swapq: 1, qmw: 1, qmreps: 1 };
   /** 切到后台、刷新或离开训练页前，把还没触发 change 的输入框收进草稿 */
   function captureOpenInputs() {
     var root = document.getElementById('body');
@@ -809,6 +809,7 @@
   var EXPAND = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M5 7.2l4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var MORE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>';
   var FOLD = '<svg width="12" height="8" viewBox="0 0 10 7" fill="none" aria-hidden="true"><path d="M2 5l3-3 3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var EDIT_IC = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M8.5 1.8l1.7 1.7-5.9 5.9-2.2.5.5-2.2 5.9-5.9z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   var IC_CHEV = '<svg class="sh-chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var IC_X = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4.5 4.5 13.5 13.5M13.5 4.5 4.5 13.5" stroke="#141414" stroke-width="1.7" stroke-linecap="round"/></svg>';
   var IC_CHECK = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6.75" stroke="#141414" stroke-width="1.5"/><path d="M6.2 9.1 8.1 11l3.8-3.8" stroke="#141414" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -981,11 +982,60 @@
     }
     return h + '</div>';
   }
+  function qmQuickEditBlock(it) {
+    var t = S.train, done = it.done || 0;
+    if (it.skip || done >= it.sets) return '';
+    var qe = t.qEdit;
+    if (!qe || qe.slot !== it.slotId) return '';
+    var en = entry(it.slotId);
+    SL.migrate(en, it);
+    var pending = en.pending || SL.defaultPending(en, it);
+    if (qe.kind === 'weight' && it.canAdjust) {
+      var wVal = pending.weight != null && pending.weight !== '' ? pending.weight : it.weightText;
+      var wUnit = it.unitText || 'kg';
+      return '<div class="qm-qedit">' +
+        '<div class="qm-qedit-head"><span class="qm-qedit-k">调整重量</span><div class="qm-qedit-acts">' +
+        (it.manual ? '<button type="button" class="qm-qedit-reset" data-act="qmwreset" data-slot="' + it.slotId + '">恢复建议</button>' : '') +
+        '<button type="button" class="qm-qedit-done" data-act="qmqdone" data-slot="' + it.slotId + '">完成</button></div></div>' +
+        '<div class="qm-qedit-ctrl"><div class="stepper">' +
+        '<button type="button" class="st-btn" data-act="qmstep" data-slot="' + it.slotId + '" data-k="weight" data-d="-1" aria-label="减轻重量">−</button>' +
+        '<input class="st-val work-val num" inputmode="decimal" data-act="qmw" data-slot="' + it.slotId + '" value="' + esc(wVal) + '" placeholder="0" aria-label="当前重量">' +
+        '<button type="button" class="st-btn" data-act="qmstep" data-slot="' + it.slotId + '" data-k="weight" data-d="1" aria-label="增加重量">+</button>' +
+        '</div><span class="qm-qedit-u">' + esc(wUnit) + '</span></div></div>';
+    }
+    if (qe.kind === 'reps' && !SL.isAmrapIndex(it, done)) {
+      var goal = SL.prescribedReps(it, done);
+      var curR = (pending.touched && pending.reps !== '' && pending.reps != null) ? pending.reps : (goal != null ? goal : '');
+      var isCustom = goal != null && String(curR) !== String(goal);
+      var u = unitWord(it);
+      var ph = it.isCardio ? '选择分钟' : '选择次数';
+      return '<div class="qm-qedit">' +
+        '<div class="qm-qedit-head"><span class="qm-qedit-k">第 ' + (done + 1) + ' 组次数</span><div class="qm-qedit-acts">' +
+        (isCustom ? '<button type="button" class="qm-qedit-reset" data-act="qmrepsreset" data-slot="' + it.slotId + '">恢复目标</button>' : '') +
+        '<button type="button" class="qm-qedit-done" data-act="qmqdone" data-slot="' + it.slotId + '">完成</button></div></div>' +
+        '<div class="qm-qedit-ctrl"><div class="stepper">' +
+        '<button type="button" class="st-btn" data-act="qmstep" data-slot="' + it.slotId + '" data-k="reps" data-d="-1" aria-label="减少 1 ' + u + '">−</button>' +
+        '<select class="st-val st-select work-val num' + (String(curR).trim() === '' ? ' is-empty' : '') + '" data-act="qmreps" data-slot="' + it.slotId + '" aria-label="第 ' + (done + 1) + ' 组次数">' + repSelectOptions(curR, it.isCardio, ph) + '</select>' +
+        '<button type="button" class="st-btn" data-act="qmstep" data-slot="' + it.slotId + '" data-k="reps" data-d="1" aria-label="增加 1 ' + u + '">+</button>' +
+        '</div><span class="qm-qedit-u">' + esc(u) + '</span></div></div>';
+    }
+    return '';
+  }
   function instrumentBlock(it) {
     var done = it.done || 0;
     var gate = gateIndex(it);
     var idx = gate >= 0 ? gate : Math.min(done, Math.max(0, (it.sets || 1) - 1));
-    return '<div class="qm-train"><p class="qm-stage-label">第 ' + (idx + 1) + ' 组目标</p><div class="qm-instrument"><p class="qm-goal"><strong>' + esc(goalLabel(it, idx)) + '</strong><small>' + unitWord(it) + '</small></p>' + setButtons(it) + '</div></div>';
+    var en = entry(it.slotId);
+    var isCurAmrap = SL.isAmrapIndex(it, idx);
+    var hasCustomReps = !it.skip && done < it.sets && gate < 0 && !isCurAmrap && en && en.pending && en.pending.touched && en.pending.reps !== '' && en.pending.reps != null;
+    var goalNum = hasCustomReps ? String(en.pending.reps) : goalLabel(it, idx);
+    var canTapReps = !it.skip && done < it.sets;
+    var qe = S.train.qEdit;
+    var rOpen = !!(canTapReps && ((qe && qe.slot === it.slotId && qe.kind === 'reps') || (isCurAmrap && gate >= 0)));
+    var goalHtml = canTapReps
+      ? '<button type="button" class="qm-goal is-tap' + (rOpen ? ' is-editing' : '') + (hasCustomReps ? ' is-custom' : '') + '" data-act="qmqedit" data-slot="' + it.slotId + '" data-k="reps" aria-expanded="' + (rOpen ? 'true' : 'false') + '" aria-label="快速修改第 ' + (idx + 1) + ' 组次数"><strong>' + esc(goalNum) + '</strong><small>' + unitWord(it) + '</small></button>'
+      : '<p class="qm-goal"><strong>' + esc(goalNum) + '</strong><small>' + unitWord(it) + '</small></p>';
+    return '<div class="qm-train"><p class="qm-stage-label">第 ' + (idx + 1) + ' 组目标</p><div class="qm-instrument">' + goalHtml + setButtons(it) + '</div></div>';
   }
   function repSelectOptions(value, isCardio, placeholder) {
     var cap = SL.repCap(isCardio ? 'cardio' : 'amrap');
@@ -1024,9 +1074,10 @@
         return fields + '<div class="qm-result split"><button type="button" data-act="qmcancel" data-slot="' + it.slotId + '">取消</button><button type="button" data-act="qmincomplete" data-slot="' + it.slotId + '">未完成</button></div>';
       }
     }
+    var qedit = qmQuickEditBlock(it);
     var restArm = resting && t._restArm === it.slotId;
     if (restArm) t._restArm = '';
-    var h = fields + '<div class="qm-result' + (resting || !amrap ? ' split' : '') + (!resting && !amrap ? ' pair' : '') + (resting ? (restArm ? ' qm-rest-arm' : ' is-resting') : '') + '">';
+    var h = fields + qedit + '<div class="qm-result' + (resting || !amrap ? ' split' : '') + (!resting && !amrap ? ' pair' : '') + (resting ? (restArm ? ' qm-rest-arm' : ' is-resting') : '') + '">';
     if (resting) {
       h += '<button type="button" class="qm-rest" data-act="qmrest" data-slot="' + it.slotId + '" aria-label="组间休息，打开休息页">休息 <time>' + fmtSec(restLeft()) + '</time><span aria-hidden="true"> ›</span></button>';
       h += '<button type="button" data-act="qmincomplete" data-slot="' + it.slotId + '">未完成</button>';
@@ -1051,9 +1102,15 @@
   }
   function expandedHead(it, i) {
     var region = 'qm-panel-' + it.slotId;
+    var canTapW = !it.skip && it.canAdjust && (it.done || 0) < it.sets;
+    var qe = S.train.qEdit;
+    var wOpen = !!(canTapW && qe && qe.slot === it.slotId && qe.kind === 'weight');
+    var wtHtml = canTapW
+      ? '<button type="button" class="qm-wt is-tap' + (wOpen ? ' is-editing' : '') + '" data-act="qmqedit" data-slot="' + it.slotId + '" data-k="weight" aria-expanded="' + (wOpen ? 'true' : 'false') + '" aria-label="快速修改重量">' + weightBlock(it) + '</button>'
+      : '<span class="qm-wt">' + weightBlock(it) + '</span>';
     return '<div class="qm-head"><button type="button" class="qm-fold" data-act="qmcollapse" data-slot="' + it.slotId + '" aria-expanded="true" aria-controls="' + region + '" aria-label="收起' + esc(it.name) + '快速菜单"><span class="qm-num">' + ordinalText(i) + '</span>' + FOLD + '</button>' +
-      '<button type="button" class="qm-head-content" data-act="qmopen" data-slot="' + it.slotId + '" aria-label="进入' + esc(it.name) + '完整记录"><span class="qm-ident"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span><span class="qm-wt">' + weightBlock(it) + '</span></span>' +
-      '<span class="qm-meta"><span>' + esc(headScheme(it)) + '</span></span>' + flagHtml(it) + '</button></div>';
+      '<div class="qm-head-content"><div class="qm-ident"><button type="button" class="qm-head-main" data-act="qmopen" data-slot="' + it.slotId + '" aria-label="进入' + esc(it.name) + '完整记录"><span class="qm-name">' + esc(it.name) + '<span class="qm-go" aria-hidden="true">›</span></span></button>' + wtHtml + '</div>' +
+      '<button type="button" class="qm-head-sub" data-act="qmopen" data-slot="' + it.slotId + '" tabindex="-1" aria-hidden="true"><span class="qm-meta"><span>' + esc(headScheme(it)) + '</span></span>' + flagHtml(it) + '</button></div></div>';
   }
   function menuBody(it, inert) {
     var region = 'qm-panel-' + it.slotId;
@@ -1187,10 +1244,19 @@
     Object.keys(en).forEach(function (k) { delete en[k]; });
     Object.assign(en, next);
   }
+  function resultScreen(slotId, en, fallback) {
+    if (en && (en.v === '未完成' || en.miss)) return 'miss';
+    var it = itemBySlot(trainVM(), slotId);
+    if (it && it.preview && (it.preview.judgment === '降阶' || it.preview.judgment === '退阶' || it.preview.judgment === '重置' || it.preview.judgment === '未完成' || it.preview.judgment === '减轻')) {
+      return 'miss';
+    }
+    return fallback || 'done';
+  }
   function openSetLog(slot, forced) {
     var t = S.train, vm = trainVM(), it = vm.items.filter(function (x) { return x.slotId === slot; })[0];
     if (!it) return;
     t.focus = slot;
+    t.qEdit = null;
     if (t.day) { if (!t.focusByDay) t.focusByDay = {}; t.focusByDay[t.day] = slot; t.focusKey = t.day + '|' + (t.recordId || ''); }
     var en = entry(slot); SL.migrate(en, it);
     if (t.gates && String(t.gates[slot] || '').trim() !== '') {
@@ -1198,9 +1264,9 @@
       en.pending = Object.assign({}, en.pending || {}, { reps: t.gates[slot], weight: wNow, touched: true });
     }
     var screen = (forced === 'rest' ? 'work' : forced) || 'work';
-    if (!forced && (en.groups || []).length >= it.sets) screen = 'done';
+    if (!forced && (en.groups || []).length >= it.sets) screen = resultScreen(slot, en, 'done');
     var fromList = !t.log;
-    t.log = { slot: slot, screen: screen, correct: null };
+    t.log = { slot: slot, screen: screen, correct: null, quickEdit: null };
     if (fromList) t._detailIn = true;
   }
   function detailRestRow(it) {
@@ -1251,7 +1317,8 @@
       h += logDots(it, en, it.sets);
       h += '<div class="set-log">';
       (en.groups || []).forEach(function (g, i) {
-        h += '<button type="button" class="set-log-row" data-act="logfix" data-i="' + i + '"><span>第 ' + (i + 1) + ' 组</span><b>' + esc(g.weight) + ' kg × ' + esc(g.reps) + '</b><span class="fix">更正</span></button>';
+        var note = g.correctedFrom != null ? '已更正（原 ' + g.correctedFrom + ' 次）' : '';
+        h += '<button type="button" class="set-log-row" data-act="logfix" data-i="' + i + '"><span>第 ' + (i + 1) + ' 组</span><b>' + esc(g.weight) + ' kg × ' + esc(g.reps) + '</b><span class="fix">' + (note || '更正') + '</span></button>';
       });
       h += '</div>';
       if (p) {
@@ -1275,7 +1342,7 @@
       h += '<div class="origin-card"><span>原记录</span><b>' + esc(g.weight) + ' kg × ' + esc(g.correctedFrom != null ? g.correctedFrom : g.reps) + ' 次</b></div>';
       h += '<div class="correct-panel"><p class="block-label">更正次数</p>' + stepperHtml('correps', shownReps, it.isCardio ? '分钟' : '次') + '</div>';
       h += '<div class="correct-panel"><p class="block-label">重量</p>' + stepperHtml('corw', shownW, it.unitText || 'kg') + '</div>';
-      h += '<p class="hint">保存后会标明已更正。后面的组还在。中间组次数不改写进阶。</p>';
+      h += '<p class="hint">保存后会标明已更正，并按更正后的记录重新计算进阶。</p>';
       h += '</div><div class="log-bottom">';
       h += '<button type="button" class="home-cta" data-act="logcorrectsave"' + (corOk ? '' : ' disabled') + '>保存更正</button>';
       h += '<div class="home-links">';
@@ -1320,6 +1387,10 @@
       var repPh = it.isCardio ? '选择分钟' : '选择次数';
       var wUnit = it.unitText || 'kg';
       var wVal = pending.weight == null ? '' : pending.weight;
+      var qEdit = t.log && t.log.quickEdit || null;
+      var canTapW = !it.isCardio && !!it.canAdjust;
+      if (qEdit === 'weight' && !canTapW) qEdit = null;
+      if (qEdit === 'reps' && amrap) qEdit = null;
       h += '<div class="rep-panel">';
       if (amrap) {
         var targetText = (t.log && t.log.iconHint)
@@ -1327,10 +1398,26 @@
           : ('目标 <em>' + esc(viewTarget.text) + '</em> ' + repUnit);
         h += '<div class="work-card is-amrap">';
         if (!it.isCardio) {
-          h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span></div>' +
-            '<div class="work-ctrl is-static">' +
-            (it.isBW ? '<span class="work-static">自重</span>' : '<span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span>') +
-            '</div></div>';
+          h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span></div>';
+          if (canTapW) {
+            h += '<button type="button" class="work-ctrl is-static is-tap' + (qEdit === 'weight' ? ' is-editing' : '') + '" data-act="logqedit" data-k="weight" aria-expanded="' + (qEdit === 'weight' ? 'true' : 'false') + '" aria-label="快速修改重量">' +
+              '<span class="work-static num' + (it.manual ? ' is-custom' : '') + '">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span><span class="work-edit-ic" aria-hidden="true">' + EDIT_IC + '</span></button>';
+          } else {
+            h += '<div class="work-ctrl is-static">' +
+              (it.isBW ? '<span class="work-static">自重</span>' : '<span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span>') +
+              '</div>';
+          }
+          h += '</div>';
+          if (qEdit === 'weight') {
+            h += '<div class="work-qedit"><div class="work-qedit-head"><span class="work-qedit-k">调整重量</span><div class="work-qedit-acts">' +
+              (it.manual ? '<button type="button" class="work-qedit-reset" data-act="logwreset">恢复建议</button>' : '') +
+              '<button type="button" class="work-qedit-done" data-act="logqdone">完成</button></div></div>' +
+              '<div class="work-qedit-ctrl"><div class="stepper">' +
+              '<button type="button" class="st-btn" data-act="logstep" data-k="logw" data-d="-1" aria-label="减轻重量">−</button>' +
+              '<input class="st-val work-val num" inputmode="decimal" data-act="logw" value="' + esc(wVal) + '" placeholder="0" aria-label="当前重量">' +
+              '<button type="button" class="st-btn" data-act="logstep" data-k="logw" data-d="1" aria-label="增加重量">+</button>' +
+              '</div><span class="work-static-u">' + esc(wUnit) + '</span></div></div>';
+          }
         }
         h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">实际次数</span><span class="work-sub target">' + targetText + '</span></div>' +
           '<div class="work-ctrl"><select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="实际次数">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select><span class="work-static-u">' + esc(repUnit) + '</span></div></div>';
@@ -1338,17 +1425,47 @@
         if (t.log && t.log.iconHint) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
         else h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
       } else {
-        var targetVal = viewTarget.reps != null && viewTarget.reps !== '' ? viewTarget.reps : (showReps || viewTarget.text || '');
+        var goalVal = viewTarget.reps != null && viewTarget.reps !== '' ? viewTarget.reps : (viewTarget.text || '');
+        var hasCustomR = !!(pending.touched && !repEmpty);
+        var displayReps = hasCustomR ? showReps : (goalVal !== '' ? goalVal : showReps);
+        var repsCustom = hasCustomR && String(displayReps) !== String(goalVal);
         h += '<div class="work-card is-readonly"><div class="work-info-grid' + (it.isCardio ? ' is-single' : '') + '">';
         if (!it.isCardio) {
-          h += '<div class="work-info-cell"><span class="work-info-k">' + (it.isBW ? '负重' : '当前重量') + '</span>' +
-            '<div class="work-info-val">' +
-            (it.isBW ? '<span class="work-info-n">自重</span>' : '<span class="work-info-n num">' + esc(wVal) + '</span><span class="work-info-u">' + esc(wUnit) + '</span>') +
-            '</div></div>';
+          if (canTapW) {
+            h += '<button type="button" class="work-info-cell is-tap' + (qEdit === 'weight' ? ' is-editing' : '') + '" data-act="logqedit" data-k="weight" aria-expanded="' + (qEdit === 'weight' ? 'true' : 'false') + '" aria-label="快速修改当前重量">' +
+              '<span class="work-info-k">当前重量<span class="work-edit-ic" aria-hidden="true">' + EDIT_IC + '</span></span>' +
+              '<div class="work-info-val"><span class="work-info-n num' + (it.manual ? ' is-custom' : '') + '" data-live="w">' + esc(wVal) + '</span><span class="work-info-u">' + esc(wUnit) + '</span></div></button>';
+          } else {
+            h += '<div class="work-info-cell"><span class="work-info-k">' + (it.isBW ? '负重' : '当前重量') + '</span>' +
+              '<div class="work-info-val">' +
+              (it.isBW ? '<span class="work-info-n">自重</span>' : '<span class="work-info-n num">' + esc(wVal) + '</span><span class="work-info-u">' + esc(wUnit) + '</span>') +
+              '</div></div>';
+          }
         }
-        h += '<div class="work-info-cell"><span class="work-info-k">' + (it.isCardio ? '本组目标' : '本组次数') + '</span>' +
-          '<div class="work-info-val"><span class="work-info-n num">' + esc(targetVal) + '</span><span class="work-info-u">' + esc(repUnit) + '</span></div></div>';
-        h += '</div></div>';
+        h += '<button type="button" class="work-info-cell is-tap' + (qEdit === 'reps' ? ' is-editing' : '') + '" data-act="logqedit" data-k="reps" aria-expanded="' + (qEdit === 'reps' ? 'true' : 'false') + '" aria-label="快速修改本组次数">' +
+          '<span class="work-info-k">' + (it.isCardio ? '本组目标' : '本组次数') + '<span class="work-edit-ic" aria-hidden="true">' + EDIT_IC + '</span></span>' +
+          '<div class="work-info-val"><span class="work-info-n num' + (repsCustom ? ' is-custom' : '') + '" data-live="r">' + esc(displayReps) + '</span><span class="work-info-u">' + esc(repUnit) + '</span></div></button>';
+        h += '</div>';
+        if (qEdit === 'weight') {
+          h += '<div class="work-qedit"><div class="work-qedit-head"><span class="work-qedit-k">调整重量</span><div class="work-qedit-acts">' +
+            (it.manual ? '<button type="button" class="work-qedit-reset" data-act="logwreset">恢复建议</button>' : '') +
+            '<button type="button" class="work-qedit-done" data-act="logqdone">完成</button></div></div>' +
+            '<div class="work-qedit-ctrl"><div class="stepper">' +
+            '<button type="button" class="st-btn" data-act="logstep" data-k="logw" data-d="-1" aria-label="减轻重量">−</button>' +
+            '<input class="st-val work-val num" inputmode="decimal" data-act="logw" value="' + esc(wVal) + '" placeholder="0" aria-label="当前重量">' +
+            '<button type="button" class="st-btn" data-act="logstep" data-k="logw" data-d="1" aria-label="增加重量">+</button>' +
+            '</div><span class="work-static-u">' + esc(wUnit) + '</span></div></div>';
+        } else if (qEdit === 'reps') {
+          h += '<div class="work-qedit"><div class="work-qedit-head"><span class="work-qedit-k">调整本组次数</span><div class="work-qedit-acts">' +
+            (repsCustom ? '<button type="button" class="work-qedit-reset" data-act="logrepsreset">恢复目标</button>' : '') +
+            '<button type="button" class="work-qedit-done" data-act="logqdone">完成</button></div></div>' +
+            '<div class="work-qedit-ctrl"><div class="stepper">' +
+            '<button type="button" class="st-btn" data-act="logstep" data-k="logreps" data-d="-1" aria-label="减少 1 ' + repUnit + '">−</button>' +
+            '<select class="st-val st-select work-val num' + (String(displayReps).trim() === '' ? ' is-empty' : '') + '" data-act="logreps" aria-label="本组次数">' + repSelectOptions(displayReps, it.isCardio, repPh) + '</select>' +
+            '<button type="button" class="st-btn" data-act="logstep" data-k="logreps" data-d="1" aria-label="增加 1 ' + repUnit + '">+</button>' +
+            '</div><span class="work-static-u">' + esc(repUnit) + '</span></div></div>';
+        }
+        h += '</div>';
       }
       h += '</div>';
       var samePrev = index > 0 && en.groups.every(function (g) { return g.reps === en.groups[0].reps && g.weight === en.groups[0].weight; });
@@ -1490,18 +1607,102 @@
     ctx.en.pending = ctx.en.pending || SL.defaultPending(ctx.en, ctx.it);
     var prevVal = ctx.en.pending[key];
     ctx.en.pending[key] = value;
-    if (key === 'reps') ctx.en.pending.touched = true;
+    if (key === 'reps') {
+      ctx.en.pending.touched = true;
+      var liveR = document.querySelector('.set-screen [data-live=r]');
+      if (liveR && String(value).trim() !== '') {
+        var idxR = Math.min((ctx.en.groups || []).length, Math.max(0, (ctx.it.sets || 1) - 1));
+        var gR = SL.prescribedReps(ctx.it, idxR);
+        liveR.textContent = value;
+        liveR.classList.toggle('is-custom', gR != null && String(value) !== String(gR));
+      }
+    }
     if (key === 'weight') {
       if (String(value) !== String(prevVal)) ctx.en.pending.weightTouched = true;
       var clean = SL.syncWeight(ctx.en, ctx.it, value);
       if (clean != null) syncWeightToPlan(vm, ctx.it, ctx.en, clean);
+      var idx = Math.min((ctx.en.groups || []).length, Math.max(0, (ctx.it.sets || 1) - 1));
+      var shownW = clean != null ? GZ.fmtW(clean) : GZ.fmtW(SL.setWeight(ctx.it, ctx.en, idx));
       var big = document.querySelector('.set-screen .big-kg');
-      if (big) {
-        var idx = Math.min((ctx.en.groups || []).length, Math.max(0, (ctx.it.sets || 1) - 1));
-        big.textContent = clean != null ? GZ.fmtW(clean) : GZ.fmtW(SL.setWeight(ctx.it, ctx.en, idx));
-      }
+      if (big) big.textContent = shownW;
+      var liveW = document.querySelector('.set-screen [data-live=w], .set-screen .work-weight .work-static');
+      if (liveW) liveW.textContent = shownW;
     }
     return false;
+  }
+  function qmField(slot, key, value) {
+    var vm = trainVM(), it = itemBySlot(vm, slot); if (!it) return false;
+    var en = entry(slot); SL.migrate(en, it);
+    en.pending = en.pending || SL.defaultPending(en, it);
+    if (key === 'reps') {
+      en.pending.reps = value;
+      en.pending.touched = true;
+      var goalEl = document.querySelector('.qm-item[data-slot="' + slot + '"] .qm-goal');
+      var strongEl = goalEl && goalEl.querySelector('strong');
+      if (strongEl && String(value).trim() !== '') {
+        var goal = SL.prescribedReps(it, Math.min((en.groups || []).length, Math.max(0, (it.sets || 1) - 1)));
+        strongEl.textContent = value;
+        goalEl.classList.toggle('is-custom', goal != null && String(value) !== String(goal));
+      }
+    }
+    if (key === 'weight') {
+      var prevW = en.pending.weight;
+      en.pending.weight = value;
+      if (String(value) !== String(prevW)) en.pending.weightTouched = true;
+      var clean = SL.syncWeight(en, it, value);
+      if (clean != null) syncWeightToPlan(vm, it, en, clean);
+      var idx = Math.min((en.groups || []).length, Math.max(0, (it.sets || 1) - 1));
+      var kgEl = document.querySelector('.qm-item[data-slot="' + slot + '"] .qm-wt .kg');
+      if (kgEl) kgEl.textContent = clean != null ? GZ.fmtW(clean) : GZ.fmtW(SL.setWeight(it, en, idx));
+    }
+    return false;
+  }
+  function qmStep(slot, key, delta) {
+    var vm = trainVM(), it = itemBySlot(vm, slot); if (!it) return false;
+    var en = entry(slot); SL.migrate(en, it);
+    var bag = en.pending || (en.pending = SL.defaultPending(en, it));
+    if (key === 'reps') {
+      var goal = SL.prescribedReps(it, Math.min((en.groups || []).length, Math.max(0, (it.sets || 1) - 1)));
+      var base = bag.reps === '' || bag.reps == null ? (goal != null ? goal : 0) : Number(bag.reps);
+      bag.reps = SL.clampReps((isNaN(base) ? 0 : base) + Number(delta), it.inputType);
+      bag.touched = true;
+    } else {
+      var dir = Number(delta) < 0 ? -1 : 1;
+      var curW = bag.weight === '' || bag.weight == null || isNaN(Number(bag.weight)) ? it.weight : Number(bag.weight);
+      bag.weight = GZ.nudgeWeight(it.name, it.equip, curW, dir, it.wStep);
+      SL.syncWeight(en, it, bag.weight);
+      syncWeightToPlan(vm, it, en, bag.weight);
+      bag.weightTouched = it.inputType === 'wave' ? true : (en.w != null);
+    }
+    return true;
+  }
+  function commitOpenQuickEdit(slot) {
+    var t = S.train;
+    if (!t.qEdit || (slot && t.qEdit.slot !== slot)) return;
+    var s = t.qEdit.slot;
+    if (t.qEdit.kind === 'weight') {
+      var wEl = document.querySelector('[data-act=qmw][data-slot="' + s + '"]');
+      if (wEl) qmField(s, 'weight', wEl.value);
+      var vm = trainVM(), it = itemBySlot(vm, s);
+      if (it) normalizeLogWeight({ it: it, en: entry(s) }, vm);
+    } else if (t.qEdit.kind === 'reps') {
+      var rEl = document.querySelector('[data-act=qmreps][data-slot="' + s + '"]');
+      if (rEl && String(rEl.value).trim() !== '') qmField(s, 'reps', rEl.value);
+    }
+    t.qEdit = null;
+  }
+  function commitOpenLogQuickEdit() {
+    var t = S.train;
+    if (!t.log || !t.log.quickEdit) return;
+    if (t.log.quickEdit === 'weight') {
+      var wEl = document.querySelector('[data-act=logw]');
+      if (wEl) logField('weight', wEl.value);
+      normalizeLogWeight(logCtx(trainVM()));
+    } else if (t.log.quickEdit === 'reps') {
+      var rEl = document.querySelector('[data-act=logreps]');
+      if (rEl && String(rEl.value).trim() !== '') logField('reps', rEl.value);
+    }
+    t.log.quickEdit = null;
   }
   function logCorrectField(key, value) {
     var ctx = logCtx(trainVM()); if (!ctx) return false;
@@ -1563,6 +1764,7 @@
   function onLogDot(index) {
     var t = S.train;
     if (t._writing || t._saving) return false;
+    commitOpenLogQuickEdit();
     var ctx = logCtx(trainVM());
     if (!ctx || !t.log || t.log.screen === 'correct' || t.log.screen === 'fail') return false;
     var it = ctx.it, en = ctx.en;
@@ -1659,10 +1861,11 @@
     }
     if (!result.ok) return false;
     observeLog();
+    if (t.log) t.log.quickEdit = null;
     if (result.entry && result.entry.groups && result.entry.groups[result.index]) {
       syncWeightToPlan(vm, ctx.it, result.entry, result.entry.groups[result.index].weight);
     }
-    if (result.last) { clearRestSlot(ctx.it.slotId); t.log.screen = 'done'; }
+    if (result.last) { clearRestSlot(ctx.it.slotId); t.log.screen = resultScreen(ctx.it.slotId, result.entry, 'done'); }
     else { t.log.screen = 'work'; beginRest(ctx.it.rest || 60, ctx.it.name, ctx.it.slotId); }
     return true;
   }
@@ -1726,8 +1929,13 @@
     }
     if (!result.ok) { toast(result.reason === 'empty' ? '填写本次次数' : '这次没能记下'); return false; }
     t.quickRetry = null;
-    if (t.log) t.log.retryBatch = null;
-    if (result.last) { finishExercise(it, opts.screen || 'done'); return true; }
+    t.qEdit = null;
+    if (t.log) { t.log.retryBatch = null; t.log.quickEdit = null; }
+    if (result.last) {
+      var finScreen = opts.screen === 'miss' ? 'miss' : resultScreen(it.slotId, result.entry, opts.screen || 'done');
+      finishExercise(it, finScreen);
+      return true;
+    }
     t.gate = null;
     t.focus = it.slotId;
     t.open = true;
@@ -1785,13 +1993,16 @@
     return true;
   }
   function onQuickSet(slot, index) {
+    commitOpenQuickEdit(slot);
     var it = itemBySlot(trainVM(), slot);
     if (!it || it.skip || S.train._writing || S.train._saving) return false;
     var en = entry(slot);
     SL.migrate(en, it);
+    var hasDirty = !!(en.pending && en.pending.touched && en.pending.reps !== '' && en.pending.reps != null);
     var plan = SL.planIconTap(it, en, {
       index: index,
-      stepperDirty: false,
+      stepperDirty: hasDirty,
+      stepperReps: hasDirty ? en.pending.reps : '',
       closesSession: SL.iconWouldClose(trainVM().items, it, en, index)
     });
     if (plan.kind === 'noop') return false;
@@ -1931,7 +2142,7 @@
     if (corIdx === (next.groups || []).length - 1 && next.groups[corIdx]) {
       syncWeightToPlan(vm, ctx.it, next, next.groups[corIdx].weight);
     }
-    t.log.screen = (next.groups || []).length >= ctx.it.sets ? 'done' : 'work';
+    t.log.screen = (next.groups || []).length >= ctx.it.sets ? resultScreen(ctx.it.slotId, next, 'done') : 'work';
     t.log.correct = null;
     t.log.fail = null;
     return true;
@@ -2159,6 +2370,7 @@
         t.focus = expandSlot;
         t.open = true;
         t.more = '';
+        if (t.qEdit && t.qEdit.slot !== expandSlot) t.qEdit = null;
         if (t.day) { if (!t.focusByDay) t.focusByDay = {}; t.focusByDay[t.day] = expandSlot; t.focusKey = t.day + '|' + (t.recordId || ''); }
         t._focusSel = '.qm-fold[data-slot="' + expandSlot + '"]';
         return true;
@@ -2168,8 +2380,61 @@
           t._collapse = { slot: ds.slot || t.focus };
           t._collapseFrom = prevFold ? prevFold.offsetHeight : 0;
         }
-        if (!ds.slot || t.focus === ds.slot) t.open = false;
+        if (!ds.slot || t.focus === ds.slot) { t.open = false; t.qEdit = null; }
         t._focusSel = '.qm-row[data-slot="' + (ds.slot || t.focus) + '"]';
+        return true;
+      case 'qmqedit':
+        var qSlot = ds.slot || t.focus;
+        var qIt = itemBySlot(trainVM(), qSlot);
+        if (!qIt || qIt.skip || (qIt.done || 0) >= qIt.sets) return false;
+        var qKind = ds.k === 'weight' ? 'weight' : 'reps';
+        if (qKind === 'weight' && !qIt.canAdjust) return false;
+        if (qKind === 'reps' && SL.isAmrapIndex(qIt, qIt.done || 0)) {
+          t.qEdit = null;
+          if (t.gate && t.gate.slot === qSlot && t.gate.index === (qIt.done || 0)) {
+            t._gateClose = qSlot;
+            t.gate = null;
+            return true;
+          }
+          t.gate = { slot: qSlot, index: qIt.done || 0 };
+          t.focus = qSlot; t.open = true; t._gateArm = qSlot;
+          return true;
+        }
+        if (t.qEdit && t.qEdit.slot === qSlot && t.qEdit.kind === qKind) {
+          commitOpenQuickEdit(qSlot);
+          return true;
+        }
+        commitOpenQuickEdit();
+        if (t.gate) { t._gateClose = t.gate.slot; t.gate = null; }
+        t.qEdit = { slot: qSlot, kind: qKind };
+        t.focus = qSlot; t.open = true;
+        return true;
+      case 'qmqdone':
+        commitOpenQuickEdit(ds.slot);
+        return true;
+      case 'qmstep': return qmStep(ds.slot, ds.k, ds.d);
+      case 'qmw': return qmField(ds.slot, 'weight', el.value);
+      case 'qmreps':
+        qmField(ds.slot, 'reps', el.value);
+        el.classList.toggle('is-empty', String(el.value).trim() === '');
+        return false;
+      case 'qmwreset':
+        var rwVm = trainVM(), rwIt = itemBySlot(rwVm, ds.slot);
+        if (!rwIt) return false;
+        var rwEn = entry(ds.slot);
+        delete rwEn.w;
+        if (rwEn.pending) { delete rwEn.pending.weight; rwEn.pending.weightTouched = false; }
+        syncWeightToPlan(rwVm, rwIt, rwEn, null, { reset: true });
+        return true;
+      case 'qmrepsreset':
+        var rrIt = itemBySlot(trainVM(), ds.slot);
+        if (!rrIt) return false;
+        var rrEn = entry(ds.slot);
+        if (rrEn.pending) {
+          var rrGoal = SL.prescribedReps(rrIt, Math.min((rrEn.groups || []).length, Math.max(0, (rrIt.sets || 1) - 1)));
+          rrEn.pending.reps = rrGoal != null ? rrGoal : '';
+          rrEn.pending.touched = false;
+        }
         return true;
       case 'qmopen':
         openSetLog(ds.slot || t.focus);
@@ -2259,11 +2524,12 @@
         if (t.log && t.log.screen === 'correct') {
           var cancelCtx = logCtx(trainVM());
           if (cancelCtx) cancelCtx.en.correctPending = null;
-          t.log.screen = cancelCtx && (cancelCtx.en.groups || []).length >= cancelCtx.it.sets ? 'done' : 'work';
+          t.log.screen = cancelCtx && (cancelCtx.en.groups || []).length >= cancelCtx.it.sets ? resultScreen(cancelCtx.it.slotId, cancelCtx.en, 'done') : 'work';
           t.log.correct = null;
           return true;
         }
         if (t.log && t.log.screen === 'work') {
+          commitOpenLogQuickEdit();
           var backWEl = document.querySelector('[data-act=logw]');
           if (backWEl) logField('weight', backWEl.value);
           normalizeLogWeight(logCtx(trainVM()));
@@ -2277,7 +2543,7 @@
         if (t.log) {
           var backDone = logCtx(trainVM());
           if (backDone) backDone.en.correctPending = null;
-          t.log.screen = backDone && (backDone.en.groups || []).length >= backDone.it.sets ? 'done' : 'work';
+          t.log.screen = backDone && (backDone.en.groups || []).length >= backDone.it.sets ? resultScreen(backDone.it.slotId, backDone.en, 'done') : 'work';
           t.log.correct = null;
         }
         return true;
@@ -2287,7 +2553,37 @@
         t.celebrate = null;
         t._finishIn = true;
         return true;
-      case 'logfix': if (t.log) { t.log.screen = 'correct'; t.log.correct = Number(ds.i); var cen = entry(t.log.slot); cen.correctPending = null; } return true;
+      case 'logfix': if (t.log) { commitOpenLogQuickEdit(); t.log.screen = 'correct'; t.log.correct = Number(ds.i); var cen = entry(t.log.slot); cen.correctPending = null; } return true;
+      case 'logqedit':
+        if (t.log) {
+          var lqKind = ds.k === 'weight' ? 'weight' : 'reps';
+          if (t.log.quickEdit === lqKind) {
+            commitOpenLogQuickEdit();
+          } else {
+            commitOpenLogQuickEdit();
+            t.log.quickEdit = lqKind;
+          }
+        }
+        return true;
+      case 'logqdone':
+        commitOpenLogQuickEdit();
+        return true;
+      case 'logwreset':
+        var lwVm = trainVM(), lwCtx = logCtx(lwVm);
+        if (lwCtx) {
+          delete lwCtx.en.w;
+          if (lwCtx.en.pending) { delete lwCtx.en.pending.weight; lwCtx.en.pending.weightTouched = false; }
+          syncWeightToPlan(lwVm, lwCtx.it, lwCtx.en, null, { reset: true });
+        }
+        return true;
+      case 'logrepsreset':
+        var lrCtx = logCtx(trainVM());
+        if (lrCtx && lrCtx.en.pending) {
+          var lrGoal = SL.prescribedReps(lrCtx.it, Math.min((lrCtx.en.groups || []).length, Math.max(0, (lrCtx.it.sets || 1) - 1)));
+          lrCtx.en.pending.reps = lrGoal != null ? lrGoal : '';
+          lrCtx.en.pending.touched = false;
+        }
+        return true;
       case 'logwedit':
         if (t.log) {
           if (t.log.wedit) {

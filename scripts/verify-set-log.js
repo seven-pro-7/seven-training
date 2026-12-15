@@ -415,5 +415,113 @@ check('单动作页调重立即写回 en.w，还原计划重量清回默认，�
   assert.strictEqual(editEn.w, origW, '编辑历史记录时改回原重应保留 en.w 以覆盖历史 adjust');
 });
 
+check('完成后更正次数会重新计算进阶（T1/T2/T3/线性/531波浪/BBB/双重进阶）', function () {
+  function previewOf(db, day, slotId, entry) {
+    var draft = {}; draft[slotId] = entry;
+    var vm = GZ.buildTrain(db, { day: day, draft: draft });
+    var it = vm.items.filter(function (x) { return x.slotId === slotId; })[0];
+    return it && it.preview;
+  }
+
+  // 1) GZCLP T2 (done): 全部完成后调低任意组次数 -> 立即转为未完成并重新计算为「退阶」，改回达标恢复「加重」
+  var db = GZ.normalize(GZ.defaults(false));
+  var t2 = item(db, 'A1', 'A1_2');
+  var e2 = { v: null, done: 0, groups: [] };
+  for (var i = 0; i < t2.sets; i++) e2 = SL.commitGroup(e2, t2, { reps: t2.reps, weight: t2.weight }, function () { return true; }).entry;
+  assert.strictEqual(e2.v, '完成');
+  assert.strictEqual(previewOf(db, 'A1', 'A1_2', e2).judgment, '加重');
+  var e2Low = SL.correctGroup(e2, t2, 1, t2.reps - 4, t2.weight);
+  assert.strictEqual(e2Low.v, '未完成');
+  assert.strictEqual(e2Low.reps, t2.reps * t2.sets - 4);
+  var p2Low = previewOf(db, 'A1', 'A1_2', e2Low);
+  assert.strictEqual(p2Low.judgment, '退阶');
+  assert.strictEqual(p2Low.nextStage, '3×8');
+  assert.strictEqual(Number(p2Low.nextWeight), t2.weight);
+  var e2Back = SL.correctGroup(e2Low, t2, 1, t2.reps, t2.weight);
+  assert.strictEqual(e2Back.v, '完成');
+  assert.strictEqual(previewOf(db, 'A1', 'A1_2', e2Back).judgment, '加重');
+
+  // 1b) GZCLP T2: 完成前提前调低某组次数，全部记完后直接按实际次数判定「未完成/退阶」
+  var e2Pre = { v: null, done: 0, groups: [] };
+  e2Pre = SL.commitGroup(e2Pre, t2, { reps: t2.reps - 2, weight: t2.weight }, function () { return true; }).entry;
+  for (var j = 1; j < t2.sets; j++) e2Pre = SL.commitGroup(e2Pre, t2, { reps: t2.reps, weight: t2.weight }, function () { return true; }).entry;
+  assert.strictEqual(e2Pre.v, '未完成');
+  assert.strictEqual(previewOf(db, 'A1', 'A1_2', e2Pre).judgment, '退阶');
+
+  // 2) GZCLP T1 (amrap): 5×3+ 完成后调低任意组使总次数 < 15 -> 降阶，改回 >= 15 -> 加重
+  var t1 = item(db, 'A1', 'A1_1');
+  var e1 = { v: null, done: 0, groups: [] };
+  for (var k = 0; k < t1.sets; k++) e1 = SL.commitGroup(e1, t1, { reps: 3, weight: t1.weight }, function () { return true; }).entry;
+  assert.strictEqual(previewOf(db, 'A1', 'A1_1', e1).judgment, '加重');
+  var e1Low = SL.correctGroup(e1, t1, 0, 1, t1.weight);
+  assert.strictEqual(previewOf(db, 'A1', 'A1_1', e1Low).judgment, '降阶');
+  var e1Back = SL.correctGroup(e1Low, t1, 0, 3, t1.weight);
+  assert.strictEqual(previewOf(db, 'A1', 'A1_1', e1Back).judgment, '加重');
+
+  // 3) GZCLP T3 (amrap): 末组从 25 改低到 20 -> 从加重改为保持，改回 25 恢复加重
+  var t3 = item(db, 'A1', 'A1_4');
+  var e3 = { v: null, done: 0, groups: [] };
+  for (var m = 0; m < t3.sets - 1; m++) e3 = SL.commitGroup(e3, t3, { reps: 15, weight: t3.weight }, function () { return true; }).entry;
+  e3 = SL.commitGroup(e3, t3, { reps: 25, weight: t3.weight }, function () { return true; }).entry;
+  assert.strictEqual(previewOf(db, 'A1', 'A1_4', e3).judgment, '加重');
+  var e3Low = SL.correctGroup(e3, t3, t3.sets - 1, 20, t3.weight);
+  assert.strictEqual(previewOf(db, 'A1', 'A1_4', e3Low).judgment, '保持');
+
+  // 4) StrongLifts 线性 (linear): 全部 5×5 加重 -> 调低第 2 组到 4 次 -> miss=true 且重新计算为「保持」，改回 5 清除 miss 恢复「加重」
+  var slDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(slDb, GZ.templateDef(slDb, 'sl5x5'));
+  var slDay = slDb.days[0].id, slId = slDb.days[0].slots[0].id;
+  var sl = item(slDb, slDay, slId);
+  var eSl = { v: null, done: 0, groups: [] };
+  for (var sIdx = 0; sIdx < sl.sets; sIdx++) eSl = SL.commitGroup(eSl, sl, { reps: sl.reps, weight: sl.weight }, function () { return true; }).entry;
+  assert.strictEqual(previewOf(slDb, slDay, slId, eSl).judgment, '加重');
+  var eSlLow = SL.correctGroup(eSl, sl, 1, sl.reps - 1, sl.weight);
+  assert.strictEqual(eSlLow.miss, true);
+  assert.strictEqual(previewOf(slDb, slDay, slId, eSlLow).judgment, '保持');
+  var eSlBack = SL.correctGroup(eSlLow, sl, 1, sl.reps, sl.weight);
+  assert.strictEqual(eSlBack.miss, undefined);
+  assert.strictEqual(previewOf(slDb, slDay, slId, eSlBack).judgment, '加重');
+
+  // 5) 5/3/1 波浪 (wave) & BBB (fixed): 调低前面一组次数触发未完成，改回达标恢复完成/纪录
+  var wDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(wDb, GZ.templateDef(wDb, '531'));
+  var wSlot = item(wDb, 'F1', 'F1M');
+  var eW = { v: null, done: 0, groups: [] };
+  for (var wi = 0; wi < wSlot.sets; wi++) {
+    var goalW = SL.prescribedReps(wSlot, wi);
+    eW = SL.commitGroup(eW, wSlot, { reps: wi === wSlot.sets - 1 ? goalW + 2 : goalW, weight: wSlot.loads[wi].weight }, function () { return true; }).entry;
+  }
+  assert.strictEqual(previewOf(wDb, 'F1', 'F1M', eW).judgment, '纪录');
+  var eWLow = SL.correctGroup(eW, wSlot, 0, SL.prescribedReps(wSlot, 0) - 2, wSlot.loads[0].weight);
+  assert.strictEqual(eWLow.miss, true);
+  assert.strictEqual(previewOf(wDb, 'F1', 'F1M', eWLow).judgment, '未完成');
+  var eWBack = SL.correctGroup(eWLow, wSlot, 0, SL.prescribedReps(wSlot, 0), wSlot.loads[0].weight);
+  assert.strictEqual(eWBack.miss, undefined);
+  assert.strictEqual(previewOf(wDb, 'F1', 'F1M', eWBack).judgment, '纪录');
+
+  var bbbId = wDb.days[0].slots[1].id;
+  var bbbSlot = item(wDb, 'F1', bbbId);
+  var eB = { v: null, done: 0, groups: [] };
+  for (var bi = 0; bi < bbbSlot.sets; bi++) eB = SL.commitGroup(eB, bbbSlot, { reps: bbbSlot.reps, weight: bbbSlot.weight }, function () { return true; }).entry;
+  assert.strictEqual(previewOf(wDb, 'F1', bbbId, eB).judgment, '完成');
+  var eBLow = SL.correctGroup(eB, bbbSlot, 2, bbbSlot.reps - 3, bbbSlot.weight);
+  assert.strictEqual(eBLow.v, '未完成');
+  assert.strictEqual(previewOf(wDb, 'F1', bbbId, eBLow).judgment, '未完成');
+  assert.strictEqual(eBLow.reps, bbbSlot.sets * bbbSlot.reps - 3);
+
+  // 6) 双重进阶 (sets): 全达上限加重 -> 更正一组改低后重新计算为保持/减轻
+  var dDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(dDb, GZ.templateDef(dDb, 'phul'));
+  var dSlot = item(dDb, 'UP', 'UP1');
+  var repMax = dSlot.scheme.repMax, repMin = dSlot.scheme.repMin;
+  var eD = { v: null, done: 0, groups: [] };
+  for (var di = 0; di < dSlot.sets; di++) eD = SL.commitGroup(eD, dSlot, { reps: repMax, weight: dSlot.weight }, function () { return true; }).entry;
+  assert.strictEqual(previewOf(dDb, 'UP', 'UP1', eD).judgment, '加重');
+  var eDHold = SL.correctGroup(eD, dSlot, 0, repMin, dSlot.weight);
+  assert.strictEqual(previewOf(dDb, 'UP', 'UP1', eDHold).judgment, '保持');
+  var eDDrop = SL.correctGroup(eDHold, dSlot, 0, Math.max(1, repMin - 2), dSlot.weight);
+  assert.strictEqual(previewOf(dDb, 'UP', 'UP1', eDDrop).judgment, '减轻');
+});
+
 if (failed) { console.error('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nset-log ok');
