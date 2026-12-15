@@ -9246,10 +9246,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         r.judgment = '降阶'; r.nextStage = def.next; r.nextWeight = w; r.nextFail = 0;
       }
     } else if (role === 'assist') {
-      var done = e.v === '完成';
+      var t2Groups = e && Array.isArray(e.groups) && e.groups.length >= def.sets ? e.groups.slice(0, def.sets) : null;
+      var t2GroupMiss = t2Groups && t2Groups.some(function (g) { return (Number(g && g.reps) || 0) < def.reps; });
+      var done = e.v === '完成' && !t2GroupMiss;
       var knownReps = e.reps !== undefined && e.reps !== null && e.reps !== '';
       // 未完成又没填实际次数时不估算。以前用「目标次数 − 2」会把没记的次数算进容量。
-      var actual = done ? def.sets * def.reps : (knownReps ? Number(e.reps) : null);
+      var actual = t2Groups
+        ? t2Groups.reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0)
+        : (done ? def.sets * def.reps : (knownReps ? Number(e.reps) : null));
       r.workReps = actual;
       r.actualReps = actual;
       r.repsKnown = actual != null;
@@ -9701,10 +9705,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var amrap = e && e.v !== null && e.v !== undefined && e.v !== '' ? Number(e.v) : null;
     if (e && e.skip || amrap === null || isNaN(amrap)) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = tm0; r.nextStage = '第' + wk + '周'; r.barNext = waveTop(tm0, wk, inc); return r; }
     r.input = amrap;
-    r.workReps = r.loads.reduce(function (a, ld, i) { return a + (i === r.loads.length - 1 ? amrap : ld.reps); }, 0);
+    var wGroups = e && Array.isArray(e.groups) && e.groups.length >= r.loads.length ? e.groups.slice(0, r.loads.length) : null;
+    r.workReps = wGroups
+      ? wGroups.reduce(function (a, g) { return a + (Number(g && g.reps) || 0); }, 0)
+      : r.loads.reduce(function (a, ld, i) { return a + (i === r.loads.length - 1 ? amrap : ld.reps); }, 0);
     r.volume = fix(r.loads.reduce(function (a, ld, i) {
-      var reps = i === r.loads.length - 1 ? amrap : ld.reps;
-      return a + ld.weight * reps;
+      var reps = wGroups ? (Number(wGroups[i] && wGroups[i].reps) || 0) : (i === r.loads.length - 1 ? amrap : ld.reps);
+      var wt = (wGroups && wGroups[i] && Number(wGroups[i].weight) > 0) ? Number(wGroups[i].weight) : ld.weight;
+      return a + wt * reps;
     }, 0));
     if (tm0 > 0 && wk !== 4 && equipOf(s.name, s.equip) !== '自重') {
       if (e && Array.isArray(e.groups) && e.groups.length) {
@@ -9716,7 +9724,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         r.e1rm = estimateE1RM(top.weight, amrap);
       }
     }
-    var need = top.reps, missed = !!(e && e.miss) || amrap < need;
+    var wGroupMiss = wGroups && wGroups.some(function (g, idx) { return (Number(g && g.reps) || 0) < r.loads[idx].reps; });
+    var need = top.reps, missed = !!(e && e.miss) || !!wGroupMiss || amrap < need;
     var cycleMiss = missed ? 1 : (st.cycleMiss || 0);
     if (wk < 4) {
       r.judgment = missed ? '未完成' : (amrap > need ? '纪录' : '完成');
@@ -9739,17 +9748,22 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (half) sets = Math.ceil(sc.sets / 2);
     var mw = manualW(e), w = mw !== null ? mw : st.weight, r = resultBase(s, st, w);
     r.manual = mw !== null; r.inputMode = 'fixed'; r.sets = sets; r.reps = sc.reps; r.autoWeight = st.weight; r.nextWeight = st.weight; r.nextStage = sets + '×' + sc.reps;
-    var done = e && (e.v === '完成' || e.v === 1 || e.v === '1');
-    var miss = e && e.v === '未完成';
+    var fGroups = e && Array.isArray(e.groups) && e.groups.length >= sets ? e.groups.slice(0, sets) : null;
+    var fGroupMiss = fGroups && fGroups.some(function (g) { return (Number(g && g.reps) || 0) < sc.reps; });
+    var done = e && (e.v === '完成' || e.v === 1 || e.v === '1') && !fGroupMiss;
+    var miss = e && (e.v === '未完成' || ((e.v === '完成' || e.v === 1 || e.v === '1') && fGroupMiss));
     if (e && e.skip || (!done && !miss)) { r.judgment = '跳过'; r.workReps = 0; return r; }
     if (miss) {
       var known = e.reps !== undefined && e.reps !== null && e.reps !== '';
-      var actual = known ? Number(e.reps) : null;
+      var actual = fGroups
+        ? fGroups.reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0)
+        : (known ? Number(e.reps) : null);
       r.input = '未完成'; r.judgment = '未完成'; r.workReps = actual; r.actualReps = actual; r.repsKnown = actual != null;
       r.volume = actual == null ? 0 : fix(w * actual);
       return applyLoadFactor(r);
     }
-    r.input = '完成'; r.judgment = '完成'; r.workReps = sets * sc.reps; r.volume = fix(w * r.workReps);
+    var fReps = fGroups ? fGroups.reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0) : (sets * sc.reps);
+    r.input = '完成'; r.judgment = '完成'; r.workReps = fReps; r.volume = fix(w * r.workReps);
     return applyLoadFactor(r);
   }
   function cardioMinutes(s, st) {

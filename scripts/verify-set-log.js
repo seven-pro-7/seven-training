@@ -521,6 +521,20 @@ check('完成后更正次数会重新计算进阶（T1/T2/T3/线性/531波浪/BB
   assert.strictEqual(previewOf(dDb, 'UP', 'UP1', eDHold).judgment, '保持');
   var eDDrop = SL.correctGroup(eDHold, dSlot, 0, Math.max(1, repMin - 2), dSlot.weight);
   assert.strictEqual(previewOf(dDb, 'UP', 'UP1', eDDrop).judgment, '减轻');
+
+  // 7) 已有脏草稿/旧记录（v='完成' 但 groups 某组次数不足，例如 T2 3×8 记成 8/6/6）：引擎回放与实时预览自动按 groups 重算为退阶
+  var staleSlot = { id: 'T2X', role: 'assist', name: '上斜哑铃卧推', equip: '哑铃', step: 2.5 };
+  var staleRes = GZ.PROGRESSIONS.gzclp.evaluate(
+    staleSlot,
+    { stage: '3×8', weight: 30, fail: 0, last3x10: 30 },
+    { v: '完成', groups: [{ weight: 30, reps: 8 }, { weight: 30, reps: 6 }, { weight: 30, reps: 6 }] },
+    db.params,
+    false
+  );
+  assert.strictEqual(staleRes.judgment, '退阶');
+  assert.strictEqual(staleRes.nextStage, '3×6');
+  assert.strictEqual(staleRes.nextWeight, 30);
+  assert.strictEqual(staleRes.workReps, 20);
 });
 
 if (failed) { console.error('\n' + failed + ' failed'); process.exit(1); }
