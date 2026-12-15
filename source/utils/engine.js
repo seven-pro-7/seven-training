@@ -398,8 +398,17 @@
     ];
   }
   /** 空白档案默认无记录。withSeed 为 true 时写入第 1 周示例记录。 */
+  // 旧版小程序与历史回放测试所用的 GZCLP 档案，不作为公开 H5 的初始数据。
   function defaults(withSeed) {
     return { version: VERSION, daysVersion: DAYS_VERSION, params: defaultParams(), days: defaultDays(), records: withSeed ? excelSeedRecords() : [], exerciseBaselines: {}, goals: { pinned: [], periodOverrides: { week: null, month: null } }, onboarding: { profileDone: false, directionDone: false, direction: {}, completedAt: '' } };
+  }
+  function emptyProfile() {
+    var base = pickKeys(defaultParams(), BASE_KEYS);
+    base.oneRM = { bench: null, deadlift: null, squat: null, ohp: null };
+    base.bodyWeight = null;
+    base.barWeight = 10;
+    return { version: VERSION, daysVersion: DAYS_VERSION, params: base, programs: [], activeProgramId: null,
+      days: [], records: [], customLib: [], exerciseBaselines: {}, goals: normalizeGoals(null) };
   }
 
   /**
@@ -812,8 +821,19 @@
   }
 
   function normalize(db) {
-    if (!db || !db.params || !db.days) return defaults(false);
+    if (!usableDb(db)) return emptyProfile();
     normalizePrograms(db);
+    if (!db.programs.length) {
+      var empty = emptyProfile();
+      db.params = Object.assign({}, empty.params, pickKeys(db.params, BASE_KEYS));
+      db.params.oneRM = Object.assign(empty.params.oneRM, db.params.oneRM);
+      db.records = [];
+      db.customLib = db.customLib || [];
+      db.exerciseBaselines = db.exerciseBaselines || {};
+      db.goals = normalizeGoals(db.goals);
+      db.daysVersion = DAYS_VERSION;
+      return db;
+    }
     var activeP = activeProgram(db);
     var activeProg = (activeP && activeP.progression) || (db.params && db.params.progression) || 'gzclp';
     var dp = defaultParams();
@@ -1664,6 +1684,12 @@
   }
   function normalizePrograms(db) {
     if (!Array.isArray(db.programs) || !db.programs.length) {
+      // 只有带训练日或历史记录的旧版单计划档案需要补归属。
+      if (!db.days.length && !(db.records && db.records.length)) {
+        db.programs = [];
+        db.activeProgramId = null;
+        return;
+      }
       db.programs = [{ id: LEGACY_PID, template: 'gzclp-8w', name: 'GZCLP', progression: 'gzclp', status: 'active', startedAt: '', endedAt: '', snap: null }];
       db.activeProgramId = LEGACY_PID;
     }
@@ -1675,11 +1701,11 @@
     });
   }
   function recPid(r) { return (r && r.programId) || LEGACY_PID; }
-  function activePid(db) { return (db && db.activeProgramId) || LEGACY_PID; }
+  function activePid(db) { return (db && db.activeProgramId) || (db && db.days && db.days.length ? LEGACY_PID : null); }
   function programById(db, pid) { return (db.programs || []).filter(function (p) { return p.id === pid; })[0] || null; }
   function activeProgram(db) { return programById(db, activePid(db)); }
   /** 当前计划还能不能继续练（主动结束后为 false，需要选下一个计划） */
-  function canTrain(db) { var p = activeProgram(db); return !p || p.status === 'active'; }
+  function canTrain(db) { var p = activeProgram(db); return p ? p.status === 'active' : !!(db && !db.programs && db.days && db.days.length); }
   /** 暂停当前计划：训练日和记录都留在原地，只是不能再记新的一次。 */
   function pauseProgram(db, pid) {
     var p = programById(db, pid || activePid(db));
@@ -1762,14 +1788,14 @@
    * 当前计划自动暂停（已结束的保持结束）。
    */
   function startProgram(db, def) {
-    def = def || {};
+    if (!def || !Array.isArray(def.days) || !def.days.length || !PROGRESSIONS[def.progression]) throw new Error('计划内容不完整');
     var cur = activeProgram(db);
     if (cur) freezeActive(db, cur.status === 'ended' ? 'ended' : 'paused');
     var id = def.id || ('p-' + uid().slice(1));
-    var prog = def.progression || 'gzclp';
+    var prog = def.progression;
     var keys = planKeysFor(prog);
     var p = { id: id, template: def.template || '', name: def.name || '新计划', progression: prog, status: 'paused', startedAt: def.startedAt || today(), endedAt: '',
-      snap: { params: Object.assign(pickKeys(defaultParams(), keys), pickKeys(def.params || {}, keys), { progression: prog }), days: clone(def.days || defaultDays()), daysVersion: DAYS_VERSION } };
+      snap: { params: Object.assign(pickKeys(defaultParams(), keys), pickKeys(def.params || {}, keys), { progression: prog }), days: clone(def.days), daysVersion: DAYS_VERSION } };
     db.programs.push(p);
     thaw(db, p); p.status = 'active';
     return p;
@@ -4189,6 +4215,9 @@
     if (!remote) return normalize(JSON.parse(JSON.stringify(local)));
     if (!local) return normalize(JSON.parse(JSON.stringify(remote)));
     var a = JSON.parse(JSON.stringify(local)), b = JSON.parse(JSON.stringify(remote));
+    // 尚在选计划的设备没有可覆盖其他设备的计划配置。
+    if (a.days.length && !b.days.length && !(b.records || []).length) return normalize(a);
+    if (b.days.length && !a.days.length && !(a.records || []).length) return normalize(b);
     var tomb = Object.assign({}, a.tomb || {});
     Object.keys(b.tomb || {}).forEach(function (id) { tomb[id] = Math.max(tomb[id] || 0, b.tomb[id]); });
     var byId = {};
@@ -4911,7 +4940,7 @@
     ROLE_ORDER: ROLE_ORDER, ROLE_RANK: ROLE_RANK, ROLE_COLORS: ROLE_COLORS, ROLE_REST: ROLE_REST, ROLE_NAME: ROLE_NAME, ROLE_LABELS: ROLE_LABELS,
     normalizeRole: normalizeRole, slotRole: slotRole, roleOf: roleOf, roleLabel: roleLabel, slotBadge: slotBadge,
     LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, shortMonthDay: shortMonthDay, backupLabel: backupLabel, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
-    defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
+    emptyProfile: emptyProfile, defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     E1RM_REP_CAP: E1RM_REP_CAP, E1RM_MAX_REPS: E1RM_MAX_REPS, estimateE1RM: estimateE1RM, bestSetE1RM: bestSetE1RM,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,

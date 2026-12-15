@@ -178,7 +178,7 @@
       idbGet(key).then(function (v) {
         if (done) return; done = true; clearTimeout(timer); resolve({ timedOut: false, value: v == null ? null : v });
       }, function () {
-        if (done) return; done = true; clearTimeout(timer); resolve({ timedOut: false, value: null });
+        if (done) return; done = true; clearTimeout(timer); resolve({ failed: true, value: null });
       });
     });
   }
@@ -204,10 +204,10 @@
   function load() {
     var read = readJson(KEY);
     var raw = read.status === 'ok' ? read.value : null;
-    var had = !!(raw && raw.params && raw.days);
+    var had = GZ.usableDb(raw);
     var prevDays = had ? raw.daysVersion : undefined;
     // 没有可读档案时只在内存里用空默认值。不要在这里 save：读失败或 JSON 损坏会被当成新用户，把原键盖掉。
-    var db = had ? raw : GZ.defaults(false);
+    var db = had ? raw : GZ.emptyProfile();
     db = GZ.normalize(db);
     if (had && prevDays !== db.daysVersion) {
       writeJson(KEY, JSON.parse(JSON.stringify(db)));
@@ -229,6 +229,7 @@
     return wrote !== false;
   }
   var bootReady = false, restoredOpen = null, openBootUncertain = false;
+  var recoveryNeeded = false, choosingFirst = false;
   /** 启动：localStorage 与 IndexedDB 里留更新的那份。只有两边都没有档案时才写入空的初始档案 */
   function boot() {
     idbPut('training_watch_v1', null);
@@ -238,17 +239,27 @@
     return idbGetOrNull(KEY).then(function (got) {
       var backup = got.value;
       // 备份还没打开时，不能认定「没有档案」然后写入空的初始数据
-      if (got.timedOut && !GZ.usableDb(local)) return bootOpen();
+      if ((got.timedOut || got.failed || (backup && !GZ.usableDb(backup))) && !GZ.usableDb(local)) {
+        recoveryNeeded = true;
+        return;
+      }
       var decision = GZ.storageDecision(read.status, local, backup || null);
       if (decision.writeBack && decision.db) {
         if (read.status === 'corrupt') quarantineCorrupt();
-        writeJson(KEY, decision.db);
+        if (!writeJson(KEY, decision.db)) recoveryNeeded = true;
       } else if (decision.db) {
         idbPut(KEY, cloneJson(decision.db));
-      } else if (decision.writeDefault) {
-        save(GZ.defaults(false), { fromSync: true });
-      }
-      return bootOpen();
+      } else if (!decision.writeDefault) recoveryNeeded = true;
+      return bootOpen().then(function () {
+        if (recoveryNeeded) return;
+        var db = decision.db ? GZ.normalize(cloneJson(decision.db)) : GZ.emptyProfile();
+        choosingFirst = !db.programs.length;
+        if (choosingFirst && (restoredOpen || openBootUncertain)) {
+          recoveryNeeded = true;
+          return;
+        }
+        if (decision.writeDefault && !save(db, { fromSync: true })) recoveryNeeded = true;
+      });
     });
   }
   function bootOpen() {
@@ -258,7 +269,7 @@
       var backup = got.timedOut ? null : got.value;
       var picked = GZ.pickOpenSession(local, backup || null);
       restoredOpen = GZ.sessionTouched(picked) ? picked : null;
-      openBootUncertain = !restoredOpen && (!!got.timedOut || read.status === 'error');
+      openBootUncertain = !restoredOpen && (!!got.timedOut || !!got.failed || read.status === 'error' || read.status === 'corrupt');
       if (!restoredOpen) return;
       if (read.status !== 'ok' || local !== restoredOpen) writeJson(OPEN_KEY, restoredOpen);
       else idbPut(OPEN_KEY, cloneJson(restoredOpen));
@@ -345,7 +356,7 @@
   }
   /** 把还没提交的训练写到 training_open_v1。空白草稿会删掉这个键，避免盖住以后真正填过的内容 */
   function persistOpen() {
-    if (!bootReady) return false;
+    if (!bootReady || gateOnboard()) return false;
     if (window.__SEVEN_FAIL_OPEN) return false;
     syncTrainToday();
     var t = S.train;
@@ -488,13 +499,14 @@
           if (g.status === 200) {
             if (!g.legacyFile) sha = g.json.sha;
             try { rawRemoteObj = JSON.parse(b64dec(g.json.content)); } catch (e) { throw 'bad'; }
+            if (!GZ.usableDb(rawRemoteObj)) throw 'bad';
             remoteVer = rawRemoteObj.daysVersion;
             remote = GZ.normalize(rawRemoteObj);
           }
           var rawRead = readJson(KEY);
           if (rawRead.status === 'error' || rawRead.status === 'corrupt') throw 'keep-local';
           function finish(raw) {
-            var localVer = raw && raw.daysVersion, local = GZ.normalize(raw || GZ.defaults(false)), merged = GZ.mergeDb(local, remote);
+            var localVer = raw && raw.daysVersion, local = GZ.normalize(raw || GZ.emptyProfile()), merged = GZ.mergeDb(local, remote);
             var remoteChanged = g.status === 200 && remoteVer !== remote.daysVersion;
             var localChanged = !!(raw && localVer !== local.daysVersion);
             var pulled = !GZ.sameDb(merged, local);
@@ -542,6 +554,7 @@
     function refresh(pulled) {
       var a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
       if (pulled) {
+        choosingFirst = !load().programs.length;
         // 拉到其他设备的训练后，若本机还没开始填当天的训练，重新定位到「下一次该练的训练日」
         var t = S.train, d = t.draft, touched = !!t.recordId || !!t.result || (t.swap && t.swap.show);
         if (d) Object.keys(d).forEach(function (k) { var e = d[k]; if (e && (e.v !== null && e.v !== undefined || e.done || e.w !== undefined || e.ex)) touched = true; });
@@ -616,7 +629,7 @@
     plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', libTab: 'lib', pattern: '', part: '', equip: '', q: '', baseQ: '', libDetail: '' },
     onboard: { step: 1, force: false, returnTab: '' }
   };
-  function gateOnboard() { return false; }
+  function gateOnboard() { return recoveryNeeded || choosingFirst; }
   function syncOnboardStep(db) {
     if (S.onboard.force) return;
     if (!GZ.profileReady(db)) S.onboard.step = 1;
@@ -4921,7 +4934,7 @@
       '<div class="sec-f">昵称、性别、ID、头像、签名会出现在名片相关能力里。体重默认隐藏；不显示训练备注、云仓库或令牌。名片随私人云同步保存。输入后离开字段自动保存。</div>';
     h += '<div class="sec-h">基础数据底座 · 全计划共用</div><div class="list">' +
       GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
-      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || 70, 'kg', '', '可选') + '</div>' +
+      '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || '', 'kg', '', '可选') + '</div>' +
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
       '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>' +
       '<div class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人基础数据，独立于任何训练计划，切换计划保持不变。</div>' +
@@ -4976,7 +4989,7 @@
       (st.imp ? '<div class="cell"><div class="flex1"><textarea class="imp" id="impText" placeholder="粘贴导出的 JSON"></textarea><span class="btn-small rust" style="margin-top:8px" data-act="doImp">确认恢复（覆盖当前数据）</span></div></div>' : '') +
       '</div><div class="sec-f">共 ' + db.records.length + ' 条训练记录。' + (Sync.on() ? '已开启云同步；仍建议每周导出一次存到 iCloud「文件」，作为第二重备份。' : '数据只存在这台设备的浏览器里，建议开启云同步，或每周导出一次存到 iCloud「文件」。') + '</div>';
     h += '\u0000danger\u0000';
-    h += '<div class="list" style="margin-top:20px"><div class="cell tap" data-act="clear"><span class="flex1 red">清空训练记录</span></div><div class="cell tap" data-act="restore"><span class="flex1 red">恢复初始示例</span></div></div>' +
+    h += '<div class="list" style="margin-top:20px"><div class="cell tap" data-act="clear"><span class="flex1 red">清空训练记录</span></div></div>' +
       '<div class="sec-f">底座参数修改后立即保存；各计划历史记录与已开始槽位各自独立</div>';
     // 重新排列：常用在上，高级参数折叠
     var parts = {}, cur0 = 'base';
@@ -5002,7 +5015,16 @@
     markBackup(); render(true); toast('已下载备份文件');
   }
   function importText(txt) {
-    try { var inc = JSON.parse(txt); if (!inc || !inc.params || !inc.days) throw 0; save(GZ.replaceDb(load(), inc)); S.settings.imp = false; S.edit = null; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); toast('恢复成功'); render(true); }
+    try {
+      var inc = JSON.parse(txt);
+      if (!GZ.usableDb(inc) || !inc.days.length || !Array.isArray(inc.records)) throw new Error('invalid');
+      var db = GZ.replaceDb(load(), inc);
+      if (!save(db)) { toast('恢复失败，请检查本机存储'); return; }
+      recoveryNeeded = choosingFirst = false;
+      S.settings.imp = false; S.edit = null;
+      resetTrain();
+      toast('恢复成功'); render(true);
+    }
     catch (e) { toast('文件内容不正确'); }
   }
   function settingsAct(act, ds, el) {
@@ -5099,7 +5121,6 @@
       case 'imp': st.imp = !st.imp; return true;
       case 'doImp': importText(document.getElementById('impText').value); return false;
       case 'clear': confirmBox('清空全部训练记录？', '参数与动作配置保留，记录无法恢复。', function () { mutate(function (db) { GZ.clearRecords(db); }, '已清空'); S.edit = null; S.train.draft = null; S.train.day = null; S.train.recordId = null; S.train.bw = ''; S.train.note = ''; clearTrainDays(); clearOpenChrome(); persistOpen(); render(true); }); return false;
-      case 'restore': confirmBox('恢复初始示例？', '参数、计划配置与记录将重置为初始示例状态（含第 1 周示例记录）。', function () { save(GZ.replaceDb(load(), GZ.defaults(true))); S.edit = null; S.train = { day: null, draft: null, recordId: null, date: GZ.today(), bw: '', note: '', result: null }; persistOpen(); render(true); toast('已恢复'); }); return false;
     }
   }
 
@@ -6095,12 +6116,12 @@
       window.addEventListener('resize', liftKb);
       window.addEventListener('orientationchange', onResume);
     })();
-    boot().catch(function () {}).then(function () {
+    boot().catch(function () { recoveryNeeded = true; }).then(function () {
       bootReady = true;
-      tryRestoreOpen();
+      if (!gateOnboard()) tryRestoreOpen();
       render();
       if (!openBootUncertain && restoredOpen) persistOpen();
-      if (Sync.on()) Sync.run();
+      if (Sync.on() && !recoveryNeeded) Sync.run();
     });
   });
 })();
