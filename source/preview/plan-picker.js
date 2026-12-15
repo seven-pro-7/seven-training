@@ -204,7 +204,14 @@
       matches = gap.matches;
       index = 0;
       if (opts.onMatch) opts.onMatch(matches.length > 0);
-      pages.push(!matches.length ? 'empty' : reduced() ? 'result' : 'hello');
+      pages.push(!matches.length ? 'empty' : reduced() || mismatch(matches[0]) ? 'result' : 'hello');
+    }
+    function mismatch(c) {
+      if (c.goals.indexOf(targets[goals[0]]) < 0) return '符合你的场地和时间，但重点不是' + labels[goals[0]] + '。';
+      if (answers.experience === '零基础' && c.experience.indexOf('零基础') < 0) {
+        return '这套计划更适合' + c.experience[0] + '。可以减少每周次数或调整时长，找一套更容易开始的。';
+      }
+      return '';
     }
     function reason(c) {
       var focus = goals.map(function (key) { return parts[key]; }).filter(function (part, i, arr) {
@@ -248,15 +255,18 @@
       var result = screen() === 'result', week = screen() === 'week';
       var detail = opts.detail(selected.id);
       if (!detail || !detail.days.length) return '<h1>暂时无法查看这套计划</h1>' + btn('back', '返回重选');
-      var h = result ? '<div class="pk-reveal" role="status">' + partner() + '<h1><strong>找到了！</strong>这套计划很适合现在的你。</h1></div>' : '';
+      var gapText = result && mismatch(selected);
+      var h = result ? '<div class="pk-reveal" role="status">' + partner() + '<h1>' +
+        (gapText ? '也可以看看这套安排' : '<strong>找到了！</strong>这套计划很适合现在的你。') + '</h1></div>' : '';
       h += '<section class="pk-box pk-plan"><h2>' + esc(detail.name) + '</h2><div class="pk-meta">' + esc(metadata(selected)) + '</div>';
       if (!week) h += '<p class="pk-reason">' + esc(result ? reason(selected) : detail.blurb) + '</p>';
+      if (gapText) h += '<p class="pk-warning">' + esc(gapText) + '</p>' + btn('back', '修改训练安排', 'pk-alt');
       if (detail.needsMax) h += '<p class="pk-warning">这套计划需要四项最大重量，可先设置或换个方案。</p>';
       h += '</section>' + (week ? detail.days : detail.days.slice(0, 1)).map(dayHtml).join('');
       if (selected.easier) h += '<p class="pk-note pk-easier">想练得轻松些？' + esc(selected.easier) + '</p>';
       var links = week ? btn('back', '收起整周') : btn('week', icon('calendar') + '查看整周');
       if (result) links += matches.length > 1 ? btn('another', icon('again') + '换一个方案') : btn('list', icon('library') + '探索其他计划');
-      return h + foot(btn('start', '开始今天的训练' + icon('arrow'), 'pk-cta') + '<div class="pk-links">' + links + '</div>');
+      return h + foot(btn('start', (detail.needsMax ? '设置四项最大重量' : '开始今天的训练') + icon('arrow'), 'pk-cta') + '<div class="pk-links">' + links + '</div>');
     }
 
     function chips() {

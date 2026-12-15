@@ -440,4 +440,3 @@
 
   return { plans: plans, days: days, filters: filters, enrich: enrich, search: search, match: match };
 });
-

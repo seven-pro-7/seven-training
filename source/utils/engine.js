@@ -67,7 +67,6 @@
     accessory: { '3×15+': { sets: 3, reps: 15 } }
   };
   var FIRST_STAGE = { main: '5×3+', assist: '3×10', accessory: '3×15+' };
-  var DAY_ORDER = ['A1', 'B1', 'A2', 'B2'];
 
   // 统一语义色板（Paper / Ink / Mint / Rust 去荧光化映射，见 DESIGN.md）
   var JUDGE_COLORS = {
@@ -564,7 +563,9 @@
     if ((db.records || []).length > 0) return true;
     return profileReady(db) && directionReady(db);
   }
-  function needsOnboarding() { return false; }
+  function needsOnboarding(db) {
+    return usableDb(db) && !db.days.length && !(db.programs || []).length && !(db.records || []).length;
+  }
   function labelOf(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].label;
     return '';
@@ -2418,7 +2419,6 @@
   function replay(db, opts) {
     opts = opts || {};
     var states = initialStates(db), counts = {}, sessions = [], hist = { lastW: {}, e1rm: {} };
-    DAY_ORDER.forEach(function (d) { counts[d] = 0; });
     db.days.forEach(function (d) { counts[d.id] = 0; });
     var pid = activePid(db), recs = sortRecords((db.records || []).filter(function (r) { return recPid(r) === pid; })), before = null;
     for (var i = 0; i < recs.length; i++) {
@@ -2543,6 +2543,7 @@
   // ---------- 视图模型：训练页 ----------
   function blankDraft(db, dayId) {
     var d = dayById(db, dayId), entries = {};
+    if (!d) return entries;
     d.slots.forEach(function (s) { entries[s.id] = { v: null, done: 0 }; });
     return entries;
   }
@@ -2680,6 +2681,7 @@
   }
 
   function buildTrain(db, opts) {
+    if (!db.days.length) return { day: null, week: 0, items: [], locked: true };
     opts = opts || {};
     var P = db.params, rp = replay(db, { untilId: opts.recordId || null });
     var full = opts.recordId ? replay(db) : rp, round = roundInfo(db, full), rec = { day: round.next, week: round.week };
@@ -2795,6 +2797,7 @@
 
   // ---------- 视图模型：计划页（GZCLP 按连续周窗口展示；其他周期计划按轮展示） ----------
   function buildPlan(db, opts) {
+    if (!db.days.length) return { days: [], overview: [], rows: [], next: null };
     opts = opts || {};
     var P = db.params, rp = replay(db), rec = recommend(db, rp);
     var curProg = progressionOf(db), isGZ = curProg.id === 'gzclp';
@@ -2816,6 +2819,8 @@
         if (s) {
           var it = s.items[0];
           var doneW = it.inputMode === 'cardio' ? ((it.minutes != null ? it.minutes : it.input) + ' 分钟') : fmtW(it.deload ? it.dWeight : it.weight);
+          if (it.equip === '自重') doneW = it.workReps > 0 ? it.workReps + ' 次' : '自重';
+          if (it.judgment === '跳过') doneW = '跳过';
           return { day: d.id, week: w, status: 'done', date: s.rec.date ? s.rec.date.slice(5) : '', dateShort: shortMonthDay(s.rec.date), recordId: s.rec.id,
             w: doneW, isCardio: it.inputMode === 'cardio', j: it.judgment, color: JUDGE_COLORS[it.judgment] || '#6C6C70', deload: !!s.rec.deload };
         }
@@ -2842,7 +2847,7 @@
           if (isDeloadWeek(w, P)) proj = roundTo(proj * 0.5, P.rounding);
         }
         return { day: d.id, week: w, status: (d.id === rec.day && ahead === 0) ? 'next' : (ahead === 0 && w === rec.week ? 'ready' : 'todo'),
-          w: fmtW(fix(proj)), j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: isDeloadWeek(w, P) };
+          w: equipOf(efT1.slot.name, efT1.slot.equip) === '自重' ? '自重' : fmtW(fix(proj)), j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: isDeloadWeek(w, P) };
       });
       rows.push({ week: w, wc: i + 1, deload: isDeloadWeek(w, P), cells: cells });
     }
@@ -3064,6 +3069,7 @@
   }
 
   function buildStats(db) {
+    if (!db.days.length) return { profile: null, sessions: [], volume: { stacks: [] } };
     var P = db.params || {}, rp = replay(db), S = rp.sessions;
     var profile = derivePlanProfile(db, rp);
     var judged = { '加重': 0, '纪录': 0, '建议负重': 0, '完成': 0, '保持': 0, '减轻': 0, '减载': 0, '未完成': 0, '建议降阶': 0, '降阶': 0, '退阶': 0, '重置': 0 };
@@ -3365,6 +3371,7 @@
 
   // ---------- 视图模型：回顾 & 总结 ----------
   function buildReview(db) {
+    if (!db.days.length) return { progression: null, rules: [], logs: [], weekCards: [] };
     var P = db.params, rp = replay(db), S = rp.sessions, stats = buildStats(db);
     var maxWeek = 0; S.forEach(function (s) { maxWeek = Math.max(maxWeek, s.week); });
     var weekCards = [], prevVol = null;
@@ -3885,6 +3892,7 @@
     return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd;
   }
   function saveRecord(db, rec) {
+    if (!db.days.length) throw new Error('请先选择计划');
     var entries = {};
     Object.keys(rec.entries).forEach(function (k) {
       var e = rec.entries[k];
@@ -4198,6 +4206,9 @@
     var a = usableDb(local) ? local : null;
     var b = usableDb(backup) ? backup : null;
     if (!a || !b) return a || b || null;
+    // 浏览计划的空档案，即使刚保存过器材设置，也不能覆盖旧设备的零记录计划。
+    if (!a.days.length && !(a.records || []).length && b.days.length) return b;
+    if (!b.days.length && !(b.records || []).length && a.days.length) return a;
     var as = dbStamp(a), bs = dbStamp(b);
     if (as !== bs) return bs > as ? b : a;
     var ar = (a.records || []).length, br = (b.records || []).length;
@@ -4851,36 +4862,25 @@
   }
   function templateCatalog() {
     var classic = [
-      { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '深蹲、卧推、硬拉、实力推。按原版 GZCLP 持续进阶：T1 三阶递进、T2 退阶重置、T3 达阈值加重，不按 8 周自动轮换。' },
-      { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '经典 3 练极简纯线性（每节仅 3 项）：从约 50% 1RM 起步，做满 5×5（硬拉 1×5）即加重，连续 3 次失败减重 10%。' },
-      { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength', 'recomp'], blurb: '经典 3 练全身线性（每节 3 项）：深蹲/卧推每周 2 次、硬拉/推举每周 1 次，60% 1RM 起步，末组 AMRAP ≥10 双倍加重，单次未达标即卸重 10%。' },
-      { id: '531', name: '5/3/1 BBB', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: 'Jim Wendler 四周波浪（每节精简 4 项 / 14 组）：TM 取 1RM 的 90%，主项按周冲刺，BBB 同动作 5×10 固定容量，配 1 背拉 + 1 低疲劳辅助。' },
-      { id: 'fierce5', name: 'Fierce 5 全身', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'recomp', 'fat_loss'], blurb: '经典 3 练平衡全身（每节 5 项 / 14 组）：推拉均衡护肩，主复合 60% 1RM 起步按 3×5 线性加重（两次失败卸重 15%），辅助双重进阶。' },
-      { id: 'gbr', name: 'Lyle McDonald GBR', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '口碑最高的 4 练纯肌肥大上下肢（每节 5 项 / 15–16 组）：主复合 6–8 次、次复合 10–12 次，周一起步留足渐进余量。' },
-      { id: 'phul', name: 'PHUL', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '经典 4 练力量 + 肌肥大上下肢（每节精炼 5 项 / 16–17 组）：两天 3–5 次重训打力量，两天 8–12 次高质肌肥大，推拉与蹲铰链均衡。' },
-      { id: 'phat', name: 'Layne Norton PHAT', days: '每周 5 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '2 天上下肢力量 + 3 天分化肌肥大（每节精炼 5 项 / 15–16 组），高频覆盖大肌群并严控单节垃圾容量，适合 5 练增肌者。' },
-      { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', daysFit: ['5_6'], lean: 'male', focus: 'physique', goals: ['muscle_gain'], blurb: '经典 6 练拉→推→腿两轮循环（每节精简 5 项 / 14–16 组）：主项 60% 1RM 起步线性 AMRAP，高频分散容量避免疲劳透支。' },
-      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', daysFit: ['4'], lean: 'female', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '还原 Bret Contreras 原版 4 练 × 5 动作（每节 15–16 组）：臀主导 + 上推 + 蹲/单腿 + 上拉 + 外展/后链，高效塑臀不过载。' },
-      { id: 'liss3', name: '力量 + 坡走燃脂', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '三次全身复合力量保住肌肉，紧接 25 分钟跑步机坡走或单车稳态有氧，适合减脂期高效燃脂。' },
-      { id: 'hybrid4', name: '力量 + Zone 2 有氧', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '2 天上下肢力量 + 2 天 40 分钟 Zone 2 稳态有氧，兼顾肌肉保留、心肺耐力与减脂消耗。' }
+      { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', focus: 'strength', goals: ['strength'], blurb: '深蹲、卧推、硬拉、实力推。按原版 GZCLP 持续进阶：T1 三阶递进、T2 退阶重置、T3 达阈值加重，不按 8 周自动轮换。' },
+      { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每周 3 练', focus: 'strength', goals: ['strength'], blurb: '每次只练 3 项，做满 5×5（硬拉 1×5）即加重，连续 3 次未达标减重 10%。' },
+      { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每周 3 练', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: '每次练 3 项，末组尽量多做，达到 10 次可双倍加重，未达标则减重 10%。' },
+      { id: '531', name: '5/3/1 BBB', days: '每周 4 练', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: 'Jim Wendler 四周波浪（每节精简 4 项 / 14 组）：TM 取 1RM 的 90%，主项按周冲刺，BBB 同动作 5×10 固定容量，配 1 背拉 + 1 低疲劳辅助。' },
+      { id: 'fierce5', name: 'Fierce 5 全身', days: '每周 3 练', focus: 'physique', goals: ['muscle_gain', 'strength', 'fat_loss'], blurb: '每次 5 项，兼顾推和拉。主项按 3×5 加重，两次未达标减重 15%，辅助动作先加次数。' },
+      { id: 'gbr', name: 'Lyle McDonald GBR', days: '每周 4 练', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '口碑最高的 4 练纯肌肥大上下肢（每节 5 项 / 15–16 组）：主复合 6–8 次、次复合 10–12 次，周一起步留足渐进余量。' },
+      { id: 'phul', name: 'PHUL', days: '每周 4 练', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '经典 4 练力量 + 肌肥大上下肢（每节精炼 5 项 / 16–17 组）：两天 3–5 次重训打力量，两天 8–12 次高质肌肥大，推拉与蹲铰链均衡。' },
+      { id: 'phat', name: 'Layne Norton PHAT', days: '每周 5 练', focus: 'physique', goals: ['muscle_gain'], blurb: '2 天上下肢力量 + 3 天分化肌肥大（每节精炼 5 项 / 15–16 组），高频覆盖大肌群并严控单节垃圾容量，适合 5 练增肌者。' },
+      { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', focus: 'physique', goals: ['muscle_gain'], blurb: '拉、推、腿每周循环两轮，主项末组尽量多做，适合能安排高频训练的人。' },
+      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '还原 Bret Contreras 原版 4 练 × 5 动作（每节 15–16 组）：臀主导 + 上推 + 蹲/单腿 + 上拉 + 外展/后链，高效塑臀不过载。' },
+      { id: 'liss3', name: '力量 + 坡走燃脂', days: '每周 3 练', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '三次全身复合力量保住肌肉，紧接 25 分钟跑步机坡走或单车稳态有氧，适合减脂期高效燃脂。' },
+      { id: 'hybrid4', name: '力量 + Zone 2 有氧', days: '每周 4 练', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '2 天上下肢力量 + 2 天 40 分钟 Zone 2 稳态有氧，兼顾肌肉保留、心肺耐力与减脂消耗。' }
     ];
     return Catalog ? classic.concat(Catalog.plans).map(Catalog.enrich) : classic;
   }
-  function recommendTemplates(db) {
-    var dir = (db && db.onboarding && db.onboarding.direction) || {};
-    var goal = dir.goal || '', days = dir.daysPerWeek || '';
-    var gender = db && db.params && db.params.shareProfile ? db.params.shareProfile.gender : '';
-    function score(c) {
-      var s = 0;
-      if (days && (c.daysFit || []).indexOf(days) >= 0) s += 10;
-      if (goal === 'fat_loss' && (c.id === 'liss3' || c.id === 'hybrid4')) s += 4;
-      if (gender === 'female' && c.lean === 'female') s += 3;
-      if (gender === 'male' && c.lean === 'male') s += 3;
-      return s;
-    }
-    return templateCatalog().filter(function (c) { return !goal || (c.goals || []).indexOf(goal) >= 0; }).sort(function (a, b) {
-      return score(b) - score(a);
-    });
+  function recommendTemplates(db, preferences) {
+    // 不读取分享名片性别或历史问卷。新推荐与计划库使用相同的目录和条件。
+    var plans = templateCatalog();
+    return Catalog && preferences ? Catalog.match(plans, preferences).matches : plans;
   }
   /**
    * 计划详情预览：

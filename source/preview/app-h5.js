@@ -239,11 +239,17 @@
     return idbGetOrNull(KEY).then(function (got) {
       var backup = got.value;
       // 备份还没打开时，不能认定「没有档案」然后写入空的初始数据
-      if ((got.timedOut || got.failed || (backup && !GZ.usableDb(backup))) && !GZ.usableDb(local)) {
+      if ((got.timedOut || got.failed || (backup && !GZ.usableDb(backup))) && (!GZ.usableDb(local) || !local.days.length)) {
         recoveryNeeded = true;
         return;
       }
       var decision = GZ.storageDecision(read.status, local, backup || null);
+      var picked = decision.db;
+      if (picked && ((!picked.days.length && ((picked.records || []).length || (picked.programs || []).length)) ||
+          picked.days.some(function (d) { return !d || !d.id || !Array.isArray(d.slots) || !d.slots.length; }))) {
+        recoveryNeeded = true;
+        return;
+      }
       if (decision.writeBack && decision.db) {
         if (read.status === 'corrupt') quarantineCorrupt();
         if (!writeJson(KEY, decision.db)) recoveryNeeded = true;
@@ -253,7 +259,7 @@
       return bootOpen().then(function () {
         if (recoveryNeeded) return;
         var db = decision.db ? GZ.normalize(cloneJson(decision.db)) : GZ.emptyProfile();
-        choosingFirst = !db.programs.length;
+        choosingFirst = GZ.needsOnboarding(db);
         if (choosingFirst && (restoredOpen || openBootUncertain)) {
           recoveryNeeded = true;
           return;
@@ -280,6 +286,7 @@
     if (!restoredOpen) return;
     var db = load();
     if (restoredOpen.programId && restoredOpen.programId !== GZ.activePid(db)) {
+      if (GZ.programById(db, restoredOpen.programId) && !parkDraft(restoredOpen)) return;
       restoredOpen = null;
       removeJson(OPEN_KEY);
       return;
@@ -555,7 +562,7 @@
     function refresh(pulled) {
       var a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
       if (pulled) {
-        choosingFirst = !load().programs.length;
+        choosingFirst = GZ.needsOnboarding(load());
         // 拉到其他设备的训练后，若本机还没开始填当天的训练，重新定位到「下一次该练的训练日」
         var t = S.train, d = t.draft, touched = !!t.recordId || !!t.result || (t.swap && t.swap.show);
         if (d) Object.keys(d).forEach(function (k) { var e = d[k]; if (e && (e.v !== null && e.v !== undefined || e.done || e.w !== undefined || e.ex)) touched = true; });
@@ -672,7 +679,7 @@
     var raw = rawLoad();
     if (!GZ.usableDb(raw)) { recoveryNeeded = true; return true; }
     var db = GZ.normalize(raw);
-    if (!choosingFirst || db.programs.length) {
+    if (!choosingFirst || !GZ.needsOnboarding(db)) {
       choosingFirst = false;
       toast('已有训练计划，已回到今天');
       return true;
@@ -733,6 +740,9 @@
     return db;
   }
   function viewingOther() { var db = load(); return !!S.view.pid && S.view.pid !== GZ.activePid(db) && !!GZ.planView(db, S.view.pid); }
+  function historyReadOnly() {
+    return viewingOther() || (GZ.activeProgram(load()) || {}).status === 'ended';
+  }
   /** 页面顶部的计划上下文：只有一个计划时只显示名称；多个计划时可切换查看 */
   function planBar() {
     var db = load(), L = GZ.programList(db), cur = L.filter(function (p) { return p.active; })[0] || L[0];
@@ -2597,15 +2607,15 @@
     var hlHead = hl ? '<div class="fin-hl-head">' + esc(hl.headline) + '</div>' + (hl.detail ? '<div class="fin-hl-sub">' + esc(hl.detail) + '</div>' : '') : '';
     var actual = r.actual, loaded = r.volume > 0;
     var metrics = [];
-    if (actual.sets) metrics.push('实际完成 <b>' + actual.sets + '</b> 组');
-    if (actual.minutes) metrics.push('有氧 <b>' + actual.minutes + '</b> 分钟');
+    if (actual.sets && (loaded || actual.minutes)) metrics.push('实际完成 <b>' + actual.sets + '</b> 组');
+    if (actual.minutes && loaded) metrics.push('有氧 <b>' + actual.minutes + '</b> 分钟');
     if (r.adds > 0) metrics.push('加重 <b>' + r.adds + '</b> 项');
     var heroCard = '<div class="fin-hero">' +
       (pills && loaded ? '<div class="fin-pills">' + pills + '</div>' + hlHead : '') +
       '<p class="finish-k">' + (loaded ? '本次容量' : actual.minutes ? '有氧时长' : '实际完成') + '</p>' +
       '<p class="finish-vol"><span class="num">' + (loaded ? kgComma(r.volume) : actual.minutes || actual.sets) +
       '</span> <small>' + (loaded ? 'kg' : actual.minutes ? '分钟' : '组') + '</small></p>' +
-      '<div class="fin-kpis">' + (loaded ? metrics : metrics.slice(0, -1)).map(function (m) {
+      '<div class="fin-kpis">' + metrics.map(function (m) {
         return '<span class="fin-kpi">' + m + '</span>';
       }).join('') + '</div>' +
       (r.nextDay ? '<p class="fin-hl-sub">下一练 · ' + esc(r.nextDay) + '</p>' : '') + '</div>';
@@ -2850,8 +2860,8 @@
   function startEdit(id) {
     var db = load(), rec = GZ.getRecord(db, id);
     if (!rec) return false;
-    if (viewingOther() || GZ.recPid(rec) !== GZ.activePid(db)) {
-      toast('这是其他计划的记录，只读');
+    if (historyReadOnly() || GZ.recPid(rec) !== GZ.activePid(db)) {
+      toast('这套计划的记录只读');
       return false;
     }
     var draft = GZ.editDraftFromRecord(db, rec);
@@ -3203,12 +3213,12 @@
       subpageTop('closeDetail', '计划', '返回计划总览') +
       '<div class="sub-scroll has-foot">' +
       '<h1 class="sub-title">' + esc(d.dateText) + '</h1>' +
-      '<p class="sub-meta">' + esc(d.day) + ' ' + esc(d.dayName) + ' · ' + esc(d.weekText) + ' · 容量 ' + esc(d.vol) + ' kg</p>' +
+      '<p class="sub-meta">' + esc(d.day) + ' ' + esc(d.dayName) + ' · ' + esc(d.weekText) + (Number(d.vol) > 0 ? ' · 容量 ' + esc(d.vol) + ' kg' : '') + '</p>' +
       '<div class="sess-card">' + sessionRows(d.items) + '</div>' +
       (d.note ? '<div class="note-box">' + esc(d.note) + '</div>' : '') +
       '</div><div class="sub-foot"><div class="sub-actions">' +
       '<button type="button" class="btn-ghost" data-act="shareopen" data-id="' + esc(d.id) + '">分享这次</button>' +
-      '<button type="button" class="btn-primary" data-act="edit" data-id="' + esc(d.id) + '">修改这次</button>' +
+      (historyReadOnly() ? '' : '<button type="button" class="btn-primary" data-act="edit" data-id="' + esc(d.id) + '">修改这次</button>') +
       '</div></div></div>';
   }
   function dayHasOpenProgress(dayId) {
@@ -3255,7 +3265,9 @@
       row.cells.forEach(function (c) { if (c.status === 'done') doneInGrid++; });
     });
     var gridSig = (cur ? cur.id : '') + '|' + vm.cycle + '|' + doneInGrid;
-    h += '<div class="card plan-matrix" data-plan-grid="' + esc(gridSig) + '"><div class="card-title">' + matTitle + '<span class="s">' + (db.params.progression === 'w531' ? '顶组 kg' : (vm.mainLabel || '主项') + ' 重量 kg') + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
+    var mixed = db.days.some(function (d) { return ['有氧', '自重'].indexOf(d.slots[0].equip) >= 0; });
+    var gridLabel = mixed ? '首项安排' : db.params.progression === 'w531' ? '顶组 kg' : (vm.mainLabel || '主项') + ' 重量 kg';
+    h += '<div class="card plan-matrix" data-plan-grid="' + esc(gridSig) + '"><div class="card-title">' + matTitle + '<span class="s">' + gridLabel + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
       vm.days.map(function (d) { return '<span class="gh num">' + d.id + '</span>'; }).join('') + '</div>';
     vm.rows.forEach(function (row, rIdx) {
       var wkLabel = 'W' + (vm.continuous ? row.week : row.wc);
@@ -3284,7 +3296,7 @@
         return '<div class="ov-row tap" data-act="exopen" data-name="' + esc(s.name) + '" role="button" aria-label="查看' + esc(s.name) + '的数据趋势">' +
           roleTag(s.role, s.badge) +
           '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + s.stage + (s.fail > 0 ? '<span class="amber"> · 预警 ' + s.fail + '</span>' : '') + '</span></div>' +
-          '<div class="ov-right"><span class="num ov-w">' + s.weight + (s.isCardio || s.isBW ? '' : '<span class="ov-u"> kg</span>') + '</span><span class="ov-last"><span style="color:' + s.lastColor + '">' + s.last + '</span>' + (s.gain ? '<span class="green"> ' + s.gain + '</span>' : '') + '</span></div>' +
+          '<div class="ov-right"><span class="num ov-w">' + (s.isBW ? '自重' : s.weight) + (s.isCardio || s.isBW ? '' : '<span class="ov-u"> kg</span>') + '</span><span class="ov-last"><span style="color:' + s.lastColor + '">' + s.last + '</span>' + (s.gain ? '<span class="green"> ' + s.gain + '</span>' : '') + '</span></div>' +
           '<span class="chev">›</span></div>';
       }).join('') + '</div>';
     return h;
@@ -3477,6 +3489,24 @@
     if (!t.recordId && day && day !== t.day) { rememberTrain(); takeTrainDay(day); }
     S.tab = 'train'; return true;
   }
+  // 草稿属于实例，暂停和换计划时留在本机，不写入模板、训练记录或云同步档案。
+  function parkDraft(snap) {
+    if (!GZ.sessionTouched(snap) || !snap.programId) return true;
+    return writeJson(OPEN_KEY + ':' + snap.programId, snap);
+  }
+  function saveTransition(db) {
+    var open = readJson(OPEN_KEY);
+    if (open.status === 'error' || open.status === 'corrupt') return false;
+    if (open.value && !parkDraft(open.value)) return false;
+    return save(db);
+  }
+  function resumeDraft(pid) {
+    var key = OPEN_KEY + ':' + pid, stored = readJson(key);
+    if (!stored.value || stored.value.programId !== pid || !GZ.sessionTouched(stored.value)) return;
+    restoredOpen = stored.value;
+    tryRestoreOpen();
+    if (persistOpen()) removeJson(key);
+  }
   function resetTrain() {
     var t = S.train;
     clearRestSlot();
@@ -3538,7 +3568,7 @@
       confirmBox('暂停「' + cur.name + '」？', '暂停后不能记新的训练。进度和记录都保留，可以随时继续。', function () {
         var dbn = load();
         try { GZ.pauseProgram(dbn); } catch (err) { toast(err.message || '无法暂停'); return; }
-        if (!save(dbn)) return toast('未能保存，请重试');
+        if (!saveTransition(dbn)) return toast('未能保存，请重试');
         resetTrain(); toast('已暂停'); render();
       });
       return false;
@@ -3552,8 +3582,8 @@
       confirmBox('继续「' + target.name + '」？', '继续后可以记新的训练。' + extra, function () {
         var dbr = load();
         try { GZ.resumeProgram(dbr, pid); } catch (err) { toast(err.message || '无法继续'); return; }
-        if (!save(dbr)) return toast('未能保存，请重试');
-        resetTrain(); S.plan.view = ''; toast('已继续'); render();
+        if (!saveTransition(dbr)) return toast('未能保存，请重试');
+        resetTrain(); resumeDraft(pid); S.plan.view = ''; S.tab = 'train'; toast('已继续'); render();
       });
       return false;
     }
@@ -3565,6 +3595,7 @@
         var dbe = load();
         try { GZ.endProgram(dbe, eid); } catch (err) { toast(err.message || '无法结束'); return; }
         if (!save(dbe)) return toast('未能保存，请重试');
+        removeJson(OPEN_KEY + ':' + eid);
         if (eid === GZ.activePid(dbe)) resetTrain();
         toast('已结束'); render();
       });
@@ -3582,7 +3613,7 @@
         if (tune) def.params = Object.assign({}, def.params, tune);
         if (openInstance(dbn, ds.id)) { toast('已有这套计划，请继续训练'); return; }
         try { GZ.startProgram(dbn, def); } catch (e) { toast(e.message); return; }
-        if (!save(dbn)) return toast('未能保存，请重试');
+        if (!saveTransition(dbn)) return toast('未能保存，请重试');
         if (S.plan.tune) delete S.plan.tune[ds.id];
         resetTrain(); S.plan.view = ''; S.tab = 'train'; toast('已开始 ' + def.name); render();
       });
@@ -4033,7 +4064,7 @@
     if (!vm.logs.length) {
       h += '<div class="card recap-diag"><div class="recap-top"><span class="recap-status info">刚开始</span></div>' +
         '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按周复盘。</p>' +
-        (viewingOther()
+        (historyReadOnly()
           ? '<p class="cap">这套计划还没有训练记录。</p>'
           : '<button type="button" class="recap-empty-cta" data-act="sharetrain">去「今天」完成第一练 ›</button>') + '</div>';
       h += renderReportCards();
@@ -4089,7 +4120,7 @@
             if (op) {
               h += '<div class="log-body">' + sessionRows(l.items) +
                 (l.note ? '<div class="note-box">' + esc(l.note) + '</div>' : '') +
-                '<div class="log-act"><span class="btn-small" data-act="shareopen" data-id="' + l.id + '">分享这次</span>' + (viewingOther() ? '' : '<span class="btn-small danger" data-act="del" data-id="' + l.id + '">删除</span><span class="btn-small rust" data-act="edit" data-id="' + l.id + '">修改</span>') + '</div></div>';
+                '<div class="log-act"><span class="btn-small" data-act="shareopen" data-id="' + l.id + '">分享这次</span>' + (historyReadOnly() ? '' : '<span class="btn-small danger" data-act="del" data-id="' + l.id + '">删除</span><span class="btn-small rust" data-act="edit" data-id="' + l.id + '">修改</span>') + '</div></div>';
             }
             h += '</div>';
           });
@@ -4098,7 +4129,7 @@
         h += '</div>';
       });
       if (!shown) h += '<div class="empty-tip">这个筛选下还没有记录</div>';
-      if (!viewingOther()) h += '<div class="sec-f" style="text-align:center">修改或删除任意一次记录，之后的重量与阶段会自动重算</div>';
+      if (!historyReadOnly()) h += '<div class="sec-f" style="text-align:center">修改或删除任意一次记录，之后的重量与阶段会自动重算</div>';
     }
     // 4) 进阶规则速查（置底、默认收起）
     var rTitle = vm.ruleTitle || (gzReview ? 'GZCLP 规则速查' : '这套计划的进阶规则');
@@ -4140,7 +4171,7 @@
   function reviewAct(act, ds, el) {
     var va = viewAct(act, el); if (va !== null) return va;
     var r = S.review;
-    if (viewingOther() && (act === 'del' || act === 'edit')) { toast('这是其他计划的记录，只读'); return false; }
+    if ((act === 'del' || act === 'edit') && historyReadOnly()) { toast('这套计划的记录只读'); return false; }
     if (act === 'shareopen') {
       closeSheets();
       r.share = { kind: 'day', id: ds.id, week: null, ym: null, pid: sharePidForTab(), page: Recap.DEFAULT_PAGE, theme: loadShareTheme(), style: loadShareStyle(), funVariant: 0, badgePick: null, badgeVariant: 0, image: null, blob: null };
@@ -5015,7 +5046,8 @@
   function importText(txt) {
     try {
       var inc = JSON.parse(txt);
-      if (!GZ.usableDb(inc) || !inc.days.length || !Array.isArray(inc.records)) throw new Error('invalid');
+      if (!GZ.usableDb(inc) || !inc.days.length || !Array.isArray(inc.records) ||
+          inc.days.some(function (d) { return !d || !d.id || !Array.isArray(d.slots) || !d.slots.length; })) throw new Error('invalid');
       var db = GZ.replaceDb(load(), inc);
       if (!save(db)) { toast('恢复失败，请检查本机存储'); return; }
       try { localStorage.removeItem(observationKey); } catch (_) {}
