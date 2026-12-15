@@ -90,10 +90,31 @@
     }
     var last = en.groups[n - 1];
     if (it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload')) {
-      en.v = '完成';
-      delete en.reps;
+      var used = en.groups.slice(0, sets);
+      var allHit = used.every(function (g, i) {
+        var goal = prescribedReps(it, i);
+        return goal == null || (Number(g && g.reps) || 0) >= goal;
+      });
+      if (allHit) {
+        en.v = '完成';
+        delete en.reps;
+      } else {
+        var sum = 0;
+        used.forEach(function (g) { sum += Number(g && g.reps) || 0; });
+        en.v = '未完成';
+        en.reps = sum;
+      }
+    } else if (it && (it.inputType === 'linear' || it.inputType === 'wave')) {
+      en.v = last ? last.reps : null;
+      var anyMiss = en.groups.slice(0, sets).some(function (g, i) {
+        var goal = prescribedReps(it, i);
+        return goal != null && (Number(g && g.reps) || 0) < goal;
+      });
+      if (anyMiss) en.miss = true;
+      else delete en.miss;
     } else {
       en.v = last ? last.reps : null;
+      delete en.miss;
     }
     return en;
   }
@@ -183,14 +204,12 @@
     var w = weight != null && weight !== '' ? Number(weight) : en.groups[index].weight;
     if (isNaN(w) || w < 0) w = en.groups[index].weight;
     var prev = en.groups[index];
-    var wasMiss = en.v === '未完成';
     var groups = en.groups.map(function (g, i) {
       if (i !== index) return g;
-      return {
-        reps: clean,
-        weight: w,
-        correctedFrom: prev.correctedFrom != null ? prev.correctedFrom : prev.reps
-      };
+      var orig = prev.correctedFrom != null ? prev.correctedFrom : prev.reps;
+      var nextG = { reps: clean, weight: w };
+      if (clean !== orig) nextG.correctedFrom = orig;
+      return nextG;
     });
     var next = Object.assign({}, en, { groups: groups });
     if (it && it.inputType !== 'wave' && index === groups.length - 1) {
@@ -200,18 +219,6 @@
       }
     }
     syncEngine(next, it);
-    if (wasMiss && it && (it.inputType === 'done' || it.inputType === 'fixed' || it.inputType === 'deload') && groups.length >= it.sets) {
-      var allHit = groups.every(function (g, i) {
-        var goal = prescribedReps(it, i);
-        return goal == null || g.reps >= goal;
-      });
-      if (!allHit) {
-        var sum = 0;
-        groups.forEach(function (g) { sum += g.reps; });
-        next.v = '未完成';
-        next.reps = sum;
-      }
-    }
     return next;
   }
 

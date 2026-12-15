@@ -402,7 +402,7 @@ var PAGE = `(async function () {
       await wait(30);
       click('[data-act=logcorrectsave]');
       await wait(60);
-      if (!document.querySelector('.done-kicker')) throw new Error('更正记完的动作后不能再看到本动作已记下');
+      if (!document.querySelector('.done-kicker, .miss-kicker')) throw new Error('更正记完的动作后没有停留在已记完结果页');
       if (document.querySelector('[data-act=logsave]')) throw new Error('更正后又能记下新的一组');
     }
     finished += 1;
