@@ -1474,7 +1474,8 @@ check('历史记录编辑草稿水合：无 done/groups 的旧记录与完成记
 check('流行计划库 12 套模板：目录完整、周频次与天数严格匹配、每日≤5项、起始重量留足长周期跑道', function () {
   var db = GZ.normalize(GZ.defaults(false));
   var ids = GZ.templateCatalog().map(function (c) { return c.id; });
-  assert.deepStrictEqual(ids, ['gzclp', 'sl5x5', 'greyskull', '531', 'fierce5', 'gbr', 'phul', 'phat', 'ppl', 'strongcurves', 'liss3', 'hybrid4']);
+  assert.strictEqual(new Set(ids).size, 44);
+  assert.deepStrictEqual(ids.slice(0, 12), ['gzclp', 'sl5x5', 'greyskull', '531', 'fierce5', 'gbr', 'phul', 'phat', 'ppl', 'strongcurves', 'liss3', 'hybrid4']);
   var CANONICAL = { squat: '杠铃深蹲', bench: '平板卧推', deadlift: '传统硬拉', ohp: '站姿实力推' };
   GZ.templateCatalog().forEach(function (cat) {
     var def = GZ.templateDef(db, cat.id);

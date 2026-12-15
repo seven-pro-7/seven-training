@@ -12,10 +12,10 @@
  *  4. 事件溯源：每次仅记录真实完成的重量与次数，所有下次目标与统计由该计划自己的记录回放得出。
  */
 (function (root, factory) {
-  var api = factory();
+  var api = factory(typeof module !== 'undefined' && module.exports ? require('./plan-catalog') : root.PlanCatalog);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GZ = api;
-})(typeof window !== 'undefined' ? window : this, function () {
+})(typeof window !== 'undefined' ? window : this, function (Catalog) {
   'use strict';
 
   // ---------- 基础常量 ----------
@@ -2444,6 +2444,7 @@
    * 本周 A1/B1/A2/B2 全部完成后，才整体进入下一周（避免本周与下周内容混在同一时间线）
    */
   function roundInfo(db, rp) {
+    if (!db.days.length) return { week: 0, done: 0, total: 0, days: [], next: null, left: [], leftText: '' };
     rp = rp || replay(db);
     var ids = db.days.map(function (d) { return d.id; });
     var minC = Math.min.apply(null, ids.map(function (id) { return rp.counts[id] || 0; }));
@@ -4833,7 +4834,7 @@
     return '3×15+';
   }
   function templateCatalog() {
-    return [
+    var classic = [
       { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '深蹲、卧推、硬拉、实力推。按原版 GZCLP 持续进阶：T1 三阶递进、T2 退阶重置、T3 达阈值加重，不按 8 周自动轮换。' },
       { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength'], blurb: '经典 3 练极简纯线性（每节仅 3 项）：从约 50% 1RM 起步，做满 5×5（硬拉 1×5）即加重，连续 3 次失败减重 10%。' },
       { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'strength', goals: ['strength', 'recomp'], blurb: '经典 3 练全身线性（每节 3 项）：深蹲/卧推每周 2 次、硬拉/推举每周 1 次，60% 1RM 起步，末组 AMRAP ≥10 双倍加重，单次未达标即卸重 10%。' },
@@ -4847,6 +4848,7 @@
       { id: 'liss3', name: '力量 + 坡走燃脂', days: '每周 3 练', daysFit: ['2_3'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '三次全身复合力量保住肌肉，紧接 25 分钟跑步机坡走或单车稳态有氧，适合减脂期高效燃脂。' },
       { id: 'hybrid4', name: '力量 + Zone 2 有氧', days: '每周 4 练', daysFit: ['4'], lean: 'unisex', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '2 天上下肢力量 + 2 天 40 分钟 Zone 2 稳态有氧，兼顾肌肉保留、心肺耐力与减脂消耗。' }
     ];
+    return Catalog ? classic.concat(Catalog.plans).map(Catalog.enrich) : classic;
   }
   function recommendTemplates(db) {
     var dir = (db && db.onboarding && db.onboarding.direction) || {};
@@ -4921,6 +4923,20 @@
     }) };
   }
   function templateDef(db, id) {
+    var plan = Catalog && Catalog.plans.find(function (c) { return c.id === id; });
+    if (plan) {
+      var days = Catalog.days(id);
+      days.forEach(function (d) {
+        d.slots.forEach(function (s) {
+          if (s.prog !== 'dual' || s.equip === '自重') return;
+          s.init.value = s.scheme.weight = recommendWeight(db, s.name, s.role, {
+            preferLast: false, slot: s, pct: repRangePct(s.scheme.repMin, s.scheme.repMax)
+          }).weight;
+        });
+      });
+      return { template: id, name: plan.name, progression: 'dual', days: days,
+        params: { weeksPerCycle: 8, totalWeeks: 8, progression: 'dual' } };
+    }
     if (id === 'gzclp') {
       return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', adaptive: false } };
     }

@@ -294,10 +294,10 @@ async function testCycleAndRecap() {
   ok('首页极轻提示（平日静默 / 冲线临门 / 本周收官）与伙伴庆祝联动');
 })();
 
-// 6. 全部 12 套计划模板推荐、评估与非 GZCLP 术语防泄露
+// 6. 全部计划模板推荐、评估与非 GZCLP 术语防泄露
 (function () {
   var catalog = GZ.templateCatalog();
-  assert.ok(Array.isArray(catalog) && catalog.length === 12, '12 套模板完整');
+  assert.ok(Array.isArray(catalog) && catalog.length === 44, '44 套模板完整');
   catalog.forEach(function (tpl) {
     var db = GZ.normalize(GZ.defaults());
     db.params.bodyWeight = 68;

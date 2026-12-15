@@ -91,7 +91,7 @@ function checkNoBadNumbers(obj, ctx) {
 
 function testAll12Templates() {
   const catalog = GZ.templateCatalog();
-  assert.strictEqual(catalog.length, 12, '内置模板数量应为 12');
+  assert.strictEqual(catalog.length, 44, '统一目录应包含 44 套计划');
 
   for (const cat of catalog) {
     // 1. 零记录态校验
