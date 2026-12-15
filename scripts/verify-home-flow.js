@@ -209,10 +209,8 @@ var PAGE = `(async function () {
   if (inside.length) throw new Error('圆点里还有数字：' + inside.join(','));
   var labs = [].map.call(document.querySelectorAll('.set-path .lab'), function (el) { return el.textContent.trim(); });
   if (labs.join(',') !== '1,2,3,4,5+') throw new Error('组次标签是 ' + labs.join(','));
-  var reps = document.querySelector('[data-act=logreps]');
-  reps.value = '7';
-  reps.dispatchEvent(new Event('input', { bubbles: true }));
-  await wait(40);
+  if (document.querySelector('[data-act=logw]') || document.querySelector('[data-act=logreps]')) throw new Error('非末组详情页不应出现可编辑重量或次数输入框');
+  if (!document.querySelector('.work-card.is-readonly')) throw new Error('非末组详情页缺少只读目标信息卡');
   window.__SEVEN_FAIL_OPEN = true;
   click('[data-act=logsave]');
   await wait(80);
@@ -225,16 +223,16 @@ var PAGE = `(async function () {
   if (document.querySelector('.set-screen')) throw new Error('失败后返回没有回到今日列表');
   if (records().length !== beforeRec) throw new Error('失败后返回写入了训练记录');
   await openDetail('杠铃深蹲');
-  if (document.querySelector('[data-act=logreps]').value !== '7') throw new Error('返回后待记次数丢了：' + document.querySelector('[data-act=logreps]').value);
   if (document.querySelector('.sp.done')) throw new Error('返回后这一组被标成已记');
   window.__SEVEN_FAIL_OPEN = false;
-  document.querySelector('[data-act=logreps]').value = '3';
-  document.querySelector('[data-act=logreps]').dispatchEvent(new Event('input', { bubbles: true }));
   await wait(40);
   click('[data-act=logsave]');
   await wait(100);
-  if (!document.querySelector('.screen-work .inline-rest .rest-clock')) throw new Error('重试成功后没有在详情页内显示倒计时');
+  if (!document.querySelector('.screen-work .detail-rest .rest-clock')) throw new Error('重试成功后没有在组图标下方显示倒计时');
   if (document.querySelector('.screen-rest')) throw new Error('不应进入独立倒计时页面');
+  var dotsBox = document.querySelector('.set-path-wrap').getBoundingClientRect();
+  var restBox = document.querySelector('.detail-rest').getBoundingClientRect();
+  if (restBox.top < dotsBox.bottom - 2 || restBox.top - dotsBox.bottom > 24) throw new Error('倒计时应紧贴组图标下方，实际间距 ' + Math.round(restBox.top - dotsBox.bottom));
   function hitAct(sel) {
     var el = document.querySelector(sel);
     if (!el) throw new Error('找不到 ' + sel);
@@ -593,10 +591,11 @@ async function main() {
     if (Math.round(dot.width) !== 28 || Math.round(dot.height) !== 28) throw new Error('视觉圆 ' + Math.round(dot.width) + '×' + Math.round(dot.height));
     if (Math.abs(a.left - name.left) > 2) throw new Error('组点没有和动作名左对齐 ' + Math.round(a.left) + '/' + Math.round(name.left));
     if (Math.round(b.left - a.right) !== 8) throw new Error('组点间距 ' + Math.round(b.left - a.right));
-    var wInput = document.querySelector('.work-card [data-act=logw]');
-    if (!wInput) throw new Error('记组页缺少内联重量输入');
+    if (document.querySelector('.work-card [data-act=logw]') || document.querySelector('.work-card [data-act=logreps]')) {
+      throw new Error('非末组详情页不应渲染可编辑重量/次数控件');
+    }
     var workCard = document.querySelector('.work-card').getBoundingClientRect();
-    if (workCard.top < a.bottom - 2) throw new Error('输入区和组点叠在一起');
+    if (workCard.top < a.bottom - 2) throw new Error('目标信息区和组点叠在一起');
     var before = (JSON.parse(localStorage.getItem('training_db_v1') || '{"records":[]}').records || []).length;
     sps[2].click();
     await wait(150);

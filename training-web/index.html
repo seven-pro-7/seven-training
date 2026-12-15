@@ -895,24 +895,21 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .pg-train .rest-fill { height: 100%; background: #5BB887; }
 .pg-train .origin-card, .pg-train .engine-card { background: #fff; border-radius: 20px; padding: 16px; margin: 16px 0; }
 .pg-train .engine-j, .pg-train .engine-next { display: block; font-weight: 700; }
-.pg-train .inline-rest-wrap { flex: 0 0 auto; padding: 6px 20px 8px; background: #F8F8F8; box-sizing: border-box; }
-.pg-train .inline-rest { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 4px 6px 7px 12px; border-radius: 16px; background: #EEF8F2; border: 1px solid rgba(45, 138, 91, 0.22); overflow: hidden; box-sizing: border-box; }
-.pg-train .inline-rest.is-urgent { background: #FDF1EB; border-color: rgba(224, 106, 60, 0.34); }
-.pg-train .inline-rest-info { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
-.pg-train .inline-rest-dot { width: 7px; height: 7px; border-radius: 50%; background: #2D8A5B; flex-shrink: 0; }
-.pg-train .inline-rest.is-urgent .inline-rest-dot { background: #E06A3C; }
-.pg-train .inline-rest-label { font-size: 12px; font-weight: 600; color: #2D8A5B; white-space: nowrap; }
-.pg-train .inline-rest.is-urgent .inline-rest-label { color: #B84A20; }
-.pg-train .inline-rest .rest-clock { display: inline; margin: 0 0 0 2px; font-size: 20px; font-weight: 700; line-height: 1.1; color: #141414; }
-.pg-train .inline-rest.is-urgent .rest-clock { color: #B84A20; }
-.pg-train .inline-rest-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.pg-train .inline-rest-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 0 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.85); color: #141414; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.pg-train .inline-rest-btn.is-skip { min-width: 50px; padding: 0 11px; background: #FFFFFF; color: #2D8A5B; border: 1px solid rgba(45, 138, 91, 0.28); }
-.pg-train .inline-rest.is-urgent .inline-rest-btn.is-skip { background: #FFFFFF; color: #B84A20; border-color: rgba(224, 106, 60, 0.36); }
-.pg-train .inline-rest-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(45, 138, 91, 0.14); }
-.pg-train .inline-rest.is-urgent .inline-rest-track { background: rgba(224, 106, 60, 0.16); }
-.pg-train .inline-rest .rest-fill { height: 100%; background: #5BB887; }
-.pg-train .inline-rest.is-urgent .rest-fill { background: #E06A3C; }
+.pg-train .work-card.is-readonly { padding: 12px 16px; }
+.pg-train .work-info-grid { display: flex; align-items: center; }
+.pg-train .work-info-cell { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pg-train .work-info-cell + .work-info-cell { padding-left: 16px; border-left: 1px solid #F0F0F4; }
+.pg-train .work-info-k { font-size: 12px; color: #6B7280; line-height: 1.3; }
+.pg-train .work-info-val { display: flex; align-items: baseline; gap: 4px; }
+.pg-train .work-info-n { font-size: 24px; font-weight: 700; color: #141414; line-height: 1.15; }
+.pg-train .work-info-u { font-size: 13px; color: #6B7280; }
+.pg-train .detail-rest { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 2px; }
+.pg-train .detail-rest-left { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #6B7280; }
+.pg-train .detail-rest .rest-clock { display: inline; margin: 0; font-size: 13px; font-weight: 500; color: #3E9A6C; }
+.pg-train .detail-rest.is-urgent .rest-clock { color: #E06A3C; font-weight: 600; }
+.pg-train .detail-rest-acts { display: flex; align-items: center; gap: 2px; }
+.pg-train .detail-rest-btn { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 13px; color: #6B7280; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.pg-train .detail-rest-btn.is-skip { color: #141414; font-weight: 500; }
 .pg-train .log-bottom { position: relative; flex: 0 0 auto; padding: 8px 20px calc(12px + env(safe-area-inset-bottom)); background: #F8F8F8; border-top: 1px solid rgba(20,20,20,0.05); }
 .pg-train .rest-controls { display: flex; justify-content: center; gap: 8px; }
 .pg-train .rest-skip { padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px #141414; }
@@ -3003,119 +3000,105 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   letter-spacing: 0;
   color: #8A9490;
 }
-.app.on-log .inline-rest-wrap {
-  position: relative;
-  z-index: 9;
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 6px 20px 8px;
-  box-sizing: border-box;
-  background: #F8F8F8;
+.app.on-log .work-card.is-readonly {
+  padding: 12px 16px;
 }
-.app.on-log .inline-rest {
-  position: relative;
+.app.on-log .work-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+.app.on-log .work-info-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app.on-log .work-info-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.app.on-log .work-info-cell + .work-info-cell {
+  padding-left: 16px;
+  border-left: 1px solid #F0F0F4;
+}
+.app.on-log .work-info-k {
+  font-size: 12px;
+  font-weight: 400;
+  color: #6B7280;
+  line-height: 1.3;
+}
+.app.on-log .work-info-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.app.on-log .work-info-n {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: #141414;
+  font-variant-numeric: tabular-nums;
+}
+.app.on-log .work-info-u {
+  font-size: 13px;
+  font-weight: 400;
+  color: #6B7280;
+}
+.app.on-log .detail-rest {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 52px;
-  padding: 4px 6px 7px 12px;
-  border-radius: 16px;
-  background: #EEF8F2;
-  border: 1px solid rgba(45, 138, 91, 0.22);
-  overflow: hidden;
-  box-sizing: border-box;
-  transition: background-color 180ms ease, border-color 180ms ease;
+  min-height: 44px;
+  margin-top: 2px;
 }
-.app.on-log .inline-rest.is-urgent {
-  background: #FDF1EB;
-  border-color: rgba(224, 106, 60, 0.34);
-}
-.app.on-log .inline-rest-info {
-  display: flex;
+.app.on-log .detail-rest-left {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.app.on-log .inline-rest-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #2D8A5B;
-  flex: 0 0 auto;
-}
-.app.on-log .inline-rest.is-urgent .inline-rest-dot { background: #E06A3C; }
-.app.on-log .inline-rest-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #2D8A5B;
+  font-size: 13px;
+  font-weight: 400;
+  color: #6B7280;
   white-space: nowrap;
 }
-.app.on-log .inline-rest.is-urgent .inline-rest-label { color: #B84A20; }
-.app.on-log .inline-rest .rest-clock {
-  margin: 0 0 0 2px;
-  text-align: left;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  color: #141414;
+.app.on-log .detail-rest .rest-clock {
+  display: inline;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #3E9A6C;
   font-variant-numeric: tabular-nums;
 }
-.app.on-log .inline-rest.is-urgent .rest-clock { color: #B84A20; }
-.app.on-log .inline-rest-actions {
-  display: flex;
+.app.on-log .detail-rest.is-urgent .rest-clock {
+  color: #E06A3C;
+  font-weight: 600;
+}
+.app.on-log .detail-rest-acts {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: 0 0 auto;
 }
-.app.on-log .inline-rest-btn {
+.app.on-log .detail-rest-acts button {
   min-width: 44px;
   min-height: 44px;
-  height: 44px;
   padding: 0 8px;
   border: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.85);
-  color: #141414;
+  background: transparent;
+  color: #6B7280;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1;
   cursor: pointer;
 }
-.app.on-log .inline-rest-btn:active { background: #FFFFFF; }
-.app.on-log .inline-rest-btn.is-skip {
-  min-width: 50px;
-  padding: 0 11px;
-  background: #FFFFFF;
-  color: #2D8A5B;
-  box-shadow: inset 0 0 0 1px rgba(45, 138, 91, 0.28);
+.app.on-log .detail-rest-acts .detail-rest-skip {
+  color: #141414;
+  font-weight: 500;
 }
-.app.on-log .inline-rest.is-urgent .inline-rest-btn.is-skip {
-  background: #FFFFFF;
-  color: #B84A20;
-  box-shadow: inset 0 0 0 1px rgba(224, 106, 60, 0.36);
-}
-.app.on-log .inline-rest-track {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: rgba(45, 138, 91, 0.14);
-}
-.app.on-log .inline-rest.is-urgent .inline-rest-track { background: rgba(224, 106, 60, 0.16); }
-.app.on-log .inline-rest .rest-fill {
-  display: block;
-  height: 100%;
-  background: #5BB887;
-  transition: width 220ms linear;
-}
-.app.on-log .inline-rest.is-urgent .rest-fill { background: #E06A3C; }
 .app.on-log .log-bottom { position: relative; z-index: 10; flex: 0 0 auto; left: auto; right: auto; bottom: auto; width: 100%; max-width: 480px; margin: 0 auto; transform: none; box-sizing: border-box; padding: 8px 20px calc(12px + min(var(--kb, 0px), 45dvh) + env(safe-area-inset-bottom)); background: #F8F8F8; border-top: 1px solid rgba(20,20,20,.05); pointer-events: auto; }
 .app.on-log .log-bottom.rest-controls { pointer-events: auto; }
 .app.on-log .log-bottom .home-cta,
@@ -3143,8 +3126,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   .app.on-log .set-screen .st-val:not(.work-val) { font-size: 44px; height: 52px; min-height: 52px; line-height: 52px; }
   .app.on-log .set-screen .st-val.st-select:not(.work-val) { font-size: 38px; height: 52px; min-height: 52px; line-height: 50px; }
   .app.on-log .set-screen .st-val.st-select.is-empty:not(.work-val) { font-size: 15px; }
-  .app.on-log .inline-rest-wrap { padding: 4px 16px 2px; }
-  .app.on-log .inline-rest .rest-clock { font-size: 18px; }
+  .app.on-log .work-card.is-readonly { padding: 10px 14px; }
+  .app.on-log .work-info-n { font-size: 21px; }
   .app.on-log .set-coach { margin: 0 0 2px; gap: 2px; }
   .app.on-log .set-coach-slot { width: 52px; height: 46px; }
   .app.on-log .set-coach-slot svg { width: 52px; height: 52px; margin-top: -3px; }
@@ -23354,26 +23337,18 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     t.log = { slot: slot, screen: screen, correct: null };
     if (fromList) t._detailIn = true;
   }
-  function inlineDetailRestHtml(it) {
+  function detailRestRow(it) {
     if (!rest.show || !rest.until) return '';
     if (rest.slot && rest.slot !== it.slotId) return '';
     var left = restLeft();
     if (left <= 0) return '';
-    var pct = Math.max(0, Math.min(100, left / (rest.total || 1) * 100));
     var urgent = left <= 10;
-    return '<div class="inline-rest-wrap">' +
-      '<div class="inline-rest' + (urgent ? ' is-urgent' : '') + '" role="status" aria-label="组间休息倒计时">' +
-      '<div class="inline-rest-info">' +
-      '<span class="inline-rest-dot" aria-hidden="true"></span>' +
-      '<span class="inline-rest-label">组间休息</span>' +
-      '<span class="rest-clock num" aria-live="polite">' + fmtSec(left) + '</span>' +
-      '</div>' +
-      '<div class="inline-rest-actions">' +
-      '<button type="button" class="inline-rest-btn" data-act="logrest" data-d="-30" aria-label="减少 30 秒">−30</button>' +
-      '<button type="button" class="inline-rest-btn" data-act="logrest" data-d="30" aria-label="增加 30 秒">+30</button>' +
-      '<button type="button" class="inline-rest-btn is-skip" data-act="logrestskip">跳过</button>' +
-      '</div>' +
-      '<div class="inline-rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + pct + '%"></i></div>' +
+    return '<div class="detail-rest' + (urgent ? ' is-urgent' : '') + '" role="status" aria-label="组间休息倒计时">' +
+      '<span class="detail-rest-left">休息 <time class="rest-clock num" aria-live="polite">' + fmtSec(left) + '</time></span>' +
+      '<div class="detail-rest-acts">' +
+      '<button type="button" data-act="logrest" data-d="-30" aria-label="减少 30 秒">−30</button>' +
+      '<button type="button" data-act="logrest" data-d="30" aria-label="增加 30 秒">+30</button>' +
+      '<button type="button" class="detail-rest-skip" data-act="logrestskip">跳过</button>' +
       '</div></div>';
   }
   function renderSetLog(vm) {
@@ -23473,6 +23448,43 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
       }
       h += '<div class="set-path-wrap">' + logDots(it, en, cur) + '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p></div>';
+      h += detailRestRow(it);
+      var repUnit = it.isCardio ? '分钟' : '次';
+      var repEmpty = showReps == null || String(showReps).trim() === '';
+      var repPh = it.isCardio ? '选择分钟' : '选择次数';
+      var wUnit = it.unitText || 'kg';
+      var wVal = pending.weight == null ? '' : pending.weight;
+      h += '<div class="rep-panel">';
+      if (amrap) {
+        var targetText = (t.log && t.log.iconHint)
+          ? '末组请填实际次数'
+          : ('目标 <em>' + esc(viewTarget.text) + '</em> ' + repUnit);
+        h += '<div class="work-card is-amrap">';
+        if (!it.isCardio) {
+          h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span></div>' +
+            '<div class="work-ctrl is-static">' +
+            (it.isBW ? '<span class="work-static">自重</span>' : '<span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span>') +
+            '</div></div>';
+        }
+        h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">实际次数</span><span class="work-sub target">' + targetText + '</span></div>' +
+          '<div class="work-ctrl"><select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="实际次数">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select><span class="work-static-u">' + esc(repUnit) + '</span></div></div>';
+        h += '</div>';
+        if (t.log && t.log.iconHint) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
+        else h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
+      } else {
+        var targetVal = viewTarget.reps != null && viewTarget.reps !== '' ? viewTarget.reps : (showReps || viewTarget.text || '');
+        h += '<div class="work-card is-readonly"><div class="work-info-grid' + (it.isCardio ? ' is-single' : '') + '">';
+        if (!it.isCardio) {
+          h += '<div class="work-info-cell"><span class="work-info-k">' + (it.isBW ? '负重' : '当前重量') + '</span>' +
+            '<div class="work-info-val">' +
+            (it.isBW ? '<span class="work-info-n">自重</span>' : '<span class="work-info-n num">' + esc(wVal) + '</span><span class="work-info-u">' + esc(wUnit) + '</span>') +
+            '</div></div>';
+        }
+        h += '<div class="work-info-cell"><span class="work-info-k">' + (it.isCardio ? '本组目标' : '本组次数') + '</span>' +
+          '<div class="work-info-val"><span class="work-info-n num">' + esc(targetVal) + '</span><span class="work-info-u">' + esc(repUnit) + '</span></div></div>';
+        h += '</div></div>';
+      }
+      h += '</div>';
       var samePrev = index > 0 && en.groups.every(function (g) { return g.reps === en.groups[0].reps && g.weight === en.groups[0].weight; });
       if (amrap && samePrev) {
         h += '<div class="set-log"><button type="button" class="set-log-row" data-act="logfix" data-i="' + (index - 1) + '"><span>第 1–' + index + ' 组</span><b>均 ' + esc(en.groups[0].weight) + ' kg × ' + esc(en.groups[0].reps) + '</b><span class="fix">更正</span></button></div>';
@@ -23484,35 +23496,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         });
         h += '</div>';
       }
-      var repUnit = it.isCardio ? '分钟' : '次';
-      var repEmpty = showReps == null || String(showReps).trim() === '';
-      var repPh = it.isCardio ? '选择分钟' : '选择次数';
-      var targetText = (t.log && t.log.iconHint && amrap)
-        ? '末组请填实际次数'
-        : ('目标 <em>' + esc(amrap ? viewTarget.text : viewTarget.reps) + '</em> ' + repUnit);
-      h += '<div class="rep-panel"><div class="work-card">';
-      if (!it.isBW && !it.isCardio) {
-        var wUnit = it.unitText || 'kg';
-        var wVal = pending.weight == null ? '' : pending.weight;
-        h += '<div class="work-row work-weight"><div class="work-label"><span class="work-k">重量</span><span class="work-sub">' + esc(wUnit) + '</span></div>';
-        if (it.canAdjust) {
-          h += '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="-1" aria-label="减轻">−</button>' +
-            '<input class="st-val work-val num" inputmode="decimal" data-act="logw" value="' + esc(wVal) + '" placeholder=" " aria-label="重量 ' + esc(wUnit) + '">' +
-            '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logw" data-d="1" aria-label="加重">+</button></div>';
-        } else {
-          h += '<div class="work-ctrl is-static"><span class="work-static num">' + esc(wVal) + '</span><span class="work-static-u">' + esc(wUnit) + '</span></div>';
-        }
-        h += '</div>';
-      }
-      h += '<div class="work-row work-reps"><div class="work-label"><span class="work-k">' + (it.isCardio ? '时长' : '次数') + '</span><span class="work-sub target">' + targetText + '</span></div>' +
-        '<div class="work-ctrl"><button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="-1" aria-label="减少">−</button>' +
-        '<select class="st-val st-select work-val num' + (repEmpty ? ' is-empty' : '') + '" data-act="logreps" aria-label="' + esc(repUnit) + '">' + repSelectOptions(repEmpty ? '' : showReps, it.isCardio, repPh) + '</select>' +
-        '<button type="button" class="st-btn work-btn" data-act="logstep" data-k="logreps" data-d="1" aria-label="增加">+</button></div></div>';
-      h += '</div>';
-      if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
-      else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
-      h += '</div></div>' + inlineDetailRestHtml(it) + '<div class="log-bottom">';
-      var can = !repEmpty;
+      h += '</div><div class="log-bottom">';
+      var can = !amrap || !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
       h += '<div class="more-wrap"><button type="button" class="more-btn" data-act="logmore" aria-haspopup="dialog" aria-expanded="' + (t.log.more ? 'true' : 'false') + '">' + MORE + '<span>更多</span></button></div>';
       h += '</div>';
@@ -25241,11 +25226,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     rest.left = restLeft();
     if (rest.left <= 0) { finishRest(true); return; }
     if (isInlineDetailRest()) {
-      var barWrap = document.querySelector('.inline-rest');
+      var barWrap = document.querySelector('.detail-rest');
       var num = barWrap ? barWrap.querySelector('.rest-clock') : document.querySelector('.rest-clock');
-      var bar = barWrap ? barWrap.querySelector('.rest-fill') : document.querySelector('.rest-fill');
       if (num) num.textContent = fmtSec(rest.left);
-      if (bar) bar.style.width = Math.max(0, Math.min(100, rest.left / (rest.total || 1) * 100)) + '%';
       if (barWrap) barWrap.classList.toggle('is-urgent', rest.left > 0 && rest.left <= 10);
       var floatIn = document.getElementById('rest');
       if (floatIn && floatIn.innerHTML) floatIn.innerHTML = '';

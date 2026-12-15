@@ -74,50 +74,68 @@
         </view>
         <text class="path-cap">{{log.pathCap}}</text>
       </view>
-      <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row" data-i="{{log.collapsedIndex}}" bindtap="logFix"><text>{{log.collapsed}}</text><text class="fix">更正</text></view></view>
-      <view class="set-log" wx:elif="{{log.rows.length}}">
-        <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
+      <view class="detail-rest {{log.restUrgent ? 'is-urgent' : ''}}" wx:if="{{log.restActive}}">
+        <view class="detail-rest-left">
+          <text>休息</text>
+          <text class="rest-clock num">{{log.restText}}</text>
+        </view>
+        <view class="detail-rest-acts">
+          <view class="detail-rest-btn" data-d="-30" bindtap="logRest">−30</view>
+          <view class="detail-rest-btn" data-d="30" bindtap="logRest">+30</view>
+          <view class="detail-rest-btn is-skip" bindtap="logSkipRest">跳过</view>
+        </view>
       </view>
-      <view class="work-card">
-        <view class="work-row" wx:if="{{log.showWeight}}">
+      <view class="work-card is-amrap" wx:if="{{log.amrap}}">
+        <view class="work-row" wx:if="{{!log.isCardio}}">
           <view class="work-label">
             <text class="work-k">重量</text>
-            <text class="work-sub">{{log.unit}}</text>
           </view>
           <view class="work-ctrl is-static">
-            <text class="work-static num">{{log.weight}}</text>
-            <text class="work-static-u">{{log.unit}}</text>
+            <text class="work-static num" wx:if="{{log.isBW}}">自重</text>
+            <block wx:else>
+              <text class="work-static num">{{log.weight}}</text>
+              <text class="work-static-u">{{log.unit}}</text>
+            </block>
           </view>
         </view>
         <view class="work-row">
           <view class="work-label">
-            <text class="work-k">次数</text>
+            <text class="work-k">实际次数</text>
             <text class="work-sub">{{log.target}}</text>
           </view>
           <view class="work-ctrl">
-            <view class="st-btn work-btn" data-k="r" data-d="-1" bindtap="logStep">−</view>
             <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
               <view class="st-val st-select work-val num {{log.reps === '' ? 'is-empty' : ''}}">{{log.reps === '' ? log.repsPh : log.reps}}<text class="st-chev">▾</text></view>
             </picker>
-            <view class="st-btn work-btn" data-k="r" data-d="1" bindtap="logStep">+</view>
+            <text class="work-static-u">{{log.repsUnit}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="work-card is-readonly" wx:else>
+        <view class="work-info-grid {{log.isCardio ? 'is-single' : ''}}">
+          <view class="work-info-cell" wx:if="{{!log.isCardio}}">
+            <text class="work-info-k">{{log.isBW ? '负重' : '当前重量'}}</text>
+            <view class="work-info-val">
+              <text class="work-info-n" wx:if="{{log.isBW}}">自重</text>
+              <block wx:else>
+                <text class="work-info-n num">{{log.weight}}</text>
+                <text class="work-info-u">{{log.unit}}</text>
+              </block>
+            </view>
+          </view>
+          <view class="work-info-cell">
+            <text class="work-info-k">{{log.isCardio ? '本组目标' : '本组次数'}}</text>
+            <view class="work-info-val">
+              <text class="work-info-n num">{{log.targetVal}}</text>
+              <text class="work-info-u">{{log.repsUnit}}</text>
+            </view>
           </view>
         </view>
       </view>
       <text class="hint work-hint" wx:if="{{log.hint}}">{{log.hint}}</text>
-    </view>
-    <view class="inline-rest-wrap" wx:if="{{log.restActive}}">
-      <view class="inline-rest {{log.restUrgent ? 'is-urgent' : ''}}">
-        <view class="inline-rest-info">
-          <view class="inline-rest-dot"></view>
-          <text class="inline-rest-label">组间休息</text>
-          <text class="rest-clock num">{{log.restText}}</text>
-        </view>
-        <view class="inline-rest-actions">
-          <view class="inline-rest-btn" data-d="-30" bindtap="logRest">−30</view>
-          <view class="inline-rest-btn" data-d="30" bindtap="logRest">+30</view>
-          <view class="inline-rest-btn is-skip" bindtap="logSkipRest">跳过</view>
-        </view>
-        <view class="inline-rest-track"><view class="rest-fill" style="width: {{log.restPct}}%"></view></view>
+      <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row" data-i="{{log.collapsedIndex}}" bindtap="logFix"><text>{{log.collapsed}}</text><text class="fix">更正</text></view></view>
+      <view class="set-log" wx:elif="{{log.rows.length}}">
+        <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
       </view>
     </view>
     <view class="log-bottom" wx:if="{{log.screen === 'done'}}">
