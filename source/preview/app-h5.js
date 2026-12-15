@@ -259,6 +259,7 @@
           return;
         }
         if (decision.writeDefault && !save(db, { fromSync: true })) recoveryNeeded = true;
+        if (choosingFirst && !recoveryNeeded) beginObservation();
       });
     });
   }
@@ -627,13 +628,99 @@
     edit: null,
     view: { pid: null },
     plan: { ov: 0, detail: null, cycle: 0, view: '', tpl: '' }, stats: { lift: 0, day: 0, ex: null }, data: { seg: 0, gtab: 0 }, review: { tab: 0, open: {}, rules: false, filter: 'all', weekOpen: {} }, settings: { d: 0, imp: false, view: '', libTab: 'lib', pattern: '', part: '', equip: '', q: '', baseQ: '', libDetail: '' },
-    onboard: { step: 1, force: false, returnTab: '' }
   };
   function gateOnboard() { return recoveryNeeded || choosingFirst; }
-  function syncOnboardStep(db) {
-    if (S.onboard.force) return;
-    if (!GZ.profileReady(db)) S.onboard.step = 1;
-    else if (!GZ.directionReady(db)) S.onboard.step = 2;
+  // 试用观测独立于档案与备份。只留时间、匹配成功与否、有效保存的记录 ID。
+  var observationKey = 'training_first_session_v1';
+  function observe(fn) {
+    try {
+      var state = JSON.parse(localStorage.getItem(observationKey));
+      if (!state || state.cohort !== 'new') return;
+      if (fn && fn(state) !== false) localStorage.setItem(observationKey, JSON.stringify(state));
+      return state;
+    } catch (_) { /* 观测失败不影响训练 */ }
+  }
+  function beginObservation() {
+    if (observe()) return;
+    try {
+      localStorage.setItem(observationKey, JSON.stringify({ cohort: 'new', enteredAt: Date.now(), attempts: [], saves: [] }));
+    } catch (_) {}
+  }
+  function observeLog() {
+    observe(function (state) {
+      if (!state.startedAt || state.firstLogAt || !FirstSession.summary({ entries: S.train.draft }).valid) return false;
+      state.firstLogAt = Date.now();
+    });
+  }
+  function observationSummary(db) {
+    var m = FirstSession.metrics(observe(), db.records);
+    if (!m.eligible) return '';
+    return '<details class="sec-f"><summary>本机首练统计 · 不上传</summary>未匹配 ' + m.noMatchCount + ' / ' + m.attempts +
+      ' 次 · 匹配到首次记录 ' + (m.matchToFirstLogMs == null ? '—' : Math.round(m.matchToFirstLogMs / 1000) + ' 秒') +
+      ' · 首练保存 ' + (m.firstSaved ? '是' : '否') + ' · 七天复练 ' + (m.repeat7d ? '是' : '否') + '</details>';
+  }
+
+  var pickerDb, maxSettings = false;
+  function restoreFile() {
+    var input = document.createElement('input');
+    input.type = 'file'; input.accept = '.json,application/json';
+    input.onchange = function () { settingsAct('impfile', {}, input); };
+    input.click();
+    return false;
+  }
+  function startFirst(id) {
+    var raw = rawLoad();
+    if (!GZ.usableDb(raw)) { recoveryNeeded = true; return true; }
+    var db = GZ.normalize(raw);
+    if (!choosingFirst || db.programs.length) {
+      choosingFirst = false;
+      toast('已有训练计划，已回到今天');
+      return true;
+    }
+    var def = GZ.templateDef(db, id);
+    if (!def) return false;
+    if (def.needsMax) { maxSettings = true; return true; }
+    try { GZ.startProgram(db, def); } catch (e) { toast(e.message); return false; }
+    if (!save(db)) { toast('未能保存计划，请检查本机存储后重试'); return false; }
+    observe(function (state) { state.startedAt = Date.now(); });
+    choosingFirst = false;
+    S.tab = 'train';
+    resetTrain();
+    openSetLog(trainVM().items[0].slotId);
+    persistOpen();
+    return true;
+  }
+  var pickerOptions = {
+    start: startFirst, restore: restoreFile, catalog: GZ.templateCatalog,
+    preview: function (id) { return planAct('browse', { id: id }); },
+    card: function (c) { return planCard(pickerDb || load(), c); },
+    detail: function (id) { return GZ.templatePreview(pickerDb || load(), id); },
+    onMatch: function (matched) { observe(function (s) { s.attempts.push({ at: Date.now(), matched: matched }); }); },
+    partner: function () {
+      return '<svg viewBox="0 0 400 400" width="100%" aria-hidden="true">' +
+        CompanionCore.frameInner('happy', 0, null, { frozen: true, size: 'L' }) + '</svg>';
+    },
+    refresh: function () { if (choosingFirst && !recoveryNeeded) render(); }
+  };
+  var introPicker = PlanPicker.create(pickerOptions), libraryPicker = PlanPicker.create(pickerOptions).library();
+  function renderPicker(picker) {
+    pickerDb = load();
+    try { return picker.render(); } finally { pickerDb = null; }
+  }
+  function renderOnboarding() {
+    if (recoveryNeeded) return '<h1 class="pg-title">先恢复训练数据</h1><p class="sec-f">暂时无法确认本机的档案或未完成训练。原数据已保留，请重试或从备份恢复。</p>' +
+      '<button class="btn-primary" data-act="retryread">重新读取</button><button class="btn-ghost" data-act="restorefile">恢复已有数据</button>';
+    if (maxSettings) return '<h1 class="pg-title">5/3/1 · 最大重量</h1><p class="sec-f">这套计划按四项最大重量计算训练重量。如果还不确定，可以返回换一套。</p>' +
+      maxFields(load().params) + '<button class="btn-primary" data-act="maxback">返回计划</button>';
+    return renderPicker(introPicker);
+  }
+  function onboardAct(act, ds, el) {
+    if (act === 'retryread') { location.reload(); return false; }
+    if (act === 'restorefile') return restoreFile();
+    if (act === 'maxback') { maxSettings = false; return true; }
+    if (act === 'param' && maxSettings) return settingsAct(act, ds, el);
+    if (act === 'browse') return introPicker.show(ds.id);
+    return false;
   }
   var rest = { show: false, left: 0, total: 0, name: '', timer: null };
 
@@ -1559,6 +1646,7 @@
       return true;
     }
     if (!result.ok) return false;
+    observeLog();
     if (result.entry && result.entry.groups && result.entry.groups[result.index]) {
       syncWeightToPlan(vm, ctx.it, result.entry, result.entry.groups[result.index].weight);
     }
@@ -1570,6 +1658,7 @@
     putEntry(it.slotId, next);
     var ok = persistOpen();
     if (!ok) putEntry(it.slotId, prev);
+    else observeLog();
     return ok;
   }
   function clearRestSlot(slot) {
@@ -1891,8 +1980,10 @@
       '<p class="guide-title">' + (paused ? '这套计划先停着。' : '这套计划已经结束。') + '</p></header>' +
       '<section class="training-block"><div class="card hold-card"><div class="st-pill ' + (paused ? 'st-paused' : 'st-ended') + '">' + (paused ? '已暂停' : '已结束') + '</div>' +
       '<div class="hold-t">' + esc(cur.name) + '</div>' +
-      '<div class="hold-s">' + (paused ? '要继续或结束，打开计划库里的这套计划。' : '不能再往这套里记训练。要换一套，去计划库开始。') + '</div>' +
-      '<div class="plan-ops"><div class="btn-ghost" data-act="opendetail">打开这套计划</div></div></div></section>';
+      '<div class="hold-s">记录和进度已保留。' + (paused ? '可以随时继续。' : '再练这套时会重新开始。') + '</div>' +
+      GZ.programList(load()).filter(function (p) { return p.status === 'paused'; }).map(function (p) {
+        return '<div class="plan-ops"><button class="btn-ghost solid" data-act="resumetpl" data-id="' + esc(p.id) + '">继续 · ' + esc(p.name) + '</button></div>';
+      }).join('') + '<div class="plan-ops"><button class="btn-ghost" data-act="exploreplans">探索其他计划</button></div></div></section>';
     return homeShell(false, body, '');
   }
   function homeCoachPrompt(db, vm, focusItem, started, ready) {
@@ -2311,6 +2402,8 @@
       case 'cancelEdit': clearOpenChrome(); t.recordId = null; t.createdAt = null; t.day = null; t.draft = null; t.deload = undefined; t.date = GZ.today(); t.bw = ''; t.note = ''; t.focus = null; t.focusKey = ''; return true;
       case 'submit': submit(); return false;
       case 'overview': leaveTrainTab(); S.tab = 'plan'; S.plan.view = ''; S.plan.slot = null; S.plan.detail = null; S.stats.ex = null; render(); return false;
+      case 'resumetpl': return planAct(act, ds);
+      case 'exploreplans': leaveTrainTab(); S.tab = 'plan'; S.plan.view = 'lib'; return true;
       case 'opendetail':
         leaveTrainTab();
         var curOpen = GZ.activeProgram(load());
@@ -2348,6 +2441,8 @@
     var model = Home.completionModel(s, { cycleDone: !isCont && wDone && nCyc > dCyc, weekDone: wDone, cycle: dCyc });
     model.context = Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day);
     model.logId = rec.id;
+    model.actual = FirstSession.summary(rec);
+    model.nextDay = (rdn.days.find(function (d) { return d.id === rdn.next; }) || {}).name;
     model.day = s.rec.day;
     model.weekDone = !!wDone;
     model.cycleDone = !isCont && wDone && nCyc > dCyc;
@@ -2398,6 +2493,15 @@
       return false;
     }
     t.saveFail = false;
+    if (FirstSession.summary(rec).valid) {
+      observe(function (state) {
+        if (!state.startedAt || state.saves.some(function (s) { return s.id === rec.id; })) return false;
+        var at = Date.now();
+        if (!state.firstLogAt) state.firstLogAt = at;
+        if (state.saves.length && at - state.enteredAt > 7 * 86400000) return false;
+        state.saves.push({ id: rec.id, date: sessionDate, at: at });
+      });
+    }
     var backfill = sessionDate !== shDate();
     resetAfterSave(doneDay);
     t.result = buildFinish(db, rec);
@@ -2491,20 +2595,23 @@
       pills += '<span class="fin-pill ' + (vs.up ? 'is-mint' : 'is-muted') + '">' + esc(vs.shortText) + '</span>';
     }
     var hlHead = hl ? '<div class="fin-hl-head">' + esc(hl.headline) + '</div>' + (hl.detail ? '<div class="fin-hl-sub">' + esc(hl.detail) + '</div>' : '') : '';
-    var kpiRow = rc
-      ? '<div class="fin-kpis"><span class="fin-kpi">有效 <b>' + rc.sets + '</b> 组</span>' + (r.adds > 0 ? '<span class="fin-kpi is-rust">加重 <b>' + r.adds + '</b> 项</span>' : '<span class="fin-kpi">' + (r.rows ? r.rows.length : 0) + ' 项完成</span>') + '</div>'
-      : (r.adds > 0 ? '<p class="finish-adds"><em>加重</em> · ' + r.adds + ' 项</p>' : '');
-
+    var actual = r.actual, loaded = r.volume > 0;
+    var metrics = [];
+    if (actual.sets) metrics.push('实际完成 <b>' + actual.sets + '</b> 组');
+    if (actual.minutes) metrics.push('有氧 <b>' + actual.minutes + '</b> 分钟');
+    if (r.adds > 0) metrics.push('加重 <b>' + r.adds + '</b> 项');
     var heroCard = '<div class="fin-hero">' +
-      (pills ? '<div class="fin-pills">' + pills + '</div>' : '') +
-      hlHead +
-      '<p class="finish-k">本次容量</p>' +
-      '<p class="finish-vol"><span class="num">' + kgComma(r.volume) + '</span> <small>kg</small></p>' +
-      kpiRow +
-    '</div>';
+      (pills && loaded ? '<div class="fin-pills">' + pills + '</div>' + hlHead : '') +
+      '<p class="finish-k">' + (loaded ? '本次容量' : actual.minutes ? '有氧时长' : '实际完成') + '</p>' +
+      '<p class="finish-vol"><span class="num">' + (loaded ? kgComma(r.volume) : actual.minutes || actual.sets) +
+      '</span> <small>' + (loaded ? 'kg' : actual.minutes ? '分钟' : '组') + '</small></p>' +
+      '<div class="fin-kpis">' + (loaded ? metrics : metrics.slice(0, -1)).map(function (m) {
+        return '<span class="fin-kpi">' + m + '</span>';
+      }).join('') + '</div>' +
+      (r.nextDay ? '<p class="fin-hl-sub">下一练 · ' + esc(r.nextDay) + '</p>' : '') + '</div>';
 
     var vizBlock = '';
-    if (rc && RecapCards) {
+    if (loaded && rc && RecapCards) {
       var topM = (rc.muscles && rc.muscles.ranked ? rc.muscles.ranked : []).slice(0, 3);
       var muscleChips = topM.length
         ? topM.map(function (m) { return '<span class="fin-m-chip' + (m.level >= 3 ? ' hi' : '') + '">' + esc(m.label) + ' <b>' + m.sets + '组</b></span>'; }).join('')
@@ -3256,45 +3363,22 @@
     var name = cur.name === 'GZCLP · 8 周' ? 'GZCLP' : cur.name;
     return '<div class="card"><div class="row between"><div class="prog-name">' + esc(name) + '</div>' + stPill(cur.status) + '</div></div>';
   }
-  var FOCUS_LABEL = { strength: '力量', physique: '形体', function: '功能', fat_loss: '减脂' };
-  var LEAN_LABEL = { male: '偏推拉', female: '偏臀腿' };
   function tplTags(c) {
-    var bits = [];
-    if (c.focus && FOCUS_LABEL[c.focus]) bits.push(FOCUS_LABEL[c.focus]);
-    if (c.lean && LEAN_LABEL[c.lean]) bits.push(LEAN_LABEL[c.lean]);
-    if (!bits.length) return '';
+    var bits = c.experience.concat([c.type, c.equipment.join('、')]);
     return '<div class="tpl-tags">' + bits.map(function (t) { return '<span class="tpl-tag">' + esc(t) + '</span>'; }).join('') + '</div>';
   }
   function planCard(db, c) {
     var inst = openInstance(db, c.id);
     var ended = !inst && GZ.programList(db).some(function (p) { return GZ.templateKey(p.template) === c.id && p.status === 'ended'; });
     return '<div class="card lib-card tap" data-act="browse" data-id="' + c.id + '"><div class="row between"><span class="tpl-name">' + esc(c.name) + '</span>' + stPill(inst ? inst.status : (ended ? 'ended' : '')) + '</div>' +
-      '<div class="tpl-days">' + esc(c.days) + (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' + tplTags(c) +
+      '<div class="tpl-days">' + esc(c.days) + ' · 每次约 ' + c.minutes + ' 分钟' + (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' + tplTags(c) +
       '<div class="tpl-blurb">' + esc(c.blurb) + '</div><div class="lib-more">查看安排 <span class="chev">›</span></div></div>';
   }
   function renderPlanLib() {
     return '<div class="lib-back" data-act="libback">‹ 计划</div><div class="pg-title">计划库</div>' + renderPlanLibBody();
   }
   function renderPlanLibBody() {
-    var db = load(), h = '';
-    h += '<div class="sec-f lib-lead">按训练目标分组。点进任意一套就能看每天练什么，没开始也能看。</div>';
-    var goal = db.onboarding && db.onboarding.direction ? db.onboarding.direction.goal : '';
-    var order = GZ.ONBOARD_GOAL.slice().sort(function (a, b) {
-      if (a.id === goal) return -1;
-      if (b.id === goal) return 1;
-      return 0;
-    });
-    var cats = GZ.templateCatalog();
-    var ranked = GZ.recommendTemplates(db), rank = {};
-    ranked.forEach(function (c, i) { rank[c.id] = i; });
-    order.forEach(function (g) {
-      var items = cats.filter(function (c) { return (c.goals || []).indexOf(g.id) >= 0; });
-      if (!items.length) return;
-      if (g.id === goal) items.sort(function (a, b) { return (rank[a.id] === undefined ? 99 : rank[a.id]) - (rank[b.id] === undefined ? 99 : rank[b.id]); });
-      h += '<div class="sec-h">' + esc(g.label) + (g.id === goal ? ' · 符合你的目标' : '') + '</div>';
-      items.forEach(function (c) { h += planCard(db, c); });
-    });
-    return h;
+    return renderPicker(libraryPicker);
   }
   function renderPlanBrowse() {
     var db = load(), prev = GZ.templatePreview(db, S.plan.tpl);
@@ -3303,7 +3387,11 @@
     var h = '<div class="lib-back" data-act="backlib">‹ 计划库</div><div class="pg-title">' + esc(prev.name) + '</div>';
     h += '<div class="card"><div class="row between"><span class="tpl-days">' + esc(prev.daysLabel) + '</span>' + stPill(inst ? inst.status : '') + '</div><div class="tpl-blurb">' + esc(prev.blurb) + '</div>';
     if (inst) h += '<div class="hold-s">这套' + (inst.status === 'active' ? '正在进行' : '已暂停') + (inst.sessions ? '，已练 ' + inst.sessions + ' 次' : '') + '。</div>';
-    h += '<div class="plan-ops">' + browseOps(inst, prev.id) + '</div></div>';
+    var meta = GZ.templateCatalog().find(function (c) { return c.id === prev.id; });
+    if (meta) h += tplTags(meta) + '<div class="hold-s">每次约 ' + meta.minutes + ' 分钟 · ' + esc(meta.easier) + '</div>';
+    h += '<div class="plan-ops">' + (prev.needsMax
+      ? '<button class="btn-ghost" data-act="setmax">需先设置四项最大重量 ›</button>'
+      : browseOps(inst, prev.id)) + '</div></div>';
     h += planCycleCard(db, prev.id, prev.days.length);
     prev.days.forEach(function (d) {
       h += '<div class="card"><div class="card-title"><span class="t"><span class="num">' + esc(d.id) + '</span> ' + esc(d.name) + '</span></div>';
@@ -3315,7 +3403,7 @@
     });
     h += '<div class="sec-f">' + (prev.live
       ? '当前显示这套计划的实际安排与重量，在今日训练或计划页改过的重量会保持同步。'
-      : '起始重量按现在的 1RM 估算。开始之后，这套计划才会计入训练记录。') + '</div>';
+      : '预览不会改变当前计划。开始后可以在训练中调整重量。') + '</div>';
     return h;
   }
   // ================= 工具：计划库 + 以后的计算器 =================
@@ -3403,6 +3491,7 @@
   }
   function planAct(act, ds, el) {
     var p = S.plan;
+    if (act === 'setmax') return openSettings('plan');
     if (act === 'swappick' && p.slot && p.slot.mode === 'pick') {
       var inf2 = p.slot.info;
       if (ds.name === inf2.name) { p.slot.mode = 'info'; return true; }
@@ -3427,7 +3516,10 @@
     if (act === 'exclose') { S.stats.ex = null; return true; }
     if (act === 'openplan') { S.tab = 'plan'; p.view = ''; p.slot = null; p.detail = null; render(); return false; }
     if (act === 'openlib') { p.view = 'lib'; return true; }
-    if (act === 'libback') { p.view = ''; if (S.tab === 'tools') S.tab = 'plan'; return true; }
+    if (act === 'libback') {
+      if (libraryPicker.back()) return true;
+      p.view = ''; if (S.tab === 'tools') S.tab = 'plan'; return true;
+    }
     if (act === 'backlib') { p.view = 'lib'; return true; }
     if (act === 'browse') { p.tpl = ds.id; p.view = 'browse'; return true; }
     if (act === 'plannum') {
@@ -3446,7 +3538,8 @@
       confirmBox('暂停「' + cur.name + '」？', '暂停后不能记新的训练。进度和记录都保留，可以随时继续。', function () {
         var dbn = load();
         try { GZ.pauseProgram(dbn); } catch (err) { toast(err.message || '无法暂停'); return; }
-        save(dbn); resetTrain(); toast('已暂停'); render();
+        if (!save(dbn)) return toast('未能保存，请重试');
+        resetTrain(); toast('已暂停'); render();
       });
       return false;
     }
@@ -3455,11 +3548,12 @@
       var target = GZ.programList(load()).filter(function (x) { return x.id === pid; })[0];
       if (!target) return false;
       var other = GZ.activeProgram(load());
-      var extra = other && other.id !== target.id && other.status === 'active' ? '当前的「' + other.name + '」会暂停。' : '';
+      var extra = other && other.id !== target.id && other.status === 'active' ? '当前的「' + other.name + '」会暂停，记录和进度都保留。' : '';
       confirmBox('继续「' + target.name + '」？', '继续后可以记新的训练。' + extra, function () {
         var dbr = load();
         try { GZ.resumeProgram(dbr, pid); } catch (err) { toast(err.message || '无法继续'); return; }
-        save(dbr); resetTrain(); S.plan.view = ''; toast('已继续'); render();
+        if (!save(dbr)) return toast('未能保存，请重试');
+        resetTrain(); S.plan.view = ''; toast('已继续'); render();
       });
       return false;
     }
@@ -3470,7 +3564,9 @@
       confirmBox('结束「' + ep.name + '」？', '结束后不能再练这套，也不能恢复。记录仍可在数据里查看。', function () {
         var dbe = load();
         try { GZ.endProgram(dbe, eid); } catch (err) { toast(err.message || '无法结束'); return; }
-        save(dbe); resetTrain(); toast('已结束'); render();
+        if (!save(dbe)) return toast('未能保存，请重试');
+        if (eid === GZ.activePid(dbe)) resetTrain();
+        toast('已结束'); render();
       });
       return false;
     }
@@ -3478,13 +3574,17 @@
       var cat = GZ.templateCatalog().filter(function (x) { return x.id === ds.id; })[0];
       if (!cat) return false;
       var curp = GZ.activeProgram(load());
-      var note = curp && curp.status !== 'ended' ? '当前的「' + curp.name + '」会暂停，记录都保留。' : '起始重量按现在的 1RM 计算。';
+      var note = curp && curp.status === 'active' ? '当前的「' + curp.name + '」会暂停，记录和进度都保留。' : '将从第一练开始，历史记录保留。';
       confirmBox('开始「' + cat.name + '」？', note, function () {
         var dbn = load(), def = GZ.templateDef(dbn, ds.id);
         if (!def) { toast('没有这套计划'); return; }
         var tune = (S.plan.tune || {})[ds.id];
         if (tune) def.params = Object.assign({}, def.params, tune);
-        GZ.startProgram(dbn, def); save(dbn); if (S.plan.tune) delete S.plan.tune[ds.id]; resetTrain(); S.plan.view = ''; S.tab = 'plan'; toast('已开始 ' + def.name); render();
+        if (openInstance(dbn, ds.id)) { toast('已有这套计划，请继续训练'); return; }
+        try { GZ.startProgram(dbn, def); } catch (e) { toast(e.message); return; }
+        if (!save(dbn)) return toast('未能保存，请重试');
+        if (S.plan.tune) delete S.plan.tune[ds.id];
+        resetTrain(); S.plan.view = ''; S.tab = 'train'; toast('已开始 ' + def.name); render();
       });
       return false;
     }
@@ -4748,113 +4848,6 @@
     };img.onerror=function(){toast('图片无法读取');};img.src=reader.result;};reader.readAsDataURL(file);
   }
 
-  // ================= 新用户切入：资料 → 训练方向 =================
-  function obPick(list, cur, act) {
-    return '<div class="ob-picks">' + list.map(function (x) {
-      return '<button type="button" class="ob-pick' + (cur === x.id ? ' on' : '') + '" data-act="' + act + '" data-v="' + esc(x.id) + '"><b>' + esc(x.label) + '</b>' +
-        (x.hint ? '<i>' + esc(x.hint) + '</i>' : '') + '</button>';
-    }).join('') + '</div>';
-  }
-  function renderOnboardProfile(db) {
-    var pp = Share.profile(db.params.shareProfile), bw = db.params.bodyWeight, ready = GZ.profileReady(db);
-    var av = pp.avatar
-      ? '<img src="' + pp.avatar + '" alt="头像">'
-      : '<span>' + esc((pp.name || '我').slice(0, 1)) + '</span>';
-    return '<div class="ob-step">第 1 步 · 共 2 步</div><div class="large-title">建立档案</div>' +
-      '<p class="ob-lead">头像、昵称和性别会用于你的训练名片；体重可先不填。</p>' +
-      '<div class="ob-ava-wrap"><label class="ob-ava">' + av + '<input type="file" accept="image/png,image/jpeg,image/webp" data-act="obavatar"></label>' +
-      '<div class="ob-ava-tip">' + (pp.avatar ? '点头像可更换' : '点此上传头像') + '</div></div>' +
-      '<div class="list profile-list">' +
-      '<div class="cell"><label for="obName" class="flex1">昵称</label><input id="obName" class="profile-in" data-act="obname" maxlength="18" value="' + esc(pp.name) + '" placeholder="怎么称呼你"></div>' +
-      '<div class="cell col"><span class="flex1" style="margin-bottom:8px">性别</span>' +
-      seg(GZ.ONBOARD_GENDER.map(function (g) { return { html: g.label, on: pp.gender === g.id, data: ' data-v="' + g.id + '"' }; }), -1, 'obgender', 'mode-seg') + '</div>' +
-      '<div class="cell"><label for="obBw" class="flex1">体重 <span class="ob-opt">选填</span></label><input id="obBw" class="cell-in num" inputmode="decimal" data-act="obbw" value="' + (bw ? esc(bw) : '') + '" placeholder="可选"><span class="f-u">kg</span></div></div>' +
-      '<div class="ob-foot"><button type="button" class="btn-primary" data-act="obnext"' + (ready ? '' : ' disabled') + '>下一步</button></div>';
-  }
-  function renderOnboardDirection(db) {
-    var d = (db.onboarding && db.onboarding.direction) || {}, ready = GZ.directionReady(db);
-    var forced = S.onboard.force;
-    return '<div class="ob-step">' + (forced ? '训练方向' : '第 2 步 · 共 2 步') + '</div><div class="large-title">' + (forced ? '调整训练方向' : '训练方向') + '</div>' +
-      '<p class="ob-lead">先记下你的目标与条件，本期只存答案；不会自动换计划。</p>' +
-      '<div class="ob-lab">训练目标</div>' + obPick(GZ.ONBOARD_GOAL, d.goal, 'obgoal') +
-      '<div class="ob-lab">训练经验</div>' + obPick(GZ.ONBOARD_EXPERIENCE, d.experience, 'obexp') +
-      '<div class="ob-lab">每周训练天数</div>' + obPick(GZ.ONBOARD_DAYS, d.daysPerWeek, 'obdays') +
-      '<div class="ob-lab">可用器械</div>' + obPick(GZ.ONBOARD_EQUIP, d.equipment, 'obequip') +
-      '<div class="ob-foot sheet-btns">' +
-      (forced ? '<div class="btn-ghost" data-act="obcancel">取消</div>' : '<div class="btn-ghost" data-act="obback">上一步</div>') +
-      '<div class="btn-ghost solid" data-act="obdone"' + (ready ? '' : ' style="opacity:.45;pointer-events:none"') + '>' + (forced ? '保存' : '开始训练') + '</div></div>';
-  }
-  function renderOnboarding() {
-    var db = load();
-    syncOnboardStep(db);
-    return S.onboard.step === 2 ? renderOnboardDirection(db) : renderOnboardProfile(db);
-  }
-  function setDirection(db, key, val) {
-    if (!db.onboarding) db.onboarding = { profileDone: false, directionDone: false, direction: {}, completedAt: '' };
-    if (!db.onboarding.direction) db.onboarding.direction = {};
-    db.onboarding.direction[key] = val;
-    GZ.normalize(db);
-  }
-  function readObBw(el) {
-    var raw = (el && el.value != null ? el.value : (document.getElementById('obBw') || {}).value || '').trim();
-    if (!raw) return { ok: true, v: null };
-    var v = parseFloat(raw);
-    if (isNaN(v) || v < 30 || v > 250) return { ok: false };
-    return { ok: true, v: Math.round(v * 10) / 10 };
-  }
-  function onboardAct(act, ds, el) {
-    switch (act) {
-      case 'obavatar': uploadShareAvatar(el.files && el.files[0]); return false;
-      case 'obname':
-        return mutate(function (db) {
-          var pp = Share.profile(db.params.shareProfile); pp.name = el.value; db.params.shareProfile = Share.profile(pp);
-          if (db.onboarding) db.onboarding.profileDone = GZ.profileReady(db);
-        }, false);
-      case 'obgender':
-        return mutate(function (db) {
-          var pp = Share.profile(db.params.shareProfile); pp.gender = ds.v; db.params.shareProfile = Share.profile(pp);
-          if (db.onboarding) db.onboarding.profileDone = GZ.profileReady(db);
-        }, false);
-      case 'obbw': return false;
-      case 'obnext': {
-        var bw1 = readObBw();
-        if (!bw1.ok) { toast('体重请填 30–250 kg，或留空'); return false; }
-        if (!GZ.profileReady(load())) { toast('请先填写头像、昵称和性别'); return false; }
-        mutate(function (db) {
-          if (bw1.v != null) db.params.bodyWeight = bw1.v;
-          if (!db.onboarding) db.onboarding = { profileDone: false, directionDone: false, direction: {}, completedAt: '' };
-          db.onboarding.profileDone = true;
-          GZ.normalize(db);
-        }, false);
-        S.onboard.step = 2; return true;
-      }
-      case 'obback': S.onboard.step = 1; return true;
-      case 'obcancel':
-        S.onboard.force = false; S.onboard.step = 1;
-        S.tab = S.onboard.returnTab || 'settings'; S.onboard.returnTab = '';
-        return true;
-      case 'obgoal': return mutate(function (db) { setDirection(db, 'goal', ds.v); }, false);
-      case 'obexp': return mutate(function (db) { setDirection(db, 'experience', ds.v); }, false);
-      case 'obdays': return mutate(function (db) { setDirection(db, 'daysPerWeek', ds.v); }, false);
-      case 'obequip': return mutate(function (db) { setDirection(db, 'equipment', ds.v); }, false);
-      case 'obdone': {
-        if (!GZ.directionReady(load())) { toast('请选完四题'); return false; }
-        var wasForce = S.onboard.force;
-        mutate(function (db) {
-          if (!db.onboarding) db.onboarding = { profileDone: false, directionDone: false, direction: {}, completedAt: '' };
-          db.onboarding.directionDone = true;
-          db.onboarding.profileDone = true;
-          if (!db.onboarding.completedAt) db.onboarding.completedAt = GZ.today();
-          GZ.normalize(db);
-        }, wasForce ? '训练方向已保存' : '档案已建立');
-        S.onboard.force = false; S.onboard.step = 1;
-        S.tab = wasForce ? (S.onboard.returnTab || 'settings') : 'train';
-        S.onboard.returnTab = '';
-        return true;
-      }
-    }
-  }
-
   // ================= 设置 =================
   function lastBackup() { return Number(localStorage.getItem(BK) || 0); }
   function renderLibDetail(db, name) {
@@ -4909,6 +4902,12 @@
     h += '<div id="libList"><div class="list">' + libRows(lib, { catalog: true }) + '</div></div>';
     return h;
   }
+  function maxFields(P) {
+    return '<div class="list">' + GZ.LIFT_ORDER.map(function (k) {
+      return '<label class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span><input class="f-in num" inputmode="decimal" data-act="param" data-k="oneRM.' +
+        k + '" value="' + esc(P.oneRM[k] || '') + '" placeholder="未设置"><span class="f-u">kg</span></label>';
+    }).join('') + '</div>';
+  }
   function renderSettings() {
     if (S.settings.view === 'lib') return renderLibrary();
     var db = load(), P = db.params, st = S.settings, h = '', curProgId = GZ.progressionOf(db).id, isCurGz = curProgId === 'gzclp', showTM = isCurGz || curProgId === 'w531', tmPct = Math.round((P.tmRatio || 0.9) * 100);
@@ -4932,8 +4931,7 @@
       '<div class="cell"><label for="profileSignature" class="flex1">个性签名</label><input id="profileSignature" class="profile-in" data-act="profiletext" data-k="signature" maxlength="48" value="' + esc(pp.signature) + '" placeholder="可选，写给坚持训练的自己"></div>' +
       '<div class="cell"><span class="flex1">卡片公开当天体重</span><label class="ios-sw green"><input type="checkbox" data-act="profileweight" ' + (pp.showWeight ? 'checked' : '') + '><i></i></label></div></div>' +
       '<div class="sec-f">昵称、性别、ID、头像、签名会出现在名片相关能力里。体重默认隐藏；不显示训练备注、云仓库或令牌。名片随私人云同步保存。输入后离开字段自动保存。</div>';
-    h += '<div class="sec-h">基础数据底座 · 全计划共用</div><div class="list">' +
-      GZ.LIFT_ORDER.map(function (k) { return '<div class="cell"><span class="flex1">' + GZ.LIFTS[k] + ' 1RM</span>' + inp('oneRM.' + k, P.oneRM[k], 'kg') + '</div>'; }).join('') +
+    h += '<div class="sec-h">基础数据底座 · 全计划共用</div>' + maxFields(P) + '<div class="list">' +
       '<div class="cell"><span class="flex1">当前体重</span>' + inp('bodyWeight', P.bodyWeight || '', 'kg', '', '可选') + '</div>' +
       '<div class="cell"><span class="flex1">取整档位</span>' + inp('rounding', P.rounding, 'kg') + '</div>' +
       '<div class="cell"><span class="flex1">杠铃杆重</span>' + inp('barWeight', P.barWeight, 'kg') + '</div></div>' +
@@ -4988,7 +4986,7 @@
       '<div class="cell tap" data-act="imp"><span class="flex1 accent">粘贴文本恢复</span><span class="chev">' + (st.imp ? '⌃' : '›') + '</span></div>' +
       (st.imp ? '<div class="cell"><div class="flex1"><textarea class="imp" id="impText" placeholder="粘贴导出的 JSON"></textarea><span class="btn-small rust" style="margin-top:8px" data-act="doImp">确认恢复（覆盖当前数据）</span></div></div>' : '') +
       '</div><div class="sec-f">共 ' + db.records.length + ' 条训练记录。' + (Sync.on() ? '已开启云同步；仍建议每周导出一次存到 iCloud「文件」，作为第二重备份。' : '数据只存在这台设备的浏览器里，建议开启云同步，或每周导出一次存到 iCloud「文件」。') + '</div>';
-    h += '\u0000danger\u0000';
+    h += observationSummary(db) + '\u0000danger\u0000';
     h += '<div class="list" style="margin-top:20px"><div class="cell tap" data-act="clear"><span class="flex1 red">清空训练记录</span></div></div>' +
       '<div class="sec-f">底座参数修改后立即保存；各计划历史记录与已开始槽位各自独立</div>';
     // 重新排列：常用在上，高级参数折叠
@@ -5020,9 +5018,13 @@
       if (!GZ.usableDb(inc) || !inc.days.length || !Array.isArray(inc.records)) throw new Error('invalid');
       var db = GZ.replaceDb(load(), inc);
       if (!save(db)) { toast('恢复失败，请检查本机存储'); return; }
+      try { localStorage.removeItem(observationKey); } catch (_) {}
+      var resume = recoveryNeeded && restoredOpen && restoredOpen.programId === GZ.activePid(db);
       recoveryNeeded = choosingFirst = false;
       S.settings.imp = false; S.edit = null;
-      resetTrain();
+      S.tab = 'train';
+      if (resume) tryRestoreOpen();
+      else resetTrain();
       toast('恢复成功'); render(true);
     }
     catch (e) { toast('文件内容不正确'); }
@@ -5039,10 +5041,15 @@
       case 'profilenoavatar': return mutate(function(db) { var pp=Share.profile(db.params.shareProfile); pp.avatar=''; db.params.shareProfile=pp; }, '头像已移除');
       case 'profileavatar':
         uploadShareAvatar(el.files && el.files[0]); return false;
-      case 'editdir':
-        S.onboard.force = true; S.onboard.step = 2; S.onboard.returnTab = 'settings'; return true;
       case 'param':
         var v = parseFloat(el.value); if (isNaN(v) || v < 0) return true; if (ds.pct) v = v / 100;
+        if (!isFinite(v) || (/^(oneRM\.|barWeight$|rounding$)/.test(ds.k) && v <= 0)) { toast('请填写有效重量'); return true; }
+        if (maxSettings) {
+          var base = load();
+          setPath(base.params, ds.k, v);
+          if (!save(base)) toast('未能保存，请重试');
+          return false;
+        }
         mutate(function (db) { setPath(db.params, ds.k, v); });
         if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(ds.k || '')) syncParamChangeToOpenDraft();
         return true;
@@ -5550,7 +5557,7 @@
     return false;
   }
   function routeStack() {
-    if (gateOnboard()) return S.onboard.step === 2 ? ['onboard/2'] : [];
+    if (gateOnboard()) return recoveryNeeded ? [] : Array(introPicker.depth() + Number(maxSettings)).fill('first');
     var st = [];
     if (S.tab === 'train') {
       var t = S.train;
@@ -5576,6 +5583,7 @@
     } else if (S.tab === 'tools') {
       if (S.plan.view === 'browse') st.push('tools/browse:' + S.plan.tpl);
     }
+    if (S.plan.view === 'lib' && S.tab === 'plan' && libraryPicker.depth()) st.push('plan/filters');
     if (S.edit) st.push('edit/' + S.edit.recordId);
     return st;
   }
@@ -5642,12 +5650,13 @@
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');
     if (gateOnboard()) {
-      syncOnboardStep(load());
       if (tb) tb.style.display = 'none';
-      document.getElementById('navTitle').textContent = S.onboard.step === 2 ? '训练方向' : '建立档案';
-      body.innerHTML = '<div class="pg-onboard"><div class="page">' + renderOnboarding() + '</div></div>';
-      if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
+      document.getElementById('navTitle').textContent = recoveryNeeded ? '恢复数据' : maxSettings ? '设置' : introPicker.title();
+      body.innerHTML = '<div class="pg-onboard"><div class="page">' +
+        (!recoveryNeeded && !maxSettings && introPicker.depth() ? '<button type="button" class="lib-back" data-act="pick-back">‹ 返回</button>' : '') +
+        renderOnboarding() + '</div></div>';
       body.scrollTop = keepScroll ? y : 0;
+      introPicker.afterRender();
       navState();
       syncHistory();
       return;
@@ -5674,6 +5683,7 @@
       if (!spawnSubpageGhost(pageHtml)) spawnSheetGhost(pageHtml);
     }
     body.innerHTML = pageHtml;
+    if (planLib || S.tab === 'tools') libraryPicker.afterRender();
     if (window.ExerciseStage) window.ExerciseStage.attachAll(body);
     if (isLib && !subpage) {
       body.querySelectorAll('[data-act="libfilter"].on').forEach(function (chip) {
@@ -5756,6 +5766,12 @@
     var tag = el.tagName, isField = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
     if (type === 'click' && isField) return;
     if (type === 'change' && !isField) return;
+    if (el.dataset.act.indexOf('pick-') === 0) {
+      if (type !== 'click') return;
+      var picker = choosingFirst ? introPicker : libraryPicker, before = picker.screen();
+      if (picker.act(el.dataset.act, el.dataset)) render(before === picker.screen() && el.dataset.act !== 'pick-start');
+      return;
+    }
     // 次数、重量、体重、备注在输入过程中就落盘，不等失焦。失焦前切到后台时，这些值也还在。
     if (!gateOnboard() && !S.edit && S.tab === 'train' && window.CompanionView) {
       var ca = el.dataset.act;
@@ -5776,7 +5792,7 @@
       persistOpen();
       return;
     }
-    if (type === 'input' && ['swapq', 'libq', 'baseq', 'slotq', 'swin', 'obbw', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
+    if (type === 'input' && ['swapq', 'libq', 'baseq', 'slotq', 'swin', 'qreps', 'qmiss', 'gatereps'].indexOf(el.dataset.act) < 0) return;
     if (type === 'change' && (el.dataset.act === 'swapq' || el.dataset.act === 'libq' || el.dataset.act === 'baseq' || el.dataset.act === 'slotq')) return;
     if (el.classList.contains('mask') && e.target.closest('[data-stop]')) return;
     var prevTab = S.tab;
@@ -5797,16 +5813,17 @@
   function parentBack() {
     if (document.querySelector('.mask')) return null;
     if (gateOnboard()) {
-      if (S.onboard.step !== 2) return null;
-      return { act: S.onboard.force ? 'obcancel' : 'obback', onboard: true };
+      return !recoveryNeeded && (maxSettings || introPicker.depth()) ? { onboard: true } : null;
     }
+    if (S.tab === 'plan' && S.plan.view === 'lib' && libraryPicker.depth()) return { filters: true };
     var back = document.querySelector('#body .lib-back, #body .set-top .back-btn');
     if (!back) return null;
     return { act: back.dataset.act, ds: back.dataset, el: back };
   }
   function runParentBack(back) {
     if (!back) return;
-    if (back.onboard) { if (onboardAct(back.act, {}, null)) render(); return; }
+    if (back.onboard) { if (maxSettings) maxSettings = false; else introPicker.back(); render(); return; }
+    if (back.filters) { libraryPicker.back(); render(); return; }
     var prevTab = S.tab, wasEditing = !!S.edit;
     if (prevTab === 'train' && !wasEditing) captureOpenInputs();
     var res = EDIT_ACT[back.act] ? editAct(back.act, back.ds, back.el)

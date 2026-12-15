@@ -17,6 +17,7 @@ assert.deepEqual(C.days('unknown'), []);
 assert.deepEqual(C.days('constructor'), []);
 load('engine');
 const G = require('../source/utils/engine');
+const Guide = require('../source/utils/exercise-guide');
 const catalog = G.templateCatalog(), db = G.defaults(false);
 assert.equal(JSON.stringify(context.window.GZ.templateCatalog()), JSON.stringify(catalog));
 assert.equal(catalog.length, 44);
@@ -69,8 +70,9 @@ function checkSlot(slot) {
   assert.ok(sc.rest >= 30 && sc.rest <= 180);
   assert.ok(Number.isInteger(sc.sets) && sc.sets >= 1);
   assert.ok(sc.repMin > 0 && sc.repMax > sc.repMin);
-  // 保守下限：每次 3 秒，组间按处方完整休息。另在每个训练日预留转场时间。
-  return sc.sets * sc.repMax * 3 + (sc.sets - 1) * sc.rest;
+  // 按示范节奏和组次上限估算，组间完整休息。分腿蹲需两侧都做。
+  const sides = slot.name === '哑铃分腿蹲' ? 2 : 1;
+  return sc.sets * sc.repMax * Guide.get(slot.name).tempo * sides + (sc.sets - 1) * sc.rest;
 }
 for (const c of catalog) {
   assert.ok(c.name && c.blurb && c.easier && c.focus && c.minutes > 0, c.id);
@@ -86,6 +88,7 @@ for (const c of catalog) {
   assert.equal(def.days.length, c.frequency);
   const exercises = def.days.flatMap(day => day.slots).map(slot => lib.get(slot.name));
   assert.ok(exercises.every(Boolean), c.id);
+  assert.ok(exercises.every(x => !Guide.get(x.name).fallback), c.id);
   const required = new Set(exercises.map(gearFor).filter(Boolean));
   if (!required.size) required.add('无需器械');
   assert.deepEqual(new Set(c.equipment), required, c.id);
@@ -108,6 +111,7 @@ for (const c of catalog) {
   for (const [i, day] of days.entries()) {
     assert.equal(day.id, 'ABCDEF'[i]);
     assert.ok(day.name && day.slots.length);
+    assert.deepEqual(def.days[i].slots.map(s => G.restForSlot(s)), day.slots.map(s => s.scheme.rest));
     assert.equal(new Set(names[i]).size, names[i].length, day.name);
     const seconds = day.slots.reduce((n, s) => n + checkSlot(s), 45 * (day.slots.length - 1));
     assert.ok(seconds <= c.minutes * 60, c.id + ': ' + day.name);
