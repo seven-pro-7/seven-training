@@ -421,7 +421,11 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   // Web 端接线检查
   var appJs = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
   var viewJs = fs.readFileSync(path.join(__dirname, '../source/preview/companion-view.js'), 'utf8');
-  assert.ok(appJs.indexOf('Coach.homeLine(') >= 0 && appJs.indexOf('Coach.restLine(') >= 0 && appJs.indexOf('Coach.exerciseLine(') >= 0 && appJs.indexOf('Coach.celebrateLine(') >= 0);
+  assert.ok(appJs.indexOf('Coach.homeLine(') >= 0 && appJs.indexOf('Coach.exerciseLine(') >= 0 && appJs.indexOf('Coach.celebrateLine(') >= 0);
+  // 行内休息通过伙伴状态事件驱动；切入页复用同一个伙伴，不启动训练计时。
+  assert.match(appJs, /function beginRest\([\s\S]*?companionBus\('rest', \{ on: true \}\)/);
+  assert.match(appJs, /companionBus\('rest', \{ on: false \}\)/);
+  assert.match(appJs, /partner: function \(\)[\s\S]*?CompanionCore\.frameInner\('happy'/);
   assert.ok(appJs.indexOf('data-act="celskip"') >= 0 && appJs.indexOf('data-comp-size="L"') >= 0);
   assert.ok(viewJs.indexOf('setRestUrgent') >= 0 && viewJs.indexOf("if (viewScene !== 'home') return;") >= 0);
 });

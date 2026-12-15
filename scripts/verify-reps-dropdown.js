@@ -14,6 +14,7 @@ var fs = require('fs');
 var http = require('http');
 var path = require('path');
 var { spawn } = require('child_process');
+var GZ = require('../source/utils/engine.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var PORT = 8793;
@@ -201,7 +202,9 @@ async function run() {
       await browser.send('Page.enable', {}, s);
       await browser.send('Runtime.enable', {}, s);
       var reset = await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: "try{localStorage.removeItem('training_open_v1');localStorage.removeItem('training_db_v1');indexedDB.deleteDatabase('seven-training');}catch(e){}"
+        source: `localStorage.removeItem('training_open_v1');
+          localStorage.setItem('training_db_v1', JSON.stringify(${JSON.stringify(GZ.defaults(false))}));
+          indexedDB.deleteDatabase('seven-training');`
       }, s);
       await browser.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/index.html' }, s);
       await sleep(1600);

@@ -219,7 +219,7 @@ async function testWeb(phatDb) {
     assert.strictEqual(v.dbVal, '28');
     assert.strictEqual(v.dbUnit, 'kg 单只');
     assert.strictEqual(v.bpVal, '136.3');
-    assert.strictEqual(v.bpUnit, 'kg');
+    assert.strictEqual(v.bpUnit, 'kg 总重');
     assert.ok(v.kpiTexts.some((t) => t.includes('估算 1RM') && t.includes('136.3')), '动作详情页估算 1RM 应同为 136.3: ' + JSON.stringify(v.kpiTexts));
     assert.ok(v.methodText.includes('修正分段 Epley') && v.methodText.includes('15 次封顶'), '估算方法文案应更新: ' + v.methodText);
     console.log('ok  Web 趋势页与动作详情页 e1RM 渲染与口径一致性校验通过:', JSON.stringify({ dbVal: v.dbVal, dbUnit: v.dbUnit, bpVal: v.bpVal, bpUnit: v.bpUnit }));

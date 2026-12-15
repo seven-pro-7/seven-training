@@ -197,7 +197,8 @@ check('网页离开训练页和刷新前会先收下输入', function () {
   var h5 = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
   var mini = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
   assert.ok(h5.indexOf('qreps: 1') > 0 && h5.indexOf('gatereps: 1') > 0 && h5.indexOf('swapw: 1') > 0);
-  assert.ok(h5.indexOf("case 'me': leaveTrainTab()") > 0);
+  assert.ok(h5.indexOf("case 'me': return openSettings('train')") > 0);
+  assert.match(h5, /function openSettings\(fromTab\) \{\s*if \(fromTab === 'train'\) leaveTrainTab\(\);/);
   assert.ok(h5.indexOf("if (prevTab === 'train' && dest !== 'train') leaveTrainTab()") > 0);
   assert.ok(h5.indexOf("window.addEventListener('beforeunload', flushOpen)") > 0);
   assert.ok(h5.indexOf('function maybeAutoClose()') > 0);
