@@ -3,7 +3,7 @@
   'use strict';
   var serial = 0;
   var titles = {
-    goals: '训练目标', conditions: '训练安排', hello: '训练伙伴', matching: '训练伙伴',
+    goals: '训练目标', conditions: '训练安排', hello: '训练伙伴', related: '全身训练',
     result: '匹配结果', empty: '调整条件', list: '计划库', filters: '筛选计划',
     preview: '计划详情', week: '整周安排'
   };
@@ -24,7 +24,6 @@
     upper: 'M9 4q3 4 6 0l6 3-2 5-3-1v9H8v-9l-3 1-2-5Z',
     strength: 'm7 17 10-10M3 13l8 8M2 17l5 5m6-19 8 8m-4-9 5 5',
     posture: 'M14.5 5.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM3 9q9 5 18 0m-9 3v4m-4 5 4-5 4 5',
-    cardio: 'M2 13h5l3-9 4 16 3-7h5',
     health: 'M12 21v-5M3 9q8 0 9 7-9 1-9-7ZM21 3q0 10-9 10 0-10 9-10Z',
     hips: 'M7 3C9 9 2 12 6 21M17 3c-2 6 5 9 1 18M6 11l6 5 6-5m-6 5v5M7 6h10',
     core: 'M5 3q4 9 0 18M19 3q-4 9 0 18M12 6v12M9 9h6m-6 5h6',
@@ -50,39 +49,28 @@
   // The two views share the same goal ids, even where the wording changes.
   var views = [
     [
-      ['fat', '减掉肚子，控制体重'], ['muscle', '太瘦了，想练得壮一点'],
-      ['upper', '练出更宽厚的肩背和胸肌'], ['strength', '增强力量，突破自己的极限'],
-      ['posture', '改善含胸、圆肩等体态困扰'], ['cardio', '提高体能，不再动不动就累'],
-      ['health', '恢复运动习惯，保持健康']
+      ['fat', '减脂期间，保持肌肉和力量'], ['muscle', '增加肌肉，练得壮一点'],
+      ['upper', '重点练胸、肩和背'], ['strength', '增加力量，举得更重'],
+      ['posture', '练习肩背发力和身体控制'], ['health', '恢复规律训练的习惯']
     ],
     [
-      ['posture', '改善体态，让自己更挺拔'], ['fat', '减脂瘦身，穿衣更自在'],
+      ['posture', '练习肩背发力和身体控制'], ['fat', '减脂期间，保持肌肉和力量'],
       ['hips', '塑造臀腿线条'], ['core', '练出更有力量的腰腹'],
       ['back', '改善肩背线条'], ['muscle', '增肌增重，让身体更有力量'],
-      ['health', '恢复运动习惯，保持健康']
+      ['health', '恢复规律训练的习惯']
     ]
   ];
-  var labels = {
-    fat: '减脂', muscle: '增肌', upper: '胸肩背', strength: '力量', posture: '体态',
-    cardio: '体能', health: '健康', hips: '臀腿', core: '腰腹', back: '肩背'
-  };
-  var targets = {
-    fat: 'fat_loss', muscle: 'muscle_gain', upper: 'muscle_gain', strength: 'strength',
-    posture: 'posture', cardio: 'health', health: 'health', hips: 'reshape', core: 'reshape', back: 'reshape'
-  };
-  var parts = { upper: '胸肌', posture: '肩背', hips: '臀腿', core: '腰腹', back: '肩背' };
-  var states = ['几乎没运动', '偶尔练但不系统', '以前练过想恢复', '一直规律训练'];
-  var places = { '居家徒手': '在家', '家里有简单器械': '在家', '健身房': '在健身房', '户外': '在户外' };
+  var states = ['从没练过', '刚学会基本动作', '能独立训练', '长期系统训练'];
   function metadata(c) {
     return '每周 ' + c.frequency + ' 练 · 每次约 ' + c.minutes + ' 分钟 · ' + c.equipment.join('、');
   }
   function create(opts) {
-    var catalog = window.PlanCatalog, fields = catalog.filters;
+    var catalog = window.PlanCatalog, fields = catalog.filters, intents = catalog.intents;
     function options(key) { return fields.find(function (f) { return f.key === key; }).options; }
     var id = 'plan-picker-' + (++serial);
     var pages = ['goals'], intro = true, timer = null;
-    var tab = 0, all = false, goals = [], answers = {}, gear = [], short = false;
-    var direct, matches, index, gap, scrollToQuestion;
+    var tab = 0, all = false, goals = [], answers = {}, gear = [];
+    var direct, matches, index, gap;
     var query = '', filters = {}, draft, field = 0, libraryItems, cards;
     function screen() { return pages[pages.length - 1]; }
     function depth() { return pages.length - 1; }
@@ -109,7 +97,7 @@
     function priorities() {
       if (!goals.length) return '先选一个主目标，还可以再选一个次目标。';
       function tag(key, rank) {
-        var name = (rank ? '次目标' : '主目标') + ' · ' + labels[key];
+        var name = (rank ? '次目标' : '主目标') + ' · ' + intents[key].label;
         return btn('remove', name + icon('close'), 'pk-remove', value(key) + ' aria-label="取消' + name + '"');
       }
       return tag(goals[0], 0) + (goals.length === 1 ? '<span>还可以选一个次目标</span>' :
@@ -131,14 +119,14 @@
             'pk-goal', value(key) + pressed(rank >= 0));
         }).join('') + '</div><div class="pk-pair">' +
         btn('all', (all ? '收起全部方向' : '查看全部方向') + icon('down'), 'pk-all', ' aria-expanded="' + all + '"') +
-        btn('unsure', '还不确定，先动起来', 'pk-note') + '</div>' +
+        btn('unsure', '还不确定，先试试', 'pk-note') + '</div>' +
         foot(btn('next', '下一步' + icon('arrow'), 'pk-cta', goals.length ? '' : ' disabled') +
           '<div class="pk-links">' + btn('list', icon('library') + '直接选计划') + btn('restore', icon('restore') + '恢复已有数据') + '</div>');
     }
     function toggleGoal(key) {
       var rank = goals.indexOf(key);
       if (rank !== -1) goals.splice(rank, 1);
-      else if (labels[key]) goals.splice(1, 1, key);
+      else if (intents[key]) goals.splice(1, 1, key);
     }
 
     function question(key, label, cls, choices, extra) {
@@ -152,85 +140,101 @@
           return btn('answer', esc(text), 'pk-choice', ' data-key="' + key + '"' + value(v) + pressed(selected));
         }).join('') + (extra || '') + '</div></section>';
     }
-    function missing() {
-      if (!answers.experience) return '运动状态';
+    function recommendations() {
+      var main = intents[goals[0]] || {}, secondary = intents[goals[1]] || {};
+      return catalog.match(opts.catalog(), Object.assign({}, answers, {
+        intent: goals[0], goal: main.goal, part: main.part,
+        secondary: secondary.goal, secondaryPart: secondary.part,
+        equipment: gear, barbell: answers.barbell === 'yes'
+      }));
+    }
+    function missing(askBarbell) {
       if (!answers.place) return '场地';
-      if (answers.place === '家里有简单器械' && !gear.length) return '可用器材';
-      if (!answers.frequency && !short) return '每周频次';
+      if (!gear.length) return '可用器材';
+      if (answers.frequency == null) return '每周频次';
       if (!answers.minutes) return '单次时长';
+      if (!answers.experience) return '力量训练经验';
+      if (askBarbell && !answers.barbell) return '杠铃经验';
       return '';
     }
     function conditions() {
-      var h = introHead(2, '什么安排更适合现在的你？') +
-        question('experience', '最近的运动状态', '', options('experience')) +
+      var h = introHead(2, '这周怎么安排？') +
+        '<p class="pk-note pk-target">' + (goals.length ? '想练的方向：' + goals.map(function (g) { return intents[g].label; }).join('、') : '先从基础力量训练开始') + '</p>' +
         question('place', '在哪里练？', '', options('place'));
-      if (answers.place === '家里有简单器械' || answers.place === '户外') {
-        var outdoor = answers.place === '户外';
-        h += question('equipment', outdoor ? '户外可用器材' : '家里有哪些器材？可多选', '',
-          options('equipment').filter(function (item) {
-            return (outdoor ? ['无需器械', '单杠'] : ['哑铃', '单杠', '跑步机', '单车']).indexOf(item.value) >= 0;
-          }));
+      if (answers.place === '健身房') {
+        h += question('equipment', '哪些器材可以用？可多选', 'pk-gear', options('equipment'));
+      } else if (answers.place === '在家') {
+        h += question('dumbbells', '家里有哪种哑铃？', '', [
+          { value: 'fixed', label: '一对固定重量' }, { value: 'adjustable', label: '可调或多对' },
+          { value: 'other', label: '没有成对哑铃' }
+        ]);
+        if (answers.dumbbells === 'other') {
+          return h + '<p class="pk-warning" role="status">目前的居家计划都需要一对哑铃。只有壶铃、弹力带或徒手时，暂时没有合适的计划。</p>' +
+            foot(btn('list', '浏览计划库', 'pk-cta'));
+        }
       }
-      h += question('frequency', '每周能练几次？', 'pk-options-days', options('frequency')) +
-        question('minutes', '每次最多能练多久？', 'pk-options-time', options('minutes'),
-          btn('short', (short ? icon('check') : '') + '不确定，先看短练（20 分钟内）', 'pk-short', pressed(short)));
-      return h + foot((missing() ? '<div class="pk-hint pk-note" role="status">请选择' + missing() + '</div>' : '') +
-        btn('match', '召唤训练伙伴', 'pk-cta', missing() ? ' disabled' : ''));
+      h += question('frequency', '每周最多能稳定练几次？', 'pk-options-days', [{ value: 1 }].concat(options('frequency')),
+        btn('unsure-days', '次数还不确定', 'pk-short', pressed(answers.frequency === 0))) +
+        question('minutes', '每次最多能留多久？', 'pk-options-time', options('minutes')) +
+        question('experience', '力量训练练过吗？', '', options('experience'));
+      var askBarbell = !missing() && recommendations().askBarbell;
+      if (askBarbell) h += question('barbell', '能独立完成杠铃深蹲、卧推和硬拉吗？', '', [
+        { value: 'yes', label: '能独立完成' }, { value: 'no', label: '还在学或不确定' }
+      ]);
+      var need = missing(askBarbell);
+      return h + foot((need ? '<div class="pk-hint pk-note" role="status">请选择' + need + '</div>' : '') +
+        btn('match', '召唤训练伙伴', 'pk-cta', need ? ' disabled' : ''));
     }
     function answer(key, v) {
       if (key === 'equipment') {
-        if (answers.place === '户外') gear = [v];
-        else if (gear.indexOf(v) < 0) gear.push(v);
+        if (gear.indexOf(v) < 0) gear.push(v);
         else gear.splice(gear.indexOf(v), 1);
+        if (gear.indexOf('杠铃') < 0) delete answers.barbell;
         return;
       }
-      if (key === 'place' && answers.place !== v) gear = v === '户外' ? ['无需器械'] : [];
-      if (key === 'minutes') short = false;
+      if (key === 'place' && answers.place !== v) {
+        gear = v === '健身房' ? ['器械'] : [];
+        delete answers.dumbbells;
+        delete answers.barbell;
+      }
+      if (key === 'experience' && answers.experience !== v) delete answers.barbell;
+      if (key === 'dumbbells') gear = v === 'other' ? [] : ['哑铃'];
       answers[key] = key === 'frequency' || key === 'minutes' ? Number(v) : v;
     }
     function summary() {
-      var names = goals.map(function (g) { return labels[g]; }).join('、');
+      var names = goals.map(function (g) { return intents[g].label; }).join('、') || '基础力量';
       return esc(names + ' · ' + answers.place) + '<br>' +
-        (answers.frequency ? '每周 ' + answers.frequency + ' 练 · ' : '') + answers.minutes + ' 分钟内';
+        (answers.frequency ? '每周最多 ' + answers.frequency + ' 次 · ' : '') + answers.minutes + ' 分钟内';
     }
     function match() {
-      var prefs = Object.assign({}, answers, {
-        goal: targets[goals[0]], secondary: targets[goals[1]], part: parts[goals[0]], secondaryPart: parts[goals[1]]
-      });
-      if (answers.place === '户外' || answers.place === '家里有简单器械') {
-        prefs.equipment = gear.length ? gear.slice() : ['无需器械'];
-      }
-      gap = catalog.match(opts.catalog(), prefs);
+      gap = recommendations();
+      if (missing(gap.askBarbell)) return;
       matches = gap.matches;
       index = 0;
       if (opts.onMatch) opts.onMatch(matches.length > 0);
-      pages.push(!matches.length ? 'empty' : reduced() || mismatch(matches[0]) ? 'result' : 'hello');
-    }
-    function mismatch(c) {
-      if (c.goals.indexOf(targets[goals[0]]) < 0) return '符合你的场地和时间，但重点不是' + labels[goals[0]] + '。';
-      if (answers.experience === '零基础' && c.experience.indexOf('零基础') < 0) {
-        return '这套计划更适合' + c.experience[0] + '。可以减少每周次数或调整时长，找一套更容易开始的。';
-      }
-      return '';
+      pages.push(!matches.length ? 'empty' : reduced() ? 'result' : 'hello');
     }
     function reason(c) {
-      var focus = goals.map(function (key) { return parts[key]; }).filter(function (part, i, arr) {
-        return c.part.indexOf(part) >= 0 && arr.indexOf(part) === i;
-      });
-      var where = places[answers.place];
-      if (focus.length === 2) return '这套计划兼顾' + focus.join('和') + '，' + where + '就能完成。';
-      if (focus.length) return '这套计划安排了' + focus[0] + '练习，' + where + '就能完成。';
-      var goal = options('goal').find(function (o) { return o.value === targets[goals[0]]; });
-      if (goal && c.goals.indexOf(goal.value) >= 0) return '这套计划侧重' + goal.label + '，' + where + '就能完成。';
-      return '按你每次能留出的 ' + answers.minutes + ' 分钟，' + where + '可以完成这套' + c.type + '。';
+      var main = intents[goals[0]], secondary = intents[goals[1]];
+      var text = main ? main.why : '先熟悉几个基本动作，再根据记录调整重量。';
+      if (secondary && catalog.supports(c, secondary.goal, secondary.part)) text += '也能兼顾' + secondary.label + '。';
+      if (answers.frequency > c.frequency) text += '你每周最多能练 ' + answers.frequency + ' 次，先安排 ' + c.frequency + ' 次。';
+      return text;
+    }
+    function relatedText() {
+      return '这套全身训练有' + gap.related.evidence + '，但不是' + intents[goals[0]].label + '专项。';
     }
     function noMatch() {
-      return '<h1>暂时没有完全匹配的计划</h1><div class="pk-box pk-gap"><p>' + esc(gap.reason) + '</p>' +
-        '<p class="pk-note">' + summary() + '</p></div>' +
-        (gap.relax || []).map(function (key) {
-          var f = fields.find(function (item) { return item.key === key; });
-          return f ? btn('adjust', '调整' + esc(f.label) + icon('arrow'), 'pk-alt', value(key)) : '';
-        }).join('') + foot(btn('back', '修改训练安排', 'pk-cta') + '<div class="pk-links">' + btn('list', '直接选计划') + '</div>');
+      var h = '<h1>暂时没有完全匹配的计划</h1><div class="pk-box pk-gap"><p>' + summary() + '</p>';
+      if (gap.adjustments.length) h += '<p class="pk-note">保持其他条件不变，以下调整可以找到计划：</p>' +
+        gap.adjustments.map(function (a) {
+          var text = a.key === 'minutes' ? '每次留出 ' + a.value + ' 分钟' : '每周安排 ' + a.value + ' 次';
+          return btn('adjust', text + icon('arrow'), 'pk-alt', value(a.key));
+        }).join('');
+      if (gap.related) h += '<p class="pk-reason">' + esc(relatedText()) + '</p>' + btn('related', '看看全身训练' + icon('arrow'), 'pk-alt');
+      if (!gap.adjustments.length && !gap.related) h += '<p class="pk-note">现有计划无法同时满足你的目标和训练条件。可以返回修改，或自行查看计划要求。</p>';
+      return h + '</div>' + foot(btn('back', '修改训练安排', 'pk-cta') +
+        '<div class="pk-links">' + btn('list', '直接选计划') + '</div>');
     }
     function partner() { return '<div class="pk-partner" aria-hidden="true">' + opts.partner() + '</div>'; }
     function reduced() {
@@ -238,10 +242,8 @@
         (window.CompanionView && window.CompanionView.pref().motion === false);
     }
     function meet() {
-      var hello = screen() === 'hello';
-      return '<div class="pk-meet" role="status">' + partner() + '<h1>' +
-        (hello ? '你好，从今天开始，<br>我们一起训练吧！' : '我正在帮你找一套<br>合适的训练计划。') + '</h1>' +
-        '<div class="pk-note">' + (hello ? '' : summary()) + '</div></div>' + btn('skip', '跳过' + icon('arrow'), 'pk-skip');
+      return '<div class="pk-meet" role="status">' + partner() + '<h1>今天，一起从<br>' + esc(matches[0].name) +
+        '开始吧</h1><div class="pk-note">' + summary() + '</div></div>' + btn('skip', '跳过' + icon('arrow'), 'pk-skip');
     }
     function dayHtml(day, i) {
       return '<section class="pk-box pk-day"><h2><span>' + (i ? '第 ' + (i + 1) + ' 练' : '今天') + '</span>' + esc(day.name) + '</h2>' +
@@ -249,21 +251,35 @@
           return '<div class="pk-move"><b>' + esc(slot.name) + '</b><span class="pk-note">' + esc(slot.text) + '</span></div>';
         }).join('') + '</section>';
     }
-    function current() { return pages.indexOf('preview') >= 0 ? direct : matches[index]; }
+    function source() {
+      if (pages.indexOf('preview') >= 0) return 'library';
+      return pages.indexOf('related') >= 0 ? 'related' : 'recommendation';
+    }
+    function current() {
+      if (source() === 'library') return direct;
+      return source() === 'related' ? gap.related.plan : matches[index];
+    }
+    function planOptions() {
+      return { source: source(), fixedDumbbells: answers.dumbbells === 'fixed' && current().place.indexOf('在家') >= 0 };
+    }
     function planScreen() {
       var selected = current();
       var result = screen() === 'result', week = screen() === 'week';
-      var detail = opts.detail(selected.id);
+      var options = planOptions(), detail = opts.detail(selected.id, options);
       if (!detail || !detail.days.length) return '<h1>暂时无法查看这套计划</h1>' + btn('back', '返回重选');
-      var gapText = result && mismatch(selected);
-      var h = result ? '<div class="pk-reveal" role="status">' + partner() + '<h1>' +
-        (gapText ? '也可以看看这套安排' : '<strong>找到了！</strong>这套计划很适合现在的你。') + '</h1></div>' : '';
+      var h = result ? '<div class="pk-reveal" role="status">' + partner() + '<h1>' + esc(reason(selected)) + '</h1></div>' : '';
       h += '<section class="pk-box pk-plan"><h2>' + esc(detail.name) + '</h2><div class="pk-meta">' + esc(metadata(selected)) + '</div>';
-      if (!week) h += '<p class="pk-reason">' + esc(result ? reason(selected) : detail.blurb) + '</p>';
-      if (gapText) h += '<p class="pk-warning">' + esc(gapText) + '</p>' + btn('back', '修改训练安排', 'pk-alt');
+      if (options.source === 'related') h += '<p class="pk-warning">' + esc(relatedText()) + '</p>';
+      h += '<p class="pk-note">' + esc(selected.requirement) + '</p>';
+      if (!week) h += '<p class="pk-reason">' + esc(detail.blurb) + '</p>';
       if (detail.needsMax) h += '<p class="pk-warning">这套计划需要四项最大重量，可先设置或换个方案。</p>';
       h += '</section>' + (week ? detail.days : detail.days.slice(0, 1)).map(dayHtml).join('');
-      if (selected.easier) h += '<p class="pk-note pk-easier">想练得轻松些？' + esc(selected.easier) + '</p>';
+      if (options.fixedDumbbells) h += '<p class="pk-reason">按单只重量记录。保留这对哑铃的重量，先把每组次数做稳，不自动加重。</p>';
+      else if (selected.progression === 'dual') h += '<p class="pk-reason">先在范围内增加次数。负重动作每组都做到上限，再尝试加一档。</p>';
+      if (selected.guidance) h += '<p class="pk-note pk-easier">' + esc(selected.guidance) + '</p>';
+      h += '<p class="pk-note pk-easier">' + esc(selected.easier) + '</p>';
+      if (week) h += '<p class="pk-note pk-easier">' + esc(selected.reference) + '</p>';
+      if (result) h += btn('back', '修改训练安排', 'pk-alt');
       var links = week ? btn('back', '收起整周') : btn('week', icon('calendar') + '查看整周');
       if (result) links += matches.length > 1 ? btn('another', icon('again') + '换一个方案') : btn('list', icon('library') + '探索其他计划');
       return h + foot(btn('start', (detail.needsMax ? '设置四项最大重量' : '开始今天的训练') + icon('arrow'), 'pk-cta') + '<div class="pk-links">' + links + '</div>');
@@ -313,8 +329,8 @@
     function render() {
       var name = screen();
       var views = {
-        goals: goalScreen, conditions: conditions, hello: meet, matching: meet, empty: noMatch,
-        result: planScreen, week: planScreen, preview: planScreen, list: libraryScreen, filters: filterPanel
+        goals: goalScreen, conditions: conditions, hello: meet, empty: noMatch,
+        result: planScreen, week: planScreen, preview: planScreen, related: planScreen, list: libraryScreen, filters: filterPanel
       };
       return '<div class="plan-picker pk-' + name + '" id="' + id + '">' + views[name]() + '</div>';
     }
@@ -326,25 +342,28 @@
         case 'pick-goal':
         case 'pick-remove': toggleGoal(v); break;
         case 'pick-swap': goals.reverse(); break;
-        case 'pick-unsure': goals = ['health']; pages.push('conditions'); break;
+        case 'pick-unsure': goals = []; pages.push('conditions'); break;
         case 'pick-next': if (goals.length) pages.push('conditions'); break;
         case 'pick-answer': answer(ds.key, v); break;
-        case 'pick-short':
-          short = !short;
-          if (short) answers.minutes = 20;
-          else delete answers.minutes;
-          break;
+        case 'pick-unsure-days': answers.frequency = 0; break;
         case 'pick-match': if (screen() === 'conditions' && !missing()) match(); break;
         case 'pick-skip':
-          if (screen() === 'hello' || screen() === 'matching') {
+          if (screen() === 'hello') {
             cancel();
             pages[depth()] = 'result';
           }
           break;
-        case 'pick-adjust': scrollToQuestion = v; return back();
+        case 'pick-adjust':
+          var adjustment = gap.adjustments.find(function (a) { return a.key === v; });
+          if (!adjustment) return false;
+          answer(v, adjustment.value);
+          back();
+          if (!missing(recommendations().askBarbell)) match();
+          break;
+        case 'pick-related': if (gap.related) pages.push('related'); break;
         case 'pick-another': index = (index + 1) % matches.length; break;
         case 'pick-week': pages.push('week'); break;
-        case 'pick-start': return opts.start(current().id);
+        case 'pick-start': return opts.start(current().id, planOptions());
         case 'pick-restore': return opts.restore();
         case 'pick-list': pages.push('list'); break;
         case 'pick-back': return back();
@@ -397,22 +416,17 @@
       var root = document.getElementById(id), page = screen();
       if (!root) return;
       if (page === 'list') bindSearch(root);
-      if (scrollToQuestion) {
-        var question = root.querySelector('[data-question="' + scrollToQuestion + '"]');
-        if (question) question.scrollIntoView({ block: 'center' });
-        scrollToQuestion = '';
-      }
-      if ((page === 'hello' || page === 'matching') && !timer) {
+      if (page === 'hello' && !timer) {
         timer = setTimeout(function () {
           timer = null;
           if (screen() !== page || !document.getElementById(id)) return;
-          pages[depth()] = page === 'hello' && !reduced() ? 'matching' : 'result';
+          pages[depth()] = 'result';
           if (opts.refresh) opts.refresh();
           else {
             document.getElementById(id).outerHTML = render();
             afterRender();
           }
-        }, page === 'hello' ? 1500 : 1900);
+        }, 1500);
       }
     }
     var api = {
