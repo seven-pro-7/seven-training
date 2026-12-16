@@ -2171,11 +2171,11 @@
       }
     }
     if (nums.every(function (n) { return n >= sc.repMax; })) {
-      var bwDual = isBW && !(w > 0) && !sc.fixedDumbbells;
+      var bwDual = isBW && !(w > 0) && !sc.fixedDumbbells && !sc.repsOnly;
       if (bwDual) { r.judgment = '建议负重'; r.nextWeight = w; r.nextFail = 0; }
       else if (!(step > 0)) { r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0; }
       else { r.judgment = '加重'; r.nextWeight = dualNextWeight(s, w, step, 1); r.nextFail = 0; }
-    } else if (nums.some(function (n) { return n <= sc.repMin - 2; })) {
+    } else if (nums.some(function (n) { return n <= sc.repMin - (sc.strictMin ? 1 : 2); })) {
       if ((isBW && !(w > 0)) || !(step > 0)) {
         r.judgment = '未完成'; r.nextWeight = w; r.nextFail = 0;
       } else {
@@ -2189,7 +2189,7 @@
     r.delta = fix(r.nextWeight - (sc.fixedDumbbells || sc.relativeStep ? w : planned));
     return applyLoadFactor(r);
   }
-  function linearEvaluate(s, st, e, P) {
+  function linearEvaluate(s, st, e, P, deload) {
     var sc = s.scheme || { sets: 5, reps: 5, step: 2.5 };
     var step = atLeastPair(s.name, sc.step || 2.5), inc = atLeastPair(s.name, sc.inc || 2.5), planned = st.weight, mw = manualW(e), w = mw !== null ? mw : planned;
     var isAmrap = sc.amrap !== false;
@@ -2217,10 +2217,19 @@
     }
     var groupMiss = groups && groups.slice(0, sc.sets).some(function (g) { return (Number(g && g.reps) || 0) < sc.reps; });
     var ok = !e.miss && !groupMiss && amrap >= sc.reps;
-    if (ok) {
+    if (sc.weekly && deload) {
+      r.judgment = '保持';
+    } else if (ok && sc.weekly && !st.weekEnd) {
+      r.judgment = '保持'; r.nextWeight = w; r.nextFail = 0;
+      r.nextWeekWeight = advanceWeight(s.name, s.equip, w, step, inc);
+      r.adaptNote = '本周保持，每练满 3 次再按达标情况加重。';
+    } else if (ok) {
       var jump = (isAmrap && doubleAt && amrap >= doubleAt) ? fix(step * 2) : step;
       r.judgment = '加重'; r.nextWeight = advanceWeight(s.name, s.equip, w, jump, inc); r.nextFail = 0;
       if (jump > step) { r.boost = true; r.adaptNote = '末组 ≥ ' + doubleAt + ' 次，双倍加重 +' + fmtW(jump) + ' kg'; }
+    } else if (sc.finalSetReset && (amrap >= sc.reps || (sc.chinUp && !w))) {
+      // Phrak：前组没做满不加重，只有末组没做满才回退；空手引体没有可卸的外加重量。
+      r.judgment = '未完成'; r.nextWeight = w; r.nextFail = 0;
     } else {
       var fails = (st.fail || 0) + 1;
       if (fails >= failLimit) {
@@ -2669,7 +2678,12 @@
     opts = opts || {};
     var states = initialStates(db), counts = {}, sessions = [], hist = { lastW: {}, e1rm: {} };
     if (assistedLoad(db)) hist.byPrescription = {};
-    db.days.forEach(function (d) { counts[d.id] = 0; });
+    // 周进阶只看本计划实际练过的日数，不用日期或模板日序。待加重量只存在本次回放中。
+    var weeklySlots = [], weekDays = 0, pending = [];
+    db.days.forEach(function (d) {
+      counts[d.id] = 0;
+      d.slots.forEach(function (s) { if (s.scheme && s.scheme.weekly) weeklySlots.push({ day: d.id, slot: s }); });
+    });
     var pid = activePid(db), recs = sortRecords((db.records || []).filter(function (r) { return recPid(r) === pid; })), before = null;
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
@@ -2680,6 +2694,9 @@
       var day = dayById(db, rec.day);
       if (!day) continue;
       counts[rec.day] += 1;
+      var countsForWeek = weeklySlots.length && !rec.deload && day.slots.some(function (s) {
+        return logged(s, rec.entries && rec.entries[s.id]);
+      });
       var week = counts[rec.day], items = [], vol = { main: 0, assist: 0, accessory: 0, cardio: 0 }, snapW = snapWeightsForDay(db, day, states, week, hist);
       day.slots.forEach(function (s) {
         var run = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW, rec);
@@ -2689,7 +2706,7 @@
         var rk = normalizeRole(res.role, res.equip, s.prog);
         vol[rk] = (vol[rk] || 0) + res.volume;
         if (res.detach) return;
-        if (s.scheme && s.scheme.phatPower && !rec.deload && !res.sub && res.judgment !== '跳过') {
+        if (s.scheme && s.scheme.phatPower && !rec.deload && !res.sub && res.loads && res.judgment !== '跳过') {
           // PHAT 速度组只参考本计划力量日实际完成的 3–5 次组，不用下一次建议重量。
           var entry = rec.entries[s.id], power = 0;
           res.loads.forEach(function (ld, i) {
@@ -2701,6 +2718,11 @@
             if (!hist.phatPower) hist.phatPower = {};
             hist.phatPower[s.id] = { name: res.name, weight: power };
           }
+        }
+        if (countsForWeek && s.scheme && s.scheme.weekly) {
+          // 同一处方只看本周最后一次。失败、跳过、临时替换都取消之前预留的加重。
+          pending = pending.filter(function (p) { return p.slot.name !== run.eff.slot.name || !sameStimulusSlot(db, p.slot, run.eff.slot); });
+          if (!res.sub && res.nextWeekWeight != null) pending.push({ slot: run.eff.slot, weight: res.nextWeekWeight });
         }
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
         states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
@@ -2732,6 +2754,17 @@
           });
         }
       });
+      if (countsForWeek) weekDays = (weekDays + 1) % 3;
+      weeklySlots.forEach(function (entry) {
+        var st = states[entry.slot.id];
+        st.weekEnd = weekDays === 2;
+        if (weekDays || !pending.length) return;
+        // 第三练当天的动作走上面的正常同步；这里仅兑现前两练达标且未再出现的动作。
+        var slot = effectiveSlot(db, entry.slot, counts[entry.day] + 1, hist).slot;
+        var gain = pending.find(function (p) { return p.slot.name === slot.name && sameStimulusSlot(db, p.slot, slot); });
+        if (gain) st.weight = gain.weight;
+      });
+      if (countsForWeek && !weekDays) pending = [];
       items.forEach(function (it) {
         if (it.deload || it.judgment === '跳过') return;
         if (it.weight > 0) hist.lastW[it.name] = it.weight;
@@ -3061,6 +3094,9 @@
   }
 
   function dualInputHint(sc, equip) {
+    if (sc.repsOnly) return '每组从 ' + sc.repMin + ' 次练起，保持自重，每周逐步加次数';
+    if (sc.strictMin) return '全部做到 ' + sc.repMax + ' 次' + (equip === '自重' ? '再考虑负重' : '加重') +
+      '，有一组少于 ' + sc.repMin + ' 次' + (equip === '自重' ? '先降低难度' : '减轻');
     if (sc.fixedDumbbells) return (equip === '自重' ? '保持自重' : '保持单只重量') + '，每组逐步练到 ' + sc.repMax + ' 次';
     return '全部做到 ' + sc.repMax + ' 次加重，有一组 ≤ ' + (sc.repMin - 2) + ' 次减轻';
   }
@@ -3072,6 +3108,14 @@
     sc = sc || {};
     var fl = sc.failLimit > 0 ? sc.failLimit : 3;
     var pct = Math.round((1 - (sc.deloadRatio > 0 && sc.deloadRatio < 1 ? sc.deloadRatio : 0.9)) * 100);
+    if (sc.weekly) {
+      return '每 3 练为一周，周内保持。每组满 ' + sc.reps + ' 次，下周加 ' + fmtW(sc.step) +
+        ' kg；连续 ' + fl + ' 次失败减 ' + pct + '%';
+    }
+    if (sc.finalSetReset) {
+      return (sc.chinUp ? '反握，先不挂片。' : '') + '每组满 ' + sc.reps + ' 次加 ' + fmtW(sc.step) +
+        ' kg，末组 ≥ ' + sc.doubleAt + ' 次加双倍，末组不足 ' + sc.reps + ' 次减 ' + pct + '%';
+    }
     var head = sc.amrap === false ? ('全部做到 ' + (sc.reps || 5) + ' 次加重') : ('末组至少 ' + (sc.reps || 5) + ' 次加重');
     if (sc.amrap !== false && sc.doubleAt) head += '（≥' + sc.doubleAt + ' 次双倍加）';
     var tail = fl === 1 ? ('未达标减 ' + pct + '%') : ('连续 ' + fl + ' 次失败减 ' + pct + '%');
@@ -5059,7 +5103,9 @@
     return libSlot(id, role, name, 'linear', scheme, lift || null);
   }
 
-  /** StrongLifts 5×5：每周 3 练完整 3 天（A / B / A2），非 AMRAP 纯组次，连续 3 次失败卸重 10%，约 50% 1RM 起步。 */
+  // StrongLifts 5×5：每练切换 A/B，不在第三练后重排。采用入门步幅。
+  // https://stronglifts.com/stronglifts-5x5/workout-program/
+  // https://stronglifts.com/stronglifts-5x5/progress/
   function sl5x5Days(db) {
     var sd = seedDbFor(db);
     var opt = function (minW) { return { amrap: false, failLimit: 3, deloadRatio: 0.9, pct: 0.50, minWeight: minW, rest: 180 }; };
@@ -5073,36 +5119,38 @@
         linSlot(sd, 'SL21', 'main', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
         linSlot(sd, 'SL22', 'main', '站姿实力推', 5, 5, 2.5, 'ohp', opt(20)),
         linSlot(sd, 'SL23', 'main', '传统硬拉', 1, 5, 5, 'deadlift', opt(40))
-      ] },
-      { id: 'SL3', name: '训练 C · 蹲推划', slots: [
-        linSlot(sd, 'SL31', 'main', '杠铃深蹲', 5, 5, 2.5, 'squat', opt(20)),
-        linSlot(sd, 'SL32', 'main', '平板卧推', 5, 5, 2.5, 'bench', opt(20)),
-        linSlot(sd, 'SL33', 'main', '潘德雷划船', 5, 5, 2.5, null, opt(30))
       ] }
     ];
   }
 
-  /** Phrak's Greyskull LP (GSLP)：每周 3 练完整 3 天（深蹲 2×、硬拉 1×、卧推 2×、推举 1×、拉 3×），60% 1RM 起步（硬拉 55%），末组 AMRAP ≥10 双倍加重，单次失败即卸重 10%。 */
+  // Phrak's Greyskull LP：https://pastebin.com/VTbYncHD
+  // 推和拉每练交替，下肢每三练蹲、拉、蹲。两种节奏每六练重合。
+  // 单侧可配 0.625 kg 时用原版小步幅，否则按常见配片翻倍。创建时冻结，后续改底座不改回放。
   function greyskullDays(db) {
     var sd = seedDbFor(db);
-    var opt = function (pct, rest) { return { amrap: true, failLimit: 1, deloadRatio: 0.9, doubleAt: 10, pct: pct, rest: rest || 180 }; };
-    return [
-      { id: 'GS1', name: '全身 A', slots: [
-        linSlot(sd, 'GS11', 'main', '平板卧推', 3, 5, 2.5, 'bench', opt(0.60, 180)),
-        linSlot(sd, 'GS12', 'main', '潘德雷划船', 3, 5, 2.5, null, opt(0.60, 150)),
-        linSlot(sd, 'GS13', 'main', '杠铃深蹲', 3, 5, 2.5, 'squat', opt(0.60, 180))
-      ] },
-      { id: 'GS2', name: '全身 B', slots: [
-        linSlot(sd, 'GS21', 'main', '站姿实力推', 3, 5, 2.5, 'ohp', opt(0.60, 180)),
-        dualSlot(sd, 'GS22', 'assist', '反握引体向上', 3, 5, 8, 0, null, { rest: 120 }),
-        linSlot(sd, 'GS23', 'main', '传统硬拉', 1, 5, 5, 'deadlift', opt(0.55, 180))
-      ] },
-      { id: 'GS3', name: '全身 C', slots: [
-        linSlot(sd, 'GS31', 'main', '平板卧推', 3, 5, 2.5, 'bench', opt(0.60, 180)),
-        dualSlot(sd, 'GS32', 'assist', '反握引体向上', 3, 5, 8, 0, null, { rest: 120 }),
-        linSlot(sd, 'GS33', 'main', '杠铃深蹲', 3, 5, 2.5, 'squat', opt(0.60, 180))
-      ] }
-    ];
+    var micro = (sd.params.plates || []).some(function (p) { return Number(p) === 0.625; });
+    var upper = micro ? 1.25 : 2.5;
+    function liftSlot(id, name, lift, step, rest) {
+      var slot = linSlot(sd, id, 'main', name, lift === 'deadlift' ? 1 : 3, 5, step, lift, {
+        inc: upper, failLimit: 1, doubleAt: 10, rest: rest
+      });
+      slot.scheme.finalSetReset = true;
+      return slot;
+    }
+    return [1, 2, 3, 4, 5, 6].map(function (n) {
+      var id = 'GS' + n, bench = n % 2 === 1, deadlift = n % 3 === 2;
+      var pull = liftSlot(id + '2', bench ? '潘德雷划船' : '负重引体向上', null, upper, 150);
+      if (!bench) {
+        // 引体以外加重量记录，先空手反握，达标后才开始挂片。
+        pull.init.value = pull.scheme.weight = 0;
+        pull.scheme.chinUp = true;
+      }
+      return { id: id, name: '全身 ' + n + ' · ' + (bench ? '卧推划船' : '推举引体') + (deadlift ? '硬拉' : '深蹲'), slots: [
+        liftSlot(id + '1', bench ? '平板卧推' : '站姿实力推', bench ? 'bench' : 'ohp', upper, 180),
+        pull,
+        liftSlot(id + '3', deadlift ? '传统硬拉' : '杠铃深蹲', deadlift ? 'deadlift' : 'squat', upper * 2, 180)
+      ] };
+    });
   }
 
   /** Jim Wendler 5/3/1 Boring But Big：4 练极简 4 项结构（主项 3 组 + BBB 5×10 + 1 背拉 + 1 低疲劳辅助，总 14 组控疲劳）。 */
@@ -5143,33 +5191,42 @@
     ];
   }
 
-  /** Fierce 5 全身：每周 3 练完整 3 天（每节精炼 5 项 / 14 组，推拉平衡，主项 60% 1RM 起步 +2.5kg，连续 2 次失败卸重 15%）。 */
+  // Fierce 5 Novice：https://forum.bodybuilding.com/showthread.php?t=159678631
+  // ABA / BAB；每三练为一训练周，重复出现的动作只在本周最后一次达标后加重。
+  // 原版最后一对超级组拆成两项记录。腹部按次数进阶，不加负重。
   function fierce5Days(db) {
     var sd = seedDbFor(db);
-    var linOpt = { amrap: false, failLimit: 2, deloadRatio: 0.85, pct: 0.60, rest: 180 };
-    return [
-      { id: 'F51', name: '全身 A', slots: [
-        linSlot(sd, 'F511', 'main', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt),
-        linSlot(sd, 'F512', 'main', '平板卧推', 3, 5, 2.5, 'bench', linOpt),
-        dualSlot(sd, 'F513', 'assist', '潘德雷划船', 3, 6, 8, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'F514', 'accessory', '面拉', 3, 12, 15, 1.25, null, { rest: 60 }),
-        dualSlot(sd, 'F515', 'accessory', '绳索下压', 2, 10, 12, 2.5, null, { rest: 60 })
-      ] },
-      { id: 'F52', name: '全身 B', slots: [
-        linSlot(sd, 'F521', 'main', '前蹲', 3, 5, 2.5, null, linOpt),
-        linSlot(sd, 'F522', 'main', '站姿实力推', 3, 5, 2.5, 'ohp', linOpt),
-        dualSlot(sd, 'F523', 'assist', '罗马尼亚硬拉', 3, 6, 8, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'F524', 'assist', '高位下拉', 3, 6, 8, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'F525', 'accessory', '哑铃弯举', 2, 10, 12, 1, null, { rest: 60 })
-      ] },
-      { id: 'F53', name: '全身 C', slots: [
-        linSlot(sd, 'F531', 'main', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt),
-        linSlot(sd, 'F532', 'main', '平板卧推', 3, 5, 2.5, 'bench', linOpt),
-        dualSlot(sd, 'F533', 'assist', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'F534', 'accessory', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'F535', 'accessory', '悬垂举腿', 2, 10, 15, 0, null, { rest: 60 })
-      ] }
-    ];
+    return [1, 2, 3, 4, 5, 6].map(function (n) {
+      var id = 'F5' + n, a = n % 2 === 1;
+      function weekly(i, role, name, sets, reps, step, lift, rest) {
+        var slot = linSlot(sd, id + i, role, name, sets, reps, step, lift, {
+          amrap: false, failLimit: 2, deloadRatio: 0.85, rest: rest,
+          pct: reps === 5 ? 0.60 : repRangePct(reps, reps)
+        });
+        slot.scheme.weekly = true;
+        return slot;
+      }
+      function abs() {
+        var slot = dualSlot(sd, id + '5', 'accessory', '悬垂举腿', 2, 15, 20, 0, null, { rest: 60 });
+        slot.scheme.repsOnly = true;
+        return slot;
+      }
+      return { id: id, name: '全身 ' + (a ? 'A' : 'B') + Math.ceil(n / 2), slots: a ? [
+        weekly(1, 'main', '杠铃深蹲', 3, 5, 5, 'squat', 180),
+        weekly(2, 'main', '平板卧推', 3, 5, 2.5, 'bench', 180),
+        weekly(3, 'assist', '潘德雷划船', 3, 8, 2.5, null, 120),
+        weekly(4, 'accessory', '面拉', 3, 10, 2.5, null, 60),
+        weekly(5, 'accessory', '提踵', 2, 15, 5, null, 60),
+        weekly(6, 'accessory', '绳索下压', 2, 10, 2.5, null, 60)
+      ] : [
+        weekly(1, 'main', '前蹲', 3, 5, 5, null, 180),
+        weekly(2, 'main', '站姿实力推', 3, 5, 2.5, 'ohp', 180),
+        weekly(3, 'assist', '罗马尼亚硬拉', 3, 8, 5, null, 120),
+        weekly(4, 'assist', '高位下拉', 3, 8, 2.5, null, 120),
+        abs(),
+        weekly(6, 'accessory', '杠铃弯举', 2, 10, 2.5, null, 60)
+      ] };
+    });
   }
 
   /** Lyle McDonald Generic Bulking Routine (GBR)：经典 4 练纯肌肥大上下肢（每节精炼 5 项 / 15–16 组）。 */
@@ -5295,54 +5352,49 @@
     ];
   }
 
-  /** Metallicadpa Reddit PPL：拉 → 推 → 腿 × 2（高频精简至每节 5 项 / 14–16 组，主项 60% 1RM 起步、硬拉 55%）。 */
+  // Metallicadpa：https://www.reddit.com/r/Fitness/comments/37ylk5/
+  // 4×5 + 1×5+ 是五组；两对超级组里的侧平举共六组，合并为一个进阶槽。
   function pplDays(db) {
     var sd = seedDbFor(db);
-    var linOpt = function (sets) { return { amrap: true, failLimit: 3, deloadRatio: 0.9, pct: sets === 1 ? 0.55 : 0.60, rest: 180 }; };
-    return [
-      { id: 'LA', name: '拉 A · 硬拉', slots: [
-        linSlot(sd, 'LA1', 'main', '传统硬拉', 1, 5, 5, 'deadlift', linOpt(1)),
-        dualSlot(sd, 'LAA0', 'assist', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'LAA1', 'assist', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'LAA2', 'accessory', '面拉', 4, 15, 20, 1.25, null, { rest: 60 }),
-        dualSlot(sd, 'LAA3', 'accessory', '哑铃弯举', 3, 8, 12, 1, null, { rest: 60 })
-      ] },
-      { id: 'PA', name: '推 A · 卧推', slots: [
-        linSlot(sd, 'PA1', 'main', '平板卧推', 4, 5, 2.5, 'bench', linOpt(4)),
-        dualSlot(sd, 'PAL', 'assist', '站姿实力推', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'PAA0', 'assist', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'PAA1', 'accessory', '哑铃侧平举', 3, 15, 20, 1, null, { rest: 60 }),
-        dualSlot(sd, 'PAA2', 'accessory', '绳索下压', 3, 10, 12, 2.5, null, { rest: 60 })
-      ] },
-      { id: 'GA', name: '腿 A', slots: [
-        linSlot(sd, 'GA1', 'main', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt(3)),
-        dualSlot(sd, 'GAA0', 'assist', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'GAA1', 'assist', '腿举', 3, 10, 12, 5, null, { rest: 120 }),
-        dualSlot(sd, 'GAA2', 'accessory', '坐姿腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'GAA3', 'accessory', '提踵', 3, 10, 15, 5, null, { rest: 60 })
-      ] },
-      { id: 'LB', name: '拉 B · 划船', slots: [
-        linSlot(sd, 'LB1', 'main', '杠铃划船', 4, 5, 2.5, null, linOpt(4)),
-        dualSlot(sd, 'LBA0', 'assist', '引体向上', 3, 6, 10, 0, null, { rest: 90 }),
-        dualSlot(sd, 'LBA1', 'assist', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'LBA2', 'accessory', '反向飞鸟', 3, 12, 15, 1, null, { rest: 60 }),
-        dualSlot(sd, 'LBA3', 'accessory', '锤式弯举', 3, 8, 12, 1, null, { rest: 60 })
-      ] },
-      { id: 'PB', name: '推 B · 推举', slots: [
-        linSlot(sd, 'PB1', 'main', '站姿实力推', 4, 5, 2.5, 'ohp', linOpt(4)),
-        dualSlot(sd, 'PBL', 'assist', '平板卧推', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'PBA0', 'accessory', '绳索夹胸', 3, 12, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'PBA1', 'accessory', '哑铃侧平举', 3, 15, 20, 1, null, { rest: 60 }),
-        dualSlot(sd, 'PBA2', 'accessory', '过头绳索臂屈伸', 3, 10, 12, 2.5, null, { rest: 60 })
-      ] },
-      { id: 'GB', name: '腿 B', slots: [
-        linSlot(sd, 'GB1', 'main', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt(3)),
-        dualSlot(sd, 'GBA0', 'assist', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'GBA1', 'accessory', '俯卧腿弯举', 3, 10, 12, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'GBA2', 'accessory', '坐姿腿屈伸', 3, 10, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'GBA3', 'accessory', '提踵', 3, 10, 15, 5, null, { rest: 60 })
-      ] }
-    ];
+    var linOpt = { amrap: true, failLimit: 3, deloadRatio: 0.9, rest: 180 };
+    function pull(tag) {
+      var id = 'L' + tag, deadlift = tag === 'A';
+      return { id: id, name: '拉 ' + tag + (deadlift ? ' · 硬拉' : ' · 划船'), slots: [
+        deadlift ? linSlot(sd, id + '1', 'main', '传统硬拉', 1, 5, 5, 'deadlift', linOpt) :
+          linSlot(sd, id + '1', 'main', '杠铃划船', 5, 5, 2.5, null, linOpt),
+        dualSlot(sd, id + 'A0', 'assist', deadlift ? '高位下拉' : '引体向上', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, id + 'A1', 'assist', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
+        dualSlot(sd, id + 'A2', 'accessory', '面拉', 5, 15, 20, 1.25, null, { rest: 60 }),
+        dualSlot(sd, id + 'A3', 'accessory', '锤式弯举', 4, 8, 12, 1, null, { rest: 60 }),
+        dualSlot(sd, id + 'A4', 'accessory', '哑铃弯举', 4, 8, 12, 1, null, { rest: 60 })
+      ] };
+    }
+    function push(tag) {
+      var id = 'P' + tag, bench = tag === 'A';
+      return { id: id, name: '推 ' + tag + (bench ? ' · 卧推' : ' · 推举'), slots: [
+        linSlot(sd, id + '1', 'main', bench ? '平板卧推' : '站姿实力推', 5, 5, 2.5, bench ? 'bench' : 'ohp', linOpt),
+        dualSlot(sd, id + 'L', 'assist', bench ? '站姿实力推' : '平板卧推', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, id + 'A0', 'assist', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
+        dualSlot(sd, id + 'A2', 'accessory', '绳索下压', 3, 8, 12, 2.5, null, { rest: 60 }),
+        dualSlot(sd, id + 'A1', 'accessory', '哑铃侧平举', 6, 15, 20, 1, null, { rest: 60 }),
+        dualSlot(sd, id + 'A3', 'accessory', '过头绳索臂屈伸', 3, 8, 12, 2.5, null, { rest: 60 })
+      ] };
+    }
+    function legs(tag) {
+      var id = 'G' + tag;
+      return { id: id, name: '腿 ' + tag, slots: [
+        linSlot(sd, id + '1', 'main', '杠铃深蹲', 3, 5, 2.5, 'squat', linOpt),
+        dualSlot(sd, id + 'A0', 'assist', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
+        dualSlot(sd, id + 'A1', 'assist', '腿举', 3, 8, 12, 5, null, { rest: 120 }),
+        dualSlot(sd, id + 'A2', 'accessory', '坐姿腿弯举', 3, 8, 12, 2.5, null, { rest: 75 }),
+        dualSlot(sd, id + 'A3', 'accessory', '提踵', 5, 8, 12, 5, null, { rest: 60 })
+      ] };
+    }
+    var days = [pull('A'), push('A'), legs('A'), pull('B'), push('B'), legs('B')];
+    days.forEach(function (day) {
+      day.slots.forEach(function (s) { if (s.prog === 'dual') s.scheme.strictMin = true; });
+    });
+    return days;
   }
 
   // 只取当轮处方；手动换项、调重与进阶状态仍由槽位回放处理。无分段的旧实例保持原样。
