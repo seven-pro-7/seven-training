@@ -2095,6 +2095,42 @@
     var next = advanceWeight(s.name, s.equip, w, dir * step, step);
     return dir > 0 ? next : Math.min(w, Math.max(step, next));
   }
+  // GBR：百分比基于同一处方的工作重量，不是 1RM；首周期没有历史时用模板估重。
+  function gbrWeight(s, target, wc, P) {
+    if (!(target > 0)) return target;
+    var raw = target * (wc === 1 ? 0.85 : wc === 2 ? 0.95 : 1);
+    var inc = incOf(s, P);
+    var aligned = s.equip === '哑铃' ? dumbbellSnap(raw, dumbbellFineInc(s.name, s.equip, inc), 'round') : alignTo(raw, inc);
+    return Math.max(lightest(P, s.equip), aligned);
+  }
+  function gbrProgress(s, st, r, week, P) {
+    var c = cycleOf(week, P), wc = c.wc;
+    var target = st.blockTarget || (week === 1 && s.scheme.blockTarget) || st.weight;
+    var hit = r.loads && r.loads.every(function (ld) { return ld.value >= s.scheme.repMin; });
+    var best = st.blockBest || 0;
+    if (wc <= 2) {
+      delete r.adaptNote;
+      // 手动改过试练重量时，以实际完成重量反推，不跳回原估重；未达下限不强推。
+      if (r.weight !== gbrWeight(s, target, wc, P)) target = gbrWeight(s, r.weight / (wc === 1 ? 0.85 : 0.95), 3, P);
+      if (hit) {
+        r.nextWeight = gbrWeight(s, target, wc + 1, P);
+        r.judgment = r.nextWeight > r.weight ? '加重' : '保持';
+        r.adaptNote = wc === 1 ? '下次按基准重量的 95% 练习。' : '下次进入工作组阶段。';
+      } else target = Math.min(r.weight, r.nextWeight);
+    } else if (hit) {
+      best = Math.max(best, r.weight);
+    }
+    if (wc === c.N) {
+      target = hit ? best : Math.min(best || r.weight, r.nextWeight);
+      best = 0;
+      r.nextWeight = gbrWeight(s, target, 1, P);
+      r.judgment = hit ? '完成' : '未完成';
+      r.adaptNote = '下个周期从基准重量的 85% 重新起步。';
+    }
+    r.blockTarget = target;
+    r.blockBest = best;
+    r.delta = fix(r.nextWeight - r.weight);
+  }
   function dualEvaluate(s, st, e) {
     var sc = s.scheme || { sets: 3, repMin: 8, repMax: 12, step: 2.5 };
     var isBW = equipOf(s.name, s.equip) === '自重';
@@ -2529,6 +2565,16 @@
       res = evalSlot(ef.slot, st, e);
       if (!deload) applyEffort(db, ef.slot, e, res);
     }
+    if (ef.slot.scheme && ef.slot.scheme.gbr && st.weight > 0 && !res.detach) {
+      if (!deload && !res.sub && res.inputMode === 'sets' && res.judgment !== '跳过') {
+        gbrProgress(ef.slot, st, res, week, db.params);
+      } else if (week % cycleLen(db.params) === 0) {
+        // 跳过或临时替换不算达标，也不能让下一周期漏掉轻量起步。
+        res.blockTarget = st.blockBest || st.weight;
+        res.blockBest = 0;
+        res.nextWeight = gbrWeight(ef.slot, res.blockTarget, 1, db.params);
+      }
+    }
     res.changed = !!ef.change;
     return { res: res, st: st, eff: ef, prog: prog };
   }
@@ -2585,6 +2631,10 @@
         if (res.detach) return;
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
         states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
+        if (s.scheme && s.scheme.gbr) {
+          states[s.id].blockTarget = res.blockTarget || run.st.blockTarget;
+          states[s.id].blockBest = res.blockBest != null ? res.blockBest : run.st.blockBest;
+        }
         // 新实例只在同名同处方间承接进阶；旧固定哑铃仍按原来的同名手动重量联动。
         var assisted = assistedLoad(db, s);
         if (assisted && !rec.deload && res.judgment !== '跳过') {
@@ -2682,7 +2732,9 @@
     rp = rp || replay(db);
     var r = roundInfo(db, rp), round = r.week, day = dayById(db, r.next);
     var model = program.trainingModel, wave = model === 'wave', gz = model === 'gzclp';
-    var wk = wave ? waveWeek(round) : null;
+    var block = cycleOf(round, db.params);
+    var wk = block.N > 1 ? block.wc : null;
+    var template = program.ruleVersion && program.template;
     var mode = { fixedDumbbells: fixedDumbbellMode(db) };
     var targets = day.slots.map(function (s) { return phaseSlot(db, rp, day, s, round, mode); });
     // 优先关注需要恢复的位置；专用计划始终围绕自己的主项，不把辅助动作的失败套到主项上。
@@ -2695,7 +2747,7 @@
     var target = s.name + ' · ' + load + ' · ';
     function phase(stage, label, summary, advice) {
       return {
-        model: model, stage: stage, label: label, round: round, cycle: wave ? Math.ceil(round / 4) : round,
+        model: model, stage: stage, label: label, round: round, cycle: block.cycle,
         weekInCycle: wk, day: day.id, slotId: s.id, summary: summary, advice: advice
       };
     }
@@ -2715,6 +2767,19 @@
     }
 
     target += schemeText(s);
+    if (template === 'gbr' && wk <= 2) {
+      return phase('ramp', '渐进起步 · ' + wk + '/2', target,
+        '这一轮以同组次工作重量的 ' + (wk === 1 ? 85 : 95) + '% 为目标，按器械档位取整。未达次数下限先练稳。');
+    }
+    if (template === 'gbr' && wk === block.N) {
+      return phase('review', '周期复盘', target, '本轮结束后，用本周期同动作、同组次达标的重量重新安排两轮轻量训练。');
+    }
+    if (template === 'phul' && wk === block.N) {
+      return phase('review', '力量与增肌复盘', target, '完成本轮后，分别比较力量日和增肌日的表现。可继续下一周期，不自动清零或减重。');
+    }
+    if (template === 'phat' && (round % 12 === 0 || (round % 12 >= 6 && focus.recovery))) {
+      return phase('review', '评估恢复', target, '若持续疲劳，可用平时重量的 60%–70% 练 1–3 周。按恢复情况手动调整，不强制减载。');
+    }
     if (focus.recovery) {
       var relief = fixed ? '先换更容易的变式，或延长组间休息。' :
         (st.weight < last.weight ? '用调整后的重量练稳每一组，先补足规定次数。' : '可先多休息一天，或手动调轻一档再练。');
@@ -5345,13 +5410,18 @@
     }[id];
     if (!built) return null;
     var params = { progression: built[0] };
-    if (id === 'gbr') params.weeksPerCycle = options && options.weeksPerCycle === 6 ? 6 : 8;
+    if (id === 'gbr') params.weeksPerCycle = options && [6, 7, 8].indexOf(options.weeksPerCycle) >= 0 ? options.weeksPerCycle : 8;
     if (id === 'strongcurves' || id === 'phul') params.weeksPerCycle = 12;
     var classicDays = built[1](db);
     classicDays.forEach(function (day) {
       day.slots.forEach(function (slot) {
         // 线性主项有自己的步幅和失败门槛。PPL 的辅助动作也有明确的达标加重规则。
         if (slot.prog === 'linear' || id === 'ppl') slot.scheme.nativeLoad = true;
+        if (id === 'gbr') {
+          slot.scheme.gbr = true;
+          slot.scheme.blockTarget = slot.init.value;
+          slot.init.value = slot.scheme.weight = gbrWeight(slot, slot.init.value, 1, db.params);
+        }
       });
     });
     return { template: id, name: plan.name, progression: built[0], trainingModel: model, ruleVersion: 1, days: classicDays, params: params };

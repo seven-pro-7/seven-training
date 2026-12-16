@@ -69,4 +69,49 @@ for (const [id, reps, next] of [['greyskull', 10, 55], ['ppl', 5, 55], ['sl5x5',
   assert.equal(copy.params.totalWeeks, 15);
   assert.equal(copy.params.weeksPerCycle, 3);
 }
-console.log('独立规则通过：专属加重、旧版回放、显式周期与计划隔离');
+// GBR 用实际训练轮推进。轻量阶段有明确百分比，工作阶段才按完成的次数补充进阶。
+for (const length of [6, 7, 8]) {
+  let db = start('gbr', { weeksPerCycle: length });
+  const pid = G.activePid(db);
+  for (let round = 1; round <= length + 2; round++) {
+    const phase = G.trainingPhase(db);
+    assert.equal(phase.cycle, round > length ? 2 : 1);
+    assert.equal(phase.weekInCycle, (round - 1) % length + 1);
+    assert.equal(G.buildPlan(db).rows.length, length);
+    if (phase.weekInCycle <= 2) assert.equal(phase.stage, 'ramp');
+    if (round === length) assert.equal(phase.stage, 'review');
+    for (const day of db.days) {
+      const slot = day.slots[0];
+      const entry = { sets: Array(slot.scheme.sets).fill(slot.scheme.repMax), effort: 'hard' };
+      if (day.id === 'L1') {
+        if (round === 1) entry.w = 85;
+        if (round !== 1) assert.equal(G.buildTrain(db).items[0].weight, phase.weekInCycle === 1 ? 85 : phase.weekInCycle === 2 ? 95 : 100);
+      }
+      save(db, entry);
+    }
+    if (round === 1) {
+      G.startProgram(db, G.templateDef(db, 'phul'));
+      assert.equal(G.trainingPhase(G.planView(db, pid)).weekInCycle, 2);
+      db = restore(db);
+      G.resumeProgram(db, pid);
+    }
+  }
+}
+{
+  const db = start('gbr');
+  assert.ok(save(db, { w: 85, sets: [6, 6, 4, 6] }).nextWeight < 85);
+}
+{
+  const db = start('phul');
+  for (let i = 1; i <= 12; i++) {
+    if (i === 12) assert.equal(G.trainingPhase(db).stage, 'review');
+    for (const day of db.days) {
+      const { sets, repMax } = day.slots[0].scheme;
+      save(db, { sets: Array(sets).fill(repMax) });
+    }
+  }
+  assert.equal(G.trainingPhase(db).cycle, 2);
+  assert.equal(G.trainingPhase(db).weekInCycle, 1);
+  assert.ok(G.buildTrain(db).items[0].weight > db.days[0].slots[0].init.value);
+}
+console.log('独立规则通过：专属加重、旧版回放、显式周期、GBR 起步与 PHUL 复盘');

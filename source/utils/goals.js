@@ -296,13 +296,13 @@
 
     lifetime.replays.forEach(function (entry) {
       var prog = entry.program || {};
-      // 新计划按完成的训练轮推进；只有 5/3/1 有固定的四轮波浪。
-      if (prog.trainingModel && prog.trainingModel !== 'wave') return;
       var rp = entry.rp || { sessions: [] };
       var pid = prog.id || 'p_init';
       var isActive = GZ && GZ.activePid ? GZ.activePid(db) === pid : true;
       var progDays = isActive ? (db.days || []) : ((prog.snap && prog.snap.days) || []);
       var progParams = isActive ? (db.params || {}) : ((prog.snap && prog.snap.params) || {});
+      // 滚动计划只有显式规定了周期才颁发周期徽章。
+      if (prog.trainingModel && !(progParams.weeksPerCycle > 0)) return;
       var dayIds = progDays.map(function (d) { return d.id; });
       if (!dayIds.length) return;
       var wpc = Math.max(1, Number(progParams.weeksPerCycle) || (prog.progression === 'gzclp' ? 8 : 4));
@@ -376,7 +376,7 @@
           startDate: first.rec.date,
           endDate: last.rec.date,
           recordId: last.rec.id,
-          title: (prog.name || '训练计划') + ' 第 ' + c + (prog.trainingModel ? ' 个波浪完成' : ' 轮通关'),
+          title: (prog.name || '训练计划') + ' 第 ' + c + (prog.trainingModel === 'wave' ? ' 个波浪完成' : prog.trainingModel ? ' 个周期完成' : ' 轮通关'),
           desc: detail
         };
         stamps.push(stamp);
