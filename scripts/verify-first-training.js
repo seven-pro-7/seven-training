@@ -130,6 +130,23 @@ async function main() {
   assert.equal((await state(home, 'training_first_session_v1')).source, 'related');
   await home.close();
 
+  const skipped = await page();
+  await browse(skipped, 'machine_two');
+  for (let i = 0; i < 4; i++) {
+    if (i) {
+      const item = skipped.locator('#body .qm-item:not(.is-skip)').first();
+      const open = item.locator('[data-act=qmopen]');
+      if (!await open.isVisible()) await item.locator('.qm-row').click();
+      await open.click();
+    }
+    await act(skipped, 'logmore');
+    await act(skipped, 'skip');
+  }
+  assert.equal((await state(skipped)).records.length, 0);
+  assert.equal((await state(skipped, 'training_first_session_v1')).saves.length, 0);
+  assert.match(await content(skipped), /至少记下一组/);
+  await skipped.close();
+
   const bar = await page();
   await act(bar, 'pick-goal', 'strength');
   await act(bar, 'pick-next');
