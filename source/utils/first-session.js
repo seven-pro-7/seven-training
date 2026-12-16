@@ -34,6 +34,28 @@
     return { valid: sets > 0 || minutes > 0, sets: sets, minutes: minutes };
   }
 
+  // 只解释已保存的进阶结果；动作下次出现在哪一练、是否加重都不在这里推算。
+  function advice(session) {
+    var entries = session.rec.entries;
+    var it = session.items.find(function (item) {
+      return item.judgment !== '跳过' && summary({ entries: { slot: entries[item.slotId] } }).valid;
+    });
+    if (!it) return '';
+    if (it.sub || it.detach) return '本次换了' + it.name + '，原动作仍按原计划练。';
+    var prefix = '下次练' + it.name + '，';
+    if (it.inputMode === 'cardio') return prefix + '目标 ' + it.nextStage + '。';
+    var weight = it.barNext != null ? it.barNext : it.nextWeight;
+    var load = positive(weight) ? GZ.fmtW(weight) + ' ' + GZ.unitOf(it.equip) : '';
+    if (load && it.judgment === '加重') return prefix + '动作稳定再试 ' + load + '。';
+    if (load && it.judgment === '减轻') return prefix + '先减到 ' + load + '，稳住动作。';
+    if (it.inputMode === 'sets') {
+      var hold = load ? '保持 ' + load + '，' : '';
+      var capped = entries[it.slotId].sets.every(function (n) { return n >= it.reps; });
+      return prefix + hold + (capped ? '每组 ' + it.reps + ' 次，保持动作稳定。' : '逐步练到每组 ' + it.reps + ' 次。');
+    }
+    return prefix + '按 ' + it.nextStage + ' 练' + (load ? '，' + (it.inputMode === 'wave' ? '顶组 ' : '') + load : '') + '。';
+  }
+
   function timestamp(t) { return Number.isFinite(t) && t > 0; }
 
   // 与 GZ.today() 一致，日期和实际保存日不符的补录不算复练。
@@ -45,27 +67,31 @@
 
   /**
    * cohort: 'new' 才进分母；attempts: [{at, matched}] 每次明确匹配一次。
+   * source: 成功开练的入口。旧数据不根据浏览记录猜测来源。
    * enteredAt: 首次进入；startedAt: 首次开练；firstLogAt: 首次有效记组或记分钟，均为毫秒时间戳。
    * saves: [{id, date, at}] 只在有效记录新建落盘后追加；只有未提供该字段时才从 records 回推。
    */
   function metrics(state, records) {
     state = state || {};
-    var out = { eligible: state.cohort === 'new', attempts: 0, noMatchCount: 0,
+    var out = { eligible: state.cohort === 'new', source: null, attempts: 0, noMatchCount: 0,
       noMatchRate: null, matchToFirstLogMs: null, firstSaved: false, repeat7d: false };
     if (!out.eligible) return out;
 
-    var attempts = new Set(), matchedAt = Infinity, start = state.startedAt;
+    var attempts = new Set(), latest = null, start = state.startedAt;
     (state.attempts || []).forEach(function (a) {
       if (!a || !timestamp(a.at) || typeof a.matched !== 'boolean' || attempts.has(a.at)) return;
       attempts.add(a.at);
       if (!a.matched) out.noMatchCount++;
-      else if (a.at <= start) matchedAt = Math.min(matchedAt, a.at);
+      if (a.at <= start && (!latest || a.at > latest.at)) latest = a;
     });
     out.attempts = attempts.size;
     if (attempts.size) out.noMatchRate = out.noMatchCount / attempts.size;
     if (!timestamp(start)) return out;
-    if (isFinite(matchedAt) && timestamp(state.firstLogAt) && state.firstLogAt >= start) {
-      out.matchToFirstLogMs = state.firstLogAt - matchedAt;
+    if (['recommendation', 'related', 'library'].indexOf(state.source) >= 0) out.source = state.source;
+    // 换过条件以最后一次匹配为准；自选和确认相关方案都不是一次命中。
+    if ((!out.source || out.source === 'recommendation') && latest && latest.matched &&
+        timestamp(state.firstLogAt) && state.firstLogAt >= start) {
+      out.matchToFirstLogMs = state.firstLogAt - latest.at;
     }
 
     // 已观测的保存事件不受后来修改、删除或导入影响。每个 id 只取首次保存。
@@ -91,5 +117,5 @@
     return out;
   }
 
-  return { summary: summary, metrics: metrics };
+  return { summary: summary, metrics: metrics, advice: advice };
 });
