@@ -141,13 +141,16 @@ for (const effort of ['hard', 'easy', 'steady', undefined, 'unknown']) {
 
 // 同动作但组数不同，即使次数区间相同也不能联动；旧实例继续按原规则回放。
 for (const legacy of [false, true]) {
-  const db = plan('db_strength', true, legacy);
-  const [a, , c] = db.days, row = a.slots[1], other = c.slots[1];
+  const db = plan('db_two', true, legacy);
+  const [a, b] = db.days;
+  const row = a.slots.find(s => s.name === '哑铃俯身划船');
+  const other = b.slots.find(s => s.name === row.name);
+  other.scheme.sets = row.scheme.sets + 1;
   assert.equal(row.name, other.name);
   assert.equal(row.scheme.repMax, other.scheme.repMax);
   assert.notEqual(row.scheme.sets, other.scheme.sets);
   assert.equal(GZ.sameStimulusSlot(db, row, other), legacy);
-  record(db, a, row, { w: 6.5, sets: [8, 8, 8] });
+  record(db, a, row, { w: 6.5, sets: Array(row.scheme.sets).fill(row.scheme.repMax) });
   assert.equal(GZ.replay(db).states[other.id].weight, legacy ? 6.5 : other.init.value);
   assert.equal(GZ.adjustSlot(db, a.id, row.id, 10).synced.length, legacy ? 1 : 0);
 }
