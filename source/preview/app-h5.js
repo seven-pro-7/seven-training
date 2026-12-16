@@ -1255,6 +1255,29 @@
       '<div class="inline-rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + pct + '%"></i></div>' +
       '</div></div>';
   }
+  function dumbbellChoice(db) {
+    var fixed = GZ.fixedDumbbellMode(db);
+    if (fixed === null) return '';
+    return '<button type="button" class="load-choice" data-act="fixedload" aria-pressed="' + fixed + '">' +
+      (fixed ? '已固定哑铃重量 · 改为可加重' : '只有一对哑铃？固定这套计划的重量') + '</button>';
+  }
+  function changeDumbbells() {
+    var db = load(), fixed = GZ.fixedDumbbellMode(db);
+    if (fixed === null || !GZ.setFixedDumbbells(db, !fixed) || !save(db)) {
+      toast('未能保存哑铃设置，请重试');
+      return false;
+    }
+    toast(fixed ? '各组达标后再建议加重' : '保持单只重量，先练次数和控制');
+    return true;
+  }
+  function lastGroupFeedback(en) {
+    return '<div class="effort" role="group" aria-label="末组感受，选填">' +
+      '<p>末组还能做几次？<span>选填</span></p><div class="effort-choices">' +
+      [['easy', '轻松', '3 次以上'], ['steady', '刚好', '1–2 次'], ['hard', '吃力', '没有余力']].map(function (item) {
+        return '<button type="button" data-act="logeffort" data-v="' + item[0] + '" aria-pressed="' + (en.effort === item[0]) +
+          '">' + item[1] + '<small>' + item[2] + '</small></button>';
+      }).join('') + '</div></div>';
+  }
   function renderSetLog(vm) {
     var ctx = logCtx(vm); if (!ctx) { S.train.log = null; return renderTrain(); }
     var t = S.train, it = ctx.it, en = ctx.en, screen = (t.log.screen === 'rest' ? 'work' : t.log.screen) || 'work';
@@ -1392,6 +1415,10 @@
       h += '</div>';
       if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
       else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
+      if (vm.trainingModel && !t.recordId && !it.sub && !en.ex && !vm.deload && screen === 'work') {
+        if (cur === it.sets - 1 && (it.inputType === 'sets' || it.inputType === 'linear')) h += lastGroupFeedback(en);
+        if (it.equip === '哑铃' && (cur === 0 || cur === it.sets - 1)) h += dumbbellChoice(load());
+      }
       h += '</div></div>' + inlineDetailRestHtml(it) + '<div class="log-bottom">';
       var can = !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
@@ -2360,6 +2387,15 @@
       case 'logdot': return onLogDot(Number(ds.i));
       case 'closeconfirmyes': return acceptCloseConfirm();
       case 'closeconfirmno': return dismissCloseConfirm();
+      case 'fixedload': return changeDumbbells();
+      case 'logeffort':
+        en = entry(t.log.slot);
+        if (en.effort === ds.v) delete en.effort;
+        else en.effort = ds.v;
+        document.querySelectorAll('[data-act=logeffort]').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.dataset.v === en.effort));
+        });
+        return false;
       case 'logsave': return commitSet();
       case 'logretry': return retryQuick();
       case 'logcorrectsave': return saveCorrection();
@@ -2785,16 +2821,30 @@
     var t = S.train, vm = trainVM(), it = vm.items.filter(function (x) { return x.slotId === slot; })[0];
     var ctx = GZ.swapContext(load(), t.day, slot);
     t.swap = { show: true, slotId: slot, dayId: t.day, slotRole: (ctx && ctx.role) || (it && it.role) || 'accessory', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
-      isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW };
+      isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW,
+      options: vm.trainingModel && !t.recordId ? GZ.exerciseOptions(load(), slot) : [] };
   }
   function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
+  function swapRows(sw) {
+    var lib = swapLib(), h = '';
+    var options = !sw.q && sw.fit === 'plan' && !sw.isSub ? sw.options : null;
+    if (options && options.length) {
+      h = '<div class="sec-h">同类动作</div><div class="list">' + options.map(function (x) {
+        return '<button type="button" class="cell variant" data-act="swappick" data-name="' + esc(x.name) +
+          '" aria-pressed="' + (sw.sel === x.name) + '"><span class="flex1">' + esc(x.name) +
+          '<small>' + esc(x.reason) + '</small></span>' + CHEV + '</button>';
+      }).join('') + '</div><div class="sec-h">其他动作</div>';
+      lib.list = lib.list.filter(function (x) { return !options.some(function (o) { return o.name === x.name; }); });
+    }
+    return h + '<div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div>';
+  }
   function updateSwapList() {
     var el = document.getElementById('swapList'), sw = S.train.swap; if (!el) return;
-    el.innerHTML = '<div class="list">' + libRows(swapLib(), { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div>';
+    el.innerHTML = swapRows(sw);
     var sg = document.getElementById('swapSeg'); if (sg) sg.style.display = sw.q ? 'none' : '';
   }
   function renderSwap() {
-    var t = S.train, sw = t.swap, lib = swapLib(), cat = sw.category, h = '';
+    var t = S.train, sw = t.swap, cat = sw.category, h = '';
     var enter = t._subIn ? ' qm-enter' : '';
     t._subIn = false;
     var vm = trainVM();
@@ -2811,7 +2861,7 @@
         ? '<div class="sec-f t1-only">' + esc(cat.hint) + '</div>'
         : '<div id="swapSeg"' + (sw.q ? ' style="display:none"' : '') + '>' + seg(fitChoices(cat).map(function (x) { x.on = (x.data.indexOf('"' + sw.fit + '"') >= 0); return x; }), -1, 'swapfit') + '</div>' +
           (cat.hint ? '<div class="sec-f">' + esc(cat.hint) + '</div>' : '')) +
-      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div></div>' +
+      '<div class="lib-list" id="swapList">' + swapRows(sw) + '</div>' +
       '</div>';
     if (sw.sel) {
       var guide = exerciseGuide(load(), sw.sel);
@@ -2824,7 +2874,7 @@
       if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重' && sw.selEquip !== '有氧') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
         ? '仅替换本次训练，不改变「' + esc(sw.planName) + '」的阶段和重量。'
-        : '从第 ' + sw.week + ' 周起替换，仍按「' + esc(sw.category.label) + '」进阶，保留历史记录。') + '</div>' +
+        : '从第 ' + sw.week + (vm.trainingModel ? ' 轮' : ' 周') + '起替换，仍按「' + esc(sw.category.label) + '」进阶，保留历史记录。') + '</div>' +
         '<button type="button" class="btn-primary swap-ok" data-act="swapok">确认更换</button></div>';
     }
     return h + '</div>';
@@ -2913,7 +2963,7 @@
       if (!save(db)) { toast('这次更换还没记到本机'); return; }
       retargetLogged(en, sw.curName, sw.sel);
       delete en.ex; en.w = null; en.editW = false;
-      toast(r && r.base ? '已更换为 ' + sw.sel : '第 ' + r.fromWeek + ' 周起改为 ' + sw.sel);
+      toast(r && r.base ? '已更换为 ' + sw.sel : GZ.weekText(r.fromWeek, db.params) + '起改为 ' + sw.sel);
       dismissSwap(); clearSlotTransient(sw.slotId); persistOpen(); render();
     };
     if (had) {
@@ -3319,7 +3369,7 @@
         '<div class="prog"><div class="row between"><span class="cap">第 ' + phase.round + ' 轮</span><span class="cap">' +
         vm.weekDone + ' / ' + vm.weekPlanned + ' 练</span></div><div class="bar"><div class="bar-in" style="width:' + vm.weekProgress + '%"></div></div></div>' +
         '<p class="hold-s">' + esc(phase.summary) + '</p><p class="hold-s">' + esc(phase.advice) + '</p>' +
-        (cadence ? '<p class="hold-s">' + esc(cadence.recovery) + '</p>' : '') + '</div>';
+        (cadence ? '<p class="hold-s">' + esc(cadence.recovery) + '</p>' : '') + dumbbellChoice(db) + '</div>';
     } else if (live) {
       h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">' + (vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练') + '</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
         '<span class="cap">' + vm.next.weekText + (vm.next.deload ? ' · 减载周' : '') + '</span></div><div class="go-btn" data-act="go" data-day="' + vm.next.day + '">去训练</div></div>' +
@@ -3572,6 +3622,7 @@
     persistOpen();
   }
   function planAct(act, ds, el) {
+    if (act === 'fixedload') return changeDumbbells();
     var p = S.plan;
     if (act === 'setmax') return openSettings('plan');
     if (act === 'swappick' && p.slot && p.slot.mode === 'pick') {

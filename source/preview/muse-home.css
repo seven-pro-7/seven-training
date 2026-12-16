@@ -589,6 +589,27 @@
 .app.on-log .screen-work .set-path { margin: 0; width: auto; flex: 1 1 auto; }
 .app.on-log .set-path-wrap .path-cap { flex: 0 0 auto; white-space: nowrap; font-size: 12px; font-weight: 500; color: #6B7280; }
 .app.on-log .screen-work .rep-panel { margin-top: 10px; text-align: left; }
+.effort { margin: 14px 0 4px; font-size: var(--fs-sub); }
+.effort p { display: flex; justify-content: space-between; margin: 0 2px 8px; font-weight: 600; }
+.effort p span { color: var(--secondary); font-weight: 400; }
+.effort-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.effort-choices button, .load-choice, .swap-page .variant {
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+.effort-choices button { padding: 8px 0; border-radius: 12px; background: var(--fill); font-weight: 600; }
+.effort-choices small, .swap-page .variant small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; }
+.effort-choices button[aria-pressed="true"], .swap-page .variant[aria-pressed="true"] {
+  background: var(--mint-soft);
+  box-shadow: inset 0 0 0 1.5px var(--mint-deep);
+}
+.load-choice { width: 100%; font-size: var(--fs-sub); font-weight: 600; color: var(--mint-deep); }
+.swap-page .variant { width: 100%; text-align: left; padding-block: 12px; }
+.phase-card .hold-s { margin: 8px 0 0; line-height: 1.55; }
 .app.on-log .work-card {
   background: #FFFFFF;
   border: 1px solid #E8E8EE;
