@@ -4844,7 +4844,7 @@
       { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', focus: 'physique', goals: ['muscle_gain'], blurb: '拉、推、腿每周循环两轮，主项末组尽量多做，适合能安排高频训练的人。' },
       { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '本版每次 5 项，围绕臀推、深蹲和硬拉安排臀腿训练，每次也有上肢推和拉。' }
     ];
-    var published = classic.concat(Catalog ? Catalog.plans : []).filter(function (p) { return publishedTemplate(p.id); });
+    var published = (Catalog ? Catalog.plans : []).concat(classic).filter(function (p) { return publishedTemplate(p.id); });
     return Catalog ? published.map(Catalog.enrich) : published;
   }
   function recommendTemplates(db, preferences) {
@@ -4868,8 +4868,8 @@
         var rp = replay(view), tplProgLive = progressionOf(view).id;
         return {
           id: cat ? cat.id : key,
-          name: cat ? cat.name : (inst.name || key),
-          daysLabel: cat ? cat.days : ('每周 ' + view.days.length + ' 练'),
+          name: inst.name || (cat ? cat.name : key),
+          daysLabel: '每周 ' + view.days.length + ' 练',
           blurb: cat ? cat.blurb : '当前档案中保留的历史计划实例，继续按原有编排与记录运行。',
           progression: tplProgLive,
           live: true, status: inst.status, fixedDumbbells: usesFixedDumbbells(view.days),
@@ -4886,7 +4886,7 @@
               }
               var unit = unitOf(eq);
               var weight = s.prog === 'cardio' ? st.stage : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
-              return { role: slotRole(s), badge: slotBadge(s, tplProgLive), name: s.name, equip: eq, text: schemeText(s), weight: weight, adjusted: !!st.adjusted };
+              return { role: slotRole(s), badge: slotBadge(s, tplProgLive), name: s.name, equip: eq, text: schemeText(s), rest: restForSlot(s, tplProgLive), weight: weight, adjusted: !!st.adjusted };
             }) };
           })
         };
@@ -4904,7 +4904,7 @@
         if (s.scheme && s.scheme.link && byId[s.scheme.link]) w = ceilTo(initWeight(byId[s.scheme.link], P) * (s.scheme.pct || 0.5), (s.scheme.inc) || 2.5);
         var unit = unitOf(eq);
         var weight = s.prog === 'cardio' ? ((s.scheme && s.scheme.minutes || 20) + ' 分钟') : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
-        return { role: slotRole(s), badge: slotBadge(s, tplProg), name: s.name, equip: eq, text: schemeText(s), weight: weight };
+        return { role: slotRole(s), badge: slotBadge(s, tplProg), name: s.name, equip: eq, text: schemeText(s), rest: restForSlot(s, tplProg), weight: weight };
       }) };
     }) };
   }

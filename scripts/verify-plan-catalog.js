@@ -154,6 +154,12 @@ assert.ok(!C.match(catalog, { ...trained, minutes: 30 }).askBarbell);
 assert.ok(!C.match(catalog, { ...trained, barbell: false }).matches.some(p => p.barbell));
 assert.equal(first({ ...trained, experience: '零基础' }), 'machine_two');
 assert.equal(first({ ...gym, experience: '有经验', frequency: 0 }), 'machine_two');
+const unsure = C.match(catalog, { ...home, frequency: 0, minutes: 20, experience: '初学者' });
+assert.deepEqual(unsure.matches, []);
+assert.deepEqual(unsure.adjustments, [{ key: 'minutes', value: 25 }]);
+const advanced = { ...trained, goal: 'muscle_gain', experience: '高阶训练者' };
+assert.equal(first({ ...advanced, frequency: 5 }), 'phat');
+assert.equal(first({ ...advanced, frequency: 6 }), 'ppl');
 assert.equal(first({ ...home, equipment: ['弹力带'] }), undefined);
 assert.equal(first({ ...home, goal: 'strength', frequency: 3, experience: '初学者' }), 'db_strength');
 assert.equal(first({ ...home, ...C.intents.hips, frequency: 3, experience: '初学者' }), 'hips_db');
@@ -168,7 +174,7 @@ const counts = { direct: 0, related: 0, adjust: 0, none: 0 };
 for (const experience of ['零基础', '初学者', '有经验', '高阶训练者']) {
   for (const setup of [home, gym]) for (const frequency of [2, 3, 4]) for (const minutes of [30, 45, 60]) {
     for (const [intent, { goal, part }] of Object.entries(C.intents)) {
-      const p = { ...setup, intent, goal, part, frequency, minutes, experience, barbell: experience === '有经验' };
+      const p = { ...setup, intent, goal, part, frequency, minutes, experience, barbell: ['有经验', '高阶训练者'].includes(experience) };
       const result = C.match(catalog, p);
       if (experience === '零基础') counts[result.matches.length ? 'direct' : result.related ? 'related' : result.adjustments.length ? 'adjust' : 'none']++;
       if (!part) assert.ok(result.matches.length, JSON.stringify(p));

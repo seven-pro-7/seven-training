@@ -264,12 +264,15 @@
     db_two: { hips: '深蹲和臀桥', upper: '俯卧撑、推肩和划船', back: '推肩和划船', posture: '哑铃划船' },
     db_strength: { hips: '深蹲和硬拉', upper: '俯卧撑、推肩和划船', back: '推肩和划船', core: '死虫式和鸟狗式' }
   };
+  function foundation(c) { return c.id === 'machine_two' || c.id === 'db_two'; }
   // 库筛选使用精确频次、包含某件器材；伙伴必须能排下整周并备齐全部器材。
   function match(catalog, preferences) {
     var p = preferences || {}, place = p.place === '家里有简单器械' ? '在家' : p.place;
     var gear = list(p.equipment == null && place === '健身房' ? '器械' : p.equipment);
     var matches = [], related = [], adjustments = [], askBarbell = false;
     catalog.forEach(function (c) {
+      // 「还不确定」只从两套入门全身计划起步，不因时长短而改推专项。
+      if (!p.goal && !p.part && !foundation(c)) return;
       // 5/3/1 需先提供四项最大重量，保留主动选择入口。
       if (!isPublished(c.id) || c.id === '531' || !accepts(c, 'place', place) ||
           !accepts(c, 'experience', p.experience || '零基础') ||
@@ -291,12 +294,11 @@
       else if (!overTime) adjustments.push({ key: 'frequency', value: c.frequency });
     });
     function priority(c) {
-      var foundation = c.id === 'machine_two' || c.id === 'db_two';
-      var primary = p.goal ? c.goals[0] === p.goal : foundation;
+      var primary = p.goal ? c.goals[0] === p.goal : foundation(c);
       var secondary = p.secondary && supports(c, p.secondary, p.secondaryPart);
       return [Number(primary), p.frequency ? c.frequency : -c.frequency, Number(!!secondary),
         Number(p.goal === 'strength' && c.barbell),
-        Number(place === '健身房' && c.equipment.indexOf('器械') >= 0), Number(foundation),
+        Number(place === '健身房' && c.equipment.indexOf('器械') >= 0), Number(foundation(c)),
         -c.equipment.length, -c.minutes];
     }
     matches.sort(function (a, b) {

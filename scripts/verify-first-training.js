@@ -54,6 +54,7 @@ async function main() {
   await act(p, 'pick-week');
   assert.equal(await p.locator('.pk-day').count(), 2);
   assert.match(await content(p), /下拉与推肩/);
+  assert.match(await content(p), /组间休息 105 秒/);
   await act(p, 'pick-back');
   await act(p, 'pick-another');
   assert.match(await content(p), /一对哑铃练全身/);
@@ -157,6 +158,7 @@ async function main() {
   const lib = await page();
   await act(lib, 'pick-list');
   assert.equal(await lib.locator('#body [data-act=browse]').count(), GZ.templateCatalog().length);
+  assert.equal(await lib.locator('#body [data-act=browse]').first().getAttribute('data-id'), 'machine_two');
   await lib.fill('#body input[type=search]', '哑铃');
   await act(lib, 'pick-filters');
   await act(lib, 'pick-field', '4');

@@ -16,6 +16,8 @@ function verifyPublication() {
   const db = G.emptyProfile();
   const def = G.templateDef(db, 'sl5x5');
   const old = G.startProgram(db, def);
+  old.name = '保留我原来的名称';
+  assert.equal(G.templatePreview(db, 'sl5x5').name, old.name);
   const day = db.days[0];
   const record = G.saveRecord(db, { day: day.id, entries: { [day.slots[0].id]: { w: 25, v: 5 } } });
   G.pauseProgram(db);

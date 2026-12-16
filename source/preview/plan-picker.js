@@ -232,7 +232,12 @@
           return btn('adjust', text + icon('arrow'), 'pk-alt', value(a.key));
         }).join('');
       if (gap.related) h += '<p class="pk-reason">' + esc(relatedText()) + '</p>' + btn('related', '看看全身训练' + icon('arrow'), 'pk-alt');
-      if (!gap.adjustments.length && !gap.related) h += '<p class="pk-note">现有计划无法同时满足你的目标和训练条件。可以返回修改，或自行查看计划要求。</p>';
+      if (!gap.adjustments.length && !gap.related) {
+        var explanation = goals[0] === 'core' && answers.experience === '零基础'
+          ? '目前还没有适合零基础的腰腹专项计划。'
+          : '现有计划无法同时满足你的目标和训练条件。';
+        h += '<p class="pk-note">' + explanation + '可以返回修改，或自行查看计划要求。</p>';
+      }
       return h + '</div>' + foot(btn('back', '修改训练安排', 'pk-cta') +
         '<div class="pk-links">' + btn('list', '直接选计划') + '</div>');
     }
@@ -248,7 +253,8 @@
     function dayHtml(day, i) {
       return '<section class="pk-box pk-day"><h2><span>' + (i ? '第 ' + (i + 1) + ' 练' : '今天') + '</span>' + esc(day.name) + '</h2>' +
         day.slots.map(function (slot) {
-          return '<div class="pk-move"><b>' + esc(slot.name) + '</b><span class="pk-note">' + esc(slot.text) + '</span></div>';
+          var rest = screen() === 'week' && slot.rest ? '<br>组间休息 ' + slot.rest + ' 秒' : '';
+          return '<div class="pk-move"><b>' + esc(slot.name) + '</b><span class="pk-note">' + esc(slot.text) + rest + '</span></div>';
         }).join('') + '</section>';
     }
     function source() {

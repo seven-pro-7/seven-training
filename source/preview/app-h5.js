@@ -3413,13 +3413,14 @@
     return '<div class="card"><div class="row between"><div class="prog-name">' + esc(name) + '</div>' + stPill(cur.status) + '</div></div>';
   }
   function tplTags(c) {
-    var bits = c.experience.concat([c.type, c.equipment.join('、')]);
+    var level = c.experience[0];
+    var bits = [level === '零基础' ? '零基础可练' : level === '初学者' ? '初学者起' : level, c.type, c.equipment.join('、')];
     return '<div class="tpl-tags">' + bits.map(function (t) { return '<span class="tpl-tag">' + esc(t) + '</span>'; }).join('') + '</div>';
   }
   function planCard(db, c) {
     var inst = openInstance(db, c.id);
     var ended = !inst && GZ.programList(db).some(function (p) { return GZ.templateKey(p.template) === c.id && p.status === 'ended'; });
-    return '<div class="card lib-card tap" data-act="browse" data-id="' + c.id + '"><div class="row between"><span class="tpl-name">' + esc(c.name) + '</span>' + stPill(inst ? inst.status : (ended ? 'ended' : '')) + '</div>' +
+    return '<div class="card lib-card tap" data-act="browse" data-id="' + c.id + '"><div class="row between"><span class="tpl-name">' + esc(inst && inst.name || c.name) + '</span>' + stPill(inst ? inst.status : (ended ? 'ended' : '')) + '</div>' +
       '<div class="tpl-days">' + esc(c.days) + ' · 每次约 ' + c.minutes + ' 分钟' + (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' + tplTags(c) +
       (c.requirement ? '<div class="hold-s">' + esc(c.requirement) + '</div>' : '') +
       '<div class="tpl-blurb">' + esc(c.blurb) + '</div><div class="lib-more">查看安排 <span class="chev">›</span></div></div>';
@@ -3521,7 +3522,7 @@
       var hg = '<div class="sec-h">减载设置</div><div class="list">' +
         '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + esc(tpl) + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
       if (P.deloadEnabled) hg += '<div class="cell"><span class="flex1">每</span>' + inp('every', P.deloadEvery || 6, '周减载') + '</div>';
-      hg += '</div><div class="sec-f">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换。' + (P.deloadEnabled ? '每 ' + (P.deloadEvery || 6) + ' 周减载一次：T1 −50%、T2 −40%、T3 少 1 组（不影响进阶）。' : '这套计划目前不安排减载周。') + '</div>';
+      hg += '</div><div class="sec-f">本版 GZCLP 持续线性进阶，不设固定 8 周轮换。' + (P.deloadEnabled ? '每 ' + (P.deloadEvery || 6) + ' 周减载一次：T1 −50%、T2 −40%、T3 少 1 组（不影响进阶）。' : '这套计划目前不安排减载周。') + '</div>';
       return hg;
     }
     var h = '<div class="sec-h">这套计划的周期</div><div class="list">';
