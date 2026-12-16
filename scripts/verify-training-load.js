@@ -63,7 +63,20 @@ for (const id of ['db_two', 'db_strength', 'hips_db', 'posture_db']) {
   assert.equal(sub.effort, undefined);
   GZ.swapSlot(db, a.id, squat.id, '徒手深蹲');
   assert.equal(GZ.slotInfo(db, a.id, squat.id).weight, 0);
+  assert.equal(GZ.slotInfo(db, a.id, squat.id).name, '徒手深蹲');
+  assert(GZ.buildTrain(db, { day: a.id }).locked);
+  assert.equal(GZ.swapContext(db, a.id, squat.id).weight, 0);
   assert.equal(options(squat)[0].name, '椅子起坐');
+  assert.equal(GZ.effectiveSlot(db, squat, 2).slot.scheme.step, 0);
+  assert.equal(GZ.effectiveSlot(db, squat, 1).slot.scheme.step, 2);
+  record(db, a, squat, { sets: [12, 12, 12] });
+  GZ.swapSlot(db, a.id, squat.id, '高脚杯深蹲');
+  assert.equal(GZ.effectiveSlot(db, squat, 3).slot.scheme.step, 2);
+  assert.notEqual(GZ.swapContext(db, a.id, squat.id).weight, 20);
+  GZ.swapSlot(db, a.id, squat.id, '腿举');
+  assert.equal(GZ.setFixedDumbbells(db, true), false);
+  GZ.swapSlot(db, a.id, squat.id, '高脚杯深蹲');
+  assert(GZ.setFixedDumbbells(db, true));
 }
 {
   const db = plan('machine_two'), [a, b] = db.days;
