@@ -8,7 +8,9 @@
 
 ## 目录结构
 ```
-utils/engine.js          规则引擎（小程序与 H5 共用）：共享底座、12 套模板、动作库、判定、回放、趋势统计、复盘
+utils/engine.js          规则引擎（小程序与 H5 共用）：共享底座、计划实例、动作库、判定、回放、趋势统计、复盘
+utils/plan-catalog.js    公开计划、整周内容、目标与器材匹配、计划库筛选
+utils/first-session.js   首练摘要、下次建议与本机观测口径
 utils/insight.js         动作详情三模态分析（负重 / 自重 / 有氧）与分段 Epley e1RM
 utils/chart.js           Canvas2D 图表预设（折线 / 堆叠柱 / 有氧时长柱 / 环形）
 utils/recap.js           复盘总览与周分组汇总
@@ -28,7 +30,7 @@ pages/settings           设置：基础 1RM 底座、器材取整、计划专�
 ## 全局通用架构约定
 
 1. **通用槽位角色（`role`）**：
-   - 全产品动作库 `LIB`、12 套内置模板、引擎回放与双端界面统一采用 4 类通用角色：`main`（主项）、`assist`（辅助）、`accessory`（孤立）、`cardio`（有氧）。
+   - 全产品动作库 `LIB`、内置模板、引擎回放与双端界面统一采用 4 类通用角色：`main`（主项）、`assist`（辅助）、`accessory`（孤立）、`cardio`（有氧）。
    - 具体流派的专属展示名仅配置在 `ROLE_LABELS[progId]` 中（例如 5/3/1 辅助容量槽显示 `BBB`，GZCLP 计划内显示 `T1 / T2 / T3`），不外泄到全局契约或其他计划中。
    - 历史旧档案中遗留的槽位分层字段在 `normalize(db)` 中经 `normalizeRole()` 自动无损迁移为标准 `role`。
 2. **共享基础底座 + 计划独立快照**：
