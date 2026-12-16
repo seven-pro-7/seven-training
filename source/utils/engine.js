@@ -2259,7 +2259,7 @@
     if (e && e.skip || amrap === null || isNaN(amrap)) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = tm0; r.nextStage = '第' + wk + '周'; r.barNext = waveTop(tm0, wk, inc); return r; }
     r.input = amrap;
     // 只有旧式末组记录才假定前两组已完成。新处方逐组核对，末组超额不补前组缺口。
-    var actual = sc.checkSets && Array.isArray(e.groups) && e.groups.length === rows.length ? e.groups : null;
+    var actual = sc.checkSets && Array.isArray(e.groups) && e.groups.length ? e.groups : null;
     var missed = !!e.miss || amrap < top.reps;
     r.workReps = 0;
     r.loads.forEach(function (ld, i) {
@@ -2619,9 +2619,11 @@
       return res0;
     }
     // 记录上冻着当时的槽位动作，且和现在这个槽位不是同一个：按当时的动作展示，不推进当前槽位。
-    var remembered = e && e.slotName && e.slotName !== ef.slot.name;
+    // 删掉早期记录或更改日期后，原来的低次数组不能按另一阶段的高次数目标判失败。
+    var otherBlock = s.blocks && e && e.slotBlock != null && s.blocks[e.slotBlock] && e.slotBlock !== curvesBlock(week);
+    var remembered = e && e.slotName && (e.slotName !== ef.slot.name || otherBlock);
     if (remembered) {
-      var histSlot = Object.assign({}, ef.slot, {
+      var histSlot = Object.assign({}, ef.slot, otherBlock ? s.blocks[e.slotBlock] : null, {
         name: e.slotName, equip: equipOf(e.slotName, ''), role: normalizeRole(e.slotRole || e.slotTier || slotRole(ef.slot)), step: e.slotStep || ef.slot.step,
         init: e.slotInit || null, lift: e.slotLift || null
       });
@@ -2734,7 +2736,7 @@
         }
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
         states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
-        if (s.prog === 'w531' && s.scheme.checkSets) {
+        if (s.prog === 'w531' && s.scheme && s.scheme.checkSets) {
           // 缺练不等于力量退步，也不等于达标。该项本波浪不加重，不影响其他主项。
           if (waveWeek(week) === 4) states[s.id].cycleMiss = 0;
           else states[s.id].incompleteWave = !!(run.st.incompleteWave || res.sub || res.judgment === '跳过');
@@ -2858,7 +2860,7 @@
     var mode = { fixedDumbbells: fixedDumbbellMode(db) };
     var targets = day.slots.map(function (s) { return phaseSlot(db, rp, day, s, round, mode); });
     // 优先关注需要恢复的位置；专用计划始终围绕自己的主项，不把辅助动作的失败套到主项上。
-    var focus = template === 'phat' && targets.find(function (x) { return x.slot.scheme.phatSpeed; });
+    var focus = template === 'phat' && targets.find(function (x) { return isPhatSpeed(x.slot); });
     focus = focus || (!wave && !gz && targets.find(function (x) { return x.recovery; }));
     focus = focus || targets.find(function (x) { return slotRole(x.slot) === 'main'; }) ||
       targets.find(function (x) { return x.slot.equip !== '自重' && x.slot.prog !== 'cardio'; }) || targets[0];
@@ -2915,10 +2917,11 @@
       var reason = focus.stalled ? (focus.missed ? '连续两次未达标。' : '同重量连续三次没增加次数。') : '上次未达标。';
       return phase('recovery', '恢复调整', target, reason + relief + '达标后再推进。');
     }
-    if (!sc.nativeLoad && last && last.effort === 'hard' && last.judgment === '保持' && !focus.missed) {
+    if (last && !prescribedLoad(s, round - 1, db.params) && last.effort === 'hard' && last.judgment === '保持' && !focus.missed) {
       return phase('consolidate', '巩固动作', target, '上次末组没有余力。这次先保持重量和次数，做稳再进阶。');
     }
     if (s.prog === 'linear') {
+      if (focus.missed && sc.finalSetReset) return phase('retry', '巩固组次', target, '先补齐前几组。末组不足 ' + sc.reps + ' 次才下调负重。');
       if (focus.missed) return phase('retry', '巩固组次', target, '上次未做满，先补齐每组次数。连续 ' + (sc.failLimit || 3) + ' 次未达标后下调重量。');
       if (sc.weekly) return phase('linear', '按训练周加重', target, '每三练算一个训练周。同周保持重量，达标后下个训练周加 ' + fmtW(sc.step) + ' kg。');
       var extra = sc.doubleAt ? '末组达到 ' + sc.doubleAt + ' 次可加两个步幅。' : (sc.amrap ? '末组保留一两次余力。' : '');
@@ -3335,6 +3338,13 @@
         var cnt = rp.counts[d.id] || 0, ahead = w - cnt - 1; // 0 = 下一次
         var nwT1 = cnt + 1, efT1 = effectiveSlot(db, t1, nwT1, rp.hist), progT1 = progressionOf(db, efT1.slot);
         var st = startState(t1, rp.states[t1.id], efT1, nwT1, progT1), proj;
+        // 只投影计划规定的阶段变化；未来是否达标、加重不作假设。
+        if (t1.blocks && ahead > 0) {
+          for (var boundary = Math.ceil(nwT1 / 4) * 4 + 1; boundary <= w; boundary += 4) {
+            efT1 = effectiveSlot(db, t1, boundary, rp.hist);
+            st = startState(t1, st, efT1, boundary, progT1);
+          }
+        }
         if (t1.prog === 'cardio') {
           return { day: d.id, week: w, status: (d.id === rec.day && ahead === 0) ? 'next' : (ahead === 0 && w === rec.week ? 'ready' : 'todo'),
             w: st.stage || (((t1.scheme && t1.scheme.minutes) || 20) + ' 分钟'), isCardio: true, j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: false };
@@ -3345,6 +3355,10 @@
           proj = ceilTo(tmW * pctW, (t1.scheme && t1.scheme.inc) || 2.5);
         } else if (t1.prog === 'linear') {
           proj = st.weight + (t1.scheme.step || 0) * Math.max(0, w - cnt - 1);
+        } else if (t1.scheme && t1.scheme.gbr && ahead > 0) {
+          var ramp = cycleOf(nwT1, P).wc <= 2;
+          var target = ramp ? st.blockTarget || t1.scheme.blockTarget : st.weight;
+          proj = gbrWeight(efT1.slot, target, cycleOf(w, P).wc, P);
         } else if (t1.prog) {
           proj = st.weight;
         } else {
@@ -4316,7 +4330,8 @@
     }
     if (prog.id === 'cardio' || rk === 'cardio') return { key: 'cardio', label: '有氧', hint: '只记分钟，不记重量。', names: null, part: part, locked: false };
     var label = slotBadge(slot, prog.id);
-    var hint = isPhatSpeed(slot) ? fixedInputHint(slot) : prog.id === 'fixed' ? '同一主动作的固定容量。' : prog.id === 'w531' ? '百分比波浪的主项。' : prog.id === 'linear' ? '完成规定次数就加重。' : '全部做到区间上限才加重。';
+    var hint = isPhatSpeed(slot) ? fixedInputHint(slot) : prog.id === 'fixed' ? '同一主动作的固定容量。' : prog.id === 'w531' ? '百分比波浪的主项。' : prog.id === 'linear' ? linearInputHint(slot.scheme) : '全部做到区间上限才加重。';
+    if (slot.scheme && slot.scheme.gbr) hint = '前两轮按 85%、95% 起步，工作阶段各组达到上限后加重。';
     return { key: prog.id + ':' + label, label: label, hint: hint, names: (prog.id === 'fixed' || prog.id === 'w531') ? [name || slot.name] : null, part: part, locked: false };
   }
   function libRow(db, x, cur, roleHint, isCatalog, slot, rp) {
@@ -4517,6 +4532,10 @@
         var e = entries[s.id];
         if (!e) return;
         var ef = effectiveSlot(db, s, before + 1, null);
+        if (s.blocks) {
+          var original = previous && previous.entries && previous.entries[s.id];
+          e.slotBlock = original && original.slotBlock != null ? original.slotBlock : curvesBlock(before + 1);
+        }
         if (ownerPid === activePid(db) && assistedLoad(db, s) && s.scheme && !rec.deload) {
           var effort = lastEffort(ef.slot, rec.entries[s.id]);
           if (effort) e.effort = effort;
@@ -5412,10 +5431,10 @@
   }
 
   // 只取当轮处方；手动换项、调重与进阶状态仍由槽位回放处理。无分段的旧实例保持原样。
+  function curvesBlock(week) { return Math.floor(((Math.max(1, week || 1) - 1) % 12) / 4); }
   function curvesSlot(s, week) {
     if (!Array.isArray(s.blocks) || s.blocks.length !== 3) return s;
-    var index = Math.floor(((Math.max(1, week || 1) - 1) % 12) / 4);
-    return Object.assign({}, s, s.blocks[index]);
+    return Object.assign({}, s, s.blocks[curvesBlock(week)]);
   }
 
   /**

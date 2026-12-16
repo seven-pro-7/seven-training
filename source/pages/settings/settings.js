@@ -82,18 +82,20 @@ Page({
         id: s.id, role: rk, badge: GZ.slotBadge(s, curProg), name: ef.slot.name, equip: eq, equipLabel: eq + (eq === '哑铃' ? '·单只' : eq === '负重' ? '·外加' : ''),
         recText: rec.text + (rec.unit === '自重' ? '' : ' ' + rec.unit), recNote: rec.note, recWeight: rec.weight,
         init: s.init, opts: list, optIdx: list.indexOf(ef.slot.name),
-        changeText: ef.change ? '第 ' + ef.change.fromWeek + ' 周起更换 · 原 ' + s.name : '',
+        changeText: ef.change && ef.change.name ? GZ.weekText(ef.change.fromWeek, P) + '起更换 · 原 ' + s.name : '',
         initW: GZ.fmtW(GZ.initWeight(s, P)),
         baseIdx: s.init.type === 'pct' ? GZ.LIFT_ORDER.indexOf(s.init.base) : 0,
         baseName: s.init.type === 'pct' ? GZ.LIFTS[s.init.base] : '',
         pctText: s.init.type === 'pct' ? Math.round(s.init.pct * 100) : '',
-        stepText: eq === '有氧' ? '有氧 · 记分钟' : eq === '自重' ? '自重 · 达上限后改负重' : eq === '哑铃' ? GZ.dumbbellStepText(GZ.dumbbellFineInc(ef.slot.name, eq, GZ.incOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P))) : ('每次 +' + GZ.stepOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P) + ' kg · 按 ' + GZ.incOf(Object.assign({}, s, { name: ef.slot.name, equip: eq }), P) + ' kg 档')
+        stepText: ef.slot.scheme && ef.slot.scheme.weekly ? '每三练结算，达标后 +' + ef.slot.scheme.step + ' kg' :
+          ef.slot.scheme && ef.slot.scheme.phatSpeed ? '力量日同动作重量的 65%' :
+          eq === '有氧' ? '有氧 · 记分钟' : eq === '自重' ? '自重 · 达上限后改负重' : eq === '哑铃' ? GZ.dumbbellStepText(GZ.dumbbellFineInc(ef.slot.name, eq, GZ.incOf(ef.slot, P))) : ('步幅 +' + GZ.stepOf(ef.slot, P) + ' kg · 按 ' + GZ.incOf(ef.slot, P) + ' kg 档')
       }; })
     }));
     const isGz = curProg === 'gzclp';
     const isWave = curProg === 'w531';
     const showTM = isGz || isWave;
-    const pRules = GZ.progressionRules ? GZ.progressionRules(curProg) : { name: curProg, summary: '' };
+    const pRules = GZ.progressionRules ? GZ.progressionRules(curProg, P.__rounds, GZ.activeProgram(db)) : { name: curProg, summary: '' };
     this.setData({
       p: P, profile: Share.profile(P.shareProfile), isGz, isWave, showTM, mainLabel: GZ.roleLabel(curProg, 'main'), progName: pRules.name, progSummary: pRules.summary, ruleNote: isGz ? GZ.ruleModeNote(P) : '', days, libCount: GZ.libUnique(db).length, customCount: db.customLib.length, recordCount: db.records.length, tmPct: Math.round((P.tmRatio || 0.9) * 100), backupText: GZ.backupLabel(store.lastBackup()),
       baselineText: Object.keys(db.exerciseBaselines || {}).length ? Object.keys(db.exerciseBaselines).length + ' 个' : '练过自动记下',

@@ -122,6 +122,8 @@ for (const length of [6, 7, 8]) {
       save(db, entry);
     }
     if (round === 1) {
+      const rows = G.buildPlan(db).rows;
+      assert.deepEqual(rows.slice(0, 3).map(r => Number(r.cells[0].w)), [85, 95, 100]);
       G.startProgram(db, G.templateDef(db, 'phul'));
       assert.equal(G.trainingPhase(G.planView(db, pid)).weekInCycle, 2);
       db = restore(db);

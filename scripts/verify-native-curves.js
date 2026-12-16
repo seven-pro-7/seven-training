@@ -45,6 +45,10 @@ for (const day of def.days) {
 // 按同一日期连续记完 48 练，不依赖现实日期推进。第 5 轮换入深蹲时应使用建档时的基线。
 G.startProgram(db, def);
 assert.equal(G.activeProgram(db).ruleVersion, 1);
+const grid = G.buildPlan(db).rows;
+assert.equal(grid[0].cells[1].w, '自重');
+assert.equal(grid[4].cells[1].w, G.fmtW(b.slots[0].blocks[1].scheme.weight));
+assert.equal(grid[8].cells[1].w, G.fmtW(b.slots[0].blocks[2].scheme.weight));
 G.setBaseline(db, '杠铃深蹲', 30);
 const original = clone(db.days);
 for (let week = 1; week <= 12; week++) {
@@ -90,6 +94,14 @@ const next = G.buildTrain(restored);
 assert.equal(next.week, 13);
 assert.deepEqual(next.items.map(x => x.repsText), a.slots.map(s => `${s.scheme.sets}×${s.scheme.repMin}–${s.scheme.repMax}`));
 assert.deepEqual(next.items.map(x => x.name), a.slots.map(s => s.name));
+
+// 删除第一练后，原第 5 轮的臀推不能因为变成第 4 轮就按高次数判失败。
+const shifted = clone(db);
+shifted.records.shift();
+const moved = G.replay(G.normalize(shifted)).sessions.find(s => s.week === 4 && s.rec.day === a.id);
+assert.equal(moved.items[0].detach, true);
+assert.equal(moved.items[0].reps, 8);
+assert.equal(moved.items[0].judgment, '保持');
 
 // 未标版本的旧固定日不从新模板补动作或分段。
 const old = G.emptyProfile();
