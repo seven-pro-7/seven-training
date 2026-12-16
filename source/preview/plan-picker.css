@@ -93,32 +93,14 @@
 .plan-picker .pk-links .pk-btn:first-child { order: -1; }
 .plan-picker .pk-links .pk-icon { width: 16px; height: 16px; }
 
-/* Goal browsing and priority */
+/* One shared goal list */
 .plan-picker .pk-progress { display: flex; gap: 4px; margin: 4px 0 20px; }
 .plan-picker .pk-progress span { flex: 1; height: 4px; border-radius: var(--r-pill); background: var(--line); }
 .plan-picker .pk-progress .pk-done { background: var(--mint); }
-.plan-picker .pk-priority {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 4px 0 8px;
-  font-size: var(--fs-sub);
-  color: var(--ink-2);
-}
-.plan-picker .pk-priority .pk-btn { gap: 4px; padding-inline: 0; }
-.plan-picker .pk-priority .pk-remove { flex: 1; }
-.plan-picker .pk-priority .pk-remove:first-child { color: var(--mint-deep); }
 .plan-picker .pk-remove .pk-icon { width: 16px; height: 16px; }
-.plan-picker .pk-tabs {
-  display: flex;
-  padding: 4px;
-  background: var(--fill-active);
-  border-radius: var(--r-pill);
-  margin-bottom: 12px;
-}
-.plan-picker .pk-tab { flex: 1; font-size: var(--fs-body); border-radius: var(--r-pill); color: var(--ink-2); }
-.plan-picker .pk-tab[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
-.plan-picker .pk-goals { padding: 0; overflow: hidden; }
+.plan-picker .pk-goals { padding: 0; overflow: hidden; margin-top: 20px; }
+.plan-picker .pk-goal .pk-note { display: block; font-weight: 400; margin-top: 4px; }
+.plan-picker .pk-unsure { margin-top: 8px; align-self: center; }
 .plan-picker .pk-goal {
   border-radius: 0;
   position: relative;
@@ -153,17 +135,17 @@
   font-size: var(--fs-meta);
 }
 .plan-picker .pk-rank:not(:empty) { color: var(--card); background: var(--mint-deep); border: none; }
-.plan-picker .pk-all .pk-icon { height: 16px; width: 16px; }
-.plan-picker .pk-all[aria-expanded="true"] .pk-icon { transform: rotate(180deg); }
+.plan-picker .pk-rank .pk-icon { width: 16px; height: 16px; color: var(--card); }
 
-/* Time, location, experience */
+/* Location, cadence and experience */
 .plan-picker .pk-question { margin-top: 16px; }
 .plan-picker .pk-target { margin-top: 8px; }
 .plan-picker .pk-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.plan-picker .pk-gear { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
-.plan-picker [data-question="dumbbells"] .pk-choice:last-child { grid-column: 1 / -1; }
-.plan-picker .pk-options-days { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.plan-picker .pk-options-time { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plan-picker [data-question="frequency"] .pk-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.plan-picker [data-question="frequency"] .pk-choice:nth-child(n+5) { grid-column: span 2; font-size: var(--fs-sub); }
+.plan-picker [data-question="experience"] .pk-options { grid-template-columns: 1fr; }
+.plan-picker [data-question="experience"] .pk-choice { justify-content: space-between; padding-inline: 12px; gap: 8px; }
+.plan-picker [data-question="experience"] .pk-note { font-weight: 400; text-align: right; }
 .plan-picker .pk-choice {
   background: var(--card);
   border: 1px solid var(--line);
@@ -176,8 +158,6 @@
   border-color: var(--mint-deep);
   font-weight: 600;
 }
-.plan-picker .pk-short { grid-column: 1 / -1; font-weight: 500; background: var(--fill); }
-.plan-picker .pk-short[aria-pressed="true"] { background: var(--mint-soft); box-shadow: inset 0 0 0 1px var(--mint-deep); }
 .plan-picker .pk-hint { text-align: center; margin-bottom: 8px; }
 
 /* Companion entrance and reveal */
@@ -289,7 +269,6 @@
   .plan-picker h1 { font-size: var(--fs-metric); }
   .plan-picker .pk-goal { padding-inline: 12px; gap: 8px; }
   .plan-picker .pk-choice { font-size: var(--fs-sub); }
-  .plan-picker .pk-options-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .plan-picker .pk-field { padding-inline: 0; }
 }
 @media (max-height: 740px) {

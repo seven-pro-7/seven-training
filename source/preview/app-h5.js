@@ -692,10 +692,15 @@
       toast('已有训练计划，已回到今天');
       return true;
     }
-    var def = GZ.templateDef(db, id, { fixedDumbbells: options.fixedDumbbells === true });
+    var def = GZ.templateDef(db, id);
     if (!def) return false;
     if (def.needsMax) { maxSettings = true; return true; }
-    try { GZ.startProgram(db, def); } catch (e) { toast(e.message); return false; }
+    try {
+      var program = GZ.startProgram(db, def);
+      // 只保留已确认计划的训练方向和场景，用于反馈和动作替代；自选不带入之前浏览的问卷。
+      if (options.intent) program.trainingIntent = options.intent;
+      if (options.place) program.trainingPlace = options.place;
+    } catch (e) { toast(e.message); return false; }
     if (!save(db)) { toast('未能保存计划，请检查本机存储后重试'); return false; }
     observe(function (state) {
       state.startedAt = Date.now();
