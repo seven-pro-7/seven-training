@@ -820,7 +820,13 @@
     if (!t.draft) t.draft = t.recordId ? GZ.blankDraft(db, t.day) : (t.drafts[t.day] || GZ.blankDraft(db, t.day));
     if (!t.recordId) t.drafts[t.day] = t.draft;
     if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
-    return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload, date: t.date || shDate() });
+    var vm = GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload, date: t.date || shDate() });
+    vm.trainingModel = (GZ.activeProgram(db) || {}).trainingModel;
+    return vm;
+  }
+  function trainingStamp(date, vm) {
+    if (vm.trainingModel) return date.slice(2).replace(/-/g, '.') + ' · 第 ' + vm.week + ' 轮 · ' + vm.day;
+    return Home.sessionStamp(date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
   }
   function entry(slot) { var d = S.train.draft; return d[slot] || (d[slot] = { v: null, done: 0 }); }
 
@@ -1255,7 +1261,7 @@
     var index = (en.groups || []).length;
     var target = SL.targetOf(it, Math.min(index, it.sets - 1));
     var pending = en.pending || SL.defaultPending(en, it);
-    var stamp = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
+    var stamp = trainingStamp(t.date, vm);
     var enter = t._detailIn ? ' qm-enter' : '';
     t._detailIn = false;
     var h = '<div class="set-screen' + enter + ' screen-' + screen + '">';
@@ -2024,6 +2030,13 @@
     return homeShell(false, body, '');
   }
   function homeCoachPrompt(db, vm, focusItem, started, ready) {
+    if (vm.trainingModel && !vm.editing) {
+      if (vm.locked) return { text: '这一轮的 ' + vm.day + ' 已经完成。', mood: 'idle' };
+      if (!started && !ready) {
+        var phase = GZ.trainingPhase(db);
+        if (phase.day === vm.day) return { text: phase.label + ' · ' + phase.summary, mood: 'idle' };
+      }
+    }
     if (!Coach) {
       return {
         text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
@@ -2081,15 +2094,15 @@
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
-    var stampText = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
+    var stampText = trainingStamp(t.date, vm);
     if (vm.dayName && GZ.activePid(db0) !== GZ.LEGACY_PID) stampText += ' · ' + vm.dayName;
     h += '<div class="session-context' + (vm.isNextWeek ? ' is-next-week' : '') + '"><p class="when-line">' + esc(stampText) + '</p>' +
       (vm.isNextWeek ? '<span class="next-week-pill">本周已完成</span>' : '') + '</div>';
     if (vm.locked && vm.lockedInfo) {
       var L = vm.lockedInfo;
-      h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">本周 ' + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
+      h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">' + (vm.trainingModel ? '本轮 ' : '本周 ') + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
         sessionRows(L.items) +
-        '<div class="lk-tip">下周的 ' + vm.day + ' 会在本周 ' + vm.round.leftText + ' 完成后开放</div>' +
+        '<div class="lk-tip">' + (vm.trainingModel ? '完成 ' + vm.round.leftText + ' 后进入下一轮' : '下周的 ' + vm.day + ' 会在本周 ' + vm.round.leftText + ' 完成后开放') + '</div>' +
         '<button type="button" class="btn-primary lk-share" data-act="shareopen" data-id="' + L.id + '">查看今日战报</button>' +
         '<div class="sheet-btns"><div class="btn-ghost" data-act="editLocked" data-id="' + L.id + '">修改这次</div><div class="btn-ghost solid" data-act="day" data-day="' + vm.recommended + '">去练 ' + vm.recommended + '</div></div></div>';
     } else if (!vm.locked) {
@@ -2492,9 +2505,17 @@
     model.nextDay = next && next.name;
     model.nextDayId = next && next.id;
     model.advice = FirstSession.advice(s);
+    var program = GZ.activeProgram(db);
+    if (program && program.trainingModel) {
+      model.context = trainingStamp(s.rec.date, { trainingModel: program.trainingModel, week: s.week, day: s.rec.day });
+      model.roundProgress = (wDone ? rdn.total : rdn.done) + '/' + rdn.total;
+      model.title = wDone ? '第 ' + s.week + ' 轮完成' : '训练完成';
+      model.progressNote = FirstSession.progress(db, s, program.trainingIntent);
+      if (wDone) model.nextPhase = GZ.trainingPhase(db);
+    }
     model.day = s.rec.day;
     model.weekDone = !!wDone;
-    model.cycleDone = !isCont && wDone && nCyc > dCyc;
+    model.cycleDone = !model.roundProgress && !isCont && wDone && nCyc > dCyc;
     model.cycle = dCyc;
     model.recap = Recap ? Recap.buildSessionRecap(db, rec.id) : null;
     return model;
@@ -2635,7 +2656,8 @@
     var isRust = hl && (hl.kind === 'pr' || hl.kind === 'upgrade');
 
     var topMeta = rc
-      ? '<div class="fin-top"><span class="fin-plan-pill">' + esc(rc.identity.name) + ' · #' + rc.seq + ' 练</span><span class="fin-week-pill">本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal) + '</span></div>'
+      ? '<div class="fin-top"><span class="fin-plan-pill">' + esc(rc.identity.name) + ' · #' + rc.seq + ' 练</span><span class="fin-week-pill">' +
+        (r.roundProgress ? '本轮 ' + esc(r.roundProgress) : '本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal)) + '</span></div>'
       : '';
 
     var pills = '';
@@ -2659,8 +2681,10 @@
       '<div class="fin-kpis">' + metrics.map(function (m) {
         return '<span class="fin-kpi">' + m + '</span>';
       }).join('') + '</div>' +
+      (r.progressNote ? '<p class="fin-hl-sub">' + esc(r.progressNote) + '</p>' : '') +
       (r.nextDay ? '<p class="fin-hl-sub">下一练 · ' + esc(r.nextDay) + '</p>' : '') +
-      (r.advice ? '<p class="fin-hl-sub">' + esc(r.advice) + '</p>' : '') + '</div>';
+      (r.advice ? '<p class="fin-hl-sub">' + esc(r.advice) + '</p>' : '') +
+      (r.nextPhase ? '<p class="fin-hl-sub">下一轮 · ' + esc(r.nextPhase.label + '。' + r.nextPhase.advice) + '</p>' : '') + '</div>';
 
     var vizBlock = '';
     if (loaded && rc && RecapCards) {
@@ -3283,9 +3307,20 @@
     if (p.view === 'browse') return renderPlanBrowse();
     var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle, date: shDate() }), h = '';
     var live = !cur || cur.status === 'active', holding = cur && cur.status === 'paused';
+    var phase = GZ.trainingPhase(db);
     h += planStatusCard(cur);
     h += '<div class="list plan-lib-entry"><div class="cell tap" data-act="openlib" role="button"><span class="flex1">计划库</span><span class="chev">›</span></div></div>';
-    if (live) {
+    if (live && phase) {
+      var target = window.PlanCatalog.intents[cur.trainingIntent];
+      var cadence = GZ.templateCatalog().find(function (c) { return c.id === GZ.templateKey(cur.template); });
+      h += '<div class="card next-card phase-card"><div class="row"><div class="flex1"><span class="cap">' +
+        (target ? esc(target.label) + ' · ' : '') + esc(phase.label) + '</span><div class="next-t">下一练 · ' + esc(vm.next.name) +
+        '</div></div><button class="go-btn" data-act="go" data-day="' + esc(vm.next.day) + '">去训练</button></div>' +
+        '<div class="prog"><div class="row between"><span class="cap">第 ' + phase.round + ' 轮</span><span class="cap">' +
+        vm.weekDone + ' / ' + vm.weekPlanned + ' 练</span></div><div class="bar"><div class="bar-in" style="width:' + vm.weekProgress + '%"></div></div></div>' +
+        '<p class="hold-s">' + esc(phase.summary) + '</p><p class="hold-s">' + esc(phase.advice) + '</p>' +
+        (cadence ? '<p class="hold-s">' + esc(cadence.recovery) + '</p>' : '') + '</div>';
+    } else if (live) {
       h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">' + (vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练') + '</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
         '<span class="cap">' + vm.next.weekText + (vm.next.deload ? ' · 减载周' : '') + '</span></div><div class="go-btn" data-act="go" data-day="' + vm.next.day + '">去训练</div></div>' +
         (vm.continuous
@@ -3312,7 +3347,7 @@
     h += '<div class="card plan-matrix" data-plan-grid="' + esc(gridSig) + '"><div class="card-title">' + matTitle + '<span class="s">' + gridLabel + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
       vm.days.map(function (d) { return '<span class="gh num">' + d.id + '</span>'; }).join('') + '</div>';
     vm.rows.forEach(function (row, rIdx) {
-      var wkLabel = 'W' + (vm.continuous ? row.week : row.wc);
+      var wkLabel = phase ? row.week + '轮' : 'W' + (vm.continuous ? row.week : row.wc);
       h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">' + wkLabel + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
         row.cells.map(function (c, cIdx) {
           var isDone = c.status === 'done';
@@ -3425,10 +3460,12 @@
   function planCard(db, c) {
     var inst = openInstance(db, c.id);
     var ended = !inst && GZ.programList(db).some(function (p) { return GZ.templateKey(p.template) === c.id && p.status === 'ended'; });
+    var legacy = inst && !GZ.programById(db, inst.id).trainingModel;
     return '<div class="card lib-card tap" data-act="browse" data-id="' + c.id + '"><div class="row between"><span class="tpl-name">' + esc(inst && inst.name || c.name) + '</span>' + stPill(inst ? inst.status : (ended ? 'ended' : '')) + '</div>' +
-      '<div class="tpl-days">' + esc(c.days) + ' · 每次约 ' + c.minutes + ' 分钟' + (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' + tplTags(c) +
-      (c.requirement ? '<div class="hold-s">' + esc(c.requirement) + '</div>' : '') +
-      '<div class="tpl-blurb">' + esc(c.blurb) + '</div><div class="lib-more">查看安排 <span class="chev">›</span></div></div>';
+      '<div class="tpl-days">' + (legacy ? '沿用原计划' : '每轮 ' + c.frequency + ' 练 · 每次约 ' + c.minutes + ' 分钟') +
+      (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' +
+      (legacy ? '' : tplTags(c) + (c.requirement ? '<div class="hold-s">' + esc(c.requirement) + '</div>' : '') +
+      '<div class="tpl-blurb">' + esc(c.blurb) + '</div>') + '<div class="lib-more">查看安排 <span class="chev">›</span></div></div>';
   }
   function renderPlanLib() {
     return '<div class="lib-back" data-act="libback">‹ 计划</div><div class="pg-title">计划库</div>' + renderPlanLibBody();
@@ -3452,23 +3489,24 @@
     if (!prev) return '<div class="lib-back" data-act="libback">‹ 计划库</div><div class="pg-title">计划详情</div>';
     var inst = openInstance(db, prev.id);
     var h = '<div class="lib-back" data-act="backlib">‹ 计划库</div><div class="pg-title">' + esc(prev.name) + '</div>';
-    h += '<div class="card"><div class="row between"><span class="tpl-days">' + esc(prev.daysLabel) + '</span>' + stPill(inst ? inst.status : '') + '</div><div class="tpl-blurb">' + esc(prev.blurb) + '</div>';
+    var rolling = !inst || GZ.programById(db, inst.id).trainingModel;
+    h += '<div class="card"><div class="row between"><span class="tpl-days">' + (rolling ? '每轮 ' + prev.days.length + ' 练' : '原计划 · ' + prev.days.length + ' 个训练日') + '</span>' + stPill(inst ? inst.status : '') + '</div>' +
+      '<div class="tpl-blurb">' + (rolling ? esc(prev.blurb) : '保留开始时的动作和进阶规则。') + '</div>';
     if (inst) h += '<div class="hold-s">这套' + (inst.status === 'active' ? '正在进行' : '已暂停') + (inst.sessions ? '，已练 ' + inst.sessions + ' 次' : '') + '。</div>';
     var meta = GZ.templateCatalog().find(function (c) { return c.id === prev.id; });
-    if (meta) {
+    if (meta && rolling) {
       h += tplTags(meta) + '<div class="hold-s">每次约 ' + meta.minutes + ' 分钟' + (meta.easier ? ' · ' + esc(meta.easier) : '') + '</div>';
-      [meta.requirement, meta.guidance, meta.reference].forEach(function (line) {
+      [meta.requirement, meta.recovery, meta.guidance, meta.reference].forEach(function (line) {
         if (line) h += '<div class="hold-s">' + esc(line) + '</div>';
       });
     }
     h += '<div class="plan-ops">' + (prev.needsMax
       ? '<button class="btn-ghost" data-act="setmax">需先设置四项最大重量 ›</button>'
       : browseOps(inst, prev.id)) + '</div></div>';
-    h += planCycleCard(db, prev.id, prev.days.length);
     prev.days.forEach(function (d) {
       h += '<div class="card"><div class="card-title"><span class="t"><span class="num">' + esc(d.id) + '</span> ' + esc(d.name) + '</span></div>';
       d.slots.forEach(function (s) {
-        h += '<div class="ov-row">' + roleTag(s.role, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + '</span></div>' +
+        h += '<div class="ov-row">' + roleTag(s.role, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + (s.rest ? ' · 休息 ' + s.rest + ' 秒' : '') + '</span></div>' +
           '<div class="ov-right"><span class="num ov-w">' + esc(s.weight) + '</span></div></div>';
       });
       h += '</div>';
@@ -3491,53 +3529,6 @@
     return h;
   }
   function toolsAct(act, ds, el) { return planAct(act, ds, el); }
-  function cycleSource(db, tpl) {
-    var inst = openInstance(db, tpl);
-    if (inst && inst.active) return db.params;
-    if (inst) {
-      var raw = GZ.programById(db, inst.id);
-      if (raw && raw.snap && raw.snap.params) return raw.snap.params;
-    }
-    var def = GZ.templateDef(db, tpl);
-    return Object.assign({}, GZ.defaultParams(), (def && def.params) || {}, (S.plan.tune || {})[tpl] || {});
-  }
-  function writePlanCycle(tpl, fn, tip) {
-    var db = load(), inst = openInstance(db, tpl);
-    var prog = (inst && inst.progression) || ((GZ.templateDef(db, tpl) || {}).progression) || 'gzclp';
-    if (inst && inst.active) { fn(db.params, prog); save(db); toast(tip || '已更新，数据已重算'); return true; }
-    if (inst) {
-      var raw = GZ.programById(db, inst.id);
-      if (!raw || !raw.snap || !raw.snap.params) return false;
-      fn(raw.snap.params, prog); save(db); toast(tip || '已更新这套计划'); return true;
-    }
-    var next = Object.assign({}, cycleSource(db, tpl));
-    fn(next, prog);
-    S.plan.tune = S.plan.tune || {};
-    S.plan.tune[tpl] = prog === 'gzclp'
-      ? { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks, deloadEnabled: next.deloadEnabled, deloadEvery: next.deloadEvery }
-      : { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks };
-    toast('开始这套计划时会用这些设置'); return true;
-  }
-  function planCycleCard(db, tpl, dayCount) {
-    var P = cycleSource(db, tpl), inst = openInstance(db, tpl);
-    var prog = (inst && inst.progression) || ((GZ.templateDef(db, tpl) || {}).progression) || 'gzclp';
-    var gz = prog === 'gzclp', wave = prog === 'w531', weeks = P.weeksPerCycle || P.totalWeeks || 8;
-    var inp = function (k, v, unit) { return '<input class="f-in num" inputmode="numeric" data-act="plannum" data-id="' + esc(tpl) + '" data-k="' + k + '" value="' + v + '" placeholder=" "><span class="f-u">' + unit + '</span>'; };
-    if (gz) {
-      var hg = '<div class="sec-h">减载设置</div><div class="list">' +
-        '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + esc(tpl) + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
-      if (P.deloadEnabled) hg += '<div class="cell"><span class="flex1">每</span>' + inp('every', P.deloadEvery || 6, '周减载') + '</div>';
-      hg += '</div><div class="sec-f">本版 GZCLP 持续线性进阶，不设固定 8 周轮换。' + (P.deloadEnabled ? '每 ' + (P.deloadEvery || 6) + ' 周减载一次：T1 −50%、T2 −40%、T3 少 1 组（不影响进阶）。' : '这套计划目前不安排减载周。') + '</div>';
-      return hg;
-    }
-    var h = '<div class="sec-h">这套计划的周期</div><div class="list">';
-    if (wave) h += '<div class="cell"><span class="flex1">每轮周数</span><span class="val">固定 4 周 / 轮</span></div><div class="cell"><span class="flex1">计划总周数</span>' + inp('span', P.totalWeeks || 16, '周') + '</div>';
-    else h += '<div class="cell"><span class="flex1">每轮周数</span>' + inp('len', weeks, '周 / 轮') + '</div>';
-    h += '</div><div class="sec-f">';
-    if (wave) h += '5/3/1 固定每 4 周一个波浪，第 4 周为减载恢复周。计划总长度 ' + (P.totalWeeks || 16) + ' 周。';
-    else h += '这套计划每 ' + weeks + ' 周一轮，按该计划原版规则推进。';
-    return h + '</div>';
-  }
   function browseOps(inst, tpl) {
     if (!inst) return '<div class="btn-ghost solid" data-act="starttpl" data-id="' + tpl + '">开始</div>';
     if (inst.status === 'active') return '<div class="btn-ghost" data-act="pausecur">暂停</div><div class="btn-ghost op-end" data-act="endcur">结束</div>';
@@ -3613,16 +3604,6 @@
     }
     if (act === 'backlib') { p.view = 'lib'; return true; }
     if (act === 'browse') { p.tpl = ds.id; p.view = 'browse'; return true; }
-    if (act === 'plannum') {
-      var n = parseInt(el.value, 10);
-      if (!n || n < 1 || n > 52) { toast('请填 1 到 52 周'); return true; }
-      return writePlanCycle(ds.id || p.tpl, function (params, prog) {
-        if (ds.k === 'span') params.totalWeeks = n;
-        else if (ds.k === 'every') params.deloadEvery = prog === 'gzclp' ? n : Math.min(n, params.weeksPerCycle || params.totalWeeks || n);
-        else { params.weeksPerCycle = n; if (prog !== 'w531') params.totalWeeks = n; }
-      });
-    }
-    if (act === 'plandel') return writePlanCycle(ds.id || p.tpl, function (params) { params.deloadEnabled = !!el.checked; });
     if (act === 'pausecur') {
       var cur = GZ.activeProgram(load());
       if (!cur || cur.status !== 'active') return false;
@@ -3671,12 +3652,9 @@
       confirmBox('开始「' + cat.name + '」？', note, function () {
         var dbn = load(), def = GZ.templateDef(dbn, ds.id);
         if (!def) { toast('没有这套计划'); return; }
-        var tune = (S.plan.tune || {})[ds.id];
-        if (tune) def.params = Object.assign({}, def.params, tune);
         if (openInstance(dbn, ds.id)) { toast('已有这套计划，请继续训练'); return; }
         try { GZ.startProgram(dbn, def); } catch (e) { toast(e.message); return; }
         if (!saveTransition(dbn)) return toast('未能保存，请重试');
-        if (S.plan.tune) delete S.plan.tune[ds.id];
         resetTrain(); S.plan.view = ''; S.tab = 'train'; toast('已开始 ' + def.name); render();
       });
       return false;

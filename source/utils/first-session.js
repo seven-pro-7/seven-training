@@ -42,6 +42,7 @@
     });
     if (!it) return '';
     if (it.sub || it.detach) return '本次换了' + it.name + '，原动作仍按原计划练。';
+    if (it.effort === 'hard' && it.judgment === '保持') return '末组吃力，下次练' + it.name + '先保持重量，做稳再增加负荷。';
     var prefix = '下次练' + it.name + '，';
     if (it.inputMode === 'cardio') return prefix + '目标 ' + it.nextStage + '。';
     var weight = it.barNext != null ? it.barNext : it.nextWeight;
@@ -55,6 +56,50 @@
       return prefix + hold + (capped ? '每组 ' + it.reps + ' 次，保持动作稳定。' : '逐步练到每组 ' + it.reps + ' 次。');
     }
     return prefix + '按 ' + it.nextStage + ' 练' + (load ? '，' + (it.inputMode === 'wave' ? '顶组 ' : '') + load : '') + '。';
+  }
+
+  // 比较同一计划、训练日、动作位置及处方。混合重量和临时换动作不视为同一表现。
+  function progress(db, session, intent) {
+    var history = GZ.replay(db).sessions;
+    var idx = history.findIndex(function (s) { return s.rec.id === session.rec.id; });
+    var previous;
+    while (--idx >= 0) {
+      if (!history[idx].rec.deload && history[idx].rec.day === session.rec.day) {
+        previous = history[idx];
+        break;
+      }
+    }
+    if (!previous || session.rec.deload) return '';
+    function comparable(s, it) {
+      if (!it || it.sub || it.detach || it.deload || it.judgment === '跳过') return false;
+      var groups = (s.rec.entries[it.slotId] || {}).groups;
+      return Array.isArray(groups) && groups.length === it.sets && groups.every(function (g) {
+        return g && positive(g.reps) && Number(g.weight) === it.weight;
+      });
+    }
+    var progressNote = '', maintained = '';
+    var focus = intent === 'hips' ? ['squat', 'hinge', 'legs'] :
+      intent === 'upper' ? ['hpull', 'vpull', 'hpush', 'vpush', 'shoulder'] : null;
+    var items = session.items.filter(function (it) {
+      if (!focus) return true;
+      var exercise = GZ.libFindIn(db, it.name);
+      return exercise && focus.indexOf(GZ.patternOfPart(exercise.part).id) >= 0;
+    });
+    items.some(function (it) {
+      if (!comparable(session, it)) return false;
+      var old = previous.items.find(function (x) { return x.slotId === it.slotId && x.name === it.name; });
+      if (!comparable(previous, old) || old.stage !== it.stage || old.sets !== it.sets || old.reps !== it.reps) return false;
+      var delta = it.workReps - old.workReps;
+      if (it.weight === old.weight && delta > 0) {
+        progressNote = it.name + (it.weight ? '同重量' : '') + '比上次多做了 ' + delta + ' 次。';
+      } else if (it.weight > old.weight && delta >= 0) {
+        progressNote = it.name + '从 ' + GZ.fmtW(old.weight) + ' 提高到 ' + GZ.fmtW(it.weight) + ' ' + GZ.unitOf(it.equip) + '。';
+      } else if (intent === 'fat' && it.weight === old.weight && delta === 0) {
+        maintained = it.name + '保持了上次的重量和次数。';
+      }
+      return !!progressNote;
+    });
+    return progressNote || maintained;
   }
 
   function timestamp(t) { return Number.isFinite(t) && t > 0; }
@@ -118,5 +163,5 @@
     return out;
   }
 
-  return { summary: summary, metrics: metrics, advice: advice };
+  return { summary: summary, metrics: metrics, advice: advice, progress: progress };
 });

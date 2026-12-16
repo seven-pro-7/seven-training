@@ -125,7 +125,7 @@
     }
     function summary() {
       return esc((goal ? intents[goal].label : '基础力量') + ' · ' + answers.place) +
-        (answers.frequency ? ' · 每周约 ' + answers.frequency + (answers.frequency === 5 ? ' 次以上' : ' 次') : '');
+        (answers.frequency === 5 ? ' · 每周 5 次及以上' : answers.frequency ? ' · 每周约 ' + answers.frequency + ' 次' : '');
     }
     function match() {
       gap = recommendations();
@@ -142,7 +142,7 @@
       return text;
     }
     function relatedText() {
-      return '这套全身训练有' + gap.related.evidence + '，但不是' + intents[goal].label + '专项。';
+      return '这套全身训练有' + gap.related.evidence + '，但不是' + (goal === 'hips' ? '臀腿' : '胸肩背') + '专项。';
     }
     function noMatch() {
       var h = '<h1>暂时没有完全匹配的计划</h1><div class="pk-box pk-gap"><p>' + summary() + '</p>';

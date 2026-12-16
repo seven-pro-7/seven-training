@@ -296,6 +296,8 @@
 
     lifetime.replays.forEach(function (entry) {
       var prog = entry.program || {};
+      // 新计划按完成的训练轮推进；只有 5/3/1 有固定的四轮波浪。
+      if (prog.trainingModel && prog.trainingModel !== 'wave') return;
       var rp = entry.rp || { sessions: [] };
       var pid = prog.id || 'p_init';
       var isActive = GZ && GZ.activePid ? GZ.activePid(db) === pid : true;
@@ -361,7 +363,7 @@
           var g = r1(lastW[name] - (firstW[name] || 0));
           if (g > bestGain) { bestGain = g; bestGainName = name; }
         });
-        var detail = '完整跑完 ' + wpc + ' 周 · ' + cycleSessions.length + ' 练' +
+        var detail = '完整跑完 ' + wpc + (prog.trainingModel ? ' 轮 · ' : ' 周 · ') + cycleSessions.length + ' 练' +
           (bestGain > 0 ? (' · ' + bestGainName + ' +' + fmtW(bestGain) + ' kg') : (' · 累计 ' + (vol / 1000).toFixed(1) + ' t'));
         var stamp = {
           id: 'cycle:' + pid + ':' + c,
@@ -374,7 +376,7 @@
           startDate: first.rec.date,
           endDate: last.rec.date,
           recordId: last.rec.id,
-          title: (prog.name || '训练计划') + ' 第 ' + c + ' 轮通关',
+          title: (prog.name || '训练计划') + ' 第 ' + c + (prog.trainingModel ? ' 个波浪完成' : ' 轮通关'),
           desc: detail
         };
         stamps.push(stamp);
