@@ -297,6 +297,18 @@ async function main() {
   assert.equal((await state(weights, 'training_open_v1')).programId, (await state(weights)).activeProgramId);
   await weights.close();
 
+  const ppl = await page();
+  await browse(ppl, 'ppl');
+  assert.equal((await state(ppl)).programs[0].ruleVersion, 1);
+  assert.match(await content(ppl), /传统硬拉/);
+  assert.match(await content(ppl), /选填，不影响加重/);
+  await ppl.fill('[data-act=logw]', '50');
+  await ppl.selectOption('#body [data-act=logreps]', '5');
+  await act(ppl, 'logeffort', 'hard');
+  await act(ppl, 'logsave');
+  assert.match(await content(ppl), /55\s*kg/i);
+  await ppl.close();
+
   const wave = await page();
   await browse(wave, '531');
   assert.deepEqual((await state(wave)).programs, []);

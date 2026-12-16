@@ -503,7 +503,7 @@ async function testWebPlanSwitching() {
     assert.strictEqual(v.pplDayChipRow, true, 'PPL >5 天应启用横向滚动 chip-row');
 
     assert.strictEqual(new Set(v.slLifts).size, v.slLifts.length, 'SL 5×5 Web 主项无重复');
-    assert.strictEqual(v.slDays.length, 3, 'SL 5×5 切换后应正常渲染 3 个训练日');
+    assert.strictEqual(v.slDays.length, 2, 'SL 5×5 趋势只展示 A、B 两个轮换日，不按每周建议次数重复 A');
     assert.ok(v.slKpis[3].includes('全项'), 'SL 5×5 KPI4 应展示全项达标率');
 
     assert.strictEqual(v.hyHasCardioCanvas, true, 'Hybrid4 应渲染每周有氧时长图');
