@@ -5260,39 +5260,73 @@
     ];
   }
 
-  /** Bret Contreras Strong Curves：还原原版 4 练 × 5 动作模板（臀主导 + 上推 + 蹲/单腿 + 上拉 + 外展/后链/核心，每节 15–16 组）。 */
+  // 只取当轮处方；手动换项、调重与进阶状态仍由槽位回放处理。无分段的旧实例保持原样。
+  function curvesSlot(s, week) {
+    if (!Array.isArray(s.blocks) || s.blocks.length !== 3) return s;
+    var index = Math.floor(((Math.max(1, week || 1) - 1) % 12) / 4);
+    return Object.assign({}, s, s.blocks[index]);
+  }
+
+  /**
+   * 改编自 Bret Contreras 与 Kellie Davis《Strong Curves》的 Gluteal Goddess。
+   * 采用四练 A/B/A/C、三个四轮阶段；用库内动作替代特殊器材与静态计时项，
+   * 独立记组，按双重进阶设计次数区间和休息，不照搬书中处方。
+   * 全身训练思路：https://bretcontreras.com/how-to-design-an-optimal-glute-training-program/
+   * 分段和四练排期：https://www.strongrfastr.com/en/api/v1/workout_routines/73546/preview_pdf.html
+   */
   function strongCurvesDays(db) {
     var sd = seedDbFor(db);
-    return [
-      { id: 'SC1', name: '臀腿全身 A', slots: [
-        dualSlot(sd, 'SC11', 'main', '臀推', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'SC12', 'assist', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC13', 'assist', '高脚杯深蹲', 3, 10, 15, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC14', 'assist', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC15', 'accessory', '腿外展', 3, 15, 20, 5, null, { rest: 60 })
-      ] },
-      { id: 'SC2', name: '臀腿全身 B', slots: [
-        dualSlot(sd, 'SC21', 'main', '杠铃深蹲', 3, 8, 12, 2.5, 'squat', { rest: 150 }),
-        dualSlot(sd, 'SC22', 'assist', '站姿实力推', 3, 8, 12, 2.5, 'ohp', { rest: 120 }),
-        dualSlot(sd, 'SC23', 'assist', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'SC24', 'assist', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'SC25', 'accessory', '卷腹', 3, 12, 20, 0, null, { rest: 60 })
-      ] },
-      { id: 'SC3', name: '臀腿全身 C', slots: [
-        dualSlot(sd, 'SC31', 'main', '臀推', 4, 6, 10, 2.5, null, { rest: 150 }),
-        dualSlot(sd, 'SC32', 'assist', '哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC33', 'assist', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC34', 'assist', '坐姿划船', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'SC35', 'accessory', '山羊挺身', 3, 12, 20, 0, null, { rest: 60 })
-      ] },
-      { id: 'SC4', name: '臀腿全身 D', slots: [
-        dualSlot(sd, 'SC41', 'main', '传统硬拉', 3, 6, 8, 2.5, 'deadlift', { rest: 180 }),
-        dualSlot(sd, 'SC42', 'assist', '坐姿哑铃推肩', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'SC43', 'assist', '腿举', 3, 10, 15, 5, null, { rest: 120 }),
-        dualSlot(sd, 'SC44', 'assist', '反握高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'SC45', 'accessory', '腿外展', 3, 15, 20, 5, null, { rest: 60 })
-      ] }
+    // 三段都在建计划时播种，后续回放不读取变化中的个人基线。
+    function block(name, sets, lo, hi, rest) {
+      var lb = libFind(name);
+      var weight = recommendWeight(sd, name, lb.role, { preferLast: false, pct: repRangePct(lo, hi) }).weight;
+      return {
+        name: name, equip: lb.equip, lift: LIFTS[lb.base] === name ? lb.base : null,
+        init: { type: 'fixed', value: weight },
+        scheme: { sets: sets, repMin: lo, repMax: hi, rest: rest, step: lb.inc, weight: weight }
+      };
+    }
+    function day(id, label, rows) {
+      return { id: id, name: '臀腿全身 ' + label, slots: rows.map(function (row, i) {
+        var first = row[1];
+        var s = libSlot(id + (i + 1), row[0], first.name, 'dual', first.scheme, first.lift);
+        s.blocks = row.slice(1);
+        return s;
+      }) };
+    }
+    // 每行一个固定槽位，三列依次为第 1–4、5–8、9–12 轮。
+    var a = [
+      ['main', block('臀推', 3, 12, 15, 120), block('臀推', 3, 6, 8, 150), block('臀推', 4, 4, 6, 180)],
+      ['assist', block('单臂哑铃划船', 3, 8, 12, 90), block('坐姿划船', 3, 8, 10, 90), block('胸部支撑划船', 3, 6, 10, 90)],
+      ['assist', block('箱式深蹲', 3, 6, 8, 120), block('杠铃深蹲', 3, 5, 8, 150), block('前蹲', 3, 5, 8, 150)],
+      ['assist', block('上斜哑铃卧推', 3, 8, 12, 90), block('平板卧推', 3, 6, 8, 120), block('平板卧推', 3, 4, 6, 150)],
+      ['assist', block('罗马尼亚硬拉', 2, 8, 12, 120), block('杠铃早安式', 2, 8, 12, 120), block('相扑硬拉', 2, 5, 8, 150)],
+      ['accessory', block('腿外展', 1, 15, 20, 60), block('腿外展', 1, 12, 20, 60), block('腿外展', 1, 12, 15, 60)],
+      ['accessory', block('死虫式', 1, 8, 12, 60), block('健腹轮', 1, 6, 10, 60), block('健腹轮', 1, 8, 12, 60)],
+      ['accessory', block('绳索伐木', 1, 12, 15, 60), block('绳索伐木', 1, 10, 15, 60), block('绳索伐木', 1, 8, 12, 60)]
     ];
+    var b = [
+      ['assist', block('臀桥', 3, 15, 20, 60), block('绳索后踢', 3, 12, 15, 60), block('臀推', 3, 10, 12, 120)],
+      ['assist', block('反握引体向上', 3, 4, 8, 120), block('引体向上', 3, 4, 8, 120), block('引体向上', 3, 6, 10, 120)],
+      ['main', block('哑铃分腿蹲', 3, 10, 12, 90), block('哑铃弓步蹲', 3, 8, 12, 90), block('保加利亚分腿蹲', 3, 6, 10, 120)],
+      ['assist', block('站姿哑铃推肩', 3, 8, 12, 90), block('站姿实力推', 3, 6, 10, 120), block('站姿实力推', 3, 5, 8, 120)],
+      ['assist', block('山羊挺身', 2, 10, 15, 75), block('山羊挺身', 2, 12, 20, 75), block('坐姿腿弯举', 2, 10, 15, 75)],
+      ['accessory', block('腿外展', 1, 15, 20, 60), block('腿外展', 1, 15, 20, 60), block('腿外展', 1, 15, 20, 60)],
+      ['accessory', block('仰卧举腿', 1, 10, 15, 60), block('悬垂举腿', 1, 6, 10, 60), block('悬垂举腿', 1, 8, 12, 60)],
+      ['accessory', block('鸟狗式', 1, 8, 12, 60), block('绳索伐木', 1, 10, 15, 60), block('死虫式', 1, 10, 15, 60)]
+    ];
+    var c = [
+      ['main', block('臀推', 3, 15, 20, 120), block('臀推', 3, 12, 15, 120), block('臀推', 3, 8, 12, 120)],
+      ['assist', block('坐姿划船', 3, 10, 12, 90), block('对握高位下拉', 3, 8, 12, 90), block('高位下拉', 3, 8, 10, 90)],
+      ['assist', block('高脚杯深蹲', 3, 10, 12, 90), block('保加利亚分腿蹲', 3, 8, 12, 90), block('哑铃弓步蹲', 3, 8, 10, 90)],
+      ['assist', block('哑铃卧推', 3, 8, 12, 90), block('俯卧撑', 3, 8, 15, 90), block('上斜哑铃卧推', 3, 8, 10, 90)],
+      ['assist', block('哑铃罗马尼亚硬拉', 2, 10, 12, 90), block('罗马尼亚硬拉', 2, 8, 10, 120), block('山羊挺身', 2, 12, 20, 75)],
+      ['accessory', block('腿外展', 1, 15, 20, 60), block('腿外展', 1, 15, 20, 60), block('腿外展', 1, 15, 20, 60)],
+      ['accessory', block('卷腹', 1, 12, 20, 60), block('绳索跪姿卷腹', 1, 10, 15, 60), block('绳索跪姿卷腹', 1, 8, 12, 60)],
+      ['accessory', block('绳索伐木', 1, 10, 15, 60), block('死虫式', 1, 10, 15, 60), block('鸟狗式', 1, 10, 15, 60)]
+    ];
+    // A 的两练处方相同、槽位独立；同刺激联动仍由双重进阶统一处理。
+    return [day('SC1', 'A', a), day('SC2', 'B', b), day('SC3', 'A · 复练', clone(a)), day('SC4', 'C', c)];
   }
 
   function templateKey(id) { return id === 'gzclp-8w' ? 'gzclp' : (id || ''); }
