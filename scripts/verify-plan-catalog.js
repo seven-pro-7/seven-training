@@ -12,7 +12,7 @@ function load(name) {
 }
 load('plan-catalog');
 assert.equal(JSON.stringify(context.window.PlanCatalog.plans), JSON.stringify(C.plans));
-assert.equal(context.window.PlanCatalog.days('light_start').length, 3);
+assert.equal(context.window.PlanCatalog.days('machine_two').length, 2);
 assert.deepEqual(C.days('unknown'), []);
 assert.deepEqual(C.days('constructor'), []);
 load('engine');
@@ -20,24 +20,23 @@ const G = require('../source/utils/engine');
 const Guide = require('../source/utils/exercise-guide');
 const catalog = G.templateCatalog(), db = G.defaults(false);
 assert.equal(JSON.stringify(context.window.GZ.templateCatalog()), JSON.stringify(catalog));
-assert.equal(catalog.length, 44);
-assert.equal(C.plans.length, 32);
+for (const id of ['chair_walk', 'walk_three', 'park_four', 'light_start', 'db_build', 'walk_easy', 'hybrid4', 'liss3']) {
+  assert.equal(C.isPublished(id), false);
+  assert.equal(G.templateDef(db, id), null);
+  assert.ok(!catalog.some(c => c.id === id));
+}
 assert.equal(new Set(catalog.map(c => c.id)).size, catalog.length);
 assert.equal(new Set(catalog.map(c => c.name)).size, catalog.length);
-const counts = {};
-for (const c of C.plans) counts[c.goals[0]] = (counts[c.goals[0]] || 0) + 1;
-assert.deepEqual(counts, { fat_loss: 6, muscle_gain: 5, reshape: 8, posture: 5, health: 5, strength: 3 });
 assert.deepEqual(C.filters.map(f => f.key),
   ['goal', 'experience', 'place', 'equipment', 'frequency', 'minutes', 'part', 'type']);
 
-// 原有 12 套的进阶、周期、总周数以及各日动作数。
+// 保留的经典力量计划不改进阶、周期、总周数以及各日动作数。
 const originals = {
   gzclp: ['gzclp', 8, 8, '5555'], sl5x5: ['linear', 12, 12, '333'],
   greyskull: ['linear', 12, 12, '333'], '531': ['w531', 4, 16, '4444'],
   fierce5: ['linear', 8, 8, '555'], gbr: ['dual', 8, 8, '5555'],
   phul: ['dual', 12, 12, '5555'], phat: ['dual', 8, 8, '55555'],
-  ppl: ['linear', 8, 8, '555555'], strongcurves: ['dual', 12, 12, '5555'],
-  liss3: ['dual', 8, 8, '555'], hybrid4: ['dual', 8, 8, '5151']
+  ppl: ['linear', 8, 8, '555555'], strongcurves: ['dual', 12, 12, '5555']
 };
 const minWeight = { 自重: 0, 有氧: 0, 哑铃: 1, 器械: 2.5, 杠铃: 10 };
 const slotIds = new Set(), weekSignatures = new Set();
@@ -75,7 +74,8 @@ function checkSlot(slot) {
   return sc.sets * sc.repMax * Guide.get(slot.name).tempo * sides + (sc.sets - 1) * sc.rest;
 }
 for (const c of catalog) {
-  assert.ok(c.name && c.blurb && c.easier && c.focus && c.minutes > 0, c.id);
+  assert.ok(c.name && c.blurb && c.easier && c.focus && c.minutes > 0 && c.reference && c.requirement, c.id);
+  assert.ok(C.isPublished(c.id));
   assert.equal(c.days, `每周 ${c.frequency} 练`);
   assert.deepEqual(C.enrich(c), c);
   for (const f of C.filters) {
@@ -92,7 +92,7 @@ for (const c of catalog) {
   const required = new Set(exercises.map(gearFor).filter(Boolean));
   if (!required.size) required.add('无需器械');
   assert.deepEqual(new Set(c.equipment), required, c.id);
-  if (c.place.includes('居家徒手')) assert.deepEqual(c.equipment, ['无需器械']);
+  if (c.place.includes('在家')) assert.deepEqual(c.equipment, ['哑铃']);
   const cardio = exercises.filter(x => x.equip === '有氧').length;
   assert.equal(c.type === '纯有氧', cardio === exercises.length, c.id);
   assert.equal(c.type === '力量与有氧', cardio > 0 && cardio < exercises.length, c.id);
@@ -114,7 +114,7 @@ for (const c of catalog) {
     assert.deepEqual(def.days[i].slots.map(s => G.restForSlot(s)), day.slots.map(s => s.scheme.rest));
     assert.equal(new Set(names[i]).size, names[i].length, day.name);
     const seconds = day.slots.reduce((n, s) => n + checkSlot(s), 45 * (day.slots.length - 1));
-    assert.ok(seconds <= c.minutes * 60, c.id + ': ' + day.name);
+    assert.ok(seconds + 240 <= c.minutes * 60, c.id + ': ' + day.name);
   }
   days[0].slots[0].scheme.rest = -1;
   days[0].slots[0].init.value = -1;
@@ -127,7 +127,7 @@ const before = JSON.stringify({ db, catalog });
 const ids = items => items.map(c => c.id);
 assert.deepEqual(ids(C.search(catalog, '  strongLIFTS 5x5 ')), ['sl5x5']);
 assert.deepEqual(ids(C.search(catalog, '5/3/1')), ['531']);
-assert.ok(C.search(catalog, '圆肩 死虫式').some(c => c.id === 'light_start'));
+assert.ok(C.search(catalog, '居家 死虫式').some(c => c.id === 'posture_db'));
 assert.deepEqual(C.search(catalog, '不存在的模板'), []);
 for (const f of C.filters) {
   for (const option of f.options) {
@@ -137,29 +137,53 @@ for (const f of C.filters) {
       [].concat(f.key === 'goal' ? c.goals : c[f.key]).includes(option.value)));
   }
 }
-const home = Object.freeze({ place: '居家徒手', frequency: 3, minutes: 15 });
-const prefs = Object.freeze({ ...home, goal: 'posture', experience: '零基础', secondary: 'reshape',
-  part: '肩背', secondaryPart: '臀腿' });
+const home = Object.freeze({ place: '在家', equipment: ['哑铃'], frequency: 2, minutes: 30 });
+const gym = { place: '健身房', equipment: ['器械', '哑铃', '单杠', '杠铃'], minutes: 60 };
+const prefs = Object.freeze({ ...home, goal: 'muscle_gain', experience: '零基础', secondary: 'reshape', secondaryPart: '臀腿' });
 const pick = C.match(catalog, prefs);
-assert.equal(pick.matches[0].id, 'light_start');
-assert.ok(pick.matches.length > 1);
-assert.deepEqual(C.days('light_start')[0].slots.map(s => s.name), ['肩背活动', '靠墙俯卧撑', '臀桥', '死虫式']);
-assert.deepEqual(new Set(pick.matches), new Set(C.search(catalog, '', home)));
+assert.deepEqual(ids(pick.matches), ['db_two']);
 assert.deepEqual(C.match(catalog, { ...prefs, gender: 'female', tab: 1 }), pick);
 assert.deepEqual(C.match(catalog, { ...prefs, gender: 'male', tab: 0 }), pick);
-assert.deepEqual(ids(C.search(catalog, '肩背', { ...prefs, type: '身体控制', equipment: '无需器械' })), ['light_start']);
-assert.equal(C.match(catalog, { ...home, goal: 'reshape', part: '腰腹' }).matches[0].id, 'core_three');
-assert.equal(C.match(catalog, { ...home, goal: 'health' }).matches[0].id, 'walk_easy');
-const dumbbells = C.match(catalog, { place: '家里有简单器械', equipment: ['哑铃'], frequency: 3, minutes: 30, goal: 'strength' });
-assert.equal(dumbbells.matches[0].id, 'db_strength');
-assert.ok(dumbbells.matches.every(c => c.equipment.every(e => e === '哑铃' || e === '无需器械')));
-assert.ok(!C.match(catalog, { equipment: ['杠铃'] }).matches.some(c => c.id === 'gzclp'));
-assert.ok(C.match(catalog, { place: '户外', equipment: ['单杠'] }).matches.some(c => c.id === 'pullup_three'));
-const miss = C.match(catalog, { ...home, minutes: 10 });
-assert.deepEqual(miss.matches, []);
-assert.ok(miss.relax.includes('minutes') && miss.relax.includes('frequency'));
-assert.match(miss.reason, /15 分钟/);
-assert.deepEqual(C.match(catalog, { ...home, frequency: 6 }).relax, ['frequency']);
+const trained = { ...gym, experience: '有经验', goal: 'strength', barbell: true, frequency: 4 };
+const first = p => C.match(catalog, p).matches[0]?.id;
+assert.equal(first(trained), 'gzclp');
+assert.equal(first({ ...trained, frequency: 3 }), 'sl5x5');
+assert.ok(['phul', 'gbr'].includes(first({ ...trained, goal: 'muscle_gain' })));
+assert.ok(C.match(catalog, trained).askBarbell);
+assert.ok(!C.match(catalog, { ...trained, minutes: 30 }).askBarbell);
+assert.ok(!C.match(catalog, { ...trained, barbell: false }).matches.some(p => p.barbell));
+assert.equal(first({ ...trained, experience: '零基础' }), 'machine_two');
+assert.equal(first({ ...gym, experience: '有经验', frequency: 0 }), 'machine_two');
+assert.equal(first({ ...home, equipment: ['弹力带'] }), undefined);
+assert.equal(first({ ...home, goal: 'strength', frequency: 3, experience: '初学者' }), 'db_strength');
+assert.equal(first({ ...home, ...C.intents.hips, frequency: 3, experience: '初学者' }), 'hips_db');
+assert.equal(C.match(catalog, { ...home, intent: 'hips', ...C.intents.hips }).related.plan.id, 'db_two');
+assert.deepEqual(C.match(catalog, { ...prefs, minutes: 20 }).adjustments, [{ key: 'minutes', value: 25 }]);
+assert.deepEqual(C.match(catalog, { ...prefs, frequency: 1 }).adjustments, [{ key: 'frequency', value: 2 }]);
+for (const level of ['初学者', '零基础']) assert.ok(!C.search(catalog, '', { experience: level }).some(c => c.barbell));
 assert.deepEqual(C.match([], prefs).matches, []);
+
+// 回放 162 组零基础条件及其他力量经验分组；主推与每一个「换一个」均验收。
+const counts = { direct: 0, related: 0, adjust: 0, none: 0 };
+for (const experience of ['零基础', '初学者', '有经验', '高阶训练者']) {
+  for (const setup of [home, gym]) for (const frequency of [2, 3, 4]) for (const minutes of [30, 45, 60]) {
+    for (const [intent, { goal, part }] of Object.entries(C.intents)) {
+      const p = { ...setup, intent, goal, part, frequency, minutes, experience, barbell: experience === '有经验' };
+      const result = C.match(catalog, p);
+      if (experience === '零基础') counts[result.matches.length ? 'direct' : result.related ? 'related' : result.adjustments.length ? 'adjust' : 'none']++;
+      if (!part) assert.ok(result.matches.length, JSON.stringify(p));
+      for (const c of result.matches) {
+        assert.ok(c.goals.includes(goal) && (!part || [].concat(part).every(name => c.part.includes(name))), c.id);
+      }
+      for (const c of result.matches.concat(result.related ? [result.related.plan] : [])) {
+        assert.ok(c.place.includes(p.place) && c.equipment.every(e => p.equipment.includes(e)));
+        assert.ok(c.experience.includes(experience) && (!c.barbell || p.barbell));
+        assert.ok(c.frequency <= frequency && c.minutes <= minutes);
+      }
+      for (const a of result.adjustments) assert.ok(first({ ...p, [a.key]: a.value }));
+    }
+  }
+}
+assert.equal(Object.values(counts).reduce((n, x) => n + x, 0), 162);
 assert.equal(JSON.stringify({ db, catalog }), before);
-console.log(`计划目录通过：${catalog.length} 套，${C.plans.length} 套新增，${slotIds.size} 个新增动作槽，8 类筛选与条件匹配。`);
+console.log(`计划目录通过：${catalog.length} 套，零基础组合：`, counts);

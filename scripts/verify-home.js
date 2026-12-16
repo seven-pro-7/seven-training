@@ -288,7 +288,7 @@ check('详情页推荐下一动作：按列表顺序向后推荐，不误跳前�
 
   // 有氧撤回最后一组后 en.v 必须清空，避免 buildTrain 误判 logged=true 跳过该动作
   var dbC = GZ.normalize(GZ.defaults(false));
-  GZ.startProgram(dbC, GZ.templateDef(dbC, 'liss3'));
+  GZ.startProgram(dbC, require('./legacy-program')('liss3'));
   var dC = GZ.blankDraft(dbC, dbC.days[0].id);
   var vmC = GZ.buildTrain(dbC, { day: dbC.days[0].id, draft: dC });
   var cardioIt = vmC.items.filter(function (x) { return x.inputType === 'cardio'; })[0];

@@ -1471,11 +1471,13 @@ check('历史记录编辑草稿水合：无 done/groups 的旧记录与完成记
   assert.strictEqual(skipEn.groups, undefined);
 });
 
-check('流行计划库 12 套模板：目录完整、周频次与天数严格匹配、每日≤5项、起始重量留足长周期跑道', function () {
+check('力量计划库：目录完整、周频次与天数严格匹配、每日≤5项、起始重量留足长周期跑道', function () {
   var db = GZ.normalize(GZ.defaults(false));
   var ids = GZ.templateCatalog().map(function (c) { return c.id; });
-  assert.strictEqual(new Set(ids).size, 44);
-  assert.deepStrictEqual(ids.slice(0, 12), ['gzclp', 'sl5x5', 'greyskull', '531', 'fierce5', 'gbr', 'phul', 'phat', 'ppl', 'strongcurves', 'liss3', 'hybrid4']);
+  assert.strictEqual(new Set(ids).size, ids.length);
+  for (const id of ['gzclp', 'sl5x5', 'greyskull', '531', 'fierce5', 'gbr', 'phul', 'phat', 'ppl', 'strongcurves', 'machine_two', 'db_two']) {
+    assert.ok(ids.includes(id), id);
+  }
   var CANONICAL = { squat: '杠铃深蹲', bench: '平板卧推', deadlift: '传统硬拉', ohp: '站姿实力推' };
   GZ.templateCatalog().forEach(function (cat) {
     var def = GZ.templateDef(db, cat.id);
@@ -1590,7 +1592,7 @@ check('5/3/1 BBB Forever 编排、纯有氧日矩阵、PPL 双深蹲聚合与自
 
   // hybrid4 纯有氧日 buildPlan 显示 40 分钟而非 0
   var hDb = GZ.normalize(GZ.defaults(false));
-  GZ.startProgram(hDb, GZ.templateDef(hDb, 'hybrid4'));
+  GZ.startProgram(hDb, require('./legacy-program')('hybrid4'));
   var hPlan = GZ.buildPlan(hDb);
   var z1Cell = hPlan.rows[0].cells[1];
   assert.strictEqual(z1Cell.day, 'HZ1');
