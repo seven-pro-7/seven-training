@@ -130,8 +130,10 @@ for (const plan of G.templateCatalog()) {
 for (const [id, threshold] of [['sl5x5', 3], ['fierce5', 2], ['greyskull', 1]]) {
   const db = start(id);
   const initial = G.buildTrain(db).items[0].weight;
+  // 阈值按同处方实际尝试次数算，不是轮数；其余训练日不记这一项。
   for (let i = 1; i <= threshold; i++) {
-    round(db, { v: 2, miss: true });
+    log(db, db.days[0], { v: 2, miss: true });
+    for (const day of db.days.slice(1)) log(db, day, { skip: true });
     const phase = G.trainingPhase(db);
     assert.equal(phase.stage, i < threshold ? 'retry' : 'recovery', id);
     const weight = G.buildTrain(db).items[0].weight;
@@ -140,6 +142,15 @@ for (const [id, threshold] of [['sl5x5', 3], ['fierce5', 2], ['greyskull', 1]]) 
   }
   round(db, { v: 5 });
   assert.equal(G.trainingPhase(db).stage, 'linear');
+}
+{
+  const db = start('sl5x5');
+  const initial = G.buildTrain(db).items[0].weight;
+  db.days.forEach((day, i) => {
+    log(db, day, { v: 2, miss: true });
+    assert.equal(G.trainingPhase(db).stage, i < 2 ? 'retry' : 'recovery');
+  });
+  assert.ok(G.buildTrain(db).items[0].weight < initial);
 }
 
 // 5/3/1 保留四周波浪、减载和 TM；一个项目的失败不波及其他项目。

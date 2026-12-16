@@ -2633,15 +2633,20 @@
   }
 
   // 阶段是下一练的只读投影，不存倒计时。改记、删除、换计划都随回放重新算。
-  // 同一动作在力量日和容量日有不同目标，只比较同一槽位、同一编排下的有效尝试。
-  function phaseSlot(db, rp, day, s, round) {
-    var ef = effectiveSlot(db, s, round, rp.hist), slot = loadSlot(db, ef.slot);
+  // 与回放一致：同一处方跨日接续，不把力量日和容量日的表现混在一起。
+  function phaseSlot(db, rp, day, s, round, mode) {
+    var ef = effectiveSlot(db, s, round, rp.hist), slot = loadSlot(db, ef.slot, mode);
     var state = startState(s, rp.states[s.id], ef, round, progressionOf(db, slot));
     var recent = [], sc = slot.scheme || {}, since = ef.change ? ef.change.fromWeek : 1;
     for (var i = rp.sessions.length - 1; i >= 0 && recent.length < 3; i--) {
       var session = rp.sessions[i];
-      if (session.rec.day !== day.id || session.week < since || session.rec.deload) continue;
-      var it = session.items.find(function (x) { return x.slotId === s.id; });
+      if (session.week < since || session.rec.deload || ef.resetNow) continue;
+      var it = session.items.find(function (x) {
+        if (session.rec.day === day.id) return x.slotId === s.id;
+        if (x.name !== slot.name || !assistedLoad(db, slot)) return false;
+        var other = findSlot(db, x.slotId);
+        return other && sameStimulusSlot(db, ef.slot, effectiveSlot(db, other, session.week, rp.hist).slot);
+      });
       if (!it || it.name !== slot.name || it.sub || it.detach || it.deload || classifyJudgment(it) === 'skip') continue;
       recent.push(it);
     }
@@ -2666,7 +2671,8 @@
     var r = roundInfo(db, rp), round = r.week, day = dayById(db, r.next);
     var model = program.trainingModel, wave = model === 'wave', gz = model === 'gzclp';
     var wk = wave ? waveWeek(round) : null;
-    var targets = day.slots.map(function (s) { return phaseSlot(db, rp, day, s, round); });
+    var mode = { fixedDumbbells: fixedDumbbellMode(db) };
+    var targets = day.slots.map(function (s) { return phaseSlot(db, rp, day, s, round, mode); });
     // 优先关注需要恢复的位置；专用计划始终围绕自己的主项，不把辅助动作的失败套到主项上。
     var focus = !wave && !gz && targets.find(function (x) { return x.recovery; });
     focus = focus || targets.find(function (x) { return slotRole(x.slot) === 'main'; }) ||

@@ -84,7 +84,7 @@ function verifyFixedDumbbells(id) {
         assert.doesNotMatch(item.amrapHint, /加重|减轻|负重/);
         if (!item.isBW) {
           assert(item.canAdjust);
-          assert.equal(item.weight, trained.has(item.name) ? 6.5 : 1);
+          assert.equal(item.weight, trained.has([item.name, sc.sets, sc.repMin, sc.repMax].join(':')) ? 6.5 : 1);
         }
         const entry = { sets: Array(item.sets).fill(week === 1 ? sc.repMax : sc.repMin - 2) };
         if (!item.isBW && week === 1) entry.w = 6.5;
@@ -92,7 +92,8 @@ function verifyFixedDumbbells(id) {
       }
       const rec = GZ.saveRecord(db, { day, entries, createdAt: db.records.length + 1 });
       for (const item of GZ.sessionResult(db, rec.id).items) {
-        trained.add(item.name);
+        const sc = train.items.find(i => i.slotId === item.slotId).scheme;
+        trained.add([item.name, sc.sets, sc.repMin, sc.repMax].join(':'));
         assert.equal(item.judgment, week === 1 ? '保持' : '未完成');
         assert.equal(item.nextWeight, item.equip === '自重' ? 0 : 6.5);
         assert.equal(item.delta, 0);
@@ -154,6 +155,6 @@ function verifyWeights() {
 }
 
 verifyPublication();
-for (const id of ['db_two', 'hips_db', 'posture_db', 'db_strength']) verifyFixedDumbbells(id);
+for (const id of ['db_two', 'hips_db', 'posture_db', 'db_strength', 'upper_db']) verifyFixedDumbbells(id);
 verifyWeights();
 console.log('训练引擎通过：上架边界、旧计划续练、固定哑铃两周回放、器械档位和预览一致性');

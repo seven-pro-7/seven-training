@@ -54,13 +54,13 @@ for (const option of frequencyFilter.options) assert.equal(option.label, `每轮
 assert.deepEqual(Object.keys(C.intents), ['muscle', 'fat', 'strength', 'hips', 'upper']);
 assert.deepEqual(Object.values(C.intents).map(i => i.label), ['增肌', '减脂', '提升力量', '塑造臀腿', '强化胸肩背']);
 
-// 保留的经典力量计划不改进阶、周期、总周数以及各日动作数。
+// 保留经典方法的进阶和各日动作数；仅 5/3/1 使用专属波浪，不设总周数。
 const originals = {
-  gzclp: ['gzclp', 8, 8, '5555'], sl5x5: ['linear', 12, 12, '333'],
-  greyskull: ['linear', 12, 12, '333'], '531': ['w531', 4, 16, '4444'],
-  fierce5: ['linear', 8, 8, '555'], gbr: ['dual', 8, 8, '5555'],
-  phul: ['dual', 12, 12, '5555'], phat: ['dual', 8, 8, '55555'],
-  ppl: ['linear', 8, 8, '555555'], strongcurves: ['dual', 12, 12, '5555']
+  gzclp: ['gzclp', '5555'], sl5x5: ['linear', '333'],
+  greyskull: ['linear', '333'], '531': ['w531', '4444'],
+  fierce5: ['linear', '555'], gbr: ['dual', '5555'],
+  phul: ['dual', '5555'], phat: ['dual', '55555'],
+  ppl: ['linear', '555555'], strongcurves: ['dual', '5555']
 };
 for (const id of Object.keys(originals)) assert.ok(catalog.some(c => c.id === id), id);
 const minWeight = { 自重: 0, 有氧: 0, 哑铃: 1, 器械: 2.5, 杠铃: 10 };
@@ -116,6 +116,9 @@ for (const c of catalog) {
   }
   const def = G.templateDef(db, c.id);
   assert.equal(def.name, c.name);
+  assert.equal(def.trainingModel, c.trainingModel);
+  assert.equal(def.params.totalWeeks, undefined);
+  assert.equal(def.params.weeksPerCycle, c.id === '531' ? 4 : undefined);
   assert.equal(def.days.length, c.frequency);
   const exercises = def.days.flatMap(day => day.slots).map(slot => lib.get(slot.name));
   assert.ok(exercises.every(Boolean), c.id);
@@ -136,7 +139,7 @@ for (const c of catalog) {
   assert.ok(!weekSignatures.has(signature), c.name);
   weekSignatures.add(signature);
   if (originals[c.id]) {
-    assert.deepEqual([def.progression, def.params.weeksPerCycle, def.params.totalWeeks,
+    assert.deepEqual([def.progression,
       def.days.map(d => d.slots.length).join('')], originals[c.id], c.id);
     continue;
   }
