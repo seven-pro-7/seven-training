@@ -102,6 +102,26 @@
     return progressNote || maintained;
   }
 
+  // 用日期键计算已结束的三个周一到周日，忽略当前周、暂停和同一天的重复训练。
+  // 只对持续低于建议范围的高频计划提示，不替用户切计划。
+  function cadenceAdvice(db, minimum, today) {
+    var p = GZ.activeProgram(db);
+    if (!p || !p.trainingModel || p.status !== 'active' || !(minimum > 2)) return '';
+    var date = new Date(today + 'T00:00:00Z'), week = 7 * 86400000;
+    var monday = date.getTime() - (date.getUTCDay() + 6) % 7 * 86400000;
+    var counts = [0, 0, 0], seen = {};
+    db.records.forEach(function (r) {
+      if (GZ.recPid(r) !== p.id || seen[r.date]) return;
+      var index = Math.ceil((monday - Date.parse(r.date + 'T00:00:00Z')) / week) - 1;
+      if (index >= 0 && index < 3 && summary(r).valid) {
+        counts[index]++;
+        seen[r.date] = true;
+      }
+    });
+    if (!counts.every(function (n) { return n > 0 && n < minimum; })) return '';
+    return '过去 3 个完整周，每周都少于 ' + minimum + ' 个训练日。可以考虑每周 2–3 练的全身计划，不用补课。';
+  }
+
   function timestamp(t) { return Number.isFinite(t) && t > 0; }
 
   // 与 GZ.today() 一致，日期和实际保存日不符的补录不算复练。
@@ -163,5 +183,5 @@
     return out;
   }
 
-  return { summary: summary, metrics: metrics, advice: advice, progress: progress };
+  return { summary: summary, metrics: metrics, advice: advice, progress: progress, cadenceAdvice: cadenceAdvice };
 });

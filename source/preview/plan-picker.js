@@ -138,7 +138,8 @@
     function reason(c) {
       var main = intents[goal];
       var text = main ? main.why : '先熟悉几个基本动作，再根据记录调整重量。';
-      if (answers.frequency && answers.frequency !== c.frequency) text += '每轮 ' + c.frequency + ' 练，跨周接着练，不用补课。';
+      if (answers.frequency > c.frequencyMax) text += '建议先每周练 ' + c.frequencyMax + ' 次，多出的时间留给恢复。';
+      else if (answers.frequency && answers.frequency < c.frequency) text += '没练完的部分下周接着练，不用补课。';
       return text;
     }
     function relatedText() {
@@ -202,9 +203,9 @@
       if (!week) h += '<p class="pk-reason">' + esc(detail.blurb) + '</p>';
       if (detail.needsMax) h += '<p class="pk-warning">这套计划需要四项最大重量，可先设置或换个方案。</p>';
       h += '</section>' + (week ? detail.days : detail.days.slice(0, 1)).map(dayHtml).join('');
-      h += '<p class="pk-reason">' + esc(selected.recovery) + ' 练到哪就从哪继续，不用等到下周。</p>';
+      h += '<p class="pk-reason">' + esc(selected.recovery) + '</p>';
       if (detail.progression === 'dual') h += '<p class="pk-note pk-easier">先增加次数。每组都做到上限且动作稳定，再试下一档。</p>';
-      if (selected.place.indexOf('在家') >= 0) h += '<p class="pk-note pk-easier">哑铃按单只重量记录。只有一对时，可以在记组时选择保持重量。</p>';
+      if (selected.place.indexOf('在家') >= 0) h += '<p class="pk-note pk-easier">哑铃按单只重量记录。各组达到上限后，可以在记组时选择保持重量。</p>';
       if (selected.guidance) h += '<p class="pk-note pk-easier">' + esc(selected.guidance) + '</p>';
       h += '<p class="pk-note pk-easier">' + esc(selected.easier) + '</p>';
       if (week) h += '<p class="pk-note pk-easier">' + esc(selected.reference) + '</p>';

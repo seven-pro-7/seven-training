@@ -10,6 +10,7 @@ let browser;
 async function page(seed, reduced = true) {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   p.setDefaultTimeout(3500);
+  p.setDefaultNavigationTimeout(15000);
   p.on('dialog', d => d.accept());
   p.on('pageerror', e => { console.error(e); errors.push(e.message); });
   if (seed) await p.addInitScript(s => localStorage.setItem('training_db_v1', s), seed);
@@ -36,19 +37,22 @@ async function main() {
   const p = await page(null, false);
   await shot(p, 'goals');
   assert.deepEqual((await state(p)).programs, []);
-  await act(p, 'pick-goal', 'muscle');
-  await act(p, 'pick-tab', '1');
+  assert.equal(await p.locator('[data-act=pick-goal]').count(), 5);
+  assert.doesNotMatch(await content(p), /男性|女性|男生|女生/);
   await act(p, 'pick-goal', 'hips');
-  await act(p, 'pick-swap');
-  await act(p, 'pick-swap');
-  assert.match(await content(p), /主目标 · 增肌/);
+  await act(p, 'pick-goal', 'muscle');
+  assert.equal(await p.locator('[data-act=pick-goal][aria-pressed=true]').count(), 1);
   await act(p, 'pick-next');
-  await answer(p, '健身房', '哑铃', '3', '30', '零基础');
+  assert.deepEqual(await p.locator('[data-question]').evaluateAll(els => els.map(e => e.dataset.question)),
+    ['place', 'frequency', 'experience']);
+  await answer(p, '健身房', '3', '零基础');
+  await shot(p, 'conditions');
   await act(p, 'pick-match');
   await p.waitForSelector('.pk-hello');
   await act(p, 'pick-skip');
   assert.match(await content(p), /固定器械全身入门/);
-  assert.match(await content(p), /最多能练 3 次，先安排 2 次/);
+  assert.match(await content(p), /每轮 2 练 · 建议每周 2–3 次/);
+  assert.match(await content(p), /跨周接着练/);
   assert.doesNotMatch(await content(p), /兼顾臀腿/);
   await shot(p, 'recommendation');
   await act(p, 'pick-week');
@@ -70,10 +74,14 @@ async function main() {
   await act(p, 'pick-start');
   const db = await state(p);
   assert.deepEqual(db.programs.map(c => c.template), ['machine_two']);
+  assert.equal(db.programs[0].trainingIntent, 'muscle');
+  assert.equal(db.programs[0].trainingPlace, '健身房');
+  assert.equal(db.params.totalWeeks, undefined);
   assert.ok(!db.params.shareProfile?.gender);
   assert.match(await content(p), /腿举/);
   assert.equal(await p.inputValue('[data-act=logw]'), '2.5');
-  await p.selectOption('#body [data-act=logreps]', '8');
+  assert.equal(await p.locator('[data-act=logeffort]').count(), 0);
+  await p.selectOption('#body [data-act=logreps]', '12');
   await act(p, 'logsave');
   assert.ok((await state(p, 'training_first_session_v1')).firstLogAt);
   await p.reload();
@@ -84,12 +92,22 @@ async function main() {
   for (let group = 1; group < 12; group++) {
     if (await p.locator('[data-act=lognext]').count()) await act(p, 'lognext');
     if (await p.locator('[data-act=logrestskip]').count()) await act(p, 'logrestskip');
-    await p.selectOption('#body [data-act=logreps]', '10');
+    await p.selectOption('#body [data-act=logreps]', group < 3 ? '12' : '10');
+    if (group === 2) {
+      await act(p, 'logeffort', 'easy');
+      await act(p, 'logeffort', 'easy');
+      assert.equal(await p.locator('[data-act=logeffort][aria-pressed=true]').count(), 0);
+      await act(p, 'logeffort', 'hard');
+      await shot(p, 'effort');
+    }
     await act(p, 'logsave');
   }
   await p.waitForSelector('.fin-hero');
   assert.match(await p.locator('.fin-hero').innerText(), /下一练 · 下拉与推肩/);
   assert.match(await p.locator('.fin-hero').innerText(), /下次练腿举/);
+  assert.match(await content(p), /本轮 1\/2/);
+  assert.match(await content(p), /末组吃力/);
+  assert.equal((await state(p)).records[0].entries[db.days[0].slots[0].id].effort, 'hard');
   await shot(p, 'saved');
   assert.equal((await state(p, 'training_first_session_v1')).source, 'recommendation');
   assert.equal((await state(p, 'training_first_session_v1')).saves.length, 1);
@@ -99,34 +117,72 @@ async function main() {
   await p.waitForSelector('.muse-page');
   assert.match(await content(p), /下拉与推肩/);
   assert.equal((await state(p)).records.length, 1);
+  await p.locator('.tb-item[data-tab=plan]').click();
+  await p.waitForSelector('.phase-card');
+  assert.match(await content(p), /增肌 · 熟悉动作/);
+  assert.match(await content(p), /第 1 轮/);
+  assert.doesNotMatch(await content(p), /undefined|NaN|8 周|12 周/);
+  await shot(p, 'phase');
+  await act(p, 'go');
+  await act(p, 'qmopen');
+  for (let i = 0; i < 12; i++) {
+    if (await p.locator('[data-act=lognext]').count()) await act(p, 'lognext');
+    if (await p.locator('[data-act=logrestskip]').count()) await act(p, 'logrestskip');
+    await p.selectOption('#body [data-act=logreps]', '10');
+    await act(p, 'logsave');
+  }
+  await p.waitForSelector('.fin-hero');
+  assert.match(await content(p), /本轮 2\/2/);
+  assert.match(await content(p), /下一轮 · 巩固动作/);
+  await act(p, 'closeResult');
+  assert.match(await content(p), /第 2 轮/);
+  assert.doesNotMatch(await content(p), /本周已完成|下周训练/);
   await p.close();
 
   const home = await page();
   await act(home, 'pick-goal', 'muscle');
-  await act(home, 'pick-tab', '1');
-  await act(home, 'pick-goal', 'hips');
   await act(home, 'pick-next');
-  await answer(home, '健身房', '杠铃', '在家', 'other');
-  assert.match(await content(home), /目前的居家计划/);
-  await answer(home, 'fixed', '2', '20', '零基础');
+  await answer(home, '在家', '2', '零基础');
   await act(home, 'pick-match');
-  assert.match(await content(home), /25 分钟/);
-  await act(home, 'pick-adjust', 'minutes');
   assert.match(await content(home), /一对哑铃练全身/);
+  await act(home, 'pick-no-gear');
+  assert.match(await content(home), /只有弹力带、壶铃或徒手/);
+  assert.equal(await home.locator('[data-act=pick-start]').count(), 0);
+  await act(home, 'pick-back');
   assert.equal(await home.locator('[data-act=pick-another]').count(), 0);
   await act(home, 'pick-back');
   await act(home, 'pick-back');
-  await act(home, 'pick-swap');
+  await act(home, 'pick-goal', 'hips');
   await act(home, 'pick-next');
   await act(home, 'pick-match');
   assert.match(await content(home), /不是臀腿专项/);
   assert.equal(await home.locator('[data-act=pick-start]').count(), 0);
   await act(home, 'pick-related');
-  assert.match(await content(home), /不自动加重/);
+  assert.match(await content(home), /记组时选择保持重量/);
   await act(home, 'pick-week');
   await act(home, 'pick-start');
   assert.match(await content(home), /高脚杯深蹲/);
-  assert.equal((await state(home)).days[0].slots[0].scheme.step, 0);
+  assert.equal((await state(home)).programs[0].trainingIntent, undefined);
+  assert.equal(await home.locator('[data-act=fixedload]').count(), 0);
+  for (let i = 0; i < 3; i++) {
+    if (await home.locator('[data-act=logrestskip]').count()) await act(home, 'logrestskip');
+    await home.selectOption('#body [data-act=logreps]', '12');
+    if (i < 2) await act(home, 'logsave');
+  }
+  await act(home, 'fixedload', 'fixed');
+  assert.equal((await state(home)).programs[0].fixedDumbbells, true);
+  assert.equal(await home.locator('[data-act=fixedload]').count(), 0);
+  assert.equal(await home.inputValue('[data-act=logreps]'), '12');
+  await act(home, 'logmore');
+  await act(home, 'openswap');
+  await home.locator('.variant[data-name="徒手深蹲"]').click();
+  await act(home, 'swapok');
+  assert.match(await content(home), /徒手深蹲/);
+  assert.equal((await state(home)).days[0].slots[0].name, '高脚杯深蹲');
+  await act(home, 'logback');
+  await home.locator('.tb-item[data-tab=plan]').click();
+  await act(home, 'fixedload');
+  assert.equal((await state(home)).programs[0].fixedDumbbells, false);
   assert.equal((await state(home, 'training_first_session_v1')).source, 'related');
   await home.close();
 
@@ -150,18 +206,15 @@ async function main() {
   const bar = await page();
   await act(bar, 'pick-goal', 'strength');
   await act(bar, 'pick-next');
-  await answer(bar, '健身房', '哑铃', '杠铃', '单杠', '4', '60', '零基础');
+  await answer(bar, '健身房', '4', '零基础');
   assert.equal(await bar.locator('[data-question=barbell]').count(), 0);
   await act(bar, 'pick-match');
   assert.match(await content(bar), /固定器械全身入门/);
   await act(bar, 'pick-back');
-  await answer(bar, '有经验', 'no');
-  await act(bar, 'pick-match');
-  assert.doesNotMatch(await content(bar), /GZCLP|StrongLifts/);
-  await act(bar, 'pick-back');
-  await answer(bar, 'yes');
+  await answer(bar, '有经验');
   await act(bar, 'pick-match');
   assert.match(await content(bar), /GZCLP/);
+  assert.match(await content(bar), /需杠铃基础/);
   await act(bar, 'pick-back');
   await answer(bar, '3');
   await act(bar, 'pick-match');
@@ -169,7 +222,7 @@ async function main() {
   await act(bar, 'pick-back');
   await answer(bar, '在家', '健身房');
   assert.equal(await bar.locator('[data-question=barbell]').count(), 0);
-  assert.equal(await bar.locator('[data-v=杠铃]').getAttribute('aria-pressed'), 'false');
+  assert.equal(await bar.locator('[data-v=杠铃]').count(), 0);
   await bar.close();
 
   const lib = await page();
@@ -188,13 +241,15 @@ async function main() {
   await lib.waitForSelector('.pk-goals');
   assert.deepEqual((await state(lib)).programs, []);
   await act(lib, 'pick-unsure');
-  await answer(lib, '健身房', '1', '30', '零基础');
+  await answer(lib, '健身房', '1', '零基础');
   await act(lib, 'pick-match');
   assert.match(await content(lib), /暂时没有完全匹配/);
+  await act(lib, 'pick-adjust', 'frequency');
+  assert.match(await content(lib), /固定器械全身入门/);
   await act(lib, 'pick-back');
-  await act(lib, 'pick-unsure-days');
+  await answer(lib, '0');
   await act(lib, 'pick-match');
-  assert.match(await content(lib), /每次约 30 分钟/);
+  assert.match(await content(lib), /建议每周 2–3 次/);
   assert.deepEqual((await state(lib)).programs, []);
   await lib.close();
 
@@ -231,6 +286,7 @@ async function main() {
   await weights.locator('.tb-item[data-tab=plan]').click();
   await act(weights, 'openlib');
   await weights.locator('#body [data-act=browse][data-id=sl5x5]').click();
+  assert.doesNotMatch(await content(weights), /每轮周数|总周数|8 周|12 周/);
   await act(weights, 'starttpl');
   assert.deepEqual((await state(weights)).programs.map(x => x.status), ['paused', 'active']);
   await weights.locator('.tb-item[data-tab=plan]').click();
@@ -264,8 +320,7 @@ async function main() {
   await recovery.close();
   const narrow = await page();
   await narrow.setViewportSize({ width: 320, height: 568 });
-  await act(narrow, 'pick-tab', '1');
-  await act(narrow, 'pick-all');
+  assert.ok(await narrow.locator('.plan-picker').evaluate(el => el.scrollWidth <= el.clientWidth));
   await act(narrow, 'pick-unsure');
   await act(narrow, 'pick-answer', '在家');
   assert.ok(await narrow.locator('.plan-picker').evaluate(el => el.scrollWidth <= el.clientWidth));

@@ -3,7 +3,45 @@
 const assert = require('node:assert/strict');
 const GZ = require('../source/utils/engine');
 const SL = require('../source/utils/set-log');
-const { summary, metrics, advice } = require('../source/utils/first-session');
+const { summary, metrics, advice, progress, cadenceAdvice } = require('../source/utils/first-session');
+
+{
+  const rolling = GZ.emptyProfile();
+  const p = GZ.startProgram(rolling, GZ.templateDef(rolling, 'machine_two'));
+  const [a, b] = rolling.days;
+  function session(day, date, reps, mixed = false) {
+    const entries = {};
+    for (const s of day.slots.slice(0, 2)) {
+      const groups = reps.map((n, i) => ({ weight: mixed && !i ? 5 : 10, reps: n }));
+      entries[s.id] = { w: 10, sets: reps, groups };
+    }
+    const rec = GZ.saveRecord(rolling, { day: day.id, entries, date, createdAt: rolling.records.length + 1 });
+    return GZ.sessionResult(rolling, rec.id);
+  }
+  const one = session(a, '2026-12-01', [8, 8, 8]);
+  assert.equal(progress(rolling, one, 'muscle'), '');
+  session(b, '2026-12-04', [9, 8, 8]);
+  const two = session(a, '2026-12-08', [9, 9, 8]);
+  assert.match(progress(rolling, two, 'hips'), /腿举同重量比上次多做了 2 次/);
+  assert.match(progress(rolling, two, 'upper'), /推胸同重量比上次多做了 2 次/);
+  const maintained = session(b, '2026-12-11', [9, 8, 8]);
+  assert.match(progress(rolling, maintained, 'fat'), /保持/);
+  assert.equal(progress(rolling, maintained, 'muscle'), '');
+  const variable = session(a, '2026-12-15', [10, 10, 9], true);
+  assert.equal(progress(rolling, variable, 'muscle'), '');
+  assert.equal(cadenceAdvice(rolling, 3, '2026-12-16'), ''); // 不算当前周
+  session(b, '2026-12-15', [8, 8, 8]);
+  assert.match(cadenceAdvice(rolling, 3, '2026-12-21'), /全身计划/);
+  assert.equal(cadenceAdvice(rolling, 2, '2026-12-21'), '');
+  session(a, '2026-12-16', [10, 10, 10]);
+  assert.ok(cadenceAdvice(rolling, 3, '2026-12-21')); // 同日两次只算一天
+  session(b, '2026-12-17', [8, 8, 8]);
+  assert.equal(cadenceAdvice(rolling, 3, '2026-12-21'), '');
+  GZ.startProgram(rolling, GZ.templateDef(rolling, 'machine_two'));
+  assert.notEqual(GZ.activePid(rolling), p.id);
+  assert.equal(progress(rolling, two, 'hips'), '');
+  assert.equal(cadenceAdvice(rolling, 4, '2026-12-21'), '');
+}
 
 // 用真实记组及保存路径验证：自重不依赖 kg；组数不叠加 sets/done；分钟不算组。
 const db = GZ.normalize(GZ.defaults(false));

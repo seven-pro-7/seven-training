@@ -2640,9 +2640,9 @@
     var ef = effectiveSlot(db, s, round, rp.hist), slot = loadSlot(db, ef.slot, mode);
     var state = startState(s, rp.states[s.id], ef, round, progressionOf(db, slot));
     var recent = [], sc = slot.scheme || {}, since = ef.change ? ef.change.fromWeek : 1;
-    for (var i = rp.sessions.length - 1; i >= 0 && recent.length < 3; i--) {
+    for (var i = rp.sessions.length - 1; !ef.resetNow && i >= 0 && recent.length < 3; i--) {
       var session = rp.sessions[i];
-      if (session.week < since || session.rec.deload || ef.resetNow) continue;
+      if (session.week < since || session.rec.deload) continue;
       var it = session.items.find(function (x) {
         if (session.rec.day === day.id) return x.slotId === s.id;
         if (x.name !== slot.name || !assistedLoad(db, slot)) return false;
@@ -2663,7 +2663,8 @@
       recent.length === 3 && last.workReps < sc.sets * sc.repMax && recent.every(function (it, i) {
         return it.weight === state.weight && (!i || it.workReps >= recent[i - 1].workReps);
       }));
-    return { slot: slot, state: state, last: last, missed: missed, recovery: cut || stalled, stalled: stalled };
+    return { slot: slot, state: state, last: last, missed: missed, recovery: cut || stalled, stalled: stalled,
+      afterRecovery: recent[1] && (shortOfTarget(recent[1]) || recent[1].judgment === '减轻') };
   }
 
   function trainingPhase(db, rp) {
@@ -2695,7 +2696,7 @@
       var advice = wk === 4 ? '不追求额外次数，BBB 减至 3 组。' : '先完成规定次数，末组动作稳定时再多做。';
       if (st.cycleMiss) advice += st.fail ? '该主项已连续两个周期未达标，减载后下调训练最大重量。' : '该主项本周期未达标，减载后保持训练最大重量。';
       else if (wk === 1 && last && last.waveDeload) advice = '上周期' + last.judgment + '，本周期按训练最大重量 ' + fmtW(st.weight) + ' kg 安排。';
-      return phase(wk === 4 ? 'recovery' : 'wave' + top[1], ['', '五次周', '三次周', '五三一周', '减载周'][wk], summary, advice);
+      return phase(wk === 4 ? 'recovery' : 'wave' + top[1], ['', '力量积累', '力量强化', '高强度练习', '减载评估'][wk], summary, advice);
     }
     if (gz) {
       if (isDeloadWeek(round, db.params)) return phase('recovery', '减载恢复', '主项用原重量的 50%，辅助用 60%，孤立少做 1 组。', '本轮不加重，恢复后接着原有重量和组次练。');
@@ -2722,12 +2723,21 @@
     if (s.prog === 'cardio' || eq === '有氧') return phase('steady', '保持节奏', s.name, '按舒适的速度完成计划时长，记录实际分钟。');
     var low = '每组 ' + sc.repMin + ' 次';
     if (focus.missed) return phase('retry', '巩固动作', target, '上次有组没达到下限。先做到' + low + '，动作不稳时换更容易的版本。');
+    if (focus.afterRecovery && last.judgment === '保持') {
+      return phase('review', '恢复评估', target, '上次已重新达到目标范围。先保持动作质量，仍有余力再加次数。');
+    }
     if (last && last.loads && last.loads.every(function (l) { return l.value >= sc.repMax; })) {
       if (fixed) return phase('control', '提高控制', target, '每组已达到上限。保持次数，放慢还原速度，或选择更难的变式。');
       return phase('reload', '适应新负荷', target, '上次各组已达到上限。这次从' + low + '开始，动作稳定后再加次数。');
     }
     if (model === 'foundation' && !last) return phase('learn', '熟悉动作', target, '先试轻重量，做到' + low + '，结束时保留两三次余力。');
     var strength = sc.repMax <= 5 || (model === 'strength' && sc.repMin <= 6);
+    if (model === 'volume' && !strength && !last) {
+      return phase('establish', '建立训练量', target, '先用能稳定完成' + low + '的重量，给最后一组留两三次余力。');
+    }
+    if (model === 'volume' && !strength && last && last.loads && last.loads.every(function (l) { return l.value >= sc.repMax - 1; })) {
+      return phase('intensify', '强化训练', target, '接近次数上限。保持重量，最后几次也用完整幅度，先把每组练到 ' + sc.repMax + ' 次。');
+    }
     var next = last ? '在次数最少的一组多做 1 次。' : '先做到' + low + '，每组留一两次余力。';
     if (strength) next = '组间休息 ' + restForSlot(s) + ' 秒。' + next;
     else if (!fixed) next += '各组都到 ' + sc.repMax + ' 次再加重。';
@@ -3014,6 +3024,12 @@
       var stepSlot = Object.assign({}, s, { name: res.name, equip: equipNow });
       var stepView = weightStepView(res.name, equipNow, showW, incOf(stepSlot, P) || 1);
       var slotRest = restForSlot(s, run.prog.id);
+      // 只在最后一组可能需要反馈时查询训练史。常规未到上限的组不打扰。
+      var askEffort = false;
+      if (!deload && !opts.recordId && !e.ex && assistedLoad(db, s) && (e.groups || []).length === showSets - 1) {
+        var trace = phaseSlot(db, full, day, s0, week, loadRecord);
+        askEffort = !trace.last || trace.missed;
+      }
       return {
         slotId: s.id, role: rk, badge: slotBadge(s), roleColor: ROLE_COLORS[rk], name: res.name, equip: equipOf(res.name, res.equip), equipNote: EQUIP_NOTE[equipOf(res.name, res.equip)] || '',
         unitText: unitOf(equipOf(res.name, res.equip)), isBW: equipOf(res.name, res.equip) === '自重',
@@ -3021,7 +3037,7 @@
         autoNew: !!(run.eff.auto && run.eff.resetNow), autoPrev: run.eff.auto && run.eff.change ? run.eff.change.prev : '',
         stage: st.stage, sets: showSets, reps: def.reps, weight: showW, isCardio: res.inputMode === 'cardio',
         weightText: res.inputMode === 'cardio' ? String(def.reps) : equipOf(res.name, res.equip) === '自重' ? '自重' : fmtW(showW),
-        recSourceLabel: recSourceLabel,
+        recSourceLabel: recSourceLabel, askEffort: askEffort,
         canAdjust: equipOf(res.name, res.equip) !== '自重' && res.inputMode !== 'wave' && res.inputMode !== 'cardio',
         plates: platesFor(showW, P, equipOf(res.name, res.equip)), fail: res.sub ? 0 : (st.fail || 0),
         restText: fmtRest(slotRest),
@@ -4076,11 +4092,11 @@
     var hint = prog.id === 'fixed' ? '同一主动作的固定容量。' : prog.id === 'w531' ? '百分比波浪的主项。' : prog.id === 'linear' ? '完成规定次数就加重。' : '全部做到区间上限才加重。';
     return { key: prog.id + ':' + label, label: label, hint: hint, names: (prog.id === 'fixed' || prog.id === 'w531') ? [name || slot.name] : null, part: part, locked: false };
   }
-  function libRow(db, x, cur, roleHint, isCatalog) {
+  function libRow(db, x, cur, roleHint, isCatalog, slot, rp) {
     var rk = normalizeRole(roleHint || x.role, x.equip);
     var rc = isCatalog
       ? recommendWeight(db, x.name, null, { preferLast: false, pct: 0.65 })
-      : recommendWeight(db, x.name, rk, { preferLast: false });
+      : recommendWeight(db, x.name, rk, { preferLast: !!slot, slot: slot, rp: rp });
     var pat = patternOfPart(x.part);
     var base = isCatalog ? libValue(db && db.exerciseBaselines, x.name) : null;
     var hasBase = !!(base && base.lastWeight > 0);
@@ -4104,7 +4120,9 @@
   /** 动作库列表。按通用角色切页（小程序）使用 role；网页动作库用 catalog，计划内更换用 category。 */
   function buildLibrary(db, opts) {
     opts = opts || {};
-    var q = String(opts.q || '').trim(), cur = opts.current || '', lastW = lastWeights(replay(db));
+    var rp = replay(db), slot = opts.slotId && findSlot(db, opts.slotId);
+    if (!slot || !assistedLoad(db, slot)) slot = null;
+    var q = String(opts.q || '').trim(), cur = opts.current || '', lastW = lastWeights(rp, slot);
     if (!opts.catalog && !opts.category) {
       var role = normalizeRole(opts.role || opts.tier || 'main');
       var counts = { main: 0, assist: 0, accessory: 0, cardio: 0 };
@@ -4142,7 +4160,8 @@
       if (equip && x.equip !== equip) return false;
       return matchQuery(x, q);
     }).map(function (x) {
-      var row = libRow(db, x, cur, cat && cat.locked ? 'main' : (x.role || 'accessory'), isCatalog);
+      var roleHint = slot ? slotRole(slot) : cat && cat.locked ? 'main' : (x.role || 'accessory');
+      var row = libRow(db, x, cur, roleHint, isCatalog, slot, rp);
       if (!isCatalog) {
         var last = libValue(lastW, x.name);
         row.last = last !== undefined ? fmtW(last) : '';
@@ -4180,7 +4199,8 @@
     var rp = replay(db), wk = (rp.counts[dayId] || 0) + 1, ef = effectiveSlot(db, s, wk, rp.hist), lastW = lastWeights(rp, ef.slot);
     var curW = startState(s, rp.states[s.id], ef, wk, progressionOf(db, s)).weight;
     var cat = slotCategory(db, s, ef.slot.name);
-    return { rotates: rotationOn(db.params, s), dayId: dayId, slotId: slotId, role: slotRole(s), name: ef.slot.name, week: wk, weight: curW, weightText: fmtW(curW), lastW: lastW, base: wk === 1, category: cat };
+    return { rotates: rotationOn(db.params, s), dayId: dayId, slotId: slotId, role: slotRole(s), name: ef.slot.name, week: wk, weight: curW, weightText: fmtW(curW), lastW: lastW, base: wk === 1, category: cat,
+      prescription: assistedLoad(db, ef.slot) ? ef.slot : null };
   }
 
   // 仅给出可自愿选择的同功能变式；不改编排，没有可信的同类动作就留空。

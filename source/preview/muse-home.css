@@ -591,8 +591,9 @@
 .app.on-log .screen-work .rep-panel { margin-top: 10px; text-align: left; }
 .effort { margin: 14px 0 4px; font-size: var(--fs-sub); }
 .effort p { display: flex; justify-content: space-between; margin: 0 2px 8px; font-weight: 600; }
-.effort p span { color: var(--secondary); font-weight: 400; }
+.effort p span { color: var(--ink-2); font-weight: 400; }
 .effort-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.effort-choices.load-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .effort-choices button, .load-choice, .swap-page .variant {
   min-height: 44px;
   color: inherit;
@@ -610,6 +611,7 @@
 .load-choice { width: 100%; font-size: var(--fs-sub); font-weight: 600; color: var(--mint-deep); }
 .swap-page .variant { width: 100%; text-align: left; padding-block: 12px; }
 .phase-card .hold-s { margin: 8px 0 0; line-height: 1.55; }
+.phase-card .go-btn { min-height: 44px; }
 .app.on-log .work-card {
   background: #FFFFFF;
   border: 1px solid #E8E8EE;

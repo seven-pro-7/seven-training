@@ -89,7 +89,28 @@ for (const plan of G.templateCatalog()) {
   const db = start('phul');
   assert.equal(G.trainingPhase(db).stage, 'strength');
   db.days.slice(0, 2).forEach(day => log(db, day, min(day.slots[0])));
+  assert.equal(G.trainingPhase(db).stage, 'establish');
+}
+{
+  const db = start('machine_build');
+  assert.equal(G.trainingPhase(db).stage, 'establish');
+  round(db, min);
   assert.equal(G.trainingPhase(db).stage, 'volume');
+  round(db, s => sets(s, s.scheme.repMax - 1));
+  assert.equal(G.trainingPhase(db).stage, 'intensify');
+  round(db, s => sets(s, s.scheme.repMin - 2));
+  assert.equal(G.trainingPhase(db).stage, 'recovery');
+  round(db, min);
+  assert.equal(G.trainingPhase(db).stage, 'review');
+}
+{
+  const db = start('db_two');
+  G.setFixedDumbbells(db, true);
+  round(db, max);
+  assert.equal(G.trainingPhase(db).stage, 'control');
+  const day = db.days[0], slot = day.slots[0];
+  const draft = { [slot.id]: { groups: [{ reps: 8, weight: 5 }, { reps: 9, weight: 5 }] } };
+  assert.equal(G.buildTrain(db, { draft }).items[0].askEffort, false);
 }
 {
   const db = start('db_two', { fixedDumbbells: true });
