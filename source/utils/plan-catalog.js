@@ -162,7 +162,7 @@
   describe('531', ['strength', 'muscle_gain'], advanced, ['杠铃', '器械', '单杠'], 60, ['全身'],
     '杠铃深蹲 平板卧推 站姿实力推 传统硬拉 引体向上 波浪 训练最大重量',
     '需先设置四项最大力量。悬垂举腿可先屈膝抬腿。');
-  describe('fierce5', ['muscle_gain', 'strength', 'fat_loss'], advanced, withBar, 45, ['全身'],
+  describe('fierce5', ['muscle_gain', 'strength', 'fat_loss'], advanced, ['杠铃', '器械', '单杠'], 60, ['全身'],
     '杠铃深蹲 前蹲 平板卧推 站姿实力推 面拉 高位下拉 线性',
     '前蹲可先用高脚杯深蹲熟悉动作。');
   describe('gbr', ['muscle_gain', 'reshape', 'fat_loss'], advanced, withBar, 60, ['全身'],
@@ -174,14 +174,13 @@
   describe('phat', ['muscle_gain', 'strength'], advanced, withBar, 60, ['全身', '肩背', '胸肌', '手臂'],
     '哑铃卧推 引体向上 杠铃深蹲 哈克深蹲 肌肥大 分化',
     '单臂哑铃划船可换胸部支撑划船。');
-  describe('ppl', ['muscle_gain', 'strength'], advanced, withBar, 60, ['全身'],
+  describe('ppl', ['muscle_gain', 'strength'], advanced, withBar, 75, ['全身'],
     '推拉腿 传统硬拉 平板卧推 杠铃深蹲 杠铃划船 引体向上 分化',
     '引体向上可换高位下拉，分腿蹲先不拿哑铃。');
-  describe('strongcurves', ['reshape', 'muscle_gain'], advanced, fullGym, 60, ['臀腿', '全身'],
-    '臀推 腿外展 杠铃深蹲 传统硬拉 高脚杯深蹲',
+  describe('strongcurves', ['reshape', 'muscle_gain'], advanced, withBar, 60, ['臀腿', '全身'],
+    '臀推 腿外展 杠铃深蹲 相扑硬拉 高脚杯深蹲 Gluteal Goddess',
     '臀推可换成徒手臀桥，分腿蹲先扶稳支撑。');
   classic.gzclp.blurb = '四练一轮，依次以深蹲、实力推、卧推和硬拉为主，每练五项。需有杠铃基础，能在末组判断何时停下。';
-  classic.sl5x5.blurb = '三练一轮，第一练和第三练动作相同。每次练三项，做满 5×5（硬拉 1×5）后加重。';
   classic['531'].blurb = '以四项最大重量的 90% 向下取整得到训练最大重量。主项每四轮一个波浪，第四轮减载。';
   classic.ppl.blurb = '六练一轮，按拉、推、腿的顺序练两遍。主项末组尽量多做，适合有高频训练经验的人。';
 
@@ -214,23 +213,23 @@
     gzclp: schedule('gzclp', 3, 4, '实力推和卧推之间至少休息一天，硬拉后休息再练深蹲。', '需杠铃基础，能判断末组余力',
       '末组保留一到两次余力。这一轮只练了前三次，下周就从第四练接着做。'),
     sl5x5: schedule('linear', 2, 3, fullRest, '需杠铃基础、深蹲架和卧推凳',
-      '本版按蹲推划、蹲举拉、蹲推划的三练顺序循环，不是原版跨周交替的 A/B 轮换。'),
+      '第一周练 A、B、A，下一周从 B 继续。各动作独立加重，同动作连续三次未达标减重 10%。'),
     greyskull: schedule('linear', 2, 3, fullRest, '需杠铃基础和单杠，能判断末组余力',
-      '杠铃主项末组尽量多做，动作即将变形时停止。反握引体按目标次数做。'),
+      '卧推和实力推逐练交替，下肢按蹲、拉、蹲循环。反握引体从自重起步，只记额外负重。'),
     '531': schedule('wave', 4, 4, splitRest, '需杠铃基础和四项最大重量',
       '主项按百分比调整，随后用较轻重量做同一动作。减载时不追加次数。'),
     fierce5: schedule('linear', 2, 3, fullRest, '需杠铃基础，能独立完成前蹲',
-      '蹲和推先练稳定的五次，辅助动作在规定范围内逐步增加次数。'),
+      'A、B 交替。每三练算一个训练周，同周不重复加重。上肢加 2.5 kg，下肢加 5 kg，腹部动作先加次数。'),
     gbr: schedule('volume', 3, 4, splitRest, '需杠铃基础，能完成深蹲和硬拉',
-      '下肢和上肢各有两种编排，依次轮换。少练一次时接着上次的顺序继续。'),
+      '本版默认八轮一周期。前两轮按同组次工作重量的 85%、95% 起步，之后逐步加次数和重量。'),
     phul: schedule('volume', 3, 4, splitRest, '需杠铃基础，熟悉低次数训练',
-      '先完成上下肢力量日，再练上下肢增肌日。力量日留足组间休息，不沿用增肌日的重量。'),
+      '力量日和增肌日分开记重，每组至少留一次余力。第十二轮复盘，不强制结束或重置。'),
     phat: schedule('volume', 4, 5, '两个力量日后休息一天，后三练结束再休息。', '需杠铃基础和高频、大训练量经验',
-      '两练力量加三练增肌。先确认能从上一次训练中恢复，再增加重量或次数。'),
+      '增肌日先用力量日同动作重量的 65% 做 6 组 3 次速度练习。第 6–12 轮留意恢复，按需减载。'),
     ppl: schedule('linear', 5, 6, '每轮至少休息一天，疲劳时在腿日后加休。', '需杠铃基础，能稳定完成高频分化训练',
       '拉、推、腿各有两种编排。这一轮只练了前五次，第六练顺延到下周，不跳过腿日。'),
-    strongcurves: schedule('volume', 3, 4, '优先隔天练，硬拉后休息再开始下一轮。', '需杠铃基础，熟悉臀推、深蹲和硬拉',
-      '每练都有臀腿动作。连续训练时控制用力程度，臀推和硬拉都不要靠腰部后仰完成。')
+    strongcurves: schedule('volume', 3, 4, '优先隔天练，连续训练后安排休息。', '需杠铃基础、单杠、训练凳和固定器械，后续阶段会用到健腹轮',
+      '参考 Gluteal Goddess，按 A、B、A、C 轮换。每四轮调整动作和组次，十二轮后复盘。')
   };
   var methods = {
     gzclp: 'Cody Lefever · GZCLP', sl5x5: 'StrongLifts · 5×5',
@@ -243,8 +242,11 @@
     var out = Object.assign({}, c, classic[c.id], schedules[c.id]);
     if (!isPublished(c.id)) return out;
     if (classic[c.id]) {
+      out.ruleVersion = 1;
       out.frequency = parseInt(out.days.replace(/\D/g, ''), 10);
       out.days = roundLabel(out.frequency);
+      // A/B 和跨两周编排的轮长不等于建议周频次。
+      if (['sl5x5', 'greyskull', 'fierce5'].indexOf(c.id) >= 0) out.preferredFrequency = 3;
     }
     out.barbell = out.equipment.indexOf('杠铃') >= 0;
     out.reference = methods[c.id] ? '参考 ' + methods[c.id] + '，按本版编排和进阶规则执行。' :
@@ -326,7 +328,7 @@
     });
     function priority(c) {
       // 频次未定先从短轮次开始。频次相同时优先主目标，再看场地与经验。
-      return [Math.min(frequency, c.frequencyMax), -Math.abs(frequency - Math.min(5, c.frequency)),
+      return [Math.min(frequency, c.frequencyMax), -Math.abs(frequency - Math.min(5, c.preferredFrequency || c.frequency)),
         Number(c.goals[0] === goal), Number(c.barbell), Number(c.place.length === 1)];
     }
     function compare(a, b) {

@@ -2069,13 +2069,20 @@
     if (Array.isArray(e.groups) && e.groups.length < s.scheme.sets) return null;
     return e.effort;
   }
-  function applyEffort(db, s, e, r) {
+  function prescribedLoad(s, week, P) {
+    var sc = s.scheme || {};
+    if (sc.nativeLoad) return true;
+    if (!sc.gbr || s.equip === '自重') return false;
+    var c = cycleOf(week, P);
+    return c.wc <= 2 || c.wc === c.N;
+  }
+  function applyEffort(db, s, e, r, week) {
     if (!assistedLoad(db, s) || !s.scheme || r.judgment === '跳过') return;
     var effort = lastEffort(s, e);
     if (!effort) return;
     r.effort = effort;
     // 同处方的跨日联动与余力调重是两件事。专属处方只记录余力，不重判计划结果。
-    if (s.scheme.nativeLoad) return;
+    if (prescribedLoad(s, week, db.params)) return;
     // 不用主观感受覆盖未达标、减轻或减载。完成但吃力不算失败，也不催促加重。
     if (r.judgment !== '加重' && r.judgment !== '建议负重') return;
     if (effort === 'hard') {
@@ -2616,7 +2623,7 @@
       res = asSub(evalSlot(Object.assign({}, ef.slot, { name: e.ex, equip: lib ? lib.equip : '' }), st, e), ef.slot.name, st);
     } else {
       res = evalSlot(ef.slot, st, e);
-      if (!deload) applyEffort(db, ef.slot, e, res);
+      if (!deload) applyEffort(db, ef.slot, e, res, week);
     }
     if (ef.slot.scheme && ef.slot.scheme.gbr && st.weight > 0 && !res.detach) {
       if (!deload && !res.sub && res.inputMode === 'sets' && res.judgment !== '跳过') {
@@ -2866,6 +2873,7 @@
     }
     if (s.prog === 'linear') {
       if (focus.missed) return phase('retry', '巩固组次', target, '上次未做满，先补齐每组次数。连续 ' + (sc.failLimit || 3) + ' 次未达标后下调重量。');
+      if (sc.weekly) return phase('linear', '按训练周加重', target, '每三练算一个训练周。同周保持重量，达标后下个训练周加 ' + fmtW(sc.step) + ' kg。');
       var extra = sc.doubleAt ? '末组达到 ' + sc.doubleAt + ' 次可加两个步幅。' : (sc.amrap ? '末组保留一两次余力。' : '');
       return phase('linear', '线性进阶', target, '每组做满 ' + sc.reps + ' 次后再加重。' + extra);
     }
@@ -3190,7 +3198,7 @@
         autoNew: !!(run.eff.auto && run.eff.resetNow), autoPrev: run.eff.auto && run.eff.change ? run.eff.change.prev : '',
         stage: st.stage, sets: showSets, reps: def.reps, weight: showW, isCardio: res.inputMode === 'cardio',
         weightText: res.inputMode === 'cardio' ? String(def.reps) : equipOf(res.name, res.equip) === '自重' ? '自重' : fmtW(showW),
-        recSourceLabel: recSourceLabel, askEffort: askEffort,
+        recSourceLabel: recSourceLabel, askEffort: askEffort, prescribedLoad: prescribedLoad(s, week, P),
         canAdjust: equipOf(res.name, res.equip) !== '自重' && res.inputMode !== 'wave' && res.inputMode !== 'cardio',
         plates: platesFor(showW, P, equipOf(res.name, res.equip)), fail: res.sub ? 0 : (st.fail || 0),
         restText: fmtRest(slotRest),
@@ -3201,7 +3209,7 @@
         inputType: res.inputMode || (deload ? 'deload' : rk === 'assist' ? 'done' : 'amrap'),
         loads: res.loads || null,
         scheme: s.scheme || null,
-        amrapHint: res.inputMode === 'cardio' ? ('填实际分钟，达到 ' + def.reps + ' 分钟算完成') : res.inputMode === 'sets' && s.scheme ? dualInputHint(s.scheme, equipNow) : res.inputMode === 'linear' && s.scheme ? linearInputHint(s.scheme) : res.inputMode === 'wave' ? '规定次数没完成，这一轮不加训练最大重量' : res.inputMode === 'fixed' ? fixedInputHint(s) : gzInputHint(P, s, def, equipOf(res.name, res.equip), st.stage),
+        amrapHint: s.scheme && s.scheme.gbr && prescribedLoad(s, week, P) ? '周期前两轮按工作重量的 85%、95% 起步，最后一轮后重新起步' : res.inputMode === 'cardio' ? ('填实际分钟，达到 ' + def.reps + ' 分钟算完成') : res.inputMode === 'sets' && s.scheme ? dualInputHint(s.scheme, equipNow) : res.inputMode === 'linear' && s.scheme ? linearInputHint(s.scheme) : res.inputMode === 'wave' ? '规定次数没完成，这一轮不加训练最大重量' : res.inputMode === 'fixed' ? fixedInputHint(s) : gzInputHint(P, s, def, equipOf(res.name, res.equip), st.stage),
         amrapTarget: res.inputMode === 'cardio' ? def.reps : (res.inputMode === 'linear' || res.inputMode === 'wave') ? def.reps : res.inputMode ? null : (deload ? null : rk === 'main' ? def.reps : rk === 'accessory' ? P.t3Threshold : null),
         value: e.v, setsIn: e.sets || null, miss: !!e.miss, logged: doneLog, reps2: e.reps, skip: !!e.skip, new5RM: e.new5RM || '', done: e.done || 0, dots: dots,
         need5RM: !s.prog && rk === 'main' && st.stage === '10×1+',
@@ -3923,7 +3931,7 @@
 
     var logs = S.slice().reverse().map(function (s) { return logView(s, P); });
     insights.forEach(function (i) { i.icon = INS_ICON[i.type] || 'i'; });
-    var pRules = progressionRules(curProg.id, P.__rounds);
+    var pRules = progressionRules(curProg.id, P.__rounds, activeProgram(db));
 
     // ---------- 复盘：去重后的分析包装（Web 趋势页「复盘」专用；与趋势页共用 classifyJudgment 语义底座） ----------
     // 原则：不复读趋势页的累计量与 e1RM 回归，只给节奏结论、近况结构、下步关注与按周明细入口。
@@ -4931,15 +4939,18 @@
       ]
     }
   };
-  function progressionRules(progId, rolling) {
+  function progressionRules(progId, rolling, program) {
     var base = PROGRESSION_RULES[progId] || PROGRESSION_RULES.dual;
     if (!rolling) return base;
     var rules = clone(base);
+    var id = program && program.ruleVersion && program.template;
+    var meta = id && templateCatalog().find(function (c) { return c.id === id; });
     if (progId === 'gzclp') {
+      if (id) rules.rules = rules.rules.filter(function (r) { return r.title !== '减载周规则'; });
       rules.general = [
         '每轮 A1 → B1 → A2 → B2，没完成的训练日顺延。',
         'T1 休息 3–5 分钟，T2 休息 2–3 分钟，T3 休息 60–90 秒。末组保留一两次余力。',
-        '每 6 轮减载一次：T1 −50%，T2 −40%，T3 少 1 组，下一轮恢复原进度。'
+        id ? '不设固定减载轮。恢复不足时多留余力，按实际完成的组次进阶。' : '每 6 轮减载一次：T1 −50%，T2 −40%，T3 少 1 组，下一轮恢复原进度。'
       ];
     } else if (progId === 'w531') {
       rules.summary = '主项以训练最大重量（1RM 的 90% 向下取整）为基准。每四轮一个波浪，第四轮减载。';
@@ -4953,8 +4964,22 @@
       ];
       rules.general = ['每个主项独立判定。完成规定组次后，下个波浪上肢加 2.5 kg、下肢加 5 kg。',
         '未达标的主项先保持，连续两个波浪未达标则下调至 90%，向下对齐档位。'];
+    } else if (meta && meta.guidance && progId === 'linear') {
+      rules.summary = meta.blurb + meta.guidance;
+      var rows = {
+        sl5x5: [['全部达标', '深蹲、卧推、划船、实力推', '下次加 2.5 kg；硬拉加 5 kg'], ['未达标', '同动作连续三次', '减重 10%']],
+        greyskull: [['全部达标', '末组做满 10 次', '加两个步幅，未到 10 次加一个步幅'], ['未达标', '任一组不足', '减重 10%']],
+        fierce5: [['训练周达标', '每三练结算一次', '上肢加 2.5 kg，下肢加 5 kg'], ['未达标', '同动作连续两次', '减重 15%']],
+        ppl: [['主项达标', '完成规定组次', '硬拉加 5 kg，其他主项加 2.5 kg'], ['主项未达标', '同动作连续三次', '减重 10%'], ['辅助动作', '各组达到上限', '加重后从下限开始']]
+      };
+      if (rows[id]) rules.rules = [{ title: program.name, rows: rows[id] }];
+      rules.general = [meta.guidance, '末组余力只作记录，不改写专属加重或回退。'];
     } else {
-      rules.general.push('末组感受可不填。达标但吃力时先保持，不额外加重；未达标时按实际组次处理。');
+      if (meta && meta.guidance && progId === 'dual') {
+        rules.summary = meta.guidance + '没有指定负荷的动作按双重进阶。';
+        rules.general = [meta.guidance, '有明确重量安排时优先按计划执行。'];
+      }
+      rules.general.push('普通双重进阶动作可选填末组感受。达标但吃力时先保持；未达标时按实际组次处理。');
     }
     return rules;
   }
@@ -5416,15 +5441,15 @@
   function templateCatalog() {
     var classic = [
       { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', focus: 'strength', goals: ['strength'], blurb: '本版每周 4 练，每次 5 项，分别以深蹲、实力推、卧推和硬拉为主。需有杠铃基础，能在末组自行判断何时停下。' },
-      { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每周 3 练', focus: 'strength', goals: ['strength'], blurb: '本版每周固定三日 A/B/A，第一天和第三天动作相同。需有杠铃基础，每次练 3 项，做满 5×5（硬拉 1×5）后加重。' },
-      { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每周 3 练', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: '每次练 3 项。杠铃主项末组在动作稳定的前提下尽量多做，达标且末组做到 10 次可双倍加重。' },
+      { id: 'sl5x5', name: 'StrongLifts 5×5', days: '每轮 2 练', focus: 'strength', goals: ['strength'], blurb: '每次练三项，A、B 跨周交替。各项做满 5×5（硬拉 1×5）后加重。' },
+      { id: 'greyskull', name: "Phrak's Greyskull LP", days: '每轮 6 练', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: '六练覆盖两个训练周，每次练三项。规定组次达标且末组做到 10 次可双倍加重。' },
       { id: '531', name: '5/3/1 BBB', days: '每周 4 练', focus: 'strength', goals: ['strength', 'muscle_gain'], blurb: '需先设置四项最大重量（1RM）。本版按 1RM 的 90% 向下取整得到训练最大重量（TM），主项按四周循环安排，之后用同一动作练 BBB。' },
-      { id: 'fierce5', name: 'Fierce 5 全身', days: '每周 3 练', focus: 'physique', goals: ['muscle_gain', 'strength', 'fat_loss'], blurb: '每次 5 项，兼顾推和拉。主项按 3×5 加重，连续两次未达标减重 15%，辅助动作先加次数。' },
+      { id: 'fierce5', name: 'Fierce 5 全身', days: '每轮 6 练', focus: 'physique', goals: ['muscle_gain', 'strength', 'fat_loss'], blurb: '六练覆盖两个训练周，按训练周加重。同一动作连续两次未达标减重 15%。' },
       { id: 'gbr', name: 'Lyle McDonald GBR', days: '每周 4 练', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '上肢和下肢各练两次，每次 5 项。主项每组 6–8 次，多数辅助动作每组 10–12 次。' },
       { id: 'phul', name: 'PHUL', days: '每周 4 练', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '上肢和下肢各安排一次力量训练和一次增肌训练。力量日主项每组 3–5 次，增肌日以每组 8–12 次为主。' },
       { id: 'phat', name: 'Layne Norton PHAT', days: '每周 5 练', focus: 'physique', goals: ['muscle_gain'], blurb: '前两练分别练上肢和下肢力量，后三练分别侧重背肩、下肢、胸和手臂。每次 5 项。' },
       { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', focus: 'physique', goals: ['muscle_gain'], blurb: '拉、推、腿每周循环两轮，主项末组尽量多做，适合能安排高频训练的人。' },
-      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '本版每次 5 项，围绕臀推、深蹲和硬拉安排臀腿训练，每次也有上肢推和拉。' }
+      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每轮 4 练', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '十二轮分三段，依次积累次数、增加负荷、强化力量。每练以臀腿为重点，也有上肢和核心训练。' }
     ];
     var published = (Catalog ? Catalog.plans : []).concat(classic).filter(function (p) { return publishedTemplate(p.id); });
     return published.map(function (p) {
@@ -5454,8 +5479,8 @@
         return {
           id: cat ? cat.id : key,
           name: inst.name || (cat ? cat.name : key),
-          daysLabel: '每周 ' + view.days.length + ' 练',
-          blurb: cat ? cat.blurb : '当前档案中保留的历史计划实例，继续按原有编排与记录运行。',
+          daysLabel: (inst.trainingModel ? '每轮 ' : '每周 ') + view.days.length + ' 练',
+          blurb: cat && cat.ruleVersion === inst.ruleVersion ? cat.blurb : '继续按开始时的训练日和进阶规则训练。',
           progression: tplProgLive,
           live: true, status: inst.status, fixedDumbbells: inst.trainingModel && typeof inst.fixedDumbbells === 'boolean' ? inst.fixedDumbbells : usesFixedDumbbells(view.days),
           days: view.days.map(function (d) {

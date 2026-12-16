@@ -1277,9 +1277,9 @@
     toast(fixed ? '保持单只重量，先练次数和控制' : '各组达标后再建议加重');
     return true;
   }
-  function lastGroupFeedback(en) {
+  function lastGroupFeedback(en, prescribed) {
     return '<div class="effort" role="group" aria-label="末组感受，选填">' +
-      '<p>末组还能做几次？<span>选填</span></p><div class="effort-choices">' +
+      '<p>末组还能做几次？<span>' + (prescribed ? '选填，不影响加重' : '选填') + '</span></p><div class="effort-choices">' +
       [['easy', '轻松', '4 次以上'], ['steady', '刚好', '2–3 次'], ['hard', '吃力', '0–1 次']].map(function (item) {
         return '<button type="button" data-act="logeffort" data-v="' + item[0] + '" aria-pressed="' + (en.effort === item[0]) +
           '">' + item[1] + '<small>' + item[2] + '</small></button>';
@@ -1289,7 +1289,7 @@
     var sc = it.scheme || {}, target = sc.repMax || sc.reps;
     var reached = Number(reps) >= target && (en.groups || []).length === it.sets - 1 &&
       (en.groups || []).every(function (g) { return Number(g.reps) >= target; });
-    var effort = it.askEffort || reached || en.effort ? lastGroupFeedback(en) : '';
+    var effort = it.askEffort || reached || en.effort ? lastGroupFeedback(en, it.prescribedLoad) : '';
     return effort + (reached && it.equip === '哑铃' ? dumbbellChoice(load(), true) : '');
   }
   function renderSetLog(vm) {
@@ -3387,7 +3387,8 @@
       h += '<div class="card next-card phase-card"><div class="row"><div class="flex1"><span class="cap">' +
         (target ? esc(target.label) + ' · ' : '') + esc(phase.label) + '</span><div class="next-t">下一练 · ' + esc(vm.next.name) +
         '</div></div><button class="go-btn" data-act="go" data-day="' + esc(vm.next.day) + '">去训练</button></div>' +
-        '<div class="prog"><div class="row between"><span class="cap">第 ' + phase.round + ' 轮</span><span class="cap">' +
+        '<div class="prog"><div class="row between"><span class="cap">第 ' + phase.round + ' 轮' +
+        (phase.weekInCycle ? ' · 周期内 ' + phase.weekInCycle + '/' + vm.weeksPerCycle : '') + '</span><span class="cap">' +
         vm.weekDone + ' / ' + vm.weekPlanned + ' 练</span></div><div class="bar"><div class="bar-in" style="width:' + vm.weekProgress + '%"></div></div></div>' +
         '<p class="hold-s">' + esc(phase.summary) + '</p><p class="hold-s">' + esc(phase.advice) + '</p>' +
         (cadence ? '<p class="hold-s">' + esc(cadence.recovery) + '</p>' : '') +
@@ -3533,7 +3534,8 @@
   function planCard(db, c) {
     var inst = openInstance(db, c.id);
     var ended = !inst && GZ.programList(db).some(function (p) { return GZ.templateKey(p.template) === c.id && p.status === 'ended'; });
-    var legacy = inst && !GZ.programById(db, inst.id).trainingModel;
+    var saved = inst && GZ.programById(db, inst.id);
+    var legacy = saved && (!saved.trainingModel || saved.ruleVersion !== c.ruleVersion);
     return '<div class="card lib-card tap" data-act="browse" data-id="' + c.id + '"><div class="row between"><span class="tpl-name">' + esc(inst && inst.name || c.name) + '</span>' + stPill(inst ? inst.status : (ended ? 'ended' : '')) + '</div>' +
       '<div class="tpl-days">' + (legacy ? '沿用原计划' : '每轮 ' + c.frequency + ' 练 · 每次约 ' + c.minutes + ' 分钟') +
       (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' +
@@ -3567,7 +3569,7 @@
       '<div class="tpl-blurb">' + (rolling ? esc(prev.blurb) : '保留开始时的动作和进阶规则。') + '</div>';
     if (inst) h += '<div class="hold-s">这套' + (inst.status === 'active' ? '正在进行' : '已暂停') + (inst.sessions ? '，已练 ' + inst.sessions + ' 次' : '') + '。</div>';
     var meta = GZ.templateCatalog().find(function (c) { return c.id === prev.id; });
-    if (meta && rolling) {
+    if (meta && rolling && (!inst || GZ.programById(db, inst.id).ruleVersion === meta.ruleVersion)) {
       h += tplTags(meta) + '<div class="hold-s">每次约 ' + meta.minutes + ' 分钟' + (meta.easier ? ' · ' + esc(meta.easier) : '') + '</div>';
       [meta.requirement, meta.recovery, meta.guidance, meta.reference].forEach(function (line) {
         if (line) h += '<div class="hold-s">' + esc(line) + '</div>';
@@ -5096,7 +5098,7 @@
         '<div class="list"><div class="cell"><span class="flex1">按末组次数自适应多档加重</span><label class="ios-sw green"><input type="checkbox" data-act="adaptsw" ' + (P.adaptive === true ? 'checked' : '') + '><i></i></label></div></div>' +
         '<div class="sec-f">' + GZ.ruleModeNote(P) + '</div>';
     } else {
-      var pRules = GZ.progressionRules(curProgId);
+      var pRules = GZ.progressionRules(curProgId, P.__rounds, GZ.activeProgram(db));
       h += '<div class="sec-h">当前计划进阶</div><div class="list"><div class="cell"><span class="flex1">策略</span><span class="val">' + esc(pRules.name) + '</span></div></div>' +
         '<div class="sec-f">' + esc(pRules.summary) + '</div>';
     }
