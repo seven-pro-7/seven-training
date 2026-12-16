@@ -267,6 +267,46 @@
     return PATTERNS[PATTERNS.length - 1];
   }
   function stampLib(x) { if (x && !x.pattern) x.pattern = patternOfPart(x.part).id; return x; }
+  // 器械是负重的记法，不代表场地条件。例如自重划船要低杠，哑铃划船不一定要凳。
+  // level 只表示动作的技术与稳定要求，不比较公斤数。用途不同，即使同部位也不互相推荐。
+  LIB.forEach(function (x) {
+    stampLib(x);
+    x.requires = [];
+    x.level = x.equip === '器械' || x.equip === '有氧' ? 1 : 2;
+    x.purpose = x.role === 'cardio' ? '有氧' : x.pattern === 'core' ? '核心控制' :
+      x.role === 'accessory' ? '局部强化' : '复合力量';
+  });
+  function exerciseTraits(names, traits) {
+    names.split(' ').forEach(function (name) { Object.assign(libFind(name), traits); });
+  }
+  exerciseTraits('肩背活动', { purpose: '活动准备', level: 1 });
+  exerciseTraits('臀桥 臀推', { purpose: '伸髋发力' });
+  exerciseTraits('助力引体向上', { purpose: '助力训练' }); // 配重是助力，不能套普通加重。
+  exerciseTraits('徒手深蹲 椅子起坐 高脚杯深蹲 臀桥 靠墙俯卧撑 跪姿俯卧撑 站姿提踵 死虫式 鸟狗式 卷腹 哑铃弯举 锤式弯举', { level: 1 });
+  exerciseTraits('前蹲 泽奇深蹲 赤字硬拉 杠铃早安式 潘德雷划船 杠铃弓步 保加利亚分腿蹲 引体向上 反握引体向上 双杠臂屈伸 悬垂举腿 健腹轮 负重引体向上 负重双杠臂屈伸', { level: 3 });
+  exerciseTraits('椅子起坐', { requires: ['稳固椅子'] });
+  exerciseTraits('靠墙俯卧撑', { requires: ['墙面'] });
+  exerciseTraits('杠铃深蹲 前蹲 泽奇深蹲 架上拉 杠铃早安式 杠铃弓步 站姿实力推', { requires: ['深蹲架'] });
+  exerciseTraits('箱式深蹲', { requires: ['深蹲架', '跳箱'] });
+  exerciseTraits('赤字硬拉', { requires: ['踏板'] });
+  exerciseTraits('六角杠硬拉', { requires: ['六角杠'] });
+  exerciseTraits('T杠划船', { requires: ['T杠'] });
+  exerciseTraits('平板卧推 暂停卧推 窄距卧推 上斜卧推', { requires: ['卧推架'] });
+  exerciseTraits('臀推 史密斯卧推 哑铃卧推 单臂哑铃划船 保加利亚分腿蹲 仰卧哑铃臂屈伸 平板哑铃飞鸟', { requires: ['训练凳'] });
+  exerciseTraits('上斜哑铃卧推 上斜哑铃弯举', { requires: ['上斜凳'] });
+  exerciseTraits('杠铃推举 坐姿哑铃推肩 阿诺德推举', { requires: ['靠背凳'] });
+  exerciseTraits('反向划船', { requires: ['低杠'] });
+  exerciseTraits('引体向上 反握引体向上 悬垂举腿', { requires: ['单杠'] });
+  exerciseTraits('双杠臂屈伸', { requires: ['双杠'] });
+  exerciseTraits('负重引体向上', { requires: ['单杠', '负重腰带'] });
+  exerciseTraits('负重双杠臂屈伸', { requires: ['双杠', '负重腰带'] });
+  exerciseTraits('山羊挺身', { requires: ['罗马椅'] });
+  exerciseTraits('健腹轮', { requires: ['健腹轮'] });
+  exerciseTraits('EZ杆弯举', { requires: ['EZ杆'] });
+  exerciseTraits('牧师凳弯举', { requires: ['EZ杆', '牧师凳'] });
+  exerciseTraits('仰卧臂屈伸', { requires: ['EZ杆', '训练凳'] });
+  exerciseTraits('跑步机匀速 跑步机坡走', { requires: ['跑步机'] });
+  exerciseTraits('单车 椭圆机 划船机 楼梯机', { requires: ['有氧器械'] });
   var EQUIPS = ['杠铃', '哑铃', '自重', '负重', '器械', '有氧'];
   // 器械类别说明（显示在动作库顶部与标签 tooltip）
   var EQUIP_NOTE = {
@@ -1354,14 +1394,16 @@
     var P = db.params, lb = libFindIn(db, name);
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧') return { weight: 0, unit: '分钟', text: '—', source: 'cardio', sourceLabel: '', equip: equip, inc: 0, note: '记分钟，不记重量' };
+    var scoped = opts.preferLast !== false && opts.slot && assistedLoad(db, opts.slot);
     if (opts.preferLast !== false && equip !== '自重') {
-      var last = libValue(lastWeights(opts.rp || replay(db)), name);
+      var last = libValue(lastWeights(opts.rp || replay(db), scoped ? opts.slot : null), name);
       if (last !== undefined && last !== null) {
         return { weight: fix(last), unit: unitOf(equip), text: fmtW(last), source: 'last', sourceLabel: REC_SOURCE_LABEL.last, equip: equip, inc: (lb && lb.inc) || 0,
           note: '沿用上次 ' + fmtW(last) + ' kg' };
       }
     }
-    var baseMode = opts.baselineMode || 'all';
+    // 训练自动写入的基线不带处方，不能当作另一组次的“上次”。新计划播种仍读完整基线。
+    var baseMode = opts.baselineMode || (scoped ? 'manual' : 'all');
     if (equip !== '自重' && baseMode !== 'none') {
       var base = libValue(db.exerciseBaselines, name);
       if (base && base.lastWeight > 0 && (baseMode !== 'manual' || base.source === 'manual')) {
@@ -1976,6 +2018,67 @@
       volume: 0, e1rm: null, delta: 0, deload: false, autoWeight: st.weight, loads: null, inputMode: ''
     };
   }
+  // 只有标记过的新实例使用训练助手。经典周期的百分比、降阶和进阶仍由原策略独立决定。
+  function assistedLoad(db, s) {
+    var p = activeProgram(db);
+    return !!(p && p.trainingModel && (p.progression === 'dual' || p.progression === 'linear') &&
+      (!s || s.prog === 'dual' || s.prog === 'linear'));
+  }
+  // null 表示当前计划不提供这项选择。计划模式和训练时模式分开存，切换时不改任何槽位或旧记录。
+  function fixedDumbbellMode(db) {
+    var p = activeProgram(db), hasDB = false;
+    if (!assistedLoad(db) || p.status !== 'active' || p.progression !== 'dual' || db !== rootOf(db)) return null;
+    var supported = db.days.every(function (d) {
+      return d.slots.every(function (s) {
+        if (s.prog !== 'dual' || !s.scheme) return false;
+        var eq = equipOf(s.name, s.equip);
+        if (eq === '哑铃') hasDB = true;
+        return (eq === '哑铃' || eq === '自重') && (s.changes || []).every(function (c) {
+          var changed = equipOf(c.name, c.equip);
+          return changed === '哑铃' || changed === '自重';
+        });
+      });
+    });
+    if (!supported || !hasDB) return null;
+    return typeof p.fixedDumbbells === 'boolean' ? p.fixedDumbbells : usesFixedDumbbells(db.days);
+  }
+  function setFixedDumbbells(db, fixed) {
+    if (typeof fixed !== 'boolean' || fixedDumbbellMode(db) === null) return false;
+    activeProgram(db).fixedDumbbells = fixed;
+    return true;
+  }
+  function loadSlot(db, s, record) {
+    if (!assistedLoad(db, s) || s.prog !== 'dual' || !s.scheme) return s;
+    // 未存模式的历史记录按创建时的原始处方回放，而非今天选择的模式。
+    var fixed = (record || activeProgram(db)).fixedDumbbells;
+    if (typeof fixed !== 'boolean' || fixed === !!s.scheme.fixedDumbbells) return s;
+    if (s.equip !== '自重' && s.equip !== '哑铃') return s;
+    var step = fixed || s.equip === '自重' ? 0 : (s.scheme.step || incOf(s, db.params));
+    return Object.assign({}, s, { scheme: Object.assign({}, s.scheme, { fixedDumbbells: fixed, step: step }) });
+  }
+  function lastEffort(s, e) {
+    if (!e || e.skip || e.ex || !logged(s, e) || ['easy', 'steady', 'hard'].indexOf(e.effort) < 0) return null;
+    if (Array.isArray(e.groups) && e.groups.length < s.scheme.sets) return null;
+    return e.effort;
+  }
+  function applyEffort(db, s, e, r) {
+    if (!assistedLoad(db, s) || !s.scheme || r.judgment === '跳过') return;
+    var effort = lastEffort(s, e);
+    if (!effort) return;
+    r.effort = effort;
+    // 不用主观感受覆盖未达标、减轻或减载。完成但吃力不算失败，也不催促加重。
+    if (r.judgment !== '加重' && r.judgment !== '建议负重') return;
+    if (effort === 'hard') {
+      r.judgment = '保持'; r.nextWeight = r.weight;
+      r.adaptNote = '末组吃力，下次先保持，做稳再增加负荷。';
+    } else if (effort === 'easy' && r.judgment === '加重') {
+      var one = nudgeWeight(s.name, s.equip, r.weight, 1, incOf(s, db.params));
+      r.nextWeight = Math.min(one, r.nextWeight);
+      r.adaptNote = '末组轻松，下次最多增加一档。';
+    } else return;
+    delete r.boost;
+    r.delta = fix(r.nextWeight - r.weight);
+  }
   function dualNextWeight(s, w, step, dir) {
     // 器械首档可能不是步幅的整数倍（如 2.5 起、每档 5）。按实际配重走一档，不再二次取整。
     if (s.scheme && s.scheme.relativeStep && equipOf(s.name, s.equip) === '器械') {
@@ -2364,8 +2467,9 @@
     return snapW;
   }
   /** 执行一个槽位：处理“更换起始周重置”、“调整重量”和“仅本次替换” */
-  function runSlot(db, s, st, e, week, deload, hist, snapW) {
+  function runSlot(db, s, st, e, week, deload, hist, snapW, record) {
     var ef = effectiveSlot(db, s, week, hist), prog = progressionOf(db, ef.slot);
+    ef.slot = loadSlot(db, ef.slot, record);
     var link = ef.slot.scheme && ef.slot.scheme.link;
     if (link && snapW && snapW[link] != null) {
       var sc0 = ef.slot.scheme;
@@ -2412,6 +2516,7 @@
       res = asSub(evalSlot(Object.assign({}, ef.slot, { name: e.ex, equip: lib ? lib.equip : '' }), st, e), ef.slot.name, st);
     } else {
       res = evalSlot(ef.slot, st, e);
+      if (!deload) applyEffort(db, ef.slot, e, res);
     }
     res.changed = !!ef.change;
     return { res: res, st: st, eff: ef, prog: prog };
@@ -2446,6 +2551,7 @@
   function replay(db, opts) {
     opts = opts || {};
     var states = initialStates(db), counts = {}, sessions = [], hist = { lastW: {}, e1rm: {} };
+    if (assistedLoad(db)) hist.byPrescription = {};
     db.days.forEach(function (d) { counts[d.id] = 0; });
     var pid = activePid(db), recs = sortRecords((db.records || []).filter(function (r) { return recPid(r) === pid; })), before = null;
     for (var i = 0; i < recs.length; i++) {
@@ -2459,7 +2565,8 @@
       counts[rec.day] += 1;
       var week = counts[rec.day], items = [], vol = { main: 0, assist: 0, accessory: 0, cardio: 0 }, snapW = snapWeightsForDay(db, day, states, week, hist);
       day.slots.forEach(function (s) {
-        var res = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW).res;
+        var run = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW, rec);
+        var res = run.res;
         applySessionBodyweight(res, rec.bw);
         items.push(res);
         var rk = normalizeRole(res.role, res.equip, s.prog);
@@ -2467,15 +2574,26 @@
         if (res.detach) return;
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
         states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
-        // 固定哑铃：记组时改过的单只重量，也用于本计划其他训练日的同一动作。
-        // 只联动回放状态，不改历史和起点；下一次显式调重仍由 startState 优先处理。
-        if (s.scheme && s.scheme.fixedDumbbells && res.manual && !res.sub && res.judgment !== '跳过' && res.equip === '哑铃') {
+        // 新实例只在同名同处方间承接进阶；旧固定哑铃仍按原来的同名手动重量联动。
+        var assisted = assistedLoad(db, s);
+        if (assisted && !rec.deload && res.judgment !== '跳过') {
+          var key = prescriptionKey(run.eff.slot);
+          var loads = hist.byPrescription[key] || (hist.byPrescription[key] = Object.create(null));
+          loads[res.name] = res.weight;
+        }
+        var sync = assisted ? !rec.deload : s.scheme && s.scheme.fixedDumbbells && res.manual && res.equip === '哑铃';
+        if (sync && !res.sub && res.judgment !== '跳过') {
           db.days.forEach(function (other) {
             if (other.id === day.id) return;
             other.slots.forEach(function (slot) {
-              if (!slot.scheme || !slot.scheme.fixedDumbbells) return;
+              if (!assisted && (!slot.scheme || !slot.scheme.fixedDumbbells)) return;
               var next = effectiveSlot(db, slot, counts[other.id] + 1, hist);
-              if (next.slot.name === res.name) states[slot.id].weight = res.weight;
+              if (next.slot.name !== res.name) return;
+              if (assisted) {
+                if (!sameStimulusSlot(db, run.eff.slot, loadSlot(db, next.slot, rec))) return;
+                states[slot.id].weight = res.nextWeight;
+                states[slot.id].fail = res.nextFail || 0;
+              } else states[slot.id].weight = res.weight;
             });
           });
         }
@@ -2517,7 +2635,7 @@
   // 阶段是下一练的只读投影，不存倒计时。改记、删除、换计划都随回放重新算。
   // 同一动作在力量日和容量日有不同目标，只比较同一槽位、同一编排下的有效尝试。
   function phaseSlot(db, rp, day, s, round) {
-    var ef = effectiveSlot(db, s, round, rp.hist), slot = ef.slot;
+    var ef = effectiveSlot(db, s, round, rp.hist), slot = loadSlot(db, ef.slot);
     var state = startState(s, rp.states[s.id], ef, round, progressionOf(db, slot));
     var recent = [], sc = slot.scheme || {}, since = ef.change ? ef.change.fromWeek : 1;
     for (var i = rp.sessions.length - 1; i >= 0 && recent.length < 3; i--) {
@@ -2585,6 +2703,9 @@
       var reason = focus.stalled ? (focus.missed ? '连续两次未达标。' : '同重量连续三次没增加次数。') : '上次未达标。';
       return phase('recovery', '恢复调整', target, reason + relief + '达标后再推进。');
     }
+    if (last && last.effort === 'hard' && last.judgment === '保持' && !focus.missed) {
+      return phase('consolidate', '巩固动作', target, '上次末组没有余力。这次先保持重量和次数，做稳再进阶。');
+    }
     if (s.prog === 'linear') {
       if (focus.missed) return phase('retry', '巩固组次', target, '上次未做满，先补齐每组次数。连续 ' + (sc.failLimit || 3) + ' 次未达标后下调重量。');
       var extra = sc.doubleAt ? '末组达到 ' + sc.doubleAt + ' 次可加两个步幅。' : (sc.amrap ? '末组保留一两次余力。' : '');
@@ -2605,7 +2726,13 @@
     return phase(strength ? 'strength' : 'volume', strength ? '力量练习' : (model === 'foundation' ? '稳步加次数' : '积累训练量'), target, next);
   }
 
-  function lastWeights(rp) {
+  function prescriptionKey(s) {
+    var sc = s.scheme || {};
+    return JSON.stringify([s.prog, slotRole(s), sc.sets, sc.reps, sc.repMin, sc.repMax,
+      sc.amrap !== false, sc.pct, sc.doubleAt, sc.failLimit, sc.deloadRatio]);
+  }
+  function lastWeights(rp, slot) {
+    if (slot && rp.hist && rp.hist.byPrescription) return rp.hist.byPrescription[prescriptionKey(slot)] || {};
     var m = {};
     rp.sessions.forEach(function (x) { x.items.forEach(function (it) { if (!it.deload && it.judgment !== '跳过') m[it.name] = it.weight; }); });
     return m;
@@ -2836,10 +2963,11 @@
     var deloadSuggest = progressionOf(db).id === 'gzclp' && isDeloadWeek(week, P);
     var deload = opts.deload === undefined ? deloadSuggest : !!opts.deload;
     var draft = opts.draft || blankDraft(db, dayId);
+    var editing = opts.recordId && getRecord(db, opts.recordId);
     var filled = 0, total = 0, lastW = lastWeights(full);
     var items = day.slots.map(function (s0) {
       var e = draft[s0.id] || (draft[s0.id] = { v: null, done: 0 });
-      // 仅本次替换：起始重量默认取该动作上次做过的重量，没有则沿用原计划重量
+      // 仅本次替换：新实例按目标动作与处方单独估重，不继承原动作负荷。
       var subDefault = null;
       if (e.ex) {
         var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db, s0));
@@ -2852,7 +2980,7 @@
         }
       }
       var snapW = snapWeightsForDay(db, day, states, week, hist);
-      var run = runSlot(db, s0, states[s0.id], e, week, deload, hist, snapW), res = run.res, st = run.st, s = run.eff.slot, rk = slotRole(s);
+      var run = runSlot(db, s0, states[s0.id], e, week, deload, hist, snapW, editing), res = run.res, st = run.st, s = run.eff.slot, rk = slotRole(s);
       var def = res.loads && res.loads.length ? { sets: res.loads.length, reps: res.loads[res.loads.length - 1].reps } : (res.inputMode ? { sets: res.sets, reps: res.reps } : run.prog.stageDef(rk, st.stage));
       var showW = deload && res.dWeight != null && !res.loads ? res.dWeight : res.weight;
       if (res.sub && !deload) showW = res.weight;
@@ -3768,6 +3896,10 @@
     if (progressionOf(db, s).id === 'gzclp' && slotRole(s) === 'main' && (!lib || ['杠铃深蹲', '传统硬拉', '平板卧推', '站姿实力推'].indexOf(name) < 0)) return { error: '主项只在深蹲、卧推、硬拉、实力推之间更换' };
     var rp = replay(db), fromWeek = (rp.counts[dayId] || 0) + 1;
     var w = weight === null || weight === undefined || weight === '' || isNaN(Number(weight)) ? null : fix(Number(weight));
+    if (assistedLoad(db, s) && effectiveSlot(db, s, fromWeek, rp.hist).slot.name !== name) {
+      if (lib && lib.equip === '自重') w = 0;
+      else if (w === null) w = recommendWeight(db, name, slotRole(s), { slot: s, rp: rp }).weight;
+    }
     s.changes = (s.changes || []).filter(function (c) { return c.fromWeek < fromWeek; });
     s.adjusts = (s.adjusts || []).filter(function (a) { return a.fromWeek < fromWeek; });
     if (fromWeek === 1) {
@@ -3795,6 +3927,10 @@
     if (p1 !== p2 || p1 === 'w531' || p1 === 'cardio') return false;
     if (slotRole(s1) !== slotRole(s2)) return false;
     var sc1 = s1.scheme || {}, sc2 = s2.scheme || {};
+    if (assistedLoad(db, s1)) {
+      return s1.name === s2.name && eq1 === eq2 && prescriptionKey(s1) === prescriptionKey(s2) &&
+        sc1.step === sc2.step && sc1.inc === sc2.inc && !!sc1.relativeStep === !!sc2.relativeStep;
+    }
     if (p1 === 'dual') return sc1.repMin === sc2.repMin && sc1.repMax === sc2.repMax;
     if (p1 === 'linear') return sc1.reps === sc2.reps;
     if (p1 === 'fixed') return sc1.sets === sc2.sets && sc1.reps === sc2.reps;
@@ -4023,10 +4159,53 @@
   function swapContext(db, dayId, slotId) {
     var d = dayById(db, dayId), s = null;
     d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
-    var rp = replay(db), wk = (rp.counts[dayId] || 0) + 1, ef = effectiveSlot(db, s, wk, rp.hist), lastW = lastWeights(rp);
+    var rp = replay(db), wk = (rp.counts[dayId] || 0) + 1, ef = effectiveSlot(db, s, wk, rp.hist), lastW = lastWeights(rp, ef.slot);
     var curW = startState(s, rp.states[s.id], ef, wk, progressionOf(db, s)).weight;
     var cat = slotCategory(db, s, ef.slot.name);
     return { rotates: rotationOn(db.params, s), dayId: dayId, slotId: slotId, role: slotRole(s), name: ef.slot.name, week: wk, weight: curW, weightText: fmtW(curW), lastW: lastW, base: wk === 1, category: cat };
+  }
+
+  // 仅给出可自愿选择的同功能变式；不改编排，没有可信的同类动作就留空。
+  function exerciseOptions(db, slotId) {
+    var p = activeProgram(db), base = findSlot(db, slotId);
+    if (!p || !p.trainingModel || !canTrain(db) || !base) return [];
+    var prog = progressionOf(db, base).id;
+    if (prog === 'w531' || prog === 'fixed' || (prog === 'gzclp' && slotRole(base) === 'main')) return [];
+    var day = db.days.find(function (d) { return d.slots.indexOf(base) >= 0; });
+    var rp = replay(db), week = rp.counts[day.id] + 1;
+    var s = effectiveSlot(db, base, week, rp.hist).slot, source = libFind(s.name);
+    if (!source) return [];
+    var used = day.slots.map(function (sl) { return effectiveSlot(db, sl, week, rp.hist).slot.name; });
+    var gear = ['自重', '有氧'];
+    db.days.forEach(function (d) {
+      d.slots.forEach(function (sl) {
+        if (gear.indexOf(sl.equip) < 0) gear.push(sl.equip);
+      });
+    });
+    // 未填写场地的轻器械计划也不能假定有凳、单杠或固定器械。
+    var home = p.trainingPlace === '在家' || (p.trainingPlace !== '健身房' &&
+      gear.indexOf('杠铃') < 0 && gear.indexOf('器械') < 0);
+    var choices = [];
+    LIB.forEach(function (x, index) {
+      if (x === source || used.indexOf(x.name) >= 0 || x.pattern !== source.pattern ||
+          x.part !== source.part || x.purpose !== source.purpose || gear.indexOf(x.equip) < 0) return;
+      if (home && (['哑铃', '自重', '有氧'].indexOf(x.equip) < 0 ||
+          x.requires.some(function (v) { return v !== '墙面' && v !== '稳固椅子'; }))) return;
+      if (x.level === 3 && source.level < 3) return;
+      if (prog === 'linear' && x.equip !== source.equip) return;
+      var reason = '同练' + x.part.split('·').pop();
+      if (x.level !== source.level) reason += x.level < source.level ? '，更容易控制' : '，对稳定性要求更高';
+      else reason += x.equip === source.equip ? '，器材不变' : '，改用' + x.equip;
+      if (x.requires.length) reason += '，需' + x.requires.join('和');
+      var score = (x.equip === source.equip ? 0 : 4) + Math.abs(x.level - source.level) * 2 + x.requires.length;
+      choices.push({ exercise: x, reason: reason, score: score, index: index });
+    });
+    choices.sort(function (a, b) { return a.score - b.score || a.index - b.index; });
+    return choices.map(function (c) {
+      var x = c.exercise, rec = recommendWeight(db, x.name, slotRole(s), { slot: s, rp: rp });
+      return { name: x.name, equip: x.equip, reason: c.reason, weight: rec.weight, part: x.part, pattern: x.pattern,
+        level: x.level, requires: x.requires.slice(), purpose: x.purpose };
+    });
   }
 
   // ---------- 记录操作 ----------
@@ -4037,6 +4216,8 @@
   }
   function saveRecord(db, rec) {
     if (!db.days.length) throw new Error('请先选择计划');
+    var previous = rec.id && getRecord(db, rec.id);
+    var ownerPid = rec.programId || (previous ? recPid(previous) : activePid(db));
     var entries = {};
     Object.keys(rec.entries).forEach(function (k) {
       var e = rec.entries[k];
@@ -4061,7 +4242,6 @@
     });
     var day = dayById(db, rec.day);
     if (day) {
-      var ownerPid = rec.programId || activePid(db);
       var earlier = sortRecords((db.records || []).filter(function (x) { return recPid(x) === ownerPid && x.day === rec.day && x.id !== rec.id; }));
       var when = rec.date || today(), created = rec.createdAt || Date.now(), before = 0;
       earlier.forEach(function (x) {
@@ -4069,7 +4249,13 @@
       });
       day.slots.forEach(function (s) {
         var e = entries[s.id];
-        if (!e || e.slotName) return;
+        if (!e) return;
+        if (ownerPid === activePid(db) && assistedLoad(db, s) && s.scheme && !rec.deload) {
+          var effort = lastEffort(s, rec.entries[s.id]);
+          if (effort) e.effort = effort;
+          if (e.ex && manualW(e) === null) e.w = recommendWeight(db, e.ex, slotRole(s), { slot: s }).weight;
+        }
+        if (e.slotName) return;
         var ef = effectiveSlot(db, s, before + 1, null);
         writeProgrammed(e, { name: ef.slot.name, role: slotRole(ef.slot), step: ef.slot.step, lift: ef.slot.lift, init: ef.slot.init });
       });
@@ -4079,8 +4265,9 @@
     var idx = -1;
     db.records.forEach(function (x, i) { if (x.id === r.id) idx = i; });
     // 归属：显式指定 > 原记录的归属 > 当前计划。旧记录没有 programId 时保持「没有」（等价于第一个计划），不凭空改写
-    var owner = rec.programId || (idx >= 0 ? recPid(db.records[idx]) : activePid(db));
-    if (owner !== LEGACY_PID) r.programId = owner;
+    if (ownerPid !== LEGACY_PID) r.programId = ownerPid;
+    var mode = previous ? previous.fixedDumbbells : (ownerPid === activePid(db) ? fixedDumbbellMode(db) : null);
+    if (typeof mode === 'boolean') r.fixedDumbbells = mode;
     if (idx >= 0) db.records[idx] = r; else db.records.push(r);
     touchBaselines(db, r);
     return r;
@@ -5000,7 +5187,7 @@
           daysLabel: '每周 ' + view.days.length + ' 练',
           blurb: cat ? cat.blurb : '当前档案中保留的历史计划实例，继续按原有编排与记录运行。',
           progression: tplProgLive,
-          live: true, status: inst.status, fixedDumbbells: usesFixedDumbbells(view.days),
+          live: true, status: inst.status, fixedDumbbells: inst.trainingModel && typeof inst.fixedDumbbells === 'boolean' ? inst.fixedDumbbells : usesFixedDumbbells(view.days),
           days: view.days.map(function (d) {
             var nw = (rp.counts[d.id] || 0) + 1;
             var snapW = snapWeightsForDay(view, d, rp.states, nw, rp.hist);
@@ -5083,6 +5270,7 @@
 
   return {
     VERSION: VERSION, LIFTS: LIFTS, LIFT_ORDER: LIFT_ORDER, STEP_KEYS: STEP_KEYS, STAGES: STAGES, FIRST_STAGE: FIRST_STAGE,
+    fixedDumbbellMode: fixedDumbbellMode, setFixedDumbbells: setFixedDumbbells, exerciseOptions: exerciseOptions,
     ROLE_ORDER: ROLE_ORDER, ROLE_RANK: ROLE_RANK, ROLE_COLORS: ROLE_COLORS, ROLE_REST: ROLE_REST, ROLE_NAME: ROLE_NAME, ROLE_LABELS: ROLE_LABELS,
     normalizeRole: normalizeRole, slotRole: slotRole, roleOf: roleOf, roleLabel: roleLabel, slotBadge: slotBadge,
     LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, shortMonthDay: shortMonthDay, backupLabel: backupLabel, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
