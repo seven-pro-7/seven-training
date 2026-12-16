@@ -7,7 +7,7 @@ const GZ = require('../source/utils/engine');
 const fixed = { fixedDumbbells: true };
 const copy = value => JSON.parse(JSON.stringify(value));
 
-// 用独立目录模拟打开详情后下架，不给生产引擎增加创建旧计划的入口。
+// 上架限制只适用于目录和模板定义；自定义计划和历史实例不依赖目录。
 function verifyPublication() {
   const catalog = { plans: [], enrich: plan => plan };
   const window = { PlanCatalog: catalog };
@@ -23,9 +23,8 @@ function verifyPublication() {
   catalog.isPublished = id => id === 'gzclp';
   assert.deepEqual(Array.from(G.templateCatalog(), p => p.id), ['gzclp']);
   assert.equal(G.templateDef(db, 'sl5x5'), null);
-  const before = JSON.stringify(db);
-  assert.throws(() => G.startProgram(db, def), /下架/);
-  assert.equal(JSON.stringify(db), before);
+  const custom = G.startProgram(G.emptyProfile(), { ...def, template: 'custom', name: '我的计划' });
+  assert.equal(custom.template, 'custom');
   const paused = G.templatePreview(db, 'sl5x5');
   assert.equal(paused.status, 'paused');
   assert.equal(paused.days[0].slots[0].weight, '27.5 kg 总重');
@@ -45,7 +44,6 @@ function verifyPublication() {
     assert(!GZ.templateCatalog().some(plan => plan.id === id));
     assert.equal(GZ.templateDef(db, id), null);
     assert.equal(GZ.templatePreview(db, id), null);
-    assert.throws(() => GZ.startProgram(db, { ...def, template: id }), /下架/);
   }
 }
 

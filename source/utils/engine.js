@@ -7,7 +7,7 @@
  *  2. 底座通用换算层（weightFromBase / baseOneRM / repRangePct）：
  *     —— 完全脱离 GZCLP 与任何具体计划，按「基础 1RM × 动作生物力学系数 × 计划声明的目标强度」换算并按器材物理档位取整。
  *  3. 多计划独立运行层（PLAN_KEYS + 可插拔进阶策略）：
- *     —— GZCLP、StrongLifts 5×5、Greyskull LP、5/3/1 BBB、Fierce 5、GBR、PHUL、PHAT、PPL、Strong Curves、LISS、Hybrid
+ *     —— GZCLP、StrongLifts 5×5、Greyskull LP、5/3/1 BBB、Fierce 5、GBR、PHUL、PHAT、PPL、Strong Curves
  *        各自独立维护训练日、槽位、参数与历史记录，互不以 GZCLP 逻辑或历史记录推导其他计划。
  *  4. 事件溯源：每次仅记录真实完成的重量与次数，所有下次目标与统计由该计划自己的记录回放得出。
  */
@@ -1809,8 +1809,6 @@
    */
   function startProgram(db, def) {
     if (!def || !Array.isArray(def.days) || !def.days.length || !PROGRESSIONS[def.progression]) throw new Error('计划内容不完整');
-    // 打开详情后模板也可能下架。先检查，再冻结当前计划。
-    if (def.template && !publishedTemplate(def.template)) throw new Error('这套计划已下架，不能新建');
     if (def.needsMax || (def.template === '531' && !hasTrainingMax(db))) throw new Error('请先设置四项最大重量，或换一套计划');
     var cur = activeProgram(db);
     if (cur) freezeActive(db, cur.status === 'ended' ? 'ended' : 'paused');
@@ -4492,9 +4490,6 @@
     if (opts.equip) scheme.equip = opts.equip;
     return libSlot(id, role, name, 'dual', scheme, lift || null);
   }
-  function cardioSlot(id, name, minutes) {
-    return libSlot(id, 'cardio', name, 'cardio', { minutes: minutes, weight: 0, rest: 0 }, null);
-  }
   function linSlot(db, id, role, name, sets, reps, step, lift, opts) {
     opts = opts || {};
     var pct = opts.pct > 0 ? opts.pct : (sets === 1 ? 0.55 : 0.60);
@@ -4820,66 +4815,9 @@
     ];
   }
 
-  /** 力量 + 坡走燃脂：每周 3 练全身复合保肌 + 25 分钟 LISS 稳态坡走/单车有氧。 */
-  function liss3Days(db) {
-    var sd = seedDbFor(db);
-    return [
-      { id: 'LA3', name: '全身 A · 坡走燃脂', slots: [
-        dualSlot(sd, 'LA31', 'main', '杠铃深蹲', 3, 6, 10, 2.5, 'squat', { rest: 150 }),
-        dualSlot(sd, 'LA32', 'main', '平板卧推', 3, 6, 10, 2.5, 'bench', { rest: 120 }),
-        dualSlot(sd, 'LA33', 'assist', '杠铃划船', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'LA34', 'accessory', '悬垂举腿', 3, 10, 15, 0, null, { rest: 60 }),
-        cardioSlot('LA35', '跑步机坡走', 25)
-      ] },
-      { id: 'LB3', name: '全身 B · 坡走燃脂', slots: [
-        dualSlot(sd, 'LB31', 'main', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 150 }),
-        dualSlot(sd, 'LB32', 'main', '站姿实力推', 3, 6, 10, 2.5, 'ohp', { rest: 120 }),
-        dualSlot(sd, 'LB33', 'assist', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'LB34', 'accessory', '坐姿腿弯举', 3, 10, 15, 2.5, null, { rest: 60 }),
-        cardioSlot('LB35', '单车', 25)
-      ] },
-      { id: 'LC3', name: '全身 C · 坡走燃脂', slots: [
-        dualSlot(sd, 'LC31', 'main', '腿举', 3, 10, 15, 5, null, { rest: 120 }),
-        dualSlot(sd, 'LC32', 'assist', '上斜哑铃卧推', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'LC33', 'assist', '单臂哑铃划船', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'LC34', 'accessory', '哑铃侧平举', 3, 12, 15, 1, null, { rest: 60 }),
-        cardioSlot('LC35', '跑步机坡走', 25)
-      ] }
-    ];
-  }
-
-  /** 力量 + Zone 2 有氧：社区流行 2+2 混合减脂/体能结构（上肢 + Zone 2 + 下肢 + Zone 2）。 */
-  function hybrid4Days(db) {
-    var sd = seedDbFor(db);
-    return [
-      { id: 'HU', name: '上肢力量', slots: [
-        dualSlot(sd, 'HU1', 'main', '平板卧推', 3, 6, 10, 2.5, 'bench', { rest: 150 }),
-        dualSlot(sd, 'HU2', 'main', '杠铃划船', 3, 6, 10, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'HU3', 'assist', '站姿实力推', 3, 8, 12, 2.5, 'ohp', { rest: 120 }),
-        dualSlot(sd, 'HU4', 'assist', '高位下拉', 3, 8, 12, 2.5, null, { rest: 90 }),
-        dualSlot(sd, 'HU5', 'accessory', '面拉', 3, 12, 15, 1.25, null, { rest: 60 })
-      ] },
-      { id: 'HZ1', name: 'Zone 2 有氧 A', slots: [
-        cardioSlot('HZ11', '跑步机坡走', 40)
-      ] },
-      { id: 'HL', name: '下肢力量', slots: [
-        dualSlot(sd, 'HL1', 'main', '杠铃深蹲', 3, 6, 10, 2.5, 'squat', { rest: 150 }),
-        dualSlot(sd, 'HL2', 'assist', '罗马尼亚硬拉', 3, 8, 12, 2.5, null, { rest: 120 }),
-        dualSlot(sd, 'HL3', 'assist', '保加利亚分腿蹲', 3, 8, 12, 2, null, { rest: 90 }),
-        dualSlot(sd, 'HL4', 'accessory', '坐姿腿弯举', 3, 10, 15, 2.5, null, { rest: 75 }),
-        dualSlot(sd, 'HL5', 'accessory', '卷腹', 3, 12, 15, 0, null, { rest: 60 })
-      ] },
-      { id: 'HZ2', name: 'Zone 2 有氧 B', slots: [
-        cardioSlot('HZ21', '单车', 40)
-      ] }
-    ];
-  }
-
   function templateKey(id) { return id === 'gzclp-8w' ? 'gzclp' : (id || ''); }
   function publishedTemplate(id) {
-    if (Catalog && typeof Catalog.isPublished === 'function') return Catalog.isPublished(templateKey(id)) === true;
-    // 兼容尚未提供上架标记的旧目录。
-    return id !== 'liss3' && id !== 'hybrid4';
+    return !Catalog || typeof Catalog.isPublished !== 'function' || Catalog.isPublished(templateKey(id)) === true;
   }
   function schemeText(s) {
     var sc = s.scheme || {};
@@ -4904,9 +4842,7 @@
       { id: 'phul', name: 'PHUL', days: '每周 4 练', focus: 'physique', goals: ['muscle_gain', 'reshape'], blurb: '上肢和下肢各安排一次力量训练和一次增肌训练。力量日主项每组 3–5 次，增肌日以每组 8–12 次为主。' },
       { id: 'phat', name: 'Layne Norton PHAT', days: '每周 5 练', focus: 'physique', goals: ['muscle_gain'], blurb: '前两练分别练上肢和下肢力量，后三练分别侧重背肩、下肢、胸和手臂。每次 5 项。' },
       { id: 'ppl', name: 'Reddit PPL', days: '每周 6 练', focus: 'physique', goals: ['muscle_gain'], blurb: '拉、推、腿每周循环两轮，主项末组尽量多做，适合能安排高频训练的人。' },
-      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '本版每次 5 项，围绕臀推、深蹲和硬拉安排臀腿训练，每次也有上肢推和拉。' },
-      { id: 'liss3', name: '力量 + 坡走燃脂', days: '每周 3 练', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '每次全身力量训练后安排 25 分钟稳态有氧。' },
-      { id: 'hybrid4', name: '力量 + Zone 2 有氧', days: '每周 4 练', focus: 'fat_loss', goals: ['fat_loss', 'recomp'], blurb: '两天上下肢力量训练，另两天分别安排 40 分钟 Zone 2 稳态有氧。' }
+      { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '本版每次 5 项，围绕臀推、深蹲和硬拉安排臀腿训练，每次也有上肢推和拉。' }
     ];
     var published = classic.concat(Catalog ? Catalog.plans : []).filter(function (p) { return publishedTemplate(p.id); });
     return Catalog ? published.map(Catalog.enrich) : published;
@@ -5014,9 +4950,7 @@
       phul: ['PHUL', 'dual', phulDays, 12],
       phat: ['Layne Norton PHAT', 'dual', phatDays, 8],
       ppl: ['Reddit PPL', 'linear', pplDays, 8],
-      strongcurves: ['Strong Curves 臀腿', 'dual', strongCurvesDays, 12],
-      liss3: ['力量 + 坡走燃脂', 'dual', liss3Days, 8],
-      hybrid4: ['力量 + Zone 2 有氧', 'dual', hybrid4Days, 8]
+      strongcurves: ['Strong Curves 臀腿', 'dual', strongCurvesDays, 12]
     }[id];
     if (!built) return null;
     return { template: id, name: built[0], progression: built[1], days: built[2](db), params: { weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] } };
