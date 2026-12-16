@@ -729,7 +729,8 @@
 
   function planProfile(db) {
     var days = (db && Array.isArray(db.days)) ? db.days : [];
-    var planDays = Math.max(2, Math.min(6, days.length || 4));
+    var program = db && GZ && GZ.activeProgram && GZ.activeProgram(db);
+    var planDays = Math.max(2, Math.min(6, (program && program.preferredFrequency) || days.length || 4));
     var cardioSlots = 0, weightedSlots = 0;
     days.forEach(function (d) {
       (d.slots || []).forEach(function (s) {

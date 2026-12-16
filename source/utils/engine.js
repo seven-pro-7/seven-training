@@ -1879,6 +1879,7 @@
     if (typeof def.trainingModel === 'string' && def.trainingModel) p.trainingModel = def.trainingModel;
     // 版本跟随实例，不按模板名升级：旧训练轮仍按保存时的余力和周期规则回放。
     if (p.trainingModel && def.ruleVersion) p.ruleVersion = def.ruleVersion;
+    if (def.preferredFrequency) p.preferredFrequency = def.preferredFrequency;
     db.programs.push(p);
     thaw(db, p); p.status = 'active';
     return p;
@@ -2257,11 +2258,17 @@
     var amrap = e && e.v !== null && e.v !== undefined && e.v !== '' ? Number(e.v) : null;
     if (e && e.skip || amrap === null || isNaN(amrap)) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = tm0; r.nextStage = '第' + wk + '周'; r.barNext = waveTop(tm0, wk, inc); return r; }
     r.input = amrap;
-    r.workReps = r.loads.reduce(function (a, ld, i) { return a + (i === r.loads.length - 1 ? amrap : ld.reps); }, 0);
-    r.volume = fix(r.loads.reduce(function (a, ld, i) {
-      var reps = i === r.loads.length - 1 ? amrap : ld.reps;
-      return a + ld.weight * reps;
-    }, 0));
+    // 只有旧式末组记录才假定前两组已完成。新处方逐组核对，末组超额不补前组缺口。
+    var actual = sc.checkSets && Array.isArray(e.groups) && e.groups.length === rows.length ? e.groups : null;
+    var missed = !!e.miss || amrap < top.reps;
+    r.workReps = 0;
+    r.loads.forEach(function (ld, i) {
+      var reps = actual ? Number(actual[i] && actual[i].reps) || 0 : (i === rows.length - 1 ? amrap : ld.reps);
+      if (reps < ld.reps) missed = true;
+      r.workReps += reps;
+      r.volume += ld.weight * reps;
+    });
+    r.volume = fix(r.volume);
     if (tm0 > 0 && wk !== 4 && equipOf(s.name, s.equip) !== '自重') {
       if (e && Array.isArray(e.groups) && e.groups.length) {
         r.e1rm = bestSetE1RM(e.groups.slice(0, r.loads.length).map(function (g, idx) {
@@ -2272,7 +2279,7 @@
         r.e1rm = estimateE1RM(top.weight, amrap);
       }
     }
-    var need = top.reps, missed = !!(e && e.miss) || amrap < need;
+    var need = top.reps;
     var cycleMiss = missed ? 1 : (st.cycleMiss || 0);
     if (wk < 4) {
       r.judgment = missed ? '未完成' : (amrap > need ? '纪录' : '完成');
@@ -2280,7 +2287,8 @@
       r.barNext = waveTop(tm0, waveWeek(week + 1), inc);
     } else {
       var streak = (st.fail || 0) + (cycleMiss ? 1 : 0);
-      if (!cycleMiss) { r.judgment = '加重'; r.nextWeight = alignTo(tm0 + step, inc); r.nextFail = 0; }
+      if (!cycleMiss && st.incompleteWave) { r.judgment = '保持'; r.nextWeight = tm0; }
+      else if (!cycleMiss) { r.judgment = '加重'; r.nextWeight = alignTo(tm0 + step, inc); r.nextFail = 0; }
       else if (streak >= 2) { r.judgment = '重置'; r.nextWeight = Math.max(inc, floorTo(tm0 * 0.9, inc)); r.nextFail = 0; }
       else { r.judgment = '保持'; r.nextWeight = tm0; r.nextFail = streak; }
       r.nextCycleMiss = 0; r.nextStage = '第1周';
@@ -2726,6 +2734,11 @@
         }
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
         states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
+        if (s.prog === 'w531' && s.scheme.checkSets) {
+          // 缺练不等于力量退步，也不等于达标。该项本波浪不加重，不影响其他主项。
+          if (waveWeek(week) === 4) states[s.id].cycleMiss = 0;
+          else states[s.id].incompleteWave = !!(run.st.incompleteWave || res.sub || res.judgment === '跳过');
+        }
         if (s.scheme && s.scheme.gbr) {
           states[s.id].blockTarget = res.blockTarget || run.st.blockTarget;
           states[s.id].blockBest = res.blockBest != null ? res.blockBest : run.st.blockBest;
@@ -2864,6 +2877,7 @@
       var summary = s.name + '末组用训练最大重量的 ' + pct + '%（' + fmtW(waveTop(st.weight, wk, sc.inc)) + ' kg），做 ' + top[1] + ' 次' + (top[2] ? '以上。' : '。');
       var advice = wk === 4 ? '不追求额外次数，BBB 减至 3 组。' : '先完成规定次数，末组动作稳定时再多做。';
       if (st.cycleMiss) advice += st.fail ? '该主项已连续两个周期未达标，减载后下调训练最大重量。' : '该主项本周期未达标，减载后保持训练最大重量。';
+      else if (st.incompleteWave) advice += '本波浪有主项缺练，该项下个波浪先保持训练最大重量。';
       else if (wk === 1 && last && last.waveDeload) advice = '上周期' + last.judgment + '，本周期按训练最大重量 ' + fmtW(st.weight) + ' kg 安排。';
       return phase(wk === 4 ? 'recovery' : 'wave' + top[1], ['', '力量积累', '力量强化', '高强度练习', '减载评估'][wk], summary, advice);
     }
@@ -5012,7 +5026,7 @@
       rules.summary = meta.blurb + meta.guidance;
       var rows = {
         sl5x5: [['全部达标', '深蹲、卧推、划船、实力推', '下次加 2.5 kg；硬拉加 5 kg'], ['未达标', '同动作连续三次', '减重 10%']],
-        greyskull: [['全部达标', '末组做满 10 次', '加两个步幅，未到 10 次加一个步幅'], ['未达标', '任一组不足', '减重 10%']],
+        greyskull: [['全部达标', '末组做满 10 次', '加两个步幅，未到 10 次加一个步幅'], ['未达标', '前组不足先保持', '末组不足 5 次减重 10%']],
         fierce5: [['训练周达标', '每三练结算一次', '上肢加 2.5 kg，下肢加 5 kg'], ['未达标', '同动作连续两次', '减重 15%']],
         ppl: [['主项达标', '完成规定组次', '硬拉加 5 kg，其他主项加 2.5 kg'], ['主项未达标', '同动作连续三次', '减重 10%'], ['辅助动作', '各组达到上限', '加重后从下限开始']]
       };
@@ -5158,7 +5172,7 @@
     var sd = seedDbFor(db);
     function main(id, name, lift, step) {
       var tm0 = floorTo(baseOneRM(db, lift) * 0.9, 2.5);
-      return libSlot(id, 'main', name, 'w531', { step: step, inc: 2.5, weight: tm0, rest: 180 }, lift);
+      return libSlot(id, 'main', name, 'w531', { step: step, inc: 2.5, weight: tm0, rest: 180, checkSets: true }, lift);
     }
     function bbb(id, name, link, lift) {
       return libSlot(id, 'assist', name, 'fixed', { sets: 5, reps: 10, pct: 0.5, inc: 2.5, link: link, halfOnDeload: true, weight: 0, rest: 105 }, lift);
@@ -5627,7 +5641,8 @@
         }
       });
     });
-    return { template: id, name: plan.name, progression: built[0], trainingModel: model, ruleVersion: 1, days: classicDays, params: params };
+    return { template: id, name: plan.name, progression: built[0], trainingModel: model, ruleVersion: 1,
+      preferredFrequency: plan.preferredFrequency, days: classicDays, params: params };
   }
 
   return {

@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const G = require('../source/utils/engine');
 const SL = require('../source/utils/set-log');
+const Goals = require('../source/utils/goals');
 const restore = db => G.normalize(JSON.parse(JSON.stringify(db)));
 
 function start(id, options) {
@@ -35,6 +36,37 @@ for (const [id, reps, next] of [['greyskull', 10, 55], ['ppl', 5, 55], ['sl5x5',
     assert.equal(result.effort, effort);
     assert.equal(G.replay(restore(db)).states[item.slotId].weight, next);
   }
+}
+
+// 自然周目标不按轮长推测。两练轮换和六练轮换均按建议三练设置挑战。
+for (const id of ['sl5x5', 'greyskull', 'fierce5']) {
+  const db = restore(start(id));
+  assert.equal(Goals.computePeriodChallenges(db, null, '2026-12-01').week.primary.target, 3);
+}
+
+// 主项漏组或前组未达标不能被末组超额抵消；独立辅助动作没有波浪规则，可以按余力保持。
+{
+  const db = start('531');
+  const initial = G.replay(db).states;
+  for (let round = 1; round <= 4; round++) {
+    for (const day of db.days) {
+      const slot = day.slots[0];
+      const entry = { v: 5 };
+      if (round === 1 && day.id === 'F1') entry.groups = [3, 5, 5].map(reps => ({ reps }));
+      if (round === 1 && day.id === 'F2') entry.skip = true;
+      G.saveRecord(db, { day: day.id, createdAt: db.records.length + 1, entries: {
+        [slot.id]: entry, [day.slots[2].id]: { w: 30, sets: [12, 12, 12], effort: 'hard' }
+      } });
+    }
+  }
+  const rp = G.replay(restore(db));
+  assert.equal(rp.sessions[0].items[0].judgment, '未完成');
+  assert.equal(rp.sessions[0].items[2].judgment, '保持');
+  assert.equal(rp.states.F1M.weight, initial.F1M.weight);
+  assert.equal(rp.states.F2M.weight, initial.F2M.weight);
+  assert.equal(rp.states.F2M.fail, 0);
+  assert.equal(rp.states.F3M.weight, initial.F3M.weight + 2.5);
+  assert.equal(rp.states.F4M.weight, initial.F4M.weight + 5);
 }
 
 // 旧版滚动计划没有专属规则标记，不能因升级、切换计划或编辑其他记录而重算。
