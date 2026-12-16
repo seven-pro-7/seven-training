@@ -890,7 +890,7 @@
     }
     var activeP = activeProgram(db);
     var activeProg = (activeP && activeP.progression) || (db.params && db.params.progression) || 'gzclp';
-    var dp = defaultParams();
+    var dp = planDefaults(activeP);
     if (activeProg === 'gzclp') {
       db.params = Object.assign(dp, db.params);
       db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
@@ -1729,14 +1729,18 @@
     if (prog === 'w531') return W531_PLAN_KEYS;
     return GENERIC_PLAN_KEYS;
   }
+  // 8 周是旧档缺省值，不是新计划的上限。只剔除缺省值，不删除模板显式声明的周期。
+  function planDefaults(program) {
+    var dp = defaultParams();
+    if (program && program.trainingModel) delete dp.totalWeeks;
+    return dp;
+  }
   // 只有实例声明模型才启用按轮训练。旧实例即使同名、同模板也不迁移。
   // 周序工具只接收 params，运行时投影不写入档案、底座或快照。
   function applyTrainingModel(P, program) {
     if (!program || !program.trainingModel) { delete P.__rounds; return; }
     Object.defineProperty(P, '__rounds', { value: true, enumerable: false, configurable: true });
-    delete P.totalWeeks;
     if (program.progression === 'w531') P.weeksPerCycle = 4;
-    else delete P.weeksPerCycle;
   }
   function restForSlot(s, progHint) {
     if (s && s.scheme && s.scheme.rest !== undefined && s.scheme.rest !== null) return Math.max(0, Number(s.scheme.rest) || 0);
@@ -1813,7 +1817,7 @@
     Object.defineProperty(v, '__root', { value: root, enumerable: false });   // 视图里仍能找到真正的当前计划
     var prog = p.progression || (p.snap.params && p.snap.params.progression) || 'gzclp';
     var keys = planKeysFor(prog);
-    v.params = Object.assign({}, pickKeys(db.params, BASE_KEYS), pickKeys(defaultParams(), keys), pickKeys(p.snap.params, keys));
+    v.params = Object.assign({}, pickKeys(db.params, BASE_KEYS), pickKeys(planDefaults(p), keys), pickKeys(p.snap.params, keys));
     applyTrainingModel(v.params, p);
     v.params.oneRM = Object.assign(defaultParams().oneRM, v.params.oneRM);
     if (prog === 'gzclp') v.params.steps = Object.assign(defaultParams().steps, v.params.steps);
@@ -1832,7 +1836,7 @@
     PLAN_KEYS.forEach(function (k) { delete db.params[k]; });
     var prog = p.progression || (p.snap && p.snap.params && p.snap.params.progression) || 'gzclp';
     var keys = planKeysFor(prog);
-    var dp = defaultParams();
+    var dp = planDefaults(p);
     db.params = Object.assign({}, pickKeys(dp, BASE_KEYS), keep, pickKeys(dp, keys), pickKeys(p.snap.params, keys));
     applyTrainingModel(db.params, p);
     db.params.oneRM = Object.assign(dp.oneRM, db.params.oneRM);
@@ -1871,8 +1875,10 @@
     var prog = def.progression;
     var keys = planKeysFor(prog);
     var p = { id: id, template: def.template || '', name: def.name || '新计划', progression: prog, status: 'paused', startedAt: def.startedAt || today(), endedAt: '',
-      snap: { params: Object.assign(pickKeys(defaultParams(), keys), pickKeys(def.params || {}, keys), { progression: prog }), days: clone(def.days), daysVersion: DAYS_VERSION } };
+      snap: { params: Object.assign(pickKeys(planDefaults(def), keys), pickKeys(def.params || {}, keys), { progression: prog }), days: clone(def.days), daysVersion: DAYS_VERSION } };
     if (typeof def.trainingModel === 'string' && def.trainingModel) p.trainingModel = def.trainingModel;
+    // 版本跟随实例，不按模板名升级：旧训练轮仍按保存时的余力和周期规则回放。
+    if (p.trainingModel && def.ruleVersion) p.ruleVersion = def.ruleVersion;
     db.programs.push(p);
     thaw(db, p); p.status = 'active';
     return p;
@@ -2022,6 +2028,7 @@
   // 只有标记过的新实例使用训练助手。经典周期的百分比、降阶和进阶仍由原策略独立决定。
   function assistedLoad(db, s) {
     var p = activeProgram(db);
+    if (p && p.trainingModel && p.ruleVersion && p.progression === 'w531') return !s || s.prog === 'dual';
     return !!(p && p.trainingModel && (p.progression === 'dual' || p.progression === 'linear') &&
       (!s || s.prog === 'dual' || s.prog === 'linear'));
   }
@@ -2065,6 +2072,8 @@
     var effort = lastEffort(s, e);
     if (!effort) return;
     r.effort = effort;
+    // 同处方的跨日联动与余力调重是两件事。专属处方只记录余力，不重判计划结果。
+    if (s.scheme.nativeLoad) return;
     // 不用主观感受覆盖未达标、减轻或减载。完成但吃力不算失败，也不催促加重。
     if (r.judgment !== '加重' && r.judgment !== '建议负重') return;
     if (effort === 'hard') {
@@ -2523,10 +2532,10 @@
     res.changed = !!ef.change;
     return { res: res, st: st, eff: ef, prog: prog };
   }
-  // 旧计划保留原周序；新计划 week 为绝对轮次，除 5/3/1 外一页仅展示一轮。
-  function isContinuousPlan(P) { return !P || !P.progression || P.progression === 'gzclp' || (!!P.__rounds && P.progression !== 'w531'); }
+  // 训练轮是执行单位；多轮组成的周期由计划声明，未声明的持续滚动。
+  function isContinuousPlan(P) { return !P || !P.progression || P.progression === 'gzclp' || (!!P.__rounds && cycleLen(P) === 1); }
   function cycleLen(P) {
-    if (P.__rounds) return P.progression === 'w531' ? 4 : 1;
+    if (P.__rounds) return P.weeksPerCycle > 0 ? P.weeksPerCycle : 1;
     return Math.max(1, P.weeksPerCycle || P.totalWeeks || 8);
   }
   function cycleOf(week, P) {
@@ -2712,7 +2721,7 @@
       var reason = focus.stalled ? (focus.missed ? '连续两次未达标。' : '同重量连续三次没增加次数。') : '上次未达标。';
       return phase('recovery', '恢复调整', target, reason + relief + '达标后再推进。');
     }
-    if (last && last.effort === 'hard' && last.judgment === '保持' && !focus.missed) {
+    if (!sc.nativeLoad && last && last.effort === 'hard' && last.judgment === '保持' && !focus.missed) {
       return phase('consolidate', '巩固动作', target, '上次末组没有余力。这次先保持重量和次数，做稳再进阶。');
     }
     if (s.prog === 'linear') {
@@ -5323,10 +5332,10 @@
       return { template: id, name: plan.name, progression: prog, trainingModel: model, days: days, params: { progression: prog } };
     }
     if (id === 'gzclp') {
-      return { template: 'gzclp', name: plan.name, progression: 'gzclp', trainingModel: model, days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, progression: 'gzclp', adaptive: false } };
+      return { template: 'gzclp', name: plan.name, progression: 'gzclp', trainingModel: model, ruleVersion: 1, days: defaultDays(), params: { autoRotate: false, deloadEnabled: false, progression: 'gzclp', adaptive: false } };
     }
     if (id === '531') {
-      return { template: '531', name: plan.name, progression: 'w531', trainingModel: model, needsMax: !hasTrainingMax(db), days: fiveDays(db), params: { weeksPerCycle: 4, tmRatio: 0.9, progression: 'w531' } };
+      return { template: '531', name: plan.name, progression: 'w531', trainingModel: model, ruleVersion: 1, needsMax: !hasTrainingMax(db), days: fiveDays(db), params: { weeksPerCycle: 4, tmRatio: 0.9, progression: 'w531' } };
     }
     var built = {
       sl5x5: ['linear', sl5x5Days], greyskull: ['linear', greyskullDays],
@@ -5335,7 +5344,17 @@
       phat: ['dual', phatDays], strongcurves: ['dual', strongCurvesDays]
     }[id];
     if (!built) return null;
-    return { template: id, name: plan.name, progression: built[0], trainingModel: model, days: built[1](db), params: { progression: built[0] } };
+    var params = { progression: built[0] };
+    if (id === 'gbr') params.weeksPerCycle = options && options.weeksPerCycle === 6 ? 6 : 8;
+    if (id === 'strongcurves' || id === 'phul') params.weeksPerCycle = 12;
+    var classicDays = built[1](db);
+    classicDays.forEach(function (day) {
+      day.slots.forEach(function (slot) {
+        // 线性主项有自己的步幅和失败门槛。PPL 的辅助动作也有明确的达标加重规则。
+        if (slot.prog === 'linear' || id === 'ppl') slot.scheme.nativeLoad = true;
+      });
+    });
+    return { template: id, name: plan.name, progression: built[0], trainingModel: model, ruleVersion: 1, days: classicDays, params: params };
   }
 
   return {

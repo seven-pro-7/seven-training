@@ -118,15 +118,18 @@ for (const effort of ['hard', 'easy', 'steady', undefined, 'unknown']) {
 {
   const db = plan('greyskull'), day = db.days[0], slot = day.slots[0];
   const log = entry => record(db, day, slot, { w: 50, v: 10, ...entry });
-  assert.equal(log({ effort: 'hard' }).nextWeight, 50);
-  assert.equal(log({ effort: 'easy' }).nextWeight, 52.5);
+  assert.equal(log({ effort: 'hard' }).nextWeight, 55);
+  assert.equal(log({ effort: 'easy' }).nextWeight, 55);
   assert.equal(log({}).nextWeight, 55);
   assert.equal(log({ effort: 'easy', v: 4 }).judgment, '减载');
   assert.equal(log({ effort: 'easy', skip: true }).effort, undefined);
 }
 {
   const db = plan('sl5x5');
-  for (const day of db.days) record(db, day, day.slots[0], { w: 50, v: 4, effort: 'hard' });
+  for (let i = 0; i < 3; i++) {
+    const day = db.days[i % db.days.length];
+    record(db, day, day.slots[0], { w: 50, v: 4, effort: 'hard' });
+  }
   assert.equal(GZ.replay(db).sessions[2].items[0].judgment, '减载');
   assert.equal(GZ.replay(db).states[db.days[0].slots[0].id].weight, 45);
 }

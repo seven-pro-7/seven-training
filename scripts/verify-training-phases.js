@@ -42,7 +42,7 @@ for (const plan of G.templateCatalog()) {
   assert.doesNotMatch(JSON.stringify(phase), /NaN|undefined|Infinity/);
   if (plan.id !== 'gzclp') assert.doesNotMatch(JSON.stringify(phase), /\bT[123]\b/);
   assert.equal(db.params.totalWeeks, undefined);
-  assert.equal(db.params.weeksPerCycle, plan.id === '531' ? 4 : undefined);
+  assert.equal(db.params.weeksPerCycle, { 531: 4, gbr: 8, phul: 12, strongcurves: 12 }[plan.id]);
   assert.deepEqual(G.trainingPhase(db, G.replay(db)), phase);
   assert.equal(JSON.stringify(db), before);
   assert.doesNotMatch(before, /__rounds/);
@@ -167,10 +167,11 @@ for (const [id, threshold] of [['sl5x5', 3], ['fierce5', 2], ['greyskull', 1]]) 
 {
   const db = start('sl5x5');
   const initial = G.buildTrain(db).items[0].weight;
-  db.days.forEach((day, i) => {
+  for (let i = 0; i < 3; i++) {
+    const day = db.days[i % db.days.length];
     log(db, day, { v: 2, miss: true });
     assert.equal(G.trainingPhase(db).stage, i < 2 ? 'retry' : 'recovery');
-  });
+  }
   assert.ok(G.buildTrain(db).items[0].weight < initial);
 }
 
@@ -212,6 +213,10 @@ for (const [id, threshold] of [['sl5x5', 3], ['fierce5', 2], ['greyskull', 1]]) 
   assert.equal(G.trainingPhase(db).stage, 'rebuild');
   round(db, { v: 5 });
   round(db, { v: 5 });
+  assert.equal(G.trainingPhase(db).round, 6);
+  assert.equal(G.buildTrain(db).deloadSuggest, false);
+  assert.notEqual(G.trainingPhase(db).stage, 'recovery');
+  db.params.deloadEnabled = true; // 旧版或用户主动启用的减载仍然生效
   assert.equal(G.trainingPhase(db).stage, 'recovery');
   assert.equal(G.buildTrain(db).deloadSuggest, true);
   G.startProgram(db, G.templateDef(db, 'machine_two'));
