@@ -256,13 +256,20 @@ check('去除 8 周自动轮换：满 8 周进入第 9 周仍按原版 GZCLP 延
   assert.strictEqual(plan1.weekDone, 0);
   assert.strictEqual(plan1.weekPlanned, 4);
 
-  // 非 GZCLP 周期计划（如 5/3/1）仍保留按轮展示与切换
+  // 新 5/3/1 展示波浪内的四轮；旧档保留原来的四周一轮。
   var w531Db = GZ.normalize(GZ.defaults(false));
-  GZ.startProgram(w531Db, GZ.templateDef(w531Db, '531'));
+  var waveDef = GZ.templateDef(w531Db, '531');
+  GZ.startProgram(w531Db, waveDef);
   var w531Plan = GZ.buildPlan(w531Db);
   assert.strictEqual(w531Plan.continuous, false);
-  assert.strictEqual(w531Plan.cycleText, '第 1 轮');
+  assert.strictEqual(w531Plan.cycleText, '第 1–4 轮');
+  assert.deepStrictEqual(w531Plan.rows.map(row => row.week), [1, 2, 3, 4]);
   assert.strictEqual(w531Plan.canNext, true);
+  delete waveDef.trainingModel;
+  waveDef.params.totalWeeks = 16;
+  GZ.startProgram(w531Db, waveDef);
+  assert.strictEqual(GZ.buildPlan(w531Db).cycleText, '第 1 轮');
+  assert.strictEqual(GZ.buildPlan(w531Db).canNext, true);
 
   var a2vm9 = GZ.buildTrain(db, { day: 'A2' });
   var a23 = a2vm9.items.filter(function (it) { return it.slotId === 'A2_3'; })[0];
@@ -1471,7 +1478,7 @@ check('历史记录编辑草稿水合：无 done/groups 的旧记录与完成记
   assert.strictEqual(skipEn.groups, undefined);
 });
 
-check('力量计划库：目录完整、周频次与天数严格匹配、每日≤5项、起始重量留足长周期跑道', function () {
+check('力量计划库：目录完整、每轮练数与训练日匹配、每日≤5项、起始重量合理', function () {
   var db = GZ.normalize(GZ.defaults(false));
   var ids = GZ.templateCatalog().map(function (c) { return c.id; });
   assert.strictEqual(new Set(ids).size, ids.length);
@@ -1481,8 +1488,8 @@ check('力量计划库：目录完整、周频次与天数严格匹配、每日�
   var CANONICAL = { squat: '杠铃深蹲', bench: '平板卧推', deadlift: '传统硬拉', ohp: '站姿实力推' };
   GZ.templateCatalog().forEach(function (cat) {
     var def = GZ.templateDef(db, cat.id);
-    var m = /每周\s*(\d+)\s*练/.exec(cat.days);
-    assert.ok(m, cat.id + ' 应标明每周 N 练');
+    var m = /每轮\s*(\d+)\s*练/.exec(cat.days);
+    assert.ok(m, cat.id + ' 应标明每轮 N 练');
     assert.strictEqual(def.days.length, Number(m[1]), cat.id + ' 实际天数必须等于 ' + cat.days);
     def.days.forEach(function (d) {
       assert.ok(d.slots.length >= 1 && d.slots.length <= 5, cat.id + ' ' + d.id + ' 动作数应≤5，实际=' + d.slots.length);
