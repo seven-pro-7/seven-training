@@ -107,7 +107,14 @@ function testUnit() {
 
   // 6. 双重进阶：趋势首页 buildStats 与 动作详情 GZInsight.detail 口径完全一致 + 哑铃单位「kg 单只」
   var phatDb = GZ.normalize(GZ.defaults(false));
-  GZ.startProgram(phatDb, GZ.templateDef(phatDb, 'phat'));
+  // 历史 PHAT 的 D51 为平板卧推，不能随新模板改为速度组。
+  const oldPhat = GZ.templateDef(phatDb, 'phat');
+  delete oldPhat.ruleVersion;
+  oldPhat.days[4].slots[0] = {
+    id: 'D51', name: '平板卧推', role: 'main', equip: '杠铃', lift: 'bench', prog: 'dual',
+    init: { type: 'fixed', value: 40 }, scheme: { sets: 3, repMin: 8, repMax: 12, weight: 40, step: 2.5 }
+  };
+  GZ.startProgram(phatDb, oldPhat);
   var phatPid = GZ.activeProgram(phatDb).id;
   // D51 平板卧推 (3×8-12) 做 12/10/8 @ 100kg -> 最佳工作组 100×12 = 136.3
   phatDb.records.push({ id: 'ph_bp', programId: phatPid, date: '2026-04-05', day: 'D5', createdAt: 1, entries: { D51: { sets: [12, 10, 8], w: 100 } } });

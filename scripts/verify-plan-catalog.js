@@ -54,19 +54,20 @@ for (const option of frequencyFilter.options) assert.equal(option.label, `每轮
 assert.deepEqual(Object.keys(C.intents), ['muscle', 'fat', 'strength', 'hips', 'upper']);
 assert.deepEqual(Object.values(C.intents).map(i => i.label), ['增肌', '减脂', '提升力量', '塑造臀腿', '强化胸肩背']);
 
-// 保留经典方法的进阶和各日动作数；仅 5/3/1 使用专属波浪，不设总周数。
+// 每轮的训练日数量和每个训练日的处方长度由各方法独立决定。
 const originals = {
-  gzclp: ['gzclp', '5555'], sl5x5: ['linear', '333'],
-  greyskull: ['linear', '333'], '531': ['w531', '4444'],
-  fierce5: ['linear', '555'], gbr: ['dual', '5555'],
+  gzclp: ['gzclp', '5555'], sl5x5: ['linear', '33'],
+  greyskull: ['linear', '333333'], '531': ['w531', '4444'],
+  fierce5: ['linear', '666666'], gbr: ['dual', '5555'],
   phul: ['dual', '5555'], phat: ['dual', '55555'],
-  ppl: ['linear', '555555'], strongcurves: ['dual', '5555']
+  ppl: ['linear', '665665'], strongcurves: ['dual', '8888']
 };
 for (const id of Object.keys(originals)) assert.ok(catalog.some(c => c.id === id), id);
 const minWeight = { 自重: 0, 有氧: 0, 哑铃: 1, 器械: 2.5, 杠铃: 10 };
 const slotIds = new Set(), weekSignatures = new Set();
 const lib = new Map(G.LIB.map(x => [x.name, x]));
 function gearFor(ex) {
+  if (ex.name === '负重引体向上') return '单杠';
   if (ex.equip === '有氧') return ex.name === '步行' ? null : ex.name.startsWith('跑步机') ? '跑步机' : ex.name;
   if (ex.equip !== '自重') return ex.equip;
   if (/引体向上|悬垂举腿/.test(ex.name)) return '单杠';
@@ -102,7 +103,8 @@ for (const c of catalog) {
   assert.ok(c.name && c.blurb && c.easier && c.focus && c.minutes > 0 && c.reference && c.requirement, c.id);
   assert.ok(c.guidance && /休息|隔一天|隔天|加休/.test(c.recovery), c.id);
   assert.ok(Number.isInteger(c.frequencyMin) && Number.isInteger(c.frequencyMax), c.id);
-  assert.ok(2 <= c.frequencyMin && c.frequencyMin <= c.frequency && c.frequency <= c.frequencyMax && c.frequencyMax <= 6, c.id);
+  const preferred = c.preferredFrequency || c.frequency;
+  assert.ok(2 <= c.frequencyMin && c.frequencyMin <= preferred && preferred <= c.frequencyMax && c.frequencyMax <= 6, c.id);
   assert.ok(['foundation', 'linear', 'volume', 'strength', 'wave', 'gzclp'].includes(c.trainingModel), c.id);
   if (c.barbell) assert.match(c.requirement, /杠铃基础/, c.id);
   assert.ok(C.isPublished(c.id));
@@ -118,7 +120,8 @@ for (const c of catalog) {
   assert.equal(def.name, c.name);
   assert.equal(def.trainingModel, c.trainingModel);
   assert.equal(def.params.totalWeeks, undefined);
-  assert.equal(def.params.weeksPerCycle, c.id === '531' ? 4 : undefined);
+  assert.equal(def.params.weeksPerCycle, { 531: 4, gbr: 8, phul: 12, strongcurves: 12 }[c.id]);
+  assert.equal(def.ruleVersion, c.ruleVersion);
   assert.equal(def.days.length, c.frequency);
   const exercises = def.days.flatMap(day => day.slots).map(slot => lib.get(slot.name));
   assert.ok(exercises.every(Boolean), c.id);
@@ -250,7 +253,7 @@ for (const experience of ['零基础', '初学者', '有经验']) {
         assert.ok(c.place.includes(place) && c.experience.includes(experience));
         assert.ok(!c.barbell || (experience === '有经验' && place === '健身房'));
         assert.ok(!frequency || c.frequencyMin <= frequency, c.id);
-        if (frequency === 2) assert.ok(c.frequency <= 3, c.id);
+        if (frequency === 2) assert.ok((c.preferredFrequency || c.frequency) <= 3, c.id);
       }
     }
   }
