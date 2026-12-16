@@ -50,7 +50,8 @@
     if (load && it.judgment === '减轻') return prefix + '先减到 ' + load + '，稳住动作。';
     if (it.inputMode === 'sets') {
       var hold = load ? '保持 ' + load + '，' : '';
-      var capped = entries[it.slotId].sets.every(function (n) { return n >= it.reps; });
+      var sets = entries[it.slotId].sets;
+      var capped = Array.isArray(sets) && sets.length && sets.every(function (n) { return n >= it.reps; });
       return prefix + hold + (capped ? '每组 ' + it.reps + ' 次，保持动作稳定。' : '逐步练到每组 ' + it.reps + ' 次。');
     }
     return prefix + '按 ' + it.nextStage + ' 练' + (load ? '，' + (it.inputMode === 'wave' ? '顶组 ' : '') + load : '') + '。';

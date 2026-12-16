@@ -24,6 +24,10 @@ const first = GZ.saveRecord(db, {
 });
 assert.deepEqual(summary(first), { valid: true, sets: bw.sets - 1, minutes: 13 });
 assert.ok(advice(GZ.sessionResult(db, first.id)).includes(bw.name), '不对跳过的首项提建议');
+assert.match(advice({
+  rec: { entries: { a: { groups: [{ reps: 8 }] } } },
+  items: [{ slotId: 'a', inputMode: 'sets', name: '腿举', reps: 12 }]
+}), /逐步练到每组 12 次/);
 assert.deepEqual(summary({ entries: {
   a: { groups: [{ reps: 1, weight: 0 }], v: null },
   b: { sets: [null, 0, '12', ''] }, c: { v: '完成', done: 2 },
