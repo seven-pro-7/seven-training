@@ -2694,6 +2694,29 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .app.on-log .screen-work .set-path { margin: 0; width: auto; flex: 1 1 auto; }
 .app.on-log .set-path-wrap .path-cap { flex: 0 0 auto; white-space: nowrap; font-size: 12px; font-weight: 500; color: #6B7280; }
 .app.on-log .screen-work .rep-panel { margin-top: 10px; text-align: left; }
+.effort { margin: 14px 0 4px; font-size: var(--fs-sub); }
+.effort p { display: flex; justify-content: space-between; margin: 0 2px 8px; font-weight: 600; }
+.effort p span { color: var(--ink-2); font-weight: 400; }
+.effort-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.effort-choices.load-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.effort-choices button, .load-choice, .swap-page .variant {
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+.effort-choices button { padding: 8px 0; border-radius: 12px; background: var(--fill); font-weight: 600; }
+.effort-choices small, .swap-page .variant small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; }
+.effort-choices button[aria-pressed="true"], .swap-page .variant[aria-pressed="true"] {
+  background: var(--mint-soft);
+  box-shadow: inset 0 0 0 1.5px var(--mint-deep);
+}
+.load-choice { width: 100%; font-size: var(--fs-sub); font-weight: 600; color: var(--mint-deep); }
+.swap-page .variant { width: 100%; text-align: left; padding-block: 12px; }
+.phase-card .hold-s { margin: 8px 0 0; line-height: 1.55; }
+.phase-card .go-btn { min-height: 44px; }
 .app.on-log .work-card {
   background: #FFFFFF;
   border: 1px solid #E8E8EE;
@@ -6718,32 +6741,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 .plan-picker .pk-links .pk-btn:first-child { order: -1; }
 .plan-picker .pk-links .pk-icon { width: 16px; height: 16px; }
 
-/* Goal browsing and priority */
+/* One shared goal list */
 .plan-picker .pk-progress { display: flex; gap: 4px; margin: 4px 0 20px; }
 .plan-picker .pk-progress span { flex: 1; height: 4px; border-radius: var(--r-pill); background: var(--line); }
 .plan-picker .pk-progress .pk-done { background: var(--mint); }
-.plan-picker .pk-priority {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 4px 0 8px;
-  font-size: var(--fs-sub);
-  color: var(--ink-2);
-}
-.plan-picker .pk-priority .pk-btn { gap: 4px; padding-inline: 0; }
-.plan-picker .pk-priority .pk-remove { flex: 1; }
-.plan-picker .pk-priority .pk-remove:first-child { color: var(--mint-deep); }
 .plan-picker .pk-remove .pk-icon { width: 16px; height: 16px; }
-.plan-picker .pk-tabs {
-  display: flex;
-  padding: 4px;
-  background: var(--fill-active);
-  border-radius: var(--r-pill);
-  margin-bottom: 12px;
-}
-.plan-picker .pk-tab { flex: 1; font-size: var(--fs-body); border-radius: var(--r-pill); color: var(--ink-2); }
-.plan-picker .pk-tab[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
-.plan-picker .pk-goals { padding: 0; overflow: hidden; }
+.plan-picker .pk-goals { padding: 0; overflow: hidden; margin-top: 20px; }
+.plan-picker .pk-goal .pk-note { display: block; font-weight: 400; margin-top: 4px; }
+.plan-picker .pk-unsure { margin-top: 8px; align-self: center; }
 .plan-picker .pk-goal {
   border-radius: 0;
   position: relative;
@@ -6778,17 +6783,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   font-size: var(--fs-meta);
 }
 .plan-picker .pk-rank:not(:empty) { color: var(--card); background: var(--mint-deep); border: none; }
-.plan-picker .pk-all .pk-icon { height: 16px; width: 16px; }
-.plan-picker .pk-all[aria-expanded="true"] .pk-icon { transform: rotate(180deg); }
+.plan-picker .pk-rank .pk-icon { width: 16px; height: 16px; color: var(--card); }
 
-/* Time, location, experience */
+/* Location, cadence and experience */
 .plan-picker .pk-question { margin-top: 16px; }
 .plan-picker .pk-target { margin-top: 8px; }
 .plan-picker .pk-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.plan-picker .pk-gear { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
-.plan-picker [data-question="dumbbells"] .pk-choice:last-child { grid-column: 1 / -1; }
-.plan-picker .pk-options-days { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.plan-picker .pk-options-time { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plan-picker [data-question="frequency"] .pk-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.plan-picker [data-question="frequency"] .pk-choice:nth-child(n+5) { grid-column: span 2; font-size: var(--fs-sub); }
+.plan-picker [data-question="experience"] .pk-options { grid-template-columns: 1fr; }
+.plan-picker [data-question="experience"] .pk-choice { justify-content: space-between; padding-inline: 12px; gap: 8px; }
+.plan-picker [data-question="experience"] .pk-note { font-weight: 400; text-align: right; }
 .plan-picker .pk-choice {
   background: var(--card);
   border: 1px solid var(--line);
@@ -6801,8 +6806,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   border-color: var(--mint-deep);
   font-weight: 600;
 }
-.plan-picker .pk-short { grid-column: 1 / -1; font-weight: 500; background: var(--fill); }
-.plan-picker .pk-short[aria-pressed="true"] { background: var(--mint-soft); box-shadow: inset 0 0 0 1px var(--mint-deep); }
 .plan-picker .pk-hint { text-align: center; margin-bottom: 8px; }
 
 /* Companion entrance and reveal */
@@ -6914,7 +6917,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   .plan-picker h1 { font-size: var(--fs-metric); }
   .plan-picker .pk-goal { padding-inline: 12px; gap: 8px; }
   .plan-picker .pk-choice { font-size: var(--fs-sub); }
-  .plan-picker .pk-options-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .plan-picker .pk-field { padding-inline: 0; }
 }
 @media (max-height: 740px) {
@@ -6960,22 +6962,19 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     fat_loss: '减脂与体重管理', muscle_gain: '增肌与健康增重', reshape: '身材塑形',
     posture: '躯干与肩背控制', health: '恢复训练习惯', strength: '提升力量'
   };
-  // 浏览方向只决定显示顺序。保留具体诉求，避免「胸肩背」退化成任意增肌计划。
+  // 推荐只选一个目标。计划库仍按目标、部位等独立筛选。
   var intents = {
-    fat: { label: '减脂', goal: 'fat_loss', why: '减脂期间，用全身力量训练维持肌肉和力量。' },
     muscle: { label: '增肌', goal: 'muscle_gain', why: '想增肌，先稳定完成每组次数，再逐步增加训练量。' },
-    strength: { label: '力量', goal: 'strength', why: '想提高力量，每周重复练习主要动作，记录重量和次数。' },
-    health: { label: '恢复习惯', goal: 'health', why: '先从每周两练恢复习惯，两次之间留一天休息。' },
-    upper: { label: '胸肩背', goal: 'muscle_gain', part: ['胸肌', '肩背'], why: '这一周同时安排胸部推举、肩部和背部练习。' },
-    hips: { label: '臀腿', goal: 'reshape', part: '臀腿', why: '每周两次以上练臀腿，分别练蹲起和伸髋。' },
-    back: { label: '肩背', goal: 'reshape', part: '肩背', why: '每周多次练划船和肩部动作，重点在肩背。' },
-    core: { label: '腰腹', goal: 'reshape', part: '腰腹', why: '用死虫式和鸟狗式练习四肢移动时保持躯干稳定。' },
-    posture: { label: '体态', goal: 'posture', part: '肩背', why: '从肩背发力和躯干稳定练起，练习控制身体。' }
+    fat: { label: '减脂', goal: 'fat_loss', why: '减脂期间，用全身力量训练维持肌肉和力量，配合饮食和日常活动。' },
+    strength: { label: '提升力量', goal: 'strength', why: '反复练习主要动作，动作稳定后再加重。' },
+    hips: { label: '塑造臀腿', goal: 'reshape', part: '臀腿', why: '每轮安排多次臀腿练习，分别练蹲起和伸髋。' },
+    upper: { label: '强化胸肩背', goal: 'muscle_gain', part: ['胸肌', '肩背'], why: '每轮重点练胸、肩和背，也保留下肢训练。' }
   };
-  var experience = ['零基础', '初学者', '有经验', '高阶训练者'];
+  var experience = ['零基础', '初学者', '有经验'];
   var regular = experience.slice(1), advanced = experience.slice(2);
   var simple = ['健身房', '在家'], gym = ['健身房'];
   var equipment = ['器械', '哑铃', '杠铃', '单杠'];
+  function roundLabel(n) { return '每轮 ' + n + ' 练'; }
   function filter(key, label, values, format) {
     return { key: key, label: label, options: values.map(function (value) {
       return { value: value, label: format ? format(value) : value };
@@ -6986,7 +6985,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     filter('experience', '适合人群', experience),
     filter('place', '场地', simple),
     filter('equipment', '器材', equipment, function (e) { return e === '器械' ? '固定器械' : e; }),
-    filter('frequency', '每周频次', [2, 3, 4, 5, 6], function (n) { return '每周 ' + n + ' 练'; }),
+    filter('frequency', '每轮几练', [2, 3, 4, 5, 6], roundLabel),
     filter('minutes', '单次时长', [20, 25, 30, 45, 60, 75], function (n) { return n + ' 分钟内'; }),
     filter('part', '重点部位', ['全身', '肩背', '胸肌', '臀腿', '腰腹', '手臂']),
     filter('type', '训练类型', ['力量训练', '身体控制'])
@@ -7002,10 +7001,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   register('肩背活动 跪姿俯卧撑 俯卧撑', 'assist', '自重', 0, 0);
   register('鸟狗式 站姿提踵 臀桥 死虫式 卷腹', 'accessory', '自重', 0, 0);
   register('高脚杯深蹲 哑铃罗马尼亚硬拉 哑铃俯身划船 站姿哑铃推肩 哑铃分腿蹲', 'assist', '哑铃', 1, 2);
-  register('反向飞鸟 锤式弯举', 'accessory', '哑铃', 1, 1);
+  register('反向飞鸟 锤式弯举 哑铃侧平举', 'accessory', '哑铃', 1, 1);
   register('腿举 坐姿器械推胸 坐姿器械推肩', 'assist', '器械', 2.5, 5);
   register('坐姿划船 高位下拉 胸部支撑划船', 'assist', '器械', 2.5, 2.5);
-  register('坐姿腿弯举 面拉 绳索夹胸', 'accessory', '器械', 2.5, 2.5);
+  register('坐姿腿弯举 面拉', 'accessory', '器械', 2.5, 2.5);
   register('腿外展 提踵 蝴蝶机反向飞鸟', 'accessory', '器械', 2.5, 5);
   register('杠铃深蹲', 'main', '杠铃', 10, 2.5);
   register('臀推 罗马尼亚硬拉', 'assist', '杠铃', 10, 2.5);
@@ -7013,7 +7012,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
   var plans = [], weeks = Object.create(null);
   // 每行是固定训练日：[日名, [动作, 组数, 最少次数, 最多次数, 组间秒数], ...]。
-  // 时长按一周较长的一练预留，包括组间休息、准备与换动作。周频次和器材从整周内容取得。
+  // 时长按较长的一练预留，包括组间休息、准备与换动作。frequency 保留标准一轮天数。
   function plan(id, name, blurb, targets, audience, places, minutes, parts, type, easier, week) {
     var names = [];
     week.forEach(function (day) {
@@ -7024,7 +7023,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     weeks[id] = week;
     plans.push({
       id: id, name: name, blurb: blurb, goals: targets, focus: targets[0], progression: 'dual',
-      days: '每周 ' + week.length + ' 练', frequency: week.length, minutes: minutes,
+      days: roundLabel(week.length), frequency: week.length, minutes: minutes,
       experience: audience, place: places, part: parts,
       equipment: equipment.filter(function (eq) { return names.some(function (n) { return exercises[n].equip === eq; }); }),
       type: type, easier: easier, keywords: names
@@ -7041,11 +7040,23 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       ['蹲与推', ['高脚杯深蹲', 3, 8, 12, 90], ['站姿哑铃推肩', 3, 8, 10, 90], ['哑铃俯身划船', 3, 8, 12, 75], ['臀桥', 2, 10, 15, 60]],
       ['髋与拉', ['哑铃罗马尼亚硬拉', 3, 8, 12, 90], ['哑铃俯身划船', 3, 8, 12, 90], ['跪姿俯卧撑', 3, 6, 12, 75], ['锤式弯举', 2, 10, 15, 60]]
     ]);
-  plan('db_strength', '哑铃基础力量', '三次分别先练深蹲、推肩和髋铰链，用较低次数练稳定发力。',
-    ['strength', 'muscle_gain'], regular, simple, 30, ['全身'], '力量训练', '高脚杯深蹲可改为徒手深蹲，俯卧撑可改跪姿。', [
-      ['蹲起发力', ['高脚杯深蹲', 4, 5, 8, 120], ['哑铃俯身划船', 3, 6, 8, 105], ['俯卧撑', 3, 5, 8, 90], ['死虫式', 2, 6, 10, 60]],
-      ['推举发力', ['站姿哑铃推肩', 4, 5, 8, 120], ['哑铃分腿蹲', 3, 5, 8, 105], ['反向飞鸟', 3, 10, 12, 75], ['鸟狗式', 2, 6, 8, 60]],
-      ['髋部发力', ['哑铃罗马尼亚硬拉', 4, 5, 8, 120], ['哑铃俯身划船', 4, 6, 8, 105], ['俯卧撑', 3, 5, 8, 90]]
+  plan('machine_build', '固定器械全身增肌', '重点练胸肩背。两次推胸配合划船、下拉和推肩，每次也练腿举或腿弯举。',
+    ['muscle_gain', 'fat_loss'], regular, gym, 40, ['全身', '胸肌', '肩背'], '力量训练', '推肩时若腰背离开靠垫，先减轻一档，缩小下放幅度。', [
+      ['推胸与划船', ['坐姿器械推胸', 4, 8, 12, 120], ['坐姿划船', 3, 8, 12, 105], ['腿举', 3, 8, 12, 120], ['坐姿腿弯举', 2, 10, 15, 75], ['蝴蝶机反向飞鸟', 2, 12, 15, 60]],
+      ['下拉与推肩', ['高位下拉', 4, 8, 12, 105], ['坐姿器械推肩', 3, 8, 12, 105], ['腿举', 3, 10, 15, 120], ['面拉', 2, 12, 15, 60], ['死虫式', 2, 6, 10, 60]],
+      ['划船与推胸', ['胸部支撑划船', 3, 8, 12, 105], ['坐姿器械推胸', 4, 8, 12, 120], ['坐姿腿弯举', 3, 10, 15, 75], ['坐姿器械推肩', 2, 10, 12, 90], ['提踵', 2, 12, 15, 60]]
+    ]);
+  plan('upper_db', '哑铃全身增肌', '不用训练凳。俯卧撑练胸，划船练背，推肩和侧平举练肩。下肢轮流练深蹲、硬拉和分腿蹲。',
+    ['muscle_gain', 'fat_loss'], regular, simple, 35, ['全身', '胸肌', '肩背'], '力量训练', '俯卧撑可改为跪姿；分腿蹲先徒手扶墙练稳。', [
+      ['推胸与蹲起', ['俯卧撑', 4, 6, 12, 105], ['哑铃俯身划船', 3, 8, 12, 105], ['高脚杯深蹲', 3, 8, 12, 105], ['哑铃侧平举', 2, 12, 15, 60]],
+      ['推肩与伸髋', ['站姿哑铃推肩', 3, 8, 12, 105], ['哑铃罗马尼亚硬拉', 3, 8, 12, 120], ['死虫式', 2, 6, 10, 60], ['反向飞鸟', 3, 10, 15, 75], ['臀桥', 2, 12, 15, 60]],
+      ['划船与分腿蹲', ['哑铃俯身划船', 4, 8, 12, 105], ['俯卧撑', 4, 6, 12, 105], ['哑铃分腿蹲', 3, 8, 10, 105], ['哑铃侧平举', 2, 12, 15, 60]]
+    ]);
+  plan('db_strength', '哑铃基础力量', '三练分别以深蹲、推肩和硬拉开场。首个动作每组做 5–8 次，组间充分休息，练习稳定发力。',
+    ['strength', 'muscle_gain'], regular, simple, 35, ['全身'], '力量训练', '高脚杯深蹲可改为徒手深蹲，俯卧撑可改跪姿。', [
+      ['蹲起发力', ['高脚杯深蹲', 4, 5, 8, 150], ['哑铃俯身划船', 3, 6, 8, 120], ['俯卧撑', 3, 5, 8, 120], ['死虫式', 2, 6, 10, 60]],
+      ['推举发力', ['站姿哑铃推肩', 4, 5, 8, 150], ['哑铃分腿蹲', 3, 5, 8, 120], ['哑铃俯身划船', 3, 6, 8, 120], ['鸟狗式', 2, 6, 8, 60]],
+      ['髋部发力', ['哑铃罗马尼亚硬拉', 4, 5, 8, 150], ['俯卧撑', 3, 5, 8, 120], ['哑铃俯身划船', 3, 6, 8, 120], ['站姿提踵', 2, 10, 15, 75]]
     ]);
   plan('hips_db', '哑铃臀腿训练', '两次臀腿训练分别侧重深蹲和硬拉，中间穿插一次上肢与核心训练。',
     ['reshape', 'muscle_gain'], regular, simple, 30, ['臀腿'], '力量训练', '分腿蹲不稳时先去掉哑铃，扶墙浅蹲。', [
@@ -7058,12 +7069,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       ['臀推与腿后侧', ['臀推', 4, 6, 10, 135], ['罗马尼亚硬拉', 3, 8, 10, 120], ['坐姿腿弯举', 3, 10, 15, 90], ['腿外展', 3, 12, 15, 75], ['提踵', 3, 12, 15, 60]],
       ['背与胸肩', ['坐姿划船', 4, 8, 12, 105], ['坐姿器械推胸', 4, 8, 12, 105], ['高位下拉', 3, 8, 12, 90], ['坐姿器械推肩', 3, 8, 12, 90], ['面拉', 3, 12, 15, 60]],
       ['深蹲与外展', ['杠铃深蹲', 4, 6, 10, 150], ['臀推', 3, 8, 12, 105], ['腿举', 3, 10, 12, 105], ['腿外展', 3, 12, 15, 60], ['卷腹', 3, 10, 15, 60]]
-    ]);
-  plan('upper_gym', '器械胸肩背训练', '从坐姿推胸和划船开始，再用下拉和推肩练不同方向的推拉。三练以上肢为主。',
-    ['reshape', 'muscle_gain', 'posture'], regular, gym, 30, ['肩背', '胸肌'], '力量训练', '夹胸可换成坐姿器械推胸，减小手臂后展幅度。', [
-      ['胸与背', ['坐姿器械推胸', 3, 8, 12, 90], ['坐姿划船', 3, 8, 12, 90], ['绳索夹胸', 3, 10, 15, 60], ['面拉', 3, 12, 15, 60]],
-      ['背与肩', ['高位下拉', 4, 8, 12, 90], ['坐姿器械推肩', 3, 8, 12, 90], ['蝴蝶机反向飞鸟', 3, 10, 15, 60], ['死虫式', 3, 8, 10, 60]],
-      ['肩胛与推拉', ['胸部支撑划船', 4, 8, 12, 90], ['坐姿器械推胸', 3, 10, 12, 90], ['面拉', 3, 10, 15, 60], ['卷腹', 3, 10, 15, 60]]
     ]);
   plan('posture_db', '哑铃肩背与核心', '用轻哑铃练划船和后展，三次训练都安排死虫式或鸟狗式，练习躯干稳定。',
     ['posture', 'reshape'], regular, simple, 20, ['肩背', '腰腹'], '身体控制', '反向飞鸟先不拿哑铃，俯身时只向前倾一点。', [
@@ -7087,7 +7092,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
   }
 
-  // 原有计划的名称、标识、简介、周次与训练内容仍由 engine 提供。这里只补充统一检索信息。
+  // 经典计划的名称、标识、轮次与训练内容仍由 engine 提供。目录按轮说明训练安排。
   var classic = Object.create(null);
   function describe(id, targets, audience, gear, minutes, parts, keywords, easier) {
     classic[id] = {
@@ -7109,16 +7114,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   describe('531', ['strength', 'muscle_gain'], advanced, ['杠铃', '器械', '单杠'], 60, ['全身'],
     '杠铃深蹲 平板卧推 站姿实力推 传统硬拉 引体向上 波浪 训练最大重量',
     '需先设置四项最大力量。悬垂举腿可先屈膝抬腿。');
-  describe('fierce5', ['muscle_gain', 'strength'], advanced, withBar, 45, ['全身'],
+  describe('fierce5', ['muscle_gain', 'strength', 'fat_loss'], advanced, withBar, 45, ['全身'],
     '杠铃深蹲 前蹲 平板卧推 站姿实力推 面拉 高位下拉 线性',
     '前蹲可先用高脚杯深蹲熟悉动作。');
-  describe('gbr', ['muscle_gain', 'reshape'], advanced, withBar, 60, ['全身'],
+  describe('gbr', ['muscle_gain', 'reshape', 'fat_loss'], advanced, withBar, 60, ['全身'],
     '杠铃深蹲 平板卧推 传统硬拉 腿举 引体向上 肌肥大 上下肢',
     '引体向上可改为高位下拉。');
   describe('phul', ['muscle_gain', 'strength', 'reshape'], advanced, fullGym, 60, ['全身'],
     '杠铃深蹲 前蹲 平板卧推 传统硬拉 杠铃划船 肌肥大 上下肢',
     '保加利亚分腿蹲可改为双脚着地的普通分腿蹲。');
-  describe('phat', ['muscle_gain', 'strength'], ['高阶训练者'], withBar, 60, ['全身', '肩背', '胸肌', '手臂'],
+  describe('phat', ['muscle_gain', 'strength'], advanced, withBar, 60, ['全身', '肩背', '胸肌', '手臂'],
     '哑铃卧推 引体向上 杠铃深蹲 哈克深蹲 肌肥大 分化',
     '单臂哑铃划船可换胸部支撑划船。');
   describe('ppl', ['muscle_gain', 'strength'], advanced, withBar, 60, ['全身'],
@@ -7127,19 +7132,57 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   describe('strongcurves', ['reshape', 'muscle_gain'], advanced, fullGym, 60, ['臀腿', '全身'],
     '臀推 腿外展 杠铃深蹲 传统硬拉 高脚杯深蹲',
     '臀推可换成徒手臀桥，分腿蹲先扶稳支撑。');
+  classic.gzclp.blurb = '四练一轮，依次以深蹲、实力推、卧推和硬拉为主，每练五项。需有杠铃基础，能在末组判断何时停下。';
+  classic.sl5x5.blurb = '三练一轮，第一练和第三练动作相同。每次练三项，做满 5×5（硬拉 1×5）后加重。';
+  classic['531'].blurb = '以四项最大重量的 90% 向下取整得到训练最大重量。主项每四轮一个波浪，第四轮减载。';
+  classic.ppl.blurb = '六练一轮，按拉、推、腿的顺序练两遍。主项末组尽量多做，适合有高频训练经验的人。';
 
   function isPublished(id) { return !!(classic[id] || weeks[id]); }
-  var requirements = {
-    gzclp: '需杠铃基础，能判断末组余力',
-    '531': '需杠铃基础和四项最大重量',
-    machine_two: '不需要杠铃经验',
-    db_two: '一对哑铃，无需训练凳'
-  };
-  var notes = {
-    machine_two: '在腿举机上调好靠背，让腰背贴紧、双脚踩稳踏板。推胸机把手对齐胸部中段。先试轻档，按器械实际配重记录。',
-    db_two: '高脚杯深蹲用双手托住一只哑铃。推肩和划船各手一只，始终按单只重量记录。',
-    gzclp: '本版固定每周四练、每练五项；末组保留一到两次余力。不同于作者三练轮转示例。',
-    sl5x5: '本版每周固定蹲推划、蹲举拉、蹲推划三天，不是原版跨周交替的 A/B 轮换。'
+  // 范围只描述每周能排几次；跨周接着做下一练，不改槽位、进阶或周期长度。
+  function schedule(model, min, max, recovery, requirement, guidance) {
+    return { trainingModel: model, frequencyMin: min, frequencyMax: max,
+      recovery: recovery, requirement: requirement, guidance: guidance };
+  }
+  var fullRest = '两练之间至少休息一天，跨周接着练。';
+  var splitRest = '上下肢交替练，连练两天后休息一天。';
+  var dbGear = '一对哑铃，无需训练凳';
+  var schedules = {
+    machine_two: schedule('foundation', 2, 3, fullRest, '健身房固定器械，不需要杠铃经验',
+      '腿举时腰背贴紧靠垫，双脚踩稳踏板。推胸机把手对齐胸部中段。先试轻档，按器械实际配重记录。'),
+    db_two: schedule('foundation', 2, 3, fullRest, dbGear,
+      '高脚杯深蹲用双手托住一只哑铃。推肩和划船各手一只，始终按单只重量记录。'),
+    machine_build: schedule('volume', 2, 3, fullRest, '健身房固定器械和绳索，需熟悉基本推拉动作',
+      '先调好座椅和靠背，记下档位。推胸和划船时控制回程，全程保持肩膀放松、不耸肩。'),
+    upper_db: schedule('volume', 2, 3, fullRest, dbGear,
+      '俯卧撑时躯干和腿一起移动。侧平举和反向飞鸟用轻重量，避免摆动借力。'),
+    db_strength: schedule('strength', 2, 3, fullRest, dbGear + '，需掌握蹲起和屈髋',
+      '先用轻重量热身，正式组结束时保留一到两次余力。哑铃太轻时可换更重的规格，不必追求力竭。'),
+    hips_db: schedule('volume', 2, 3, '两次臀腿训练之间至少隔一天，跨轮也一样。', dbGear,
+      '分腿蹲两侧都做完算一组。硬拉时先向后推髋，哑铃贴腿下放。'),
+    hips_gym: schedule('volume', 2, 3, '臀腿日之间至少隔一天，深蹲日后先休息再练臀推。', '需杠铃基础、深蹲架、臀推凳和固定器械',
+      '臀推前固定好凳子，顶端收紧臀部。深蹲先设置好保护杆，再逐组热身。'),
+    posture_db: schedule('volume', 2, 3, fullRest, dbGear,
+      '先用轻哑铃，躯干稳定后再扩大动作幅度。鸟狗式和死虫式左右交替做。'),
+    gzclp: schedule('gzclp', 3, 4, '实力推和卧推之间至少休息一天，硬拉后休息再练深蹲。', '需杠铃基础，能判断末组余力',
+      '末组保留一到两次余力。这一轮只练了前三次，下周就从第四练接着做。'),
+    sl5x5: schedule('linear', 2, 3, fullRest, '需杠铃基础、深蹲架和卧推凳',
+      '本版按蹲推划、蹲举拉、蹲推划的三练顺序循环，不是原版跨周交替的 A/B 轮换。'),
+    greyskull: schedule('linear', 2, 3, fullRest, '需杠铃基础和单杠，能判断末组余力',
+      '杠铃主项末组尽量多做，动作即将变形时停止。反握引体按目标次数做。'),
+    '531': schedule('wave', 4, 4, splitRest, '需杠铃基础和四项最大重量',
+      '主项按百分比调整，随后用较轻重量做同一动作。减载时不追加次数。'),
+    fierce5: schedule('linear', 2, 3, fullRest, '需杠铃基础，能独立完成前蹲',
+      '蹲和推先练稳定的五次，辅助动作在规定范围内逐步增加次数。'),
+    gbr: schedule('volume', 3, 4, splitRest, '需杠铃基础，能完成深蹲和硬拉',
+      '下肢和上肢各有两种编排，依次轮换。少练一次时接着上次的顺序继续。'),
+    phul: schedule('volume', 3, 4, splitRest, '需杠铃基础，熟悉低次数训练',
+      '先完成上下肢力量日，再练上下肢增肌日。力量日留足组间休息，不沿用增肌日的重量。'),
+    phat: schedule('volume', 4, 5, '两个力量日后休息一天，后三练结束再休息。', '需杠铃基础和高频、大训练量经验',
+      '两练力量加三练增肌。先确认能从上一次训练中恢复，再增加重量或次数。'),
+    ppl: schedule('linear', 5, 6, '每轮至少休息一天，疲劳时在腿日后加休。', '需杠铃基础，能稳定完成高频分化训练',
+      '拉、推、腿各有两种编排。这一轮只练了前五次，第六练顺延到下周，不跳过腿日。'),
+    strongcurves: schedule('volume', 3, 4, '优先隔天练，硬拉后休息再开始下一轮。', '需杠铃基础，熟悉臀推、深蹲和硬拉',
+      '每练都有臀腿动作。连续训练时控制用力程度，臀推和硬拉都不要靠腰部后仰完成。')
   };
   var methods = {
     gzclp: 'Cody Lefever · GZCLP', sl5x5: 'StrongLifts · 5×5',
@@ -7149,15 +7192,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     ppl: 'Reddit · Linear Progression PPL', strongcurves: 'Bret Contreras 与 Kellie Davis · Strong Curves'
   };
   function enrich(c) {
-    var out = Object.assign({}, c, classic[c.id]);
+    var out = Object.assign({}, c, classic[c.id], schedules[c.id]);
     if (!isPublished(c.id)) return out;
-    if (classic[c.id]) out.frequency = parseInt(out.days.replace(/\D/g, ''), 10);
+    if (classic[c.id]) {
+      out.frequency = parseInt(out.days.replace(/\D/g, ''), 10);
+      out.days = roundLabel(out.frequency);
+    }
     out.barbell = out.equipment.indexOf('杠铃') >= 0;
-    out.requirement = requirements[c.id] || (out.barbell ? '需杠铃基础' : '适合练过基本动作的人');
-    out.guidance = notes[c.id] || '';
-    out.reference = methods[c.id] ? '参考 ' + methods[c.id] + '，按本版周表和进阶规则执行。' :
+    out.reference = methods[c.id] ? '参考 ' + methods[c.id] + '，按本版编排和进阶规则执行。' :
       (out.frequency === 2 ? '参考 Hevy 两日全身训练结构；动作、组次和休息按本版器材编排。' :
-        '按 ACSM 力量训练原则编排，具体动作与周表为本版设计。');
+        '按 ACSM 力量训练原则编排，具体动作与组次为本版设计。');
     Object.keys(out).forEach(function (key) {
       if (Array.isArray(out[key])) out[key] = out[key].slice();
     });
@@ -7210,59 +7254,42 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   // 仅在专项目标未命中时，允许用户主动查看有相关练习的全身方案。
   var relatedMoves = {
-    machine_two: { hips: '腿举和腿弯举', upper: '推胸、推肩和划船', back: '划船和下拉', posture: '坐姿划船' },
-    db_two: { hips: '深蹲和臀桥', upper: '俯卧撑、推肩和划船', back: '推肩和划船', posture: '哑铃划船' },
-    db_strength: { hips: '深蹲和硬拉', upper: '俯卧撑、推肩和划船', back: '推肩和划船', core: '死虫式和鸟狗式' }
+    machine_two: { hips: '腿举和坐姿腿弯举', upper: '坐姿器械推胸、坐姿器械推肩和坐姿划船' },
+    db_two: { hips: '高脚杯深蹲和臀桥', upper: '跪姿俯卧撑、站姿哑铃推肩和哑铃俯身划船' }
   };
-  function foundation(c) { return c.id === 'machine_two' || c.id === 'db_two'; }
-  // 库筛选使用精确频次、包含某件器材；伙伴必须能排下整周并备齐全部器材。
+  // 库按标准一轮天数精确筛选；推荐按每周可练次数排序。5 代表 5 练及以上。
   function match(catalog, preferences) {
-    var p = preferences || {}, place = p.place === '家里有简单器械' ? '在家' : p.place;
-    var gear = list(p.equipment == null && place === '健身房' ? '器械' : p.equipment);
-    var matches = [], related = [], adjustments = [], askBarbell = false;
+    var p = preferences || {}, intent = intents[p.intent] || {};
+    var goal = intent.goal || p.goal, part = intent.part || p.part;
+    var frequency = Math.min(5, Number(p.frequency) || 0);
+    var matches = [], related = [], minimum = Infinity;
     catalog.forEach(function (c) {
-      // 「还不确定」只从两套入门全身计划起步，不因时长短而改推专项。
-      if (!p.goal && !p.part && !foundation(c)) return;
-      // 5/3/1 需先提供四项最大重量，保留主动选择入口。
-      if (!isPublished(c.id) || c.id === '531' || !accepts(c, 'place', place) ||
-          !accepts(c, 'experience', p.experience || '零基础') ||
-          !c.equipment.every(function (e) { return gear.indexOf(e) >= 0; })) return;
-      var overDays = p.frequency && c.frequency > p.frequency;
-      var overTime = p.minutes && c.minutes > p.minutes;
-      if (!supports(c, p.goal, p.part)) {
-        var evidence = relatedMoves[c.id] && relatedMoves[c.id][p.intent];
-        if (!overDays && !overTime && evidence) related.push({ plan: c, evidence: evidence });
-        return;
-      }
-      if (c.barbell) {
-        if (!overDays && !overTime && p.goal) askBarbell = true;
-        if (p.barbell !== true || !p.goal) return;
-      }
-      if (!overDays && !overTime) matches.push(c);
-      // 不建议放宽能力要求，不把需要同时改两项的方案说成只差一项。
-      else if (!overDays) adjustments.push({ key: 'minutes', value: c.minutes });
-      else if (!overTime) adjustments.push({ key: 'frequency', value: c.frequency });
+      if (!isPublished(c.id) || c.id === '531' || !accepts(c, 'place', p.place) ||
+          !accepts(c, 'experience', p.experience || '零基础')) return;
+      if (!goal && !part && c.trainingModel !== 'foundation') return;
+      // 没有部位偏好时只推全身计划；不能只因臀腿计划也能增肌就当成全身方案。
+      var direct = supports(c, goal, list(part).length ? part : '全身');
+      var evidence = relatedMoves[c.id] && relatedMoves[c.id][p.intent];
+      if (!direct && !evidence) return;
+      // 可用天数不足时不压缩一轮；有额外时间也不要求超过建议上限。
+      if (frequency && frequency < c.frequencyMin) minimum = Math.min(minimum, c.frequencyMin);
+      else if (direct) matches.push(c);
+      else related.push(c);
     });
     function priority(c) {
-      var primary = p.goal ? c.goals[0] === p.goal : foundation(c);
-      var secondary = p.secondary && supports(c, p.secondary, p.secondaryPart);
-      return [Number(primary), p.frequency ? c.frequency : -c.frequency, Number(!!secondary),
-        Number(p.goal === 'strength' && c.barbell),
-        Number(place === '健身房' && c.equipment.indexOf('器械') >= 0), Number(foundation(c)),
-        -c.equipment.length, -c.minutes];
+      // 频次未定先从短轮次开始。频次相同时优先主目标，再看场地与经验。
+      return [Math.min(frequency, c.frequencyMax), -Math.abs(frequency - Math.min(5, c.frequency)),
+        Number(c.goals[0] === goal), Number(c.barbell), Number(c.place.length === 1)];
     }
-    matches.sort(function (a, b) {
+    function compare(a, b) {
       var x = priority(a), y = priority(b);
       for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
       return 0;
-    });
-    var suggestions = [];
-    if (!matches.length) ['minutes', 'frequency'].forEach(function (key) {
-      var values = adjustments.filter(function (a) { return a.key === key; }).map(function (a) { return a.value; });
-      if (values.length) suggestions.push({ key: key, value: Math.min.apply(null, values) });
-    });
-    return { matches: matches, askBarbell: askBarbell, adjustments: suggestions,
-      related: matches.length ? null : related[0] || null };
+    }
+    var alternative = !matches.length && related.sort(compare)[0];
+    return { matches: matches.sort(compare),
+      related: alternative ? { plan: alternative, evidence: relatedMoves[alternative.id][p.intent] } : null,
+      adjustments: !matches.length && !alternative && minimum < Infinity ? [{ key: 'frequency', value: minimum }] : [] };
   }
 
   return { plans: plans, days: days, filters: filters, enrich: enrich, search: search, match: match,
@@ -7538,6 +7565,47 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return PATTERNS[PATTERNS.length - 1];
   }
   function stampLib(x) { if (x && !x.pattern) x.pattern = patternOfPart(x.part).id; return x; }
+  // 器械是负重的记法，不代表场地条件。例如自重划船要低杠，哑铃划船不一定要凳。
+  // level 只表示动作的技术与稳定要求，不比较公斤数。用途不同，即使同部位也不互相推荐。
+  LIB.forEach(function (x) {
+    stampLib(x);
+    x.requires = [];
+    x.level = x.equip === '器械' || x.equip === '有氧' ? 1 : 2;
+    x.purpose = x.role === 'cardio' ? '有氧' : x.pattern === 'core' ? '核心控制' :
+      x.role === 'accessory' ? '局部强化' : '复合力量';
+  });
+  function exerciseTraits(names, traits) {
+    names.split(' ').forEach(function (name) { Object.assign(libFind(name), traits); });
+  }
+  exerciseTraits('肩背活动', { purpose: '活动准备', level: 1 });
+  exerciseTraits('臀桥 臀推', { purpose: '伸髋发力' });
+  exerciseTraits('助力引体向上', { purpose: '助力训练' }); // 配重是助力，不能套普通加重。
+  exerciseTraits('史密斯深蹲 史密斯卧推', { level: 2 });
+  exerciseTraits('徒手深蹲 椅子起坐 高脚杯深蹲 臀桥 靠墙俯卧撑 跪姿俯卧撑 站姿提踵 死虫式 鸟狗式 卷腹 哑铃弯举 锤式弯举', { level: 1 });
+  exerciseTraits('前蹲 泽奇深蹲 赤字硬拉 杠铃早安式 潘德雷划船 杠铃弓步 保加利亚分腿蹲 引体向上 反握引体向上 双杠臂屈伸 悬垂举腿 健腹轮 负重引体向上 负重双杠臂屈伸', { level: 3 });
+  exerciseTraits('椅子起坐', { requires: ['稳固椅子'] });
+  exerciseTraits('靠墙俯卧撑', { requires: ['墙面'] });
+  exerciseTraits('杠铃深蹲 前蹲 泽奇深蹲 架上拉 杠铃早安式 杠铃弓步 站姿实力推', { requires: ['深蹲架'] });
+  exerciseTraits('箱式深蹲', { requires: ['深蹲架', '跳箱'] });
+  exerciseTraits('赤字硬拉', { requires: ['踏板'] });
+  exerciseTraits('六角杠硬拉', { requires: ['六角杠'] });
+  exerciseTraits('T杠划船', { requires: ['T杠'] });
+  exerciseTraits('平板卧推 暂停卧推 窄距卧推 上斜卧推', { requires: ['卧推架'] });
+  exerciseTraits('臀推 史密斯卧推 哑铃卧推 单臂哑铃划船 保加利亚分腿蹲 仰卧哑铃臂屈伸 平板哑铃飞鸟', { requires: ['训练凳'] });
+  exerciseTraits('上斜哑铃卧推 上斜哑铃弯举', { requires: ['上斜凳'] });
+  exerciseTraits('杠铃推举 坐姿哑铃推肩 阿诺德推举', { requires: ['靠背凳'] });
+  exerciseTraits('反向划船', { requires: ['低杠'] });
+  exerciseTraits('引体向上 反握引体向上 悬垂举腿', { requires: ['单杠'] });
+  exerciseTraits('双杠臂屈伸', { requires: ['双杠'] });
+  exerciseTraits('负重引体向上', { requires: ['单杠', '负重腰带'] });
+  exerciseTraits('负重双杠臂屈伸', { requires: ['双杠', '负重腰带'] });
+  exerciseTraits('山羊挺身', { requires: ['罗马椅'] });
+  exerciseTraits('健腹轮', { requires: ['健腹轮'] });
+  exerciseTraits('EZ杆弯举', { requires: ['EZ杆'] });
+  exerciseTraits('牧师凳弯举', { requires: ['EZ杆', '牧师凳'] });
+  exerciseTraits('仰卧臂屈伸', { requires: ['EZ杆', '训练凳'] });
+  exerciseTraits('跑步机匀速 跑步机坡走', { requires: ['跑步机'] });
+  exerciseTraits('单车 椭圆机 划船机 楼梯机', { requires: ['有氧器械'] });
   var EQUIPS = ['杠铃', '哑铃', '自重', '负重', '器械', '有氧'];
   // 器械类别说明（显示在动作库顶部与标签 tooltip）
   var EQUIP_NOTE = {
@@ -8130,6 +8198,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       db.params = Object.assign(pickKeys(dp, allow), pickKeys(db.params, allow), { progression: activeProg });
       db.params.oneRM = Object.assign(defaultParams().oneRM, db.params.oneRM);
     }
+    applyTrainingModel(db.params, activeP);
     if (db.params.watch !== undefined) delete db.params.watch;
     db.records = db.records || [];
     db.customLib = db.customLib || [];
@@ -8624,14 +8693,16 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var P = db.params, lb = libFindIn(db, name);
     var equip = (lb && lb.equip) || normEquip(opts.equip);
     if (equip === '有氧') return { weight: 0, unit: '分钟', text: '—', source: 'cardio', sourceLabel: '', equip: equip, inc: 0, note: '记分钟，不记重量' };
+    var scoped = opts.preferLast !== false && opts.slot && assistedLoad(db, opts.slot);
     if (opts.preferLast !== false && equip !== '自重') {
-      var last = libValue(lastWeights(opts.rp || replay(db)), name);
+      var last = libValue(lastWeights(opts.rp || replay(db), scoped ? opts.slot : null), name);
       if (last !== undefined && last !== null) {
         return { weight: fix(last), unit: unitOf(equip), text: fmtW(last), source: 'last', sourceLabel: REC_SOURCE_LABEL.last, equip: equip, inc: (lb && lb.inc) || 0,
           note: '沿用上次 ' + fmtW(last) + ' kg' };
       }
     }
-    var baseMode = opts.baselineMode || 'all';
+    // 训练自动写入的基线不带处方，不能当作另一组次的“上次”。新计划播种仍读完整基线。
+    var baseMode = opts.baselineMode || (scoped ? 'manual' : 'all');
     if (equip !== '自重' && baseMode !== 'none') {
       var base = libValue(db.exerciseBaselines, name);
       if (base && base.lastWeight > 0 && (baseMode !== 'manual' || base.source === 'manual')) {
@@ -8956,6 +9027,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (prog === 'w531') return W531_PLAN_KEYS;
     return GENERIC_PLAN_KEYS;
   }
+  // 只有实例声明模型才启用按轮训练。旧实例即使同名、同模板也不迁移。
+  // 周序工具只接收 params，运行时投影不写入档案、底座或快照。
+  function applyTrainingModel(P, program) {
+    if (!program || !program.trainingModel) { delete P.__rounds; return; }
+    Object.defineProperty(P, '__rounds', { value: true, enumerable: false, configurable: true });
+    delete P.totalWeeks;
+    if (program.progression === 'w531') P.weeksPerCycle = 4;
+    else delete P.weeksPerCycle;
+  }
   function restForSlot(s, progHint) {
     if (s && s.scheme && s.scheme.rest !== undefined && s.scheme.rest !== null) return Math.max(0, Number(s.scheme.rest) || 0);
     var prog = (s && s.prog) || progHint || 'gzclp';
@@ -9032,6 +9112,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var prog = p.progression || (p.snap.params && p.snap.params.progression) || 'gzclp';
     var keys = planKeysFor(prog);
     v.params = Object.assign({}, pickKeys(db.params, BASE_KEYS), pickKeys(defaultParams(), keys), pickKeys(p.snap.params, keys));
+    applyTrainingModel(v.params, p);
     v.params.oneRM = Object.assign(defaultParams().oneRM, v.params.oneRM);
     if (prog === 'gzclp') v.params.steps = Object.assign(defaultParams().steps, v.params.steps);
     v.days = clone(p.snap.days); v.daysVersion = p.snap.daysVersion; v.activeProgramId = pid;
@@ -9051,6 +9132,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var keys = planKeysFor(prog);
     var dp = defaultParams();
     db.params = Object.assign({}, pickKeys(dp, BASE_KEYS), keep, pickKeys(dp, keys), pickKeys(p.snap.params, keys));
+    applyTrainingModel(db.params, p);
     db.params.oneRM = Object.assign(dp.oneRM, db.params.oneRM);
     if (prog === 'gzclp') db.params.steps = Object.assign(dp.steps, db.params.steps);
     db.days = clone(p.snap.days); db.daysVersion = p.snap.daysVersion;
@@ -9088,6 +9170,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var keys = planKeysFor(prog);
     var p = { id: id, template: def.template || '', name: def.name || '新计划', progression: prog, status: 'paused', startedAt: def.startedAt || today(), endedAt: '',
       snap: { params: Object.assign(pickKeys(defaultParams(), keys), pickKeys(def.params || {}, keys), { progression: prog }), days: clone(def.days), daysVersion: DAYS_VERSION } };
+    if (typeof def.trainingModel === 'string' && def.trainingModel) p.trainingModel = def.trainingModel;
     db.programs.push(p);
     thaw(db, p); p.status = 'active';
     return p;
@@ -9233,6 +9316,65 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       input: null, judgment: '', nextStage: st.stage, nextWeight: st.weight, nextFail: st.fail || 0, nextCycleMiss: st.cycleMiss || 0,
       volume: 0, e1rm: null, delta: 0, deload: false, autoWeight: st.weight, loads: null, inputMode: ''
     };
+  }
+  // 只有标记过的新实例使用训练助手。经典周期的百分比、降阶和进阶仍由原策略独立决定。
+  function assistedLoad(db, s) {
+    var p = activeProgram(db);
+    return !!(p && p.trainingModel && (p.progression === 'dual' || p.progression === 'linear') &&
+      (!s || s.prog === 'dual' || s.prog === 'linear'));
+  }
+  // null 表示当前计划不提供这项选择。计划模式和训练时模式分开存，切换时不改任何槽位或旧记录。
+  function fixedDumbbellMode(db) {
+    var p = activeProgram(db), hasDB = false;
+    if (!assistedLoad(db) || p.status !== 'active' || p.progression !== 'dual' || db !== rootOf(db)) return null;
+    var supported = db.days.every(function (d) {
+      return d.slots.every(function (s) {
+        if (s.prog !== 'dual' || !s.scheme) return false;
+        var current = latestChange(s, 1, Infinity) || s;
+        var eq = equipOf(current.name, current.equip);
+        if (eq === '哑铃') hasDB = true;
+        return eq === '哑铃' || eq === '自重';
+      });
+    });
+    if (!supported || !hasDB) return null;
+    return typeof p.fixedDumbbells === 'boolean' ? p.fixedDumbbells : usesFixedDumbbells(db.days);
+  }
+  function setFixedDumbbells(db, fixed) {
+    if (typeof fixed !== 'boolean' || fixedDumbbellMode(db) === null) return false;
+    activeProgram(db).fixedDumbbells = fixed;
+    return true;
+  }
+  function loadSlot(db, s, record) {
+    if (!assistedLoad(db, s) || s.prog !== 'dual' || !s.scheme) return s;
+    // 未存模式的历史记录按创建时的原始处方回放，而非今天选择的模式。
+    var fixed = record && record.fixedDumbbells;
+    if (typeof fixed !== 'boolean' || fixed === !!s.scheme.fixedDumbbells) return s;
+    if (s.equip !== '自重' && s.equip !== '哑铃') return s;
+    var step = fixed || s.equip === '自重' ? 0 : (s.scheme.step || incOf(s, db.params));
+    return Object.assign({}, s, { scheme: Object.assign({}, s.scheme, { fixedDumbbells: fixed, step: step }) });
+  }
+  function lastEffort(s, e) {
+    if (!e || e.skip || e.ex || !logged(s, e) || ['easy', 'steady', 'hard'].indexOf(e.effort) < 0) return null;
+    if (Array.isArray(e.groups) && e.groups.length < s.scheme.sets) return null;
+    return e.effort;
+  }
+  function applyEffort(db, s, e, r) {
+    if (!assistedLoad(db, s) || !s.scheme || r.judgment === '跳过') return;
+    var effort = lastEffort(s, e);
+    if (!effort) return;
+    r.effort = effort;
+    // 不用主观感受覆盖未达标、减轻或减载。完成但吃力不算失败，也不催促加重。
+    if (r.judgment !== '加重' && r.judgment !== '建议负重') return;
+    if (effort === 'hard') {
+      r.judgment = '保持'; r.nextWeight = r.weight;
+      r.adaptNote = '末组吃力，下次先保持，做稳再增加负荷。';
+    } else if (effort === 'easy' && r.judgment === '加重') {
+      var one = nudgeWeight(s.name, s.equip, r.weight, 1, incOf(s, db.params));
+      r.nextWeight = Math.min(one, r.nextWeight);
+      r.adaptNote = '末组轻松，下次最多增加一档。';
+    } else return;
+    delete r.boost;
+    r.delta = fix(r.nextWeight - r.weight);
   }
   function dualNextWeight(s, w, step, dir) {
     // 器械首档可能不是步幅的整数倍（如 2.5 起、每档 5）。按实际配重走一档，不再二次取整。
@@ -9588,6 +9730,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!ch) return { slot: s, change: null, resetNow: false };
     var lib = libFindIn(db, ch.name);
     var slot = Object.assign({}, s, { name: ch.name, equip: ch.equip || (lib ? lib.equip : '') });
+    if (assistedLoad(db, s) && slot.prog === 'dual' && ch.loadStep != null) {
+      slot.scheme = Object.assign({}, s.scheme, { step: ch.loadStep, weight: ch.weight });
+    }
     if (ch.role || ch.tier) slot.role = normalizeRole(ch.role || ch.tier, slot.equip, slot.prog);
     if (ch.step) slot.step = ch.step;
     return { slot: slot, change: ch, resetNow: ch.fromWeek === week, auto: !!ch.auto };
@@ -9622,8 +9767,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return snapW;
   }
   /** 执行一个槽位：处理“更换起始周重置”、“调整重量”和“仅本次替换” */
-  function runSlot(db, s, st, e, week, deload, hist, snapW) {
+  function runSlot(db, s, st, e, week, deload, hist, snapW, record) {
     var ef = effectiveSlot(db, s, week, hist), prog = progressionOf(db, ef.slot);
+    ef.slot = loadSlot(db, ef.slot, record);
     var link = ef.slot.scheme && ef.slot.scheme.link;
     if (link && snapW && snapW[link] != null) {
       var sc0 = ef.slot.scheme;
@@ -9670,13 +9816,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       res = asSub(evalSlot(Object.assign({}, ef.slot, { name: e.ex, equip: lib ? lib.equip : '' }), st, e), ef.slot.name, st);
     } else {
       res = evalSlot(ef.slot, st, e);
+      if (!deload) applyEffort(db, ef.slot, e, res);
     }
     res.changed = !!ef.change;
     return { res: res, st: st, eff: ef, prog: prog };
   }
-  // ---------- 周期与周序（GZCLP 按原版连续计周，其他周期计划按每轮 N 周计轮） ----------
-  function isContinuousPlan(P) { return !P || !P.progression || P.progression === 'gzclp'; }
-  function cycleLen(P) { return Math.max(1, P.weeksPerCycle || P.totalWeeks || 8); }
+  // 旧计划保留原周序；新计划 week 为绝对轮次，除 5/3/1 外一页仅展示一轮。
+  function isContinuousPlan(P) { return !P || !P.progression || P.progression === 'gzclp' || (!!P.__rounds && P.progression !== 'w531'); }
+  function cycleLen(P) {
+    if (P.__rounds) return P.progression === 'w531' ? 4 : 1;
+    return Math.max(1, P.weeksPerCycle || P.totalWeeks || 8);
+  }
   function cycleOf(week, P) {
     var N = cycleLen(P);
     return { cycle: Math.floor((week - 1) / N) + 1, wc: ((week - 1) % N) + 1, N: N };
@@ -9684,6 +9834,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   // 绝对周 → 该轮的第 1 个绝对周
   function cycleStartWeek(cycle, P) { return (cycle - 1) * cycleLen(P) + 1; }
   function weekText(week, P) {
+    if (P && P.__rounds) return '第 ' + week + ' 轮';
     if (isContinuousPlan(P)) return '第 ' + week + ' 周';
     var c = cycleOf(week, P);
     return c.cycle > 1 ? '第 ' + c.cycle + ' 轮 · 第 ' + c.wc + ' 周' : '第 ' + c.wc + ' 周';
@@ -9700,6 +9851,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function replay(db, opts) {
     opts = opts || {};
     var states = initialStates(db), counts = {}, sessions = [], hist = { lastW: {}, e1rm: {} };
+    if (assistedLoad(db)) hist.byPrescription = {};
     db.days.forEach(function (d) { counts[d.id] = 0; });
     var pid = activePid(db), recs = sortRecords((db.records || []).filter(function (r) { return recPid(r) === pid; })), before = null;
     for (var i = 0; i < recs.length; i++) {
@@ -9713,7 +9865,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       counts[rec.day] += 1;
       var week = counts[rec.day], items = [], vol = { main: 0, assist: 0, accessory: 0, cardio: 0 }, snapW = snapWeightsForDay(db, day, states, week, hist);
       day.slots.forEach(function (s) {
-        var res = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW).res;
+        var run = runSlot(db, s, states[s.id], rec.entries ? rec.entries[s.id] : null, week, rec.deload, hist, snapW, rec);
+        var res = run.res;
         applySessionBodyweight(res, rec.bw);
         items.push(res);
         var rk = normalizeRole(res.role, res.equip, s.prog);
@@ -9721,15 +9874,26 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         if (res.detach) return;
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
         states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
-        // 固定哑铃：记组时改过的单只重量，也用于本计划其他训练日的同一动作。
-        // 只联动回放状态，不改历史和起点；下一次显式调重仍由 startState 优先处理。
-        if (s.scheme && s.scheme.fixedDumbbells && res.manual && !res.sub && res.judgment !== '跳过' && res.equip === '哑铃') {
+        // 新实例只在同名同处方间承接进阶；旧固定哑铃仍按原来的同名手动重量联动。
+        var assisted = assistedLoad(db, s);
+        if (assisted && !rec.deload && res.judgment !== '跳过') {
+          var key = prescriptionKey(run.eff.slot);
+          var loads = hist.byPrescription[key] || (hist.byPrescription[key] = Object.create(null));
+          loads[res.name] = res.weight;
+        }
+        var sync = assisted ? !rec.deload : s.scheme && s.scheme.fixedDumbbells && res.manual && res.equip === '哑铃';
+        if (sync && !res.sub && res.judgment !== '跳过') {
           db.days.forEach(function (other) {
             if (other.id === day.id) return;
             other.slots.forEach(function (slot) {
-              if (!slot.scheme || !slot.scheme.fixedDumbbells) return;
+              if (!assisted && (!slot.scheme || !slot.scheme.fixedDumbbells)) return;
               var next = effectiveSlot(db, slot, counts[other.id] + 1, hist);
-              if (next.slot.name === res.name) states[slot.id].weight = res.weight;
+              if (next.slot.name !== res.name) return;
+              if (assisted) {
+                if (!sameStimulusSlot(db, run.eff.slot, loadSlot(db, next.slot, rec))) return;
+                states[slot.id].weight = res.nextWeight;
+                states[slot.id].fail = res.nextFail || 0;
+              } else states[slot.id].weight = res.weight;
             });
           });
         }
@@ -9767,7 +9931,124 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var r = roundInfo(db, rp);
     return { day: r.next, week: r.week };
   }
-  function lastWeights(rp) {
+
+  // 阶段是下一练的只读投影，不存倒计时。改记、删除、换计划都随回放重新算。
+  // 与回放一致：同一处方跨日接续，不把力量日和容量日的表现混在一起。
+  function phaseSlot(db, rp, day, s, round, mode) {
+    var ef = effectiveSlot(db, s, round, rp.hist), slot = loadSlot(db, ef.slot, mode);
+    var state = startState(s, rp.states[s.id], ef, round, progressionOf(db, slot));
+    var recent = [], sc = slot.scheme || {}, since = ef.change ? ef.change.fromWeek : 1;
+    for (var i = rp.sessions.length - 1; !ef.resetNow && i >= 0 && recent.length < 3; i--) {
+      var session = rp.sessions[i];
+      if (session.week < since || session.rec.deload) continue;
+      var it = session.items.find(function (x) {
+        if (session.rec.day === day.id) return x.slotId === s.id;
+        if (x.name !== slot.name || !assistedLoad(db, slot)) return false;
+        var other = findSlot(db, x.slotId);
+        return other && sameStimulusSlot(db, ef.slot, effectiveSlot(db, other, session.week, rp.hist).slot);
+      });
+      if (!it || it.name !== slot.name || it.sub || it.detach || it.deload || classifyJudgment(it) === 'skip') continue;
+      recent.push(it);
+    }
+    var last = recent[0];
+    function shortOfTarget(it) {
+      return classifyJudgment(it) === 'warn' || (it.inputMode === 'sets' && it.loads && it.loads.some(function (l) { return l.value < sc.repMin; }));
+    }
+    var missed = last && shortOfTarget(last);
+    var cut = last && (last.judgment === '减载' || last.judgment === '减轻');
+    var stalled = last && last.inputMode === 'sets' && !state.adjusted && (missed ?
+      recent[1] && shortOfTarget(recent[1]) :
+      recent.length === 3 && last.workReps < sc.sets * sc.repMax && recent.every(function (it, i) {
+        return it.weight === state.weight && (!i || it.workReps >= recent[i - 1].workReps);
+      }));
+    return { slot: slot, state: state, last: last, missed: missed, recovery: cut || stalled, stalled: stalled,
+      afterRecovery: recent[1] && (shortOfTarget(recent[1]) || recent[1].judgment === '减轻') };
+  }
+
+  function trainingPhase(db, rp) {
+    var program = activeProgram(db);
+    if (!program || !program.trainingModel || !db.days.length) return null;
+    rp = rp || replay(db);
+    var r = roundInfo(db, rp), round = r.week, day = dayById(db, r.next);
+    var model = program.trainingModel, wave = model === 'wave', gz = model === 'gzclp';
+    var wk = wave ? waveWeek(round) : null;
+    var mode = { fixedDumbbells: fixedDumbbellMode(db) };
+    var targets = day.slots.map(function (s) { return phaseSlot(db, rp, day, s, round, mode); });
+    // 优先关注需要恢复的位置；专用计划始终围绕自己的主项，不把辅助动作的失败套到主项上。
+    var focus = !wave && !gz && targets.find(function (x) { return x.recovery; });
+    focus = focus || targets.find(function (x) { return slotRole(x.slot) === 'main'; }) ||
+      targets.find(function (x) { return x.slot.equip !== '自重' && x.slot.prog !== 'cardio'; }) || targets[0];
+    var s = focus.slot, st = focus.state, sc = s.scheme || {}, last = focus.last;
+    var eq = equipOf(s.name, s.equip), fixed = sc.fixedDumbbells || eq === '自重' || sc.step === 0;
+    var load = weightPhrase({ name: s.name, equip: eq, weight: st.weight });
+    var target = s.name + ' · ' + load + ' · ';
+    function phase(stage, label, summary, advice) {
+      return {
+        model: model, stage: stage, label: label, round: round, cycle: wave ? Math.ceil(round / 4) : round,
+        weekInCycle: wk, day: day.id, slotId: s.id, summary: summary, advice: advice
+      };
+    }
+    if (wave) {
+      var top = WAVE[wk][2], pct = Math.round(top[0] * 100);
+      var summary = s.name + '末组用训练最大重量的 ' + pct + '%（' + fmtW(waveTop(st.weight, wk, sc.inc)) + ' kg），做 ' + top[1] + ' 次' + (top[2] ? '以上。' : '。');
+      var advice = wk === 4 ? '不追求额外次数，BBB 减至 3 组。' : '先完成规定次数，末组动作稳定时再多做。';
+      if (st.cycleMiss) advice += st.fail ? '该主项已连续两个周期未达标，减载后下调训练最大重量。' : '该主项本周期未达标，减载后保持训练最大重量。';
+      else if (wk === 1 && last && last.waveDeload) advice = '上周期' + last.judgment + '，本周期按训练最大重量 ' + fmtW(st.weight) + ' kg 安排。';
+      return phase(wk === 4 ? 'recovery' : 'wave' + top[1], ['', '力量积累', '力量强化', '高强度练习', '减载评估'][wk], summary, advice);
+    }
+    if (gz) {
+      if (isDeloadWeek(round, db.params)) return phase('recovery', '减载恢复', '主项用原重量的 50%，辅助用 60%，孤立少做 1 组。', '本轮不加重，恢复后接着原有重量和组次练。');
+      var reset = last && last.judgment === '重置';
+      return phase(reset ? 'rebuild' : 'progress', reset ? '重新起步' : '主项 ' + st.stage, target + st.stage,
+        st.stage === '10×1+' ? '基础总次数不足时，用新的 5RM 重新估算起点。' : '完成基础总次数再加重；未达标则保留重量，调整组次。');
+    }
+
+    target += schemeText(s);
+    if (focus.recovery) {
+      var relief = fixed ? '先换更容易的变式，或延长组间休息。' :
+        (st.weight < last.weight ? '用调整后的重量练稳每一组，先补足规定次数。' : '可先多休息一天，或手动调轻一档再练。');
+      var reason = focus.stalled ? (focus.missed ? '连续两次未达标。' : '同重量连续三次没增加次数。') : '上次未达标。';
+      return phase('recovery', '恢复调整', target, reason + relief + '达标后再推进。');
+    }
+    if (last && last.effort === 'hard' && last.judgment === '保持' && !focus.missed) {
+      return phase('consolidate', '巩固动作', target, '上次末组没有余力。这次先保持重量和次数，做稳再进阶。');
+    }
+    if (s.prog === 'linear') {
+      if (focus.missed) return phase('retry', '巩固组次', target, '上次未做满，先补齐每组次数。连续 ' + (sc.failLimit || 3) + ' 次未达标后下调重量。');
+      var extra = sc.doubleAt ? '末组达到 ' + sc.doubleAt + ' 次可加两个步幅。' : (sc.amrap ? '末组保留一两次余力。' : '');
+      return phase('linear', '线性进阶', target, '每组做满 ' + sc.reps + ' 次后再加重。' + extra);
+    }
+    if (s.prog === 'cardio' || eq === '有氧') return phase('steady', '保持节奏', s.name, '按舒适的速度完成计划时长，记录实际分钟。');
+    var low = '每组 ' + sc.repMin + ' 次';
+    if (focus.missed) return phase('retry', '巩固动作', target, '上次有组没达到下限。先做到' + low + '，动作不稳时换更容易的版本。');
+    if (focus.afterRecovery && last.judgment === '保持') {
+      return phase('review', '恢复评估', target, '上次已重新达到目标范围。先保持动作质量，仍有余力再加次数。');
+    }
+    if (last && last.loads && last.loads.every(function (l) { return l.value >= sc.repMax; })) {
+      if (fixed) return phase('control', '提高控制', target, '每组已达到上限。保持次数，放慢还原速度，或选择更难的变式。');
+      return phase('reload', '适应新负荷', target, '上次各组已达到上限。这次从' + low + '开始，动作稳定后再加次数。');
+    }
+    if (model === 'foundation' && !last) return phase('learn', '熟悉动作', target, '先试轻重量，做到' + low + '，结束时保留两三次余力。');
+    var strength = sc.repMax <= 5 || (model === 'strength' && sc.repMin <= 6);
+    if (model === 'volume' && !strength && !last) {
+      return phase('establish', '建立训练量', target, '先用能稳定完成' + low + '的重量，给最后一组留两三次余力。');
+    }
+    if (model === 'volume' && !strength && last && last.loads && last.loads.every(function (l) { return l.value >= sc.repMax - 1; })) {
+      return phase('intensify', '强化训练', target, '接近次数上限。保持重量，最后几次也用完整幅度，先把每组练到 ' + sc.repMax + ' 次。');
+    }
+    var next = last ? '在次数最少的一组多做 1 次。' : '先做到' + low + '，每组留一两次余力。';
+    if (strength) next = '组间休息 ' + restForSlot(s) + ' 秒。' + next;
+    else if (!fixed) next += '各组都到 ' + sc.repMax + ' 次再加重。';
+    return phase(strength ? 'strength' : 'volume', strength ? '力量练习' : (model === 'foundation' ? '稳步加次数' : '积累训练量'), target, next);
+  }
+
+  function prescriptionKey(s) {
+    var sc = s.scheme || {};
+    return JSON.stringify([s.prog, slotRole(s), sc.sets, sc.reps, sc.repMin, sc.repMax,
+      sc.amrap !== false, sc.pct, sc.doubleAt, sc.failLimit, sc.deloadRatio]);
+  }
+  function lastWeights(rp, slot) {
+    if (slot && rp.hist && rp.hist.byPrescription) return rp.hist.byPrescription[prescriptionKey(slot)] || {};
     var m = {};
     rp.sessions.forEach(function (x) { x.items.forEach(function (it) { if (!it.deload && it.judgment !== '跳过') m[it.name] = it.weight; }); });
     return m;
@@ -9965,6 +10246,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   /** 判断目标计划周是否为「本周训练全部完成后提前展示的下周训练」 */
   function isNextWeekSession(db, full, week, dateStr) {
     if (!db || !full || !db.days || !db.days.length || !(week > 1)) return false;
+    if (db.params.__rounds) return false;
     var cal = calendarWeekBounds(dateStr || today());
     if (!cal) return false;
     var prevSessions = full.sessions.filter(function (s) { return s.week === week - 1; });
@@ -9990,17 +10272,19 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var locked = !opts.recordId && rd && rd.done;
     var lockedInfo = null;
     if (locked) {
-      week = round.week;
+      // 已完成日仍锁定；计划页编辑的是下一次处方，不能把上一次的调重套到换入动作。
+      if (!opts.nextSlotPreview) week = round.week;
       var ls = full.sessions.filter(function (x) { return x.rec.id === rd.recordId; })[0];
       lockedInfo = ls ? logView(ls, P) : null;
     }
     var deloadSuggest = progressionOf(db).id === 'gzclp' && isDeloadWeek(week, P);
     var deload = opts.deload === undefined ? deloadSuggest : !!opts.deload;
     var draft = opts.draft || blankDraft(db, dayId);
+    var loadRecord = opts.recordId ? getRecord(db, opts.recordId) : { fixedDumbbells: fixedDumbbellMode(db) };
     var filled = 0, total = 0, lastW = lastWeights(full);
     var items = day.slots.map(function (s0) {
       var e = draft[s0.id] || (draft[s0.id] = { v: null, done: 0 });
-      // 仅本次替换：起始重量默认取该动作上次做过的重量，没有则沿用原计划重量
+      // 仅本次替换：新实例按目标动作与处方单独估重，不继承原动作负荷。
       var subDefault = null;
       if (e.ex) {
         var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db, s0));
@@ -10013,7 +10297,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         }
       }
       var snapW = snapWeightsForDay(db, day, states, week, hist);
-      var run = runSlot(db, s0, states[s0.id], e, week, deload, hist, snapW), res = run.res, st = run.st, s = run.eff.slot, rk = slotRole(s);
+      var run = runSlot(db, s0, states[s0.id], e, week, deload, hist, snapW, loadRecord), res = run.res, st = run.st, s = run.eff.slot, rk = slotRole(s);
       var def = res.loads && res.loads.length ? { sets: res.loads.length, reps: res.loads[res.loads.length - 1].reps } : (res.inputMode ? { sets: res.sets, reps: res.reps } : run.prog.stageDef(rk, st.stage));
       var showW = deload && res.dWeight != null && !res.loads ? res.dWeight : res.weight;
       if (res.sub && !deload) showW = res.weight;
@@ -10038,6 +10322,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var stepSlot = Object.assign({}, s, { name: res.name, equip: equipNow });
       var stepView = weightStepView(res.name, equipNow, showW, incOf(stepSlot, P) || 1);
       var slotRest = restForSlot(s, run.prog.id);
+      // 只在最后一组可能需要反馈时查询训练史。常规未到上限的组不打扰。
+      var askEffort = false;
+      if (!deload && !opts.recordId && !e.ex && assistedLoad(db, s) && (e.groups || []).length === showSets - 1) {
+        var trace = phaseSlot(db, full, day, s0, week, loadRecord);
+        askEffort = !trace.last || trace.missed;
+      }
       return {
         slotId: s.id, role: rk, badge: slotBadge(s), roleColor: ROLE_COLORS[rk], name: res.name, equip: equipOf(res.name, res.equip), equipNote: EQUIP_NOTE[equipOf(res.name, res.equip)] || '',
         unitText: unitOf(equipOf(res.name, res.equip)), isBW: equipOf(res.name, res.equip) === '自重',
@@ -10045,7 +10335,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         autoNew: !!(run.eff.auto && run.eff.resetNow), autoPrev: run.eff.auto && run.eff.change ? run.eff.change.prev : '',
         stage: st.stage, sets: showSets, reps: def.reps, weight: showW, isCardio: res.inputMode === 'cardio',
         weightText: res.inputMode === 'cardio' ? String(def.reps) : equipOf(res.name, res.equip) === '自重' ? '自重' : fmtW(showW),
-        recSourceLabel: recSourceLabel,
+        recSourceLabel: recSourceLabel, askEffort: askEffort,
         canAdjust: equipOf(res.name, res.equip) !== '自重' && res.inputMode !== 'wave' && res.inputMode !== 'cardio',
         plates: platesFor(showW, P, equipOf(res.name, res.equip)), fail: res.sub ? 0 : (st.fail || 0),
         restText: fmtRest(slotRest),
@@ -10071,7 +10361,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
     var cyc = cycleOf(week, P);
     var curProg = progressionOf(db);
-    var continuous = curProg.id === 'gzclp';
+    var continuous = isContinuousPlan(P);
     var deloadTip = '';
     if (deload) {
       if (curProg.id === 'gzclp') deloadTip = 'T1 −50% · T2 −40% · T3 少 1 组';
@@ -10097,17 +10387,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!db.days.length) return { days: [], overview: [], rows: [], next: null };
     opts = opts || {};
     var P = db.params, rp = replay(db), rec = recommend(db, rp);
-    var curProg = progressionOf(db), isGZ = curProg.id === 'gzclp';
-    var N = isGZ ? 8 : cycleLen(P);
+    var curProg = progressionOf(db), continuous = isContinuousPlan(P);
+    var N = !P.__rounds && curProg.id === 'gzclp' ? 8 : cycleLen(P);
     var byDayWeek = {};
     rp.sessions.forEach(function (s) { byDayWeek[s.rec.day + '_' + s.week] = s; });
     // 已产生数据的最大绝对周 & 当前页/轮
     var maxDoneWeek = Math.max.apply(null, [0].concat(db.days.map(function (d) { return rp.counts[d.id] || 0; })));
-    var curCycle = isGZ ? (Math.floor((rec.week - 1) / N) + 1) : cycleOf(rec.week, P).cycle;
-    var dataCycle = isGZ ? (Math.floor((Math.max(maxDoneWeek, 1) - 1) / N) + 1) : cycleOf(Math.max(maxDoneWeek, 1), P).cycle;
-    var maxCycle = isGZ ? Math.max(curCycle, dataCycle) : (Math.max(curCycle, dataCycle) + 2);
+    var curCycle = Math.ceil(rec.week / N);
+    var dataCycle = Math.ceil(Math.max(maxDoneWeek, 1) / N);
+    var maxCycle = Math.max(curCycle, dataCycle) + (continuous ? 0 : 2);
     var cycle = Math.min(Math.max(opts.cycle || curCycle, 1), maxCycle);
-    var base = isGZ ? ((cycle - 1) * N + 1) : cycleStartWeek(cycle, P);
+    var base = (cycle - 1) * N + 1;
     var rows = [];
     for (var i = 0; i < N; i++) {
       var w = base + i;
@@ -10176,22 +10466,24 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
     var done = rp.sessions.length, nd = db.days.length;
     // 本轮进度（周期计划）与本周进度（GZCLP 连续模式）
-    var curBase = isGZ ? ((curCycle - 1) * N + 1) : cycleStartWeek(curCycle, P);
+    var curBase = (curCycle - 1) * N + 1;
     var cycDone = rp.sessions.filter(function (s) { return s.week >= curBase && s.week < curBase + N; }).length;
     var cycPlanned = N * nd;
     var weekDone = rp.sessions.filter(function (s) { return s.week === rec.week; }).length;
     var weekProgress = Math.min(100, Math.round(weekDone / Math.max(1, nd) * 100));
     var recCyc = cycleOf(rec.week, P);
     var rot = buildRotation(db, cycle, rp);
-    return { progression: curProg.id, progressionName: curProg.name, continuous: isGZ, mainLabel: roleLabel(curProg.id, 'main'), assistLabel: roleLabel(curProg.id, 'assist'), rotation: rot, rows: rows, overview: overview, days: db.days.map(function (d) { return { id: d.id, name: d.name }; }),
-      done: done, planned: P.totalWeeks * nd, progress: Math.min(100, Math.round(done / (P.totalWeeks * nd) * 100)),
+    var cycleText = continuous ? ('第 ' + base + '–' + (base + N - 1) + ' 周') : ('第 ' + cycle + ' 轮');
+    if (P.__rounds) cycleText = N === 1 ? weekText(base, P) : '第 ' + base + '–' + (base + N - 1) + ' 轮';
+    return { progression: curProg.id, progressionName: curProg.name, continuous: continuous, mainLabel: roleLabel(curProg.id, 'main'), assistLabel: roleLabel(curProg.id, 'assist'), rotation: rot, rows: rows, overview: overview, days: db.days.map(function (d) { return { id: d.id, name: d.name }; }),
+      done: done, planned: P.__rounds ? null : P.totalWeeks * nd, progress: P.__rounds ? weekProgress : Math.min(100, Math.round(done / (P.totalWeeks * nd) * 100)),
       cycle: cycle, curCycle: curCycle, maxCycle: maxCycle, weeksPerCycle: N,
-      cycleText: isGZ ? ('第 ' + base + '–' + (base + N - 1) + ' 周') : ('第 ' + cycle + ' 轮'), isCurCycle: cycle === curCycle, isFuture: !isGZ && cycle > curCycle,
+      cycleText: cycleText, isCurCycle: cycle === curCycle, isFuture: !continuous && cycle > curCycle,
       canPrev: cycle > 1, canNext: cycle < maxCycle,
       weekDone: weekDone, weekPlanned: nd, weekProgress: weekProgress,
       cycleDone: cycDone, cyclePlanned: cycPlanned, cycleProgress: Math.min(100, Math.round(cycDone / cycPlanned * 100)),
       next: { day: rec.day, week: rec.week, name: dayById(db, rec.day).name, deload: isDeloadWeek(rec.week, P),
-        cycle: isGZ ? 1 : recCyc.cycle, weekInCycle: isGZ ? rec.week : recCyc.wc, weekText: weekText(rec.week, P),
+        cycle: continuous ? 1 : recCyc.cycle, weekInCycle: continuous ? rec.week : recCyc.wc, weekText: weekText(rec.week, P),
         isNextWeek: isNextWeekSession(db, rp, rec.week, opts.date || today()) } };
   }
 
@@ -10202,7 +10494,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     cycle = Math.max(1, cycle || cur);
     var curProg = progressionOf(db);
     var isGZ = curProg.id === 'gzclp';
-    var plan = isGZ ? planCycles(db, cycle) : null;
+    var plan = isGZ && !P.__rounds ? planCycles(db, cycle) : null;
     var act = plan ? plan.actual[cycle] : null;
     var prev = (plan && cycle > 1) ? plan.actual[cycle - 1] : null;
     var changed = 0;
@@ -10412,7 +10704,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var totalWeeks = Math.max(Number(P.totalWeeks) || 0, weeks, 1);
     var labels = [], volByRole = { main: [], assist: [], accessory: [] }, cardioByWeek = [];
     for (var w = 1; w <= totalWeeks; w++) {
-      labels.push('W' + w);
+      labels.push(P.__rounds ? w + '轮' : 'W' + w);
       var a = 0, b = 0, c = 0, cm = 0;
       S.forEach(function (s) {
         if (s.week !== w) return;
@@ -10474,8 +10766,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         r2: reg ? reg.r2.toFixed(2) : '—',
         predict: reg ? fmtW(Math.round(reg.predict(totalWeeks) * 10) / 10) : '—',
         oneRM: oneRM, vs1RM: best && oneRM ? Math.round((best[1] / oneRM - 1) * 1000) / 10 : null,
-        emptyHint: '每次 ' + dayList + ' 的' + srcText + '会估算一次 1RM，至少跨 2 个训练周才能画出趋势线',
-        sampleTip: weekPeaks.length < 2 ? '至少跨越 2 个训练周才能回归趋势' : weekPeaks.length < 4 ? '样本较少，趋势仅供参考' : ''
+        emptyHint: '每次 ' + dayList + ' 的' + srcText + '会估算一次 1RM，至少跨 2 个训练' + (P.__rounds ? '轮' : '周') + '才能画出趋势线',
+        sampleTip: weekPeaks.length < 2 ? '至少跨越 2 个训练' + (P.__rounds ? '轮' : '周') + '才能回归趋势' : weekPeaks.length < 4 ? '样本较少，趋势仅供参考' : ''
       });
     });
 
@@ -10565,8 +10857,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
 
     // 指标汇总与 4 卡自适应 KPI 契约
-    var planned = Math.max(1, (Number(P.totalWeeks) || 8) * Math.max(1, (db.days || []).length));
-    var progress = Math.min(100, Math.round(S.length / planned * 100));
+    var round = P.__rounds ? roundInfo(db, rp) : null;
+    var planned = round ? null : Math.max(1, (Number(P.totalWeeks) || 8) * Math.max(1, (db.days || []).length));
+    var progress = round ? Math.round(round.done / round.total * 100) : Math.min(100, Math.round(S.length / planned * 100));
     var rateOf = function (st) { return st && st.n ? Math.round(st.ok / st.n * 100) : null; };
     var roleRates = {
       main: rateOf(roleStat.main),
@@ -10579,8 +10872,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var avgCardio = cardioSessions ? Math.round(cardioMinutes / cardioSessions) : 0;
 
     var card1 = {
-      key: 'sessions', label: '训练次数', value: String(S.length), unit: '/ ' + planned,
-      sub: profile.continuous && S.length > planned ? ('已进行至第 ' + maxWeek + ' 周') : '',
+      key: 'sessions', label: '训练次数', value: String(S.length), unit: round ? '次' : '/ ' + planned,
+      sub: round ? weekText(round.week, P) + ' · ' + round.done + '/' + round.total : (profile.continuous && S.length > planned ? ('已进行至第 ' + maxWeek + ' 周') : ''),
       progress: progress
     };
     var card2;
@@ -10718,7 +11011,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var firstDayName = (db.days[0] && db.days[0].name) || '第一次';
     if (!S.length) insights.push({ type: 'info', text: '还没有训练记录。去「训练」页完成' + firstDayName + '，数据会自动长出来。' });
     else {
-      insights.push({ type: 'info', text: '已完成 ' + k.sessions + '/' + k.planned + ' 次训练（' + k.progress + '%），累计容量 ' + k.volume + '，共 ' + k.adds + ' 次加重。' + (k.warns ? '' : '目前没有预警，节奏正常。') });
+      var progressText = P.__rounds ? k.sessions + ' 次训练' : k.sessions + '/' + k.planned + ' 次训练（' + k.progress + '%）';
+      insights.push({ type: 'info', text: '已完成 ' + progressText + '，累计容量 ' + k.volume + '，共 ' + k.adds + ' 次加重。' + (k.warns ? '' : '目前没有预警，节奏正常。') });
       var lifts = liftSlots(db, rp);
       Object.keys(lifts).forEach(function (key) {
         var info = lifts[key], hist = [];
@@ -10755,22 +11049,26 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         });
       }
       stats.e1rm.forEach(function (e) {
-        if (e.hasReg && e.slope !== '—') insights.push({ type: 'trend', text: e.name + ' e1RM 回归斜率 ' + e.slope + ' ' + (e.unit || 'kg') + '/周，按此趋势第 ' + stats.totalWeeks + ' 周约 ' + e.predict + (e.unit || 'kg') + ((e.weeksN || e.n) < 4 ? '（样本少，参考）' : '') + '。' });
+        if (e.hasReg && e.slope !== '—') {
+          var trend = P.__rounds ? '/轮' : '/周，按此趋势第 ' + stats.totalWeeks + ' 周约 ' + e.predict + (e.unit || 'kg');
+          insights.push({ type: 'trend', text: e.name + ' e1RM 回归斜率 ' + e.slope + ' ' + (e.unit || 'kg') + trend + ((e.weeksN || e.n) < 4 ? '（样本少，参考）' : '') + '。' });
+        }
       });
       if (weekCards.length >= 2) {
         var lw = weekCards[weekCards.length - 1];
-        if (lw.dv) insights.push({ type: lw.dvUp ? 'up' : 'tip', text: '第 ' + lw.week + ' 周容量 ' + lw.volText + '，环比 ' + lw.dv + '。' });
+        if (lw.dv) insights.push({ type: lw.dvUp ? 'up' : 'tip', text: '第 ' + lw.week + (P.__rounds ? ' 轮容量 ' : ' 周容量 ') + lw.volText + '，环比 ' + lw.dv + '。' });
       }
       var rec = recommend(db, rp);
       if (isDeloadWeek(rec.week, P) || (curProg.id === 'w531' && waveWeek(rec.week) === 4)) {
         var dTip = isGZ ? '下一周是第 ' + rec.week + ' 周减载周：T1 −50%、T2 −40%、T3 少 1 组，不影响进阶链。' : curProg.id === 'w531' ? '下一周是第 4 周减载周（40%/50%/60%），促进恢复蓄力。' : '下一周是减载周，降低负荷与容量，促进充分恢复。';
+        if (P.__rounds) dTip = weekText(rec.week, P) + ' 减载：' + trainingPhase(db, rp).summary;
         insights.push({ type: 'tip', text: dTip });
       }
     }
 
     var logs = S.slice().reverse().map(function (s) { return logView(s, P); });
     insights.forEach(function (i) { i.icon = INS_ICON[i.type] || 'i'; });
-    var pRules = progressionRules(curProg.id);
+    var pRules = progressionRules(curProg.id, P.__rounds);
 
     // ---------- 复盘：去重后的分析包装（Web 趋势页「复盘」专用；与趋势页共用 classifyJudgment 语义底座） ----------
     // 原则：不复读趋势页的累计量与 e1RM 回归，只给节奏结论、近况结构、下步关注与按周明细入口。
@@ -10848,7 +11146,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       { label: '负荷趋势', value: loadVal, sub: loadSub }
     ];
 
-    // 下步关注：剔除趋势页已有的累计总量、e1RM 回归与周容量复读，补充非 GZCLP 预警，按 预警 > 提醒 > 亮点 排序
+    if (P.__rounds && S.length) {
+      var phase = trainingPhase(db, rp);
+      recapStatus = { key: phase.stage, label: phase.label, tone: phase.stage === 'recovery' ? 'tip' : 'info',
+        text: phase.summary + '。' + phase.advice };
+      recapMetrics[1].sub = '第 ' + lastWeekCard.week + ' 轮' + (lastWeekCard.deload ? '减载' : fullStreak ? '已完成' : '进行中');
+      recapMetrics[2].sub = loadSub.replace(/周/g, '轮');
+    }
+    // 下步关注：剔除趋势页已有的累计量与回归。
     var actPri = { warn: 0, tip: 1, up: 2, info: 3 };
     var rawActions = insights.filter(function (i) {
       if (i.type === 'trend') return false;
@@ -10921,17 +11226,29 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (progressionOf(db, s).id === 'gzclp' && slotRole(s) === 'main' && (!lib || ['杠铃深蹲', '传统硬拉', '平板卧推', '站姿实力推'].indexOf(name) < 0)) return { error: '主项只在深蹲、卧推、硬拉、实力推之间更换' };
     var rp = replay(db), fromWeek = (rp.counts[dayId] || 0) + 1;
     var w = weight === null || weight === undefined || weight === '' || isNaN(Number(weight)) ? null : fix(Number(weight));
+    var current = effectiveSlot(db, s, fromWeek, rp.hist).slot;
+    if (assistedLoad(db, s) && current.name === name && w === null) return { fromWeek: fromWeek, noop: true };
+    var loadStep;
+    if (assistedLoad(db, s) && current.name !== name) {
+      if (lib && lib.equip === '自重') w = 0;
+      else if (w === null) w = recommendWeight(db, name, slotRole(s), { slot: s, rp: rp }).weight;
+      // 变式沿用组次，不沿用其他器械的档位（例如自重的步幅是零）。
+      if (lib && s.prog === 'dual') loadStep = s.scheme.fixedDumbbells ? 0 : lib.inc;
+    }
     s.changes = (s.changes || []).filter(function (c) { return c.fromWeek < fromWeek; });
     s.adjusts = (s.adjusts || []).filter(function (a) { return a.fromWeek < fromWeek; });
     if (fromWeek === 1) {
       s.name = name; s.equip = lib ? lib.equip : '';
+      if (loadStep != null) s.scheme = Object.assign({}, s.scheme, { weight: w, step: loadStep });
       if (w !== null && w !== initWeight(s, db.params)) s.init = { type: 'fixed', value: w };
       return { fromWeek: 1, base: true };
     }
     var cur = effectiveSlot(db, s, fromWeek, rp.hist).slot;
     if (cur.name === name && w === null) return { fromWeek: fromWeek, noop: true };
     if (w === null) w = rp.states[s.id].weight;
-    s.changes.push({ fromWeek: fromWeek, name: name, equip: lib ? lib.equip : '', weight: w });
+    var change = { fromWeek: fromWeek, name: name, equip: lib ? lib.equip : '', weight: w };
+    if (loadStep != null) change.loadStep = loadStep;
+    s.changes.push(change);
     return { fromWeek: fromWeek };
   }
   /**
@@ -10948,6 +11265,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (p1 !== p2 || p1 === 'w531' || p1 === 'cardio') return false;
     if (slotRole(s1) !== slotRole(s2)) return false;
     var sc1 = s1.scheme || {}, sc2 = s2.scheme || {};
+    if (assistedLoad(db, s1)) {
+      return s1.name === s2.name && eq1 === eq2 && prescriptionKey(s1) === prescriptionKey(s2) &&
+        sc1.step === sc2.step && sc1.inc === sc2.inc && !!sc1.relativeStep === !!sc2.relativeStep;
+    }
     if (p1 === 'dual') return sc1.repMin === sc2.repMin && sc1.repMax === sc2.repMax;
     if (p1 === 'linear') return sc1.reps === sc2.reps;
     if (p1 === 'fixed') return sc1.sets === sc2.sets && sc1.reps === sc2.reps;
@@ -11045,7 +11366,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var P = db.params, d = dayById(db, dayId), s = null;
     d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
     if (!s) return null;
-    var vm = buildTrain(db, { day: dayId, deload: false }), it = vm.items.filter(function (x) { return x.slotId === slotId; })[0];
+    var vm = buildTrain(db, { day: dayId, deload: false, nextSlotPreview: assistedLoad(db, s) });
+    var it = vm.items.filter(function (x) { return x.slotId === slotId; })[0];
     var fromWeek = (rp.counts[dayId] || 0) + 1, roundWeek = roundInfo(db, rp).week;
     var cyc = cycleOf(fromWeek, P).cycle, cat = slotCategory(db, s, it.name);
     var rk = slotRole(s);
@@ -11054,7 +11376,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       why: cat.hint, category: cat,
       rotTier: false, autoRotate: false, locked: !!s.noRotate,
       nextCycle: cyc + 1, nextName: '',
-      fromWeek: fromWeek, when: fromWeek === roundWeek ? '本周' : '下周', weekText: weekText(fromWeek, P),
+      fromWeek: fromWeek, when: P.__rounds ? (fromWeek === roundWeek ? '本轮' : '下轮') : (fromWeek === roundWeek ? '本周' : '下周'), weekText: weekText(fromWeek, P),
       adjusted: !!it.planAdjusted };
   }
   /** 这个槽位在当前计划里的分类。动作库按动作模式筛选，不按 GZCLP 的 T1/T2/T3。 */
@@ -11075,11 +11397,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var hint = prog.id === 'fixed' ? '同一主动作的固定容量。' : prog.id === 'w531' ? '百分比波浪的主项。' : prog.id === 'linear' ? '完成规定次数就加重。' : '全部做到区间上限才加重。';
     return { key: prog.id + ':' + label, label: label, hint: hint, names: (prog.id === 'fixed' || prog.id === 'w531') ? [name || slot.name] : null, part: part, locked: false };
   }
-  function libRow(db, x, cur, roleHint, isCatalog) {
+  function libRow(db, x, cur, roleHint, isCatalog, slot, rp) {
     var rk = normalizeRole(roleHint || x.role, x.equip);
     var rc = isCatalog
       ? recommendWeight(db, x.name, null, { preferLast: false, pct: 0.65 })
-      : recommendWeight(db, x.name, rk, { preferLast: false });
+      : recommendWeight(db, x.name, rk, { preferLast: !!slot, slot: slot, rp: rp });
     var pat = patternOfPart(x.part);
     var base = isCatalog ? libValue(db && db.exerciseBaselines, x.name) : null;
     var hasBase = !!(base && base.lastWeight > 0);
@@ -11103,7 +11425,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   /** 动作库列表。按通用角色切页（小程序）使用 role；网页动作库用 catalog，计划内更换用 category。 */
   function buildLibrary(db, opts) {
     opts = opts || {};
-    var q = String(opts.q || '').trim(), cur = opts.current || '', lastW = lastWeights(replay(db));
+    var rp = replay(db), slot = opts.slotId && findSlot(db, opts.slotId);
+    if (!slot || !assistedLoad(db, slot)) slot = null;
+    var q = String(opts.q || '').trim(), cur = opts.current || '', lastW = lastWeights(rp, slot);
     if (!opts.catalog && !opts.category) {
       var role = normalizeRole(opts.role || opts.tier || 'main');
       var counts = { main: 0, assist: 0, accessory: 0, cardio: 0 };
@@ -11141,7 +11465,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (equip && x.equip !== equip) return false;
       return matchQuery(x, q);
     }).map(function (x) {
-      var row = libRow(db, x, cur, cat && cat.locked ? 'main' : (x.role || 'accessory'), isCatalog);
+      var roleHint = slot ? slotRole(slot) : cat && cat.locked ? 'main' : (x.role || 'accessory');
+      var row = libRow(db, x, cur, roleHint, isCatalog, slot, rp);
       if (!isCatalog) {
         var last = libValue(lastW, x.name);
         row.last = last !== undefined ? fmtW(last) : '';
@@ -11176,10 +11501,55 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function swapContext(db, dayId, slotId) {
     var d = dayById(db, dayId), s = null;
     d.slots.forEach(function (x) { if (x.id === slotId) s = x; });
-    var rp = replay(db), wk = (rp.counts[dayId] || 0) + 1, ef = effectiveSlot(db, s, wk, rp.hist), lastW = lastWeights(rp);
+    var rp = replay(db), wk = (rp.counts[dayId] || 0) + 1, ef = effectiveSlot(db, s, wk, rp.hist), lastW = lastWeights(rp, ef.slot);
     var curW = startState(s, rp.states[s.id], ef, wk, progressionOf(db, s)).weight;
     var cat = slotCategory(db, s, ef.slot.name);
-    return { rotates: rotationOn(db.params, s), dayId: dayId, slotId: slotId, role: slotRole(s), name: ef.slot.name, week: wk, weight: curW, weightText: fmtW(curW), lastW: lastW, base: wk === 1, category: cat };
+    return { rotates: rotationOn(db.params, s), dayId: dayId, slotId: slotId, role: slotRole(s), name: ef.slot.name, week: wk, weight: curW, weightText: fmtW(curW), lastW: lastW, base: wk === 1, category: cat,
+      prescription: assistedLoad(db, ef.slot) ? ef.slot : null };
+  }
+
+  // 仅给出可自愿选择的同功能变式；不改编排，没有可信的同类动作就留空。
+  function exerciseOptions(db, slotId) {
+    var p = activeProgram(db), base = findSlot(db, slotId);
+    if (!p || !p.trainingModel || !canTrain(db) || !base) return [];
+    var prog = progressionOf(db, base).id;
+    if (prog === 'w531' || prog === 'fixed' || (prog === 'gzclp' && slotRole(base) === 'main')) return [];
+    var day = db.days.find(function (d) { return d.slots.indexOf(base) >= 0; });
+    var rp = replay(db), week = rp.counts[day.id] + 1;
+    var s = effectiveSlot(db, base, week, rp.hist).slot, source = libFind(s.name);
+    if (!source) return [];
+    var used = day.slots.map(function (sl) { return effectiveSlot(db, sl, week, rp.hist).slot.name; });
+    var gear = ['自重', '有氧'];
+    db.days.forEach(function (d) {
+      d.slots.forEach(function (sl) {
+        var eq = effectiveSlot(db, sl, rp.counts[d.id] + 1, rp.hist).slot.equip;
+        if (gear.indexOf(eq) < 0) gear.push(eq);
+      });
+    });
+    // 未填写场地的轻器械计划也不能假定有凳、单杠或固定器械。
+    var home = p.trainingPlace === '在家' || (p.trainingPlace !== '健身房' &&
+      gear.indexOf('杠铃') < 0 && gear.indexOf('器械') < 0);
+    var choices = [];
+    LIB.forEach(function (x, index) {
+      if (x === source || used.indexOf(x.name) >= 0 || x.pattern !== source.pattern ||
+          x.part !== source.part || x.purpose !== source.purpose || gear.indexOf(x.equip) < 0) return;
+      if (home && (['哑铃', '自重', '有氧'].indexOf(x.equip) < 0 ||
+          x.requires.some(function (v) { return v !== '墙面' && v !== '稳固椅子'; }))) return;
+      if (x.level === 3 && source.level < 3) return;
+      if (prog === 'linear' && x.equip !== source.equip) return;
+      var reason = '同练' + x.part.split('·').pop();
+      if (x.level !== source.level) reason += x.level < source.level ? '，更容易控制' : '，对稳定性要求更高';
+      else reason += x.equip === source.equip ? '，难度相近' : '，改用' + x.equip;
+      if (x.requires.length) reason += '，需' + x.requires.join('和');
+      var score = (x.equip === source.equip ? 0 : 4) + Math.abs(x.level - source.level) * 2 + x.requires.length;
+      choices.push({ exercise: x, reason: reason, score: score, index: index });
+    });
+    choices.sort(function (a, b) { return a.score - b.score || a.index - b.index; });
+    return choices.map(function (c) {
+      var x = c.exercise, rec = recommendWeight(db, x.name, slotRole(s), { slot: s, rp: rp });
+      return { name: x.name, equip: x.equip, reason: c.reason, weight: rec.weight, part: x.part, pattern: x.pattern,
+        level: x.level, requires: x.requires.slice(), purpose: x.purpose };
+    });
   }
 
   // ---------- 记录操作 ----------
@@ -11190,6 +11560,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function saveRecord(db, rec) {
     if (!db.days.length) throw new Error('请先选择计划');
+    var previous = rec.id && getRecord(db, rec.id);
+    var ownerPid = rec.programId || (previous ? recPid(previous) : activePid(db));
     var entries = {};
     Object.keys(rec.entries).forEach(function (k) {
       var e = rec.entries[k];
@@ -11214,7 +11586,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
     var day = dayById(db, rec.day);
     if (day) {
-      var ownerPid = rec.programId || activePid(db);
       var earlier = sortRecords((db.records || []).filter(function (x) { return recPid(x) === ownerPid && x.day === rec.day && x.id !== rec.id; }));
       var when = rec.date || today(), created = rec.createdAt || Date.now(), before = 0;
       earlier.forEach(function (x) {
@@ -11222,7 +11593,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       });
       day.slots.forEach(function (s) {
         var e = entries[s.id];
-        if (!e || e.slotName) return;
+        if (!e) return;
+        if (ownerPid === activePid(db) && assistedLoad(db, s) && s.scheme && !rec.deload) {
+          var effort = lastEffort(s, rec.entries[s.id]);
+          if (effort) e.effort = effort;
+          if (e.ex && manualW(e) === null) e.w = recommendWeight(db, e.ex, slotRole(s), { slot: s }).weight;
+        }
+        if (e.slotName) return;
         var ef = effectiveSlot(db, s, before + 1, null);
         writeProgrammed(e, { name: ef.slot.name, role: slotRole(ef.slot), step: ef.slot.step, lift: ef.slot.lift, init: ef.slot.init });
       });
@@ -11232,8 +11609,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var idx = -1;
     db.records.forEach(function (x, i) { if (x.id === r.id) idx = i; });
     // 归属：显式指定 > 原记录的归属 > 当前计划。旧记录没有 programId 时保持「没有」（等价于第一个计划），不凭空改写
-    var owner = rec.programId || (idx >= 0 ? recPid(db.records[idx]) : activePid(db));
-    if (owner !== LEGACY_PID) r.programId = owner;
+    if (ownerPid !== LEGACY_PID) r.programId = ownerPid;
+    var mode = previous ? previous.fixedDumbbells : (ownerPid === activePid(db) ? fixedDumbbellMode(db) : null);
+    if (typeof mode === 'boolean') r.fixedDumbbells = mode;
     if (idx >= 0) db.records[idx] = r; else db.records.push(r);
     touchBaselines(db, r);
     return r;
@@ -11697,8 +12075,32 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       ]
     }
   };
-  function progressionRules(progId) {
-    return PROGRESSION_RULES[progId] || PROGRESSION_RULES.dual;
+  function progressionRules(progId, rolling) {
+    var base = PROGRESSION_RULES[progId] || PROGRESSION_RULES.dual;
+    if (!rolling) return base;
+    var rules = clone(base);
+    if (progId === 'gzclp') {
+      rules.general = [
+        '每轮 A1 → B1 → A2 → B2，没完成的训练日顺延。',
+        'T1 休息 3–5 分钟，T2 休息 2–3 分钟，T3 休息 60–90 秒。末组保留一两次余力。',
+        '每 6 轮减载一次：T1 −50%，T2 −40%，T3 少 1 组，下一轮恢复原进度。'
+      ];
+    } else if (progId === 'w531') {
+      rules.summary = '主项以训练最大重量（1RM 的 90% 向下取整）为基准。每四轮一个波浪，第四轮减载。';
+      rules.rules = [
+        { title: '每轮按训练最大重量的百分比安排', rows: [
+          ['第 1 轮', '65%×5、75%×5、85%×5+', '积累训练量'],
+          ['第 2 轮', '70%×3、80%×3、90%×3+', '提高强度'],
+          ['第 3 轮', '75%×5、85%×3、95%×1+', '高强度练习'],
+          ['第 4 轮', '40%×5、50%×5、60%×5', '不追加次数，BBB 减至 3 组']
+        ] }
+      ];
+      rules.general = ['每个主项独立判定。完成规定组次后，下个波浪上肢加 2.5 kg、下肢加 5 kg。',
+        '未达标的主项先保持，连续两个波浪未达标则下调至 90%，向下对齐档位。'];
+    } else {
+      rules.general.push('末组感受可不填。达标但吃力时先保持，不额外加重；未达标时按实际组次处理。');
+    }
+    return rules;
   }
   function ruleModeNote(P) {
     var th = (P && P.t3Threshold) || 25;
@@ -12102,6 +12504,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (rk === 'assist') return '完成留在当前组次，失败再退阶';
     return '3×15+';
   }
+  // 目录可显式指定模型；旧版目录未声明时只在创建新实例时推导。
+  var TEMPLATE_MODELS = {
+    gzclp: 'gzclp', '531': 'wave',
+    machine_two: 'foundation', db_two: 'foundation', posture_db: 'foundation',
+    sl5x5: 'linear', greyskull: 'linear', fierce5: 'linear', ppl: 'linear', barbell_base: 'linear',
+    db_strength: 'strength', phat: 'strength', phul: 'strength'
+  };
   function templateCatalog() {
     var classic = [
       { id: 'gzclp', name: 'GZCLP', days: '每周 4 练', focus: 'strength', goals: ['strength'], blurb: '本版每周 4 练，每次 5 项，分别以深蹲、实力推、卧推和硬拉为主。需有杠铃基础，能在末组自行判断何时停下。' },
@@ -12116,7 +12525,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       { id: 'strongcurves', name: 'Strong Curves 臀腿', days: '每周 4 练', focus: 'physique', goals: ['reshape', 'recomp'], blurb: '本版每次 5 项，围绕臀推、深蹲和硬拉安排臀腿训练，每次也有上肢推和拉。' }
     ];
     var published = (Catalog ? Catalog.plans : []).concat(classic).filter(function (p) { return publishedTemplate(p.id); });
-    return Catalog ? published.map(Catalog.enrich) : published;
+    return published.map(function (p) {
+      var meta = Catalog ? Catalog.enrich(p) : p;
+      return Object.assign({}, meta, { trainingModel: meta.trainingModel || TEMPLATE_MODELS[p.id] || 'volume' });
+    });
   }
   function recommendTemplates(db, preferences) {
     // 不读取分享名片性别或历史问卷。新推荐与计划库使用相同的目录和条件。
@@ -12143,7 +12555,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           daysLabel: '每周 ' + view.days.length + ' 练',
           blurb: cat ? cat.blurb : '当前档案中保留的历史计划实例，继续按原有编排与记录运行。',
           progression: tplProgLive,
-          live: true, status: inst.status, fixedDumbbells: usesFixedDumbbells(view.days),
+          live: true, status: inst.status, fixedDumbbells: inst.trainingModel && typeof inst.fixedDumbbells === 'boolean' ? inst.fixedDumbbells : usesFixedDumbbells(view.days),
           days: view.days.map(function (d) {
             var nw = (rp.counts[d.id] || 0) + 1;
             var snapW = snapWeightsForDay(view, d, rp.states, nw, rp.hist);
@@ -12184,9 +12596,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function templateDef(db, id, options) {
     id = templateKey(id);
-    if (!publishedTemplate(id)) return null;
-    var plan = Catalog && Catalog.plans.find(function (c) { return c.id === id; });
-    if (plan) {
+    var plan = templateCatalog().find(function (c) { return c.id === id; });
+    if (!plan) return null;
+    var model = plan.trainingModel;
+    if (Catalog && Catalog.plans.some(function (c) { return c.id === id; })) {
       var days = Catalog.days(id);
       var fixed = options && options.fixedDumbbells === true && plan.equipment.indexOf('哑铃') !== -1 &&
         days.every(function (d) {
@@ -12194,41 +12607,38 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         });
       days.forEach(function (d) {
         d.slots.forEach(function (s) {
-          if (s.prog !== 'dual') return;
+          if (s.prog !== 'dual' && s.prog !== 'linear') return;
           // 模式只随新实例的槽位保存，切换计划或恢复旧档案不会改变已有规则。
-          if (fixed) { s.scheme.fixedDumbbells = true; s.scheme.step = 0; }
+          if (fixed && s.prog === 'dual') { s.scheme.fixedDumbbells = true; s.scheme.step = 0; }
           if (s.equip === '自重') return;
           if (id === 'machine_two' && s.equip === '器械') s.scheme.relativeStep = true;
           s.init.value = s.scheme.weight = recommendWeight(db, s.name, s.role, {
-            preferLast: false, slot: s, pct: repRangePct(s.scheme.repMin, s.scheme.repMax)
+            preferLast: false, slot: s, pct: slotTargetPct(s)
           }).weight;
         });
       });
-      return { template: id, name: plan.name, progression: 'dual', days: days,
-        params: { weeksPerCycle: 8, totalWeeks: 8, progression: 'dual' } };
+      var prog = plan.progression || 'dual';
+      return { template: id, name: plan.name, progression: prog, trainingModel: model, days: days, params: { progression: prog } };
     }
     if (id === 'gzclp') {
-      return { template: 'gzclp', name: 'GZCLP', progression: 'gzclp', days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, weeksPerCycle: 8, totalWeeks: 8, progression: 'gzclp', adaptive: false } };
+      return { template: 'gzclp', name: plan.name, progression: 'gzclp', trainingModel: model, days: defaultDays(), params: { autoRotate: false, deloadEnabled: true, progression: 'gzclp', adaptive: false } };
     }
     if (id === '531') {
-      return { template: '531', name: '5/3/1 BBB', progression: 'w531', needsMax: !hasTrainingMax(db), days: fiveDays(db), params: { weeksPerCycle: 4, totalWeeks: 16, tmRatio: 0.9, progression: 'w531' } };
+      return { template: '531', name: plan.name, progression: 'w531', trainingModel: model, needsMax: !hasTrainingMax(db), days: fiveDays(db), params: { weeksPerCycle: 4, tmRatio: 0.9, progression: 'w531' } };
     }
     var built = {
-      sl5x5: ['StrongLifts 5×5', 'linear', sl5x5Days, 12],
-      greyskull: ["Phrak's Greyskull LP", 'linear', greyskullDays, 12],
-      fierce5: ['Fierce 5 全身', 'linear', fierce5Days, 8],
-      gbr: ['Lyle McDonald GBR', 'dual', gbrDays, 8],
-      phul: ['PHUL', 'dual', phulDays, 12],
-      phat: ['Layne Norton PHAT', 'dual', phatDays, 8],
-      ppl: ['Reddit PPL', 'linear', pplDays, 8],
-      strongcurves: ['Strong Curves 臀腿', 'dual', strongCurvesDays, 12]
+      sl5x5: ['linear', sl5x5Days], greyskull: ['linear', greyskullDays],
+      fierce5: ['linear', fierce5Days], ppl: ['linear', pplDays],
+      gbr: ['dual', gbrDays], phul: ['dual', phulDays],
+      phat: ['dual', phatDays], strongcurves: ['dual', strongCurvesDays]
     }[id];
     if (!built) return null;
-    return { template: id, name: built[0], progression: built[1], days: built[2](db), params: { weeksPerCycle: built[3], totalWeeks: built[3], progression: built[1] } };
+    return { template: id, name: plan.name, progression: built[0], trainingModel: model, days: built[1](db), params: { progression: built[0] } };
   }
 
   return {
     VERSION: VERSION, LIFTS: LIFTS, LIFT_ORDER: LIFT_ORDER, STEP_KEYS: STEP_KEYS, STAGES: STAGES, FIRST_STAGE: FIRST_STAGE,
+    fixedDumbbellMode: fixedDumbbellMode, setFixedDumbbells: setFixedDumbbells, exerciseOptions: exerciseOptions,
     ROLE_ORDER: ROLE_ORDER, ROLE_RANK: ROLE_RANK, ROLE_COLORS: ROLE_COLORS, ROLE_REST: ROLE_REST, ROLE_NAME: ROLE_NAME, ROLE_LABELS: ROLE_LABELS,
     normalizeRole: normalizeRole, slotRole: slotRole, roleOf: roleOf, roleLabel: roleLabel, slotBadge: slotBadge,
     LIB: LIB, JUDGE_COLORS: JUDGE_COLORS, JUDGE_ICON: JUDGE_ICON, dateLabel: dateLabel, shortMonthDay: shortMonthDay, backupLabel: backupLabel, RULES: RULES, GENERAL_RULES: GENERAL_RULES,
@@ -12236,7 +12646,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     E1RM_REP_CAP: E1RM_REP_CAP, E1RM_MAX_REPS: E1RM_MAX_REPS, estimateE1RM: estimateE1RM, bestSetE1RM: bestSetE1RM,
     dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
-    evaluate: evaluate, replay: replay, recommend: recommend, isDeloadWeek: isDeloadWeek, dayById: dayById,
+    evaluate: evaluate, replay: replay, recommend: recommend, trainingPhase: trainingPhase, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     classifyJudgment: classifyJudgment, isHitOk: isHitOk, derivePlanProfile: derivePlanProfile,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
@@ -12300,6 +12710,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
     if (!it) return '';
     if (it.sub || it.detach) return '本次换了' + it.name + '，原动作仍按原计划练。';
+    if (it.effort === 'hard' && it.judgment === '保持') return '末组吃力，下次练' + it.name + '先保持重量，做稳再增加负荷。';
     var prefix = '下次练' + it.name + '，';
     if (it.inputMode === 'cardio') return prefix + '目标 ' + it.nextStage + '。';
     var weight = it.barNext != null ? it.barNext : it.nextWeight;
@@ -12313,6 +12724,70 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       return prefix + hold + (capped ? '每组 ' + it.reps + ' 次，保持动作稳定。' : '逐步练到每组 ' + it.reps + ' 次。');
     }
     return prefix + '按 ' + it.nextStage + ' 练' + (load ? '，' + (it.inputMode === 'wave' ? '顶组 ' : '') + load : '') + '。';
+  }
+
+  // 比较同一计划、训练日、动作位置及处方。混合重量和临时换动作不视为同一表现。
+  function progress(db, session, intent) {
+    var history = GZ.replay(db).sessions;
+    var idx = history.findIndex(function (s) { return s.rec.id === session.rec.id; });
+    var previous;
+    while (--idx >= 0) {
+      if (!history[idx].rec.deload && history[idx].rec.day === session.rec.day) {
+        previous = history[idx];
+        break;
+      }
+    }
+    if (!previous || session.rec.deload) return '';
+    function comparable(s, it) {
+      if (!it || it.sub || it.detach || it.deload || it.judgment === '跳过') return false;
+      var groups = (s.rec.entries[it.slotId] || {}).groups;
+      return Array.isArray(groups) && groups.length === it.sets && groups.every(function (g) {
+        return g && positive(g.reps) && Number(g.weight) === it.weight;
+      });
+    }
+    var progressNote = '', maintained = '';
+    var focus = intent === 'hips' ? ['squat', 'hinge', 'legs'] :
+      intent === 'upper' ? ['hpull', 'vpull', 'hpush', 'vpush', 'shoulder'] : null;
+    var items = session.items.filter(function (it) {
+      if (!focus) return true;
+      var exercise = GZ.libFindIn(db, it.name);
+      return exercise && focus.indexOf(GZ.patternOfPart(exercise.part).id) >= 0;
+    });
+    items.some(function (it) {
+      if (!comparable(session, it)) return false;
+      var old = previous.items.find(function (x) { return x.slotId === it.slotId && x.name === it.name; });
+      if (!comparable(previous, old) || old.stage !== it.stage || old.sets !== it.sets || old.reps !== it.reps) return false;
+      var delta = it.workReps - old.workReps;
+      if (it.weight === old.weight && delta > 0) {
+        progressNote = it.name + (it.weight ? '同重量' : '') + '比上次多做了 ' + delta + ' 次。';
+      } else if (it.weight > old.weight && delta >= 0) {
+        progressNote = it.name + '从 ' + GZ.fmtW(old.weight) + ' 提高到 ' + GZ.fmtW(it.weight) + ' ' + GZ.unitOf(it.equip) + '。';
+      } else if (intent === 'fat' && it.weight === old.weight && delta === 0) {
+        maintained = it.name + '保持了上次的重量和次数。';
+      }
+      return !!progressNote;
+    });
+    return progressNote || maintained;
+  }
+
+  // 用日期键计算已结束的三个周一到周日，忽略当前周、暂停和同一天的重复训练。
+  // 只对持续低于建议范围的高频计划提示，不替用户切计划。
+  function cadenceAdvice(db, minimum, today) {
+    var p = GZ.activeProgram(db);
+    if (!p || !p.trainingModel || p.status !== 'active' || !(minimum > 2)) return '';
+    var date = new Date(today + 'T00:00:00Z'), week = 7 * 86400000;
+    var monday = date.getTime() - (date.getUTCDay() + 6) % 7 * 86400000;
+    var counts = [0, 0, 0], seen = {};
+    db.records.forEach(function (r) {
+      if (GZ.recPid(r) !== p.id || seen[r.date]) return;
+      var index = Math.ceil((monday - Date.parse(r.date + 'T00:00:00Z')) / week) - 1;
+      if (index >= 0 && index < 3 && summary(r).valid) {
+        counts[index]++;
+        seen[r.date] = true;
+      }
+    });
+    if (!counts.every(function (n) { return n > 0 && n < minimum; })) return '';
+    return '过去 3 个完整周，每周都少于 ' + minimum + ' 个训练日。可以考虑每周 2–3 练的全身计划，不用补课。';
   }
 
   function timestamp(t) { return Number.isFinite(t) && t > 0; }
@@ -12376,7 +12851,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return out;
   }
 
-  return { summary: summary, metrics: metrics, advice: advice };
+  return { summary: summary, metrics: metrics, advice: advice, progress: progress, cadenceAdvice: cadenceAdvice };
 });
 </script>
 <script>/**
@@ -15746,6 +16221,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
     lifetime.replays.forEach(function (entry) {
       var prog = entry.program || {};
+      // 新计划按完成的训练轮推进；只有 5/3/1 有固定的四轮波浪。
+      if (prog.trainingModel && prog.trainingModel !== 'wave') return;
       var rp = entry.rp || { sessions: [] };
       var pid = prog.id || 'p_init';
       var isActive = GZ && GZ.activePid ? GZ.activePid(db) === pid : true;
@@ -15811,7 +16288,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           var g = r1(lastW[name] - (firstW[name] || 0));
           if (g > bestGain) { bestGain = g; bestGainName = name; }
         });
-        var detail = '完整跑完 ' + wpc + ' 周 · ' + cycleSessions.length + ' 练' +
+        var detail = '完整跑完 ' + wpc + (prog.trainingModel ? ' 轮 · ' : ' 周 · ') + cycleSessions.length + ' 练' +
           (bestGain > 0 ? (' · ' + bestGainName + ' +' + fmtW(bestGain) + ' kg') : (' · 累计 ' + (vol / 1000).toFixed(1) + ' t'));
         var stamp = {
           id: 'cycle:' + pid + ':' + c,
@@ -15824,7 +16301,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           startDate: first.rec.date,
           endDate: last.rec.date,
           recordId: last.rec.id,
-          title: (prog.name || '训练计划') + ' 第 ' + c + ' 轮通关',
+          title: (prog.name || '训练计划') + ' 第 ' + c + (prog.trainingModel ? ' 个波浪完成' : ' 轮通关'),
           desc: detail
         };
         stamps.push(stamp);
@@ -18762,6 +19239,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var prog = GZ.progressionOf(db).id;
     var mainLabel = GZ.roleLabel(prog, 'main');
     var weekText = GZ.weekText(week, db.params);
+    var rolling = !!db.params.__rounds, report = rolling ? '训练复盘' : '训练周报';
+    var compareTo = rolling ? '较上轮 ' : '较上周 ';
     var p = Share.profile(db.params.shareProfile);
     var volT = (volume / 1000).toFixed(2);
     var pool = Share.THINGS.map(function (th) { return H.compare(volume, th, '本周累计 ' + volT + ' t，'); }).filter(Boolean);
@@ -18776,15 +19255,19 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var nFun = items.length, fv = Number(opts.funVariant) || 0;
     var fi = nFun ? ((Math.trunc(fv) % nFun) + nFun) % nFun : 0;
     var fp = items[fi] || { e: '💪', tag: '数据彩蛋', text: '认真练习的一周', basis: '' };
+    if (rolling) {
+      fp = Object.assign({}, fp);
+      ['text', 'tag', 'basis'].forEach(function (k) { fp[k] = (fp[k] || '').replace(/周/g, '轮'); });
+    }
     var summary = weekText + '完成 ' + cur.length + ' / ' + (db.days || []).length + ' 次，累计容量 ' + volT + ' t' +
-      (volDelta === null ? '。' : '，较上周 ' + (volDelta >= 0 ? '+' : '') + volDelta + '%。') +
-      (adds ? '有 ' + adds + ' 项达到加重条件。' : '本周没有动作达到加重条件。');
-    var caption = (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + weekText + '训练周报\n' +
+      (volDelta === null ? '。' : '，' + compareTo + (volDelta >= 0 ? '+' : '') + volDelta + '%。') +
+      (adds ? '有 ' + adds + ' 项达到加重条件。' : (rolling ? '本轮' : '本周') + '没有动作达到加重条件。');
+    var caption = (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + weekText + report + '\n' +
       cur.length + ' / ' + (db.days || []).length + ' 次 / 累计容量 ' + Math.round(volume) + ' kg' +
-      (volDelta === null ? '' : '（较上周 ' + (volDelta >= 0 ? '+' : '') + volDelta + '%）') + '\n' +
-      fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 #周度回顾';
+      (volDelta === null ? '' : '（' + compareTo + (volDelta >= 0 ? '+' : '') + volDelta + '%）') + '\n' +
+      fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 ' + (rolling ? '#训练复盘' : '#周度回顾');
     return {
-      week: week, weeks: weeks, weekText: weekText, title: weekText + '训练周报', range: rangeText(cur),
+      week: week, weeks: weeks, weekText: weekText, title: weekText + report, range: rangeText(cur), rolling: rolling,
       profile: p, name: p.name || '训练者', hasName: !!p.name,
       sessions: cur.length, total: (db.days || []).length, days: days, deload: GZ.isDeloadWeek(week, db.params),
       volume: volume, volumeText: volT, volDelta: volDelta, adds: adds, reps: reps, sets: sets,
@@ -18796,7 +19279,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
 
   async function draw(canvas, data, style) {
-    var metaParts = [data.hasName ? data.name : '', data.range || '', '周报'].filter(Boolean);
+    var metaParts = [data.hasName ? data.name : '', data.range || '', data.rolling ? '训练复盘' : '周报'].filter(Boolean);
     var rows = (data.sessionRows || []).map(function (s) {
       var bars = (s.exBars || []).map(function (b) { return Number(b.volume) || 0; });
       var barNames = (s.exBars || []).map(function (b) { return b.name; });
@@ -18816,14 +19299,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var spec = {
       brand: '',
       meta: metaParts.join(' · '),
-      title: data.weekText + ' · 训练周报',
-      heroLabel: '本周容量',
+      title: data.weekText + (data.rolling ? ' · 训练复盘' : ' · 训练周报'),
+      heroLabel: data.rolling ? '本轮容量' : '本周容量',
       totalVolume: Number(data.volume) || 0,
       adds: Number(data.adds) || 0,
       monolithSub: sub,
       monolithSection: '各课次容量',
-      mosaicCaption: '色块高度 = 该课次容量占比 · 本周顺序 · 非排行',
-      scoreSub: '柱高 = 单项动作容量 · 本周共用刻度',
+      mosaicCaption: '色块高度 = 该课次容量占比 · 训练顺序 · 非排行',
+      scoreSub: '柱高 = 单项动作容量 · 共用刻度',
       scoreBarUnit: '动作',
       scoreNote: '每组柱对应一节训练里的各动作容量，柱矮只代表该动作容量较小。',
       rows: rows,
@@ -19000,6 +19483,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var badge = progDef.name || (isGzclp ? 'GZCLP' : '周期计划');
     return {
       programId: prog ? prog.id : '',
+      rolling: !!(prog && prog.trainingModel),
       name: name,
       progId: progDef.id || 'gzclp',
       progName: badge,
@@ -19015,7 +19499,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var sessions = (rp && rp.sessions) || [];
     var maxWeek = focusWeek || 1;
     sessions.forEach(function (s) { if (s.week > maxWeek) maxWeek = s.week; });
-    var totalWeeks = Math.max(maxWeek, Number(db.params && db.params.weeksPerCycle) || 4);
+    var rolling = !!db.params.__rounds;
+    var totalWeeks = Math.max(maxWeek, Number(db.params && db.params.weeksPerCycle) || (rolling ? 1 : 4));
     var endW = Math.min(totalWeeks, Math.max(maxWeek, 4));
     var startW = Math.max(1, endW - 5);
     if (focusWeek && focusWeek < startW) {
@@ -19060,7 +19545,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       });
       rows.push({
         week: w,
-        label: 'W' + w,
+        label: rolling ? w + '轮' : 'W' + w,
         deload: GZ.isDeloadWeek ? GZ.isDeloadWeek(w, db.params) : false,
         cells: cells
       });
@@ -19572,17 +20057,19 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var muscles = aggregateMuscles(db, cur);
     var curves = buildWeeklyCurves(db, rp, cur, 2);
     var matrix = buildCycleMatrix(db, rp, cur.length ? cur[cur.length - 1].rec.id : '', wk.week);
+    var current = identity.rolling ? '本轮' : '本周', prior = identity.rolling ? '较上轮' : '较上周';
+    var report = identity.rolling ? '训练复盘' : '训练周报';
     var vsPrev = wk.volDelta !== null ? {
       pct: wk.volDelta,
       up: wk.volDelta >= 0,
-      shortText: '较上周 ' + (wk.volDelta >= 0 ? '+' : '') + wk.volDelta + '%'
+      shortText: prior + ' ' + (wk.volDelta >= 0 ? '+' : '') + wk.volDelta + '%'
     } : null;
 
     var primaryHl = vsPrev && vsPrev.up
-      ? { kind: 'delta', tag: '周度提升', headline: '本周较上周 +' + vsPrev.pct + '%', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，累计 ' + comma(wk.volume) + ' kg' }
+      ? { kind: 'delta', tag: '容量提升', headline: current + prior + ' +' + vsPrev.pct + '%', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，累计 ' + comma(wk.volume) + ' kg' }
       : wk.adds > 0
-        ? { kind: 'upgrade', tag: '加重', headline: '本周 ' + wk.adds + ' 项达成加重', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，共 ' + wk.sets + ' 组' }
-        : { kind: 'steady', tag: '周度完成', headline: wk.weekText + ' · ' + wk.sessions + '/' + wk.total + ' 练', detail: '累计容量 ' + comma(wk.volume) + ' kg，按周期推进' };
+        ? { kind: 'upgrade', tag: '加重', headline: current + ' ' + wk.adds + ' 项达成加重', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，共 ' + wk.sets + ' 组' }
+        : { kind: 'steady', tag: '训练进度', headline: wk.weekText + ' · ' + wk.sessions + '/' + wk.total + ' 练', detail: '累计容量 ' + comma(wk.volume) + ' kg，按周期推进' };
 
     var rows = (wk.sessionRows || []).map(function (s) {
       return {
@@ -19602,11 +20089,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       week: wk.week,
       weeks: wk.weeks,
       seq: wk.week,
-      seqPrefix: 'W',
+      seqPrefix: identity.rolling ? 'R' : 'W',
       totalSessions: validList.length,
       shortDate: wk.range || wk.weekText,
       weekText: wk.weekText,
-      title: wk.weekText + ' · 训练周报',
+      title: wk.weekText + ' · ' + report,
       identity: identity,
       profile: wk.profile,
       volume: r0(wk.volume),
@@ -19633,7 +20120,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       raw: wk
     };
     recap.captions = {
-      concise: identity.name + ' · ' + wk.weekText + '周报\n完成 ' + wk.sessions + '/' + wk.total + ' 练，累计容量 ' + comma(wk.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (wk.adds ? '，加重 ' + wk.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #周度复盘 #' + identity.progName.replace(/\s+/g, ''),
+      concise: identity.name + ' · ' + wk.weekText + report + '\n完成 ' + wk.sessions + '/' + wk.total + ' 练，累计容量 ' + comma(wk.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (wk.adds ? '，加重 ' + wk.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #训练复盘 #' + identity.progName.replace(/\s+/g, ''),
       detailed: wk.caption || ''
     };
     return recap;
@@ -20157,11 +20644,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var seqText = seqPrefix + recap.seq;
     // 右侧巨型系列编号
     drawText(ctx, seqText, W - PAD, 128, 108, P.id === 'dark' ? 'rgba(245,247,248,0.14)' : 'rgba(20,20,20,0.09)', 700, 'right');
-    var seqSub = recap.kind === 'day' ? ('本计划第 ' + recap.seq + ' 练') : (recap.kind === 'week' ? '周度训练复盘' : '月度出勤复盘');
+    var seqSub = recap.kind === 'day' ? ('本计划第 ' + recap.seq + ' 练') : (recap.kind === 'week' ? (recap.identity.rolling ? '本轮训练复盘' : '周度训练复盘') : '月度出勤复盘');
     drawText(ctx, seqSub, W - PAD, 240, 20, P.muted, 600, 'right');
 
     // 左侧身份与课次标题
-    var kicker = recap.identity.name + ' · ' + recap.weekText + (recap.kind === 'day' && recap.matrix ? ' · 本周 ' + recap.matrix.weekDone + '/' + recap.matrix.weekTotal : '');
+    var kicker = recap.identity.name + ' · ' + recap.weekText + (recap.kind === 'day' && recap.matrix ? ' · ' + recap.matrix.weekDone + '/' + recap.matrix.weekTotal + ' 练' : '');
     setFont(ctx, 23, 500);
     drawText(ctx, ellipsis(ctx, kicker, INW - 220), PAD, 138, 23, P.mintBright, 600);
     setFont(ctx, 50, 700);
@@ -20198,7 +20685,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
 
     // 巨型容量与右侧三联 KPI
     var volY = heroY + 188;
-    var volLabel = recap.kind === 'week' ? '本周累计容量' : recap.kind === 'month' ? '本月累计容量' : '本次训练容量';
+    var volLabel = recap.kind === 'week' ? (recap.identity.rolling ? '本轮累计容量' : '本周累计容量') : recap.kind === 'month' ? '本月累计容量' : '本次训练容量';
     drawText(ctx, volLabel, PAD + 32, volY, 20, P.muted, 600);
     var volStr = comma(recap.volume);
     var volSz = 128;
@@ -20322,7 +20809,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       fillRound(ctx, PAD + 28, botY + 122, Math.max(24, Math.round((INW - 56) * Math.min(100, nextGoal.pct) / 100)), 16, 8, P.mintBright);
       drawText(ctx, nextGoal.summary, PAD + 28, botY + 156, 21, P.muted, 500);
     } else {
-      var mHead = recap.kind === 'week' ? '本周肌群刺激焦点' : recap.kind === 'month' ? '本月肌群刺激焦点' : '今日肌群刺激焦点';
+      var mHead = recap.kind === 'week' ? (recap.identity.rolling ? '本轮肌群刺激焦点' : '本周肌群刺激焦点') : recap.kind === 'month' ? '本月肌群刺激焦点' : '今日肌群刺激焦点';
       drawText(ctx, mHead, PAD + 28, botY + 26, 20, P.muted, 600);
       drawText(ctx, recap.muscles.activeCount + ' 个部位 · 共 ' + recap.muscles.totalSets + ' 组', W - PAD - 28, botY + 26, 20, P.mintBright, 600, 'right');
       var topM = (recap.muscles.ranked || []).slice(0, 4);
@@ -20566,7 +21053,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     drawText(ctx, '周期出勤矩阵', PAD + 28, matY + 26, 23, P.ink, 700);
     var matSub = recap.kind === 'month'
       ? (recap.weekText + ' · 本月出勤 ' + (recap.seq || 0) + ' 练')
-      : (recap.weekText + ' · 本周完成 ' + mat.weekDone + '/' + Math.max(1, mat.weekTotal));
+      : (recap.weekText + ' · 已完成 ' + mat.weekDone + '/' + Math.max(1, mat.weekTotal));
     drawText(ctx, matSub, W - PAD - 28, matY + 29, 19, P.muted, 600, 'right');
 
     var cols = mat.dayIds.length || 4;
@@ -20642,14 +21129,14 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var eachH = curves.length === 1 ? (chartH - 104) : Math.floor((chartH - 120) / 2);
       curves.forEach(function (cv, idx) {
         var cy = chartY + 76 + idx * (eachH + 18);
-        drawDetailedCurvePanel(ctx, cv, PAD + 28, cy, INW - 56, eachH, P);
+        drawDetailedCurvePanel(ctx, cv, PAD + 28, cy, INW - 56, eachH, P, recap.identity.rolling);
       });
     }
 
     drawFooter(ctx, P, '数据仅来源于本计划的真实训练记录，计划间彼此独立。', '3/3');
   }
 
-  function drawDetailedCurvePanel(ctx, cv, x, y, w, h, P) {
+  function drawDetailedCurvePanel(ctx, cv, x, y, w, h, P, rolling) {
     fillRound(ctx, x, y, w, h, 20, P.cardAlt, P.border, 1);
     drawText(ctx, cv.name, x + 22, y + 18, 25, P.ink, 700);
     setFont(ctx, 25, 700);
@@ -20764,7 +21251,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       }
       var showLabel = isLast || i === 0 || (pts.length <= 5) || (i % 2 === 0);
       if (showLabel) {
-        drawText(ctx, 'W' + p.week, xy[0], plotY + plotH + 10, 16, isLast ? P.ink : P.muted, isLast ? 700 : 500, 'center');
+        drawText(ctx, rolling ? p.week + '轮' : 'W' + p.week, xy[0], plotY + plotH + 10, 16, isLast ? P.ink : P.muted, isLast ? 700 : 500, 'center');
       }
     });
   }
@@ -22607,6 +23094,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       groups: en.groups.slice(0, -1),
       pending: { reps: removed.reps, weight: removed.weight, touched: true }
     });
+    delete next.effort;
     if (it && it.inputType !== 'wave') {
       syncWeight(next, it, removed.weight);
       if (next.w != null) next.pending.weightTouched = true;
@@ -22763,6 +23251,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         v: en.v,
         pending: en.pending || null,
         w: en.w,
+        effort: en.effort,
         sets: hasSets ? en.sets.slice() : null,
         miss: !!en.miss,
         reps: en.reps
@@ -22770,6 +23259,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
     var next = Object.assign({}, en, { held: held, groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
     delete next.reps;
+    delete next.effort;
     return next;
   }
 
@@ -22778,6 +23268,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!bag) {
       var clean = Object.assign({}, en, { groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
       delete clean.reps;
+      delete clean.effort;
       return clean;
     }
     var restored = Object.assign({}, en, {
@@ -22791,6 +23282,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     });
     if (bag.reps !== undefined) restored.reps = bag.reps;
     else delete restored.reps;
+    if (bag.effort) restored.effort = bag.effort;
+    else delete restored.effort;
     return restored;
   }
 
@@ -23196,13 +23689,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   var titles = {
     goals: '训练目标', conditions: '训练安排', hello: '训练伙伴', related: '全身训练',
     result: '匹配结果', empty: '调整条件', list: '计划库', filters: '筛选计划',
-    preview: '计划详情', week: '整周安排'
+    preview: '计划详情', week: '一轮安排', unavailable: '家庭训练'
   };
   var icons = {
     arrow: 'M4 12h16m-7-7 7 7-7 7',
-    down: 'm6 9 6 6 6-6',
     close: 'm6 6 12 12M18 6 6 18',
-    swap: 'm16 3 4 4-4 4M4 7h16M8 21l-4-4 4-4m12 4H4',
     restore: 'M3 4v6h6M4 9a9 9 0 1 1 .5 7m7.5-9v5l3 2',
     library: 'M4 4v16M9 4v16m5-15 6 14',
     search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0Zm-2 5L21 21',
@@ -23214,11 +23705,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     muscle: 'M4 20q-1-9 4-16l5 1-1 4-3-1v6c6-6 14-2 11 3q-3 5-16 3Zm5-6-1 2',
     upper: 'M9 4q3 4 6 0l6 3-2 5-3-1v9H8v-9l-3 1-2-5Z',
     strength: 'm7 17 10-10M3 13l8 8M2 17l5 5m6-19 8 8m-4-9 5 5',
-    posture: 'M14.5 5.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM3 9q9 5 18 0m-9 3v4m-4 5 4-5 4 5',
-    health: 'M12 21v-5M3 9q8 0 9 7-9 1-9-7ZM21 3q0 10-9 10 0-10 9-10Z',
     hips: 'M7 3C9 9 2 12 6 21M17 3c-2 6 5 9 1 18M6 11l6 5 6-5m-6 5v5M7 6h10',
-    core: 'M5 3q4 9 0 18M19 3q-4 9 0 18M12 6v12M9 9h6m-6 5h6',
-    back: 'M8 3v3L3 9l2 7m11-13v3l5 3-2 7M7 11l2 10m8-10-2 10m-3-11v6'
   };
   function icon(key) {
     return '<svg class="pk-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + icons[key] + '"/></svg>';
@@ -23237,30 +23724,25 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   }
   function foot(html) { return '<div class="pk-foot">' + html + '</div>'; }
 
-  // The two views share the same goal ids, even where the wording changes.
-  var views = [
-    [
-      ['fat', '减脂期间，保持肌肉和力量'], ['muscle', '增加肌肉，练得壮一点'],
-      ['upper', '重点练胸、肩和背'], ['strength', '增加力量，举得更重'],
-      ['posture', '练习肩背发力和身体控制'], ['health', '恢复规律训练的习惯']
-    ],
-    [
-      ['posture', '练习肩背发力和身体控制'], ['fat', '减脂期间，保持肌肉和力量'],
-      ['hips', '塑造臀腿线条'], ['core', '练出更有力量的腰腹'],
-      ['back', '改善肩背线条'], ['muscle', '增肌增重，让身体更有力量'],
-      ['health', '恢复规律训练的习惯']
-    ]
+  var goalNotes = {
+    muscle: '增加肌肉，让身体更有型', fat: '减脂期间，保持肌肉和力量',
+    strength: '练好主要动作，逐渐举得更重', hips: '重点训练臀部和腿部',
+    upper: '增强上肢力量，练出上半身轮廓'
+  };
+  var experience = [
+    ['零基础', '刚刚开始', '还不熟悉基本动作'],
+    ['初学者', '有一些基础', '能独立完成常见动作'],
+    ['有经验', '持续训练中', '熟悉负重和进阶']
   ];
-  var states = ['从没练过', '刚学会基本动作', '能独立训练', '长期系统训练'];
   function metadata(c) {
-    return '每周 ' + c.frequency + ' 练 · 每次约 ' + c.minutes + ' 分钟 · ' + c.equipment.join('、');
+    var range = c.frequencyMin + (c.frequencyMin === c.frequencyMax ? '' : '–' + c.frequencyMax);
+    return '每轮 ' + c.frequency + ' 练 · 建议每周 ' + range + ' 次 · ' + c.equipment.join('、');
   }
   function create(opts) {
     var catalog = window.PlanCatalog, fields = catalog.filters, intents = catalog.intents;
-    function options(key) { return fields.find(function (f) { return f.key === key; }).options; }
     var id = 'plan-picker-' + (++serial);
     var pages = ['goals'], intro = true, timer = null;
-    var tab = 0, all = false, goals = [], answers = {}, gear = [];
+    var goal = '', answers = {};
     var direct, matches, index, gap;
     var query = '', filters = {}, draft, field = 0, libraryItems, cards;
     function screen() { return pages[pages.length - 1]; }
@@ -23285,148 +23767,78 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       pages.push('preview');
       return true;
     }
-    function priorities() {
-      if (!goals.length) return '先选一个主目标，还可以再选一个次目标。';
-      function tag(key, rank) {
-        var name = (rank ? '次目标' : '主目标') + ' · ' + intents[key].label;
-        return btn('remove', name + icon('close'), 'pk-remove', value(key) + ' aria-label="取消' + name + '"');
-      }
-      return tag(goals[0], 0) + (goals.length === 1 ? '<span>还可以选一个次目标</span>' :
-        btn('swap', icon('swap'), '', ' aria-label="互换主次目标"') + tag(goals[1], 1));
-    }
     function goalScreen() {
-      var rows = views[tab];
-      if (all) rows = rows.concat(views[1 - tab].filter(function (row) {
-        return !views[tab].some(function (item) { return item[0] === row[0]; });
-      }));
-      return introHead(1, '最近，你最想改善什么？') +
-        '<div class="pk-priority" aria-live="polite">' + priorities() + '</div>' +
-        '<div class="pk-tabs" role="group" aria-label="浏览方向">' +
-        btn('tab', '男性方向', 'pk-tab', value(0) + pressed(!tab)) +
-        btn('tab', '女性方向', 'pk-tab', value(1) + pressed(tab)) + '</div>' +
-        '<div class="pk-box pk-goals">' + rows.map(function (item) {
-          var key = item[0], rank = goals.indexOf(key);
-          return btn('goal', icon(key) + item[1] + '<span class="pk-rank" aria-hidden="true">' + (rank < 0 ? '' : rank + 1) + '</span>',
-            'pk-goal', value(key) + pressed(rank >= 0));
-        }).join('') + '</div><div class="pk-pair">' +
-        btn('all', (all ? '收起全部方向' : '查看全部方向') + icon('down'), 'pk-all', ' aria-expanded="' + all + '"') +
-        btn('unsure', '还不确定，先试试', 'pk-note') + '</div>' +
-        foot(btn('next', '下一步' + icon('arrow'), 'pk-cta', goals.length ? '' : ' disabled') +
+      return introHead(1, '最近，你最想实现什么改变？') +
+        '<div class="pk-box pk-goals" role="group" aria-label="选择一个训练目标">' +
+        Object.keys(goalNotes).map(function (key) {
+          return btn('goal', icon(key) + '<span>' + esc(intents[key].label) +
+            '<span class="pk-note">' + goalNotes[key] + '</span></span><span class="pk-rank" aria-hidden="true">' +
+            (goal === key ? icon('check') : '') + '</span>', 'pk-goal', value(key) + pressed(goal === key));
+        }).join('') + '</div>' + btn('unsure', '还不确定，先从基础训练开始', 'pk-unsure') +
+        foot(btn('next', '下一步' + icon('arrow'), 'pk-cta', goal ? '' : ' disabled') +
           '<div class="pk-links">' + btn('list', icon('library') + '直接选计划') + btn('restore', icon('restore') + '恢复已有数据') + '</div>');
     }
-    function toggleGoal(key) {
-      var rank = goals.indexOf(key);
-      if (rank !== -1) goals.splice(rank, 1);
-      else if (intents[key]) goals.splice(1, 1, key);
-    }
-
-    function question(key, label, cls, choices, extra) {
-      return '<section class="pk-question" data-question="' + key + '" role="group" aria-label="' + label + '"><h2>' + label +
-        '</h2><div class="pk-options ' + cls + '">' + choices.map(function (item, i) {
-          var v = item.value, text = item.label;
-          if (key === 'experience') text = states[i];
-          if (key === 'frequency') text = v + ' 次';
-          if (key === 'minutes') text = v + ' 分钟';
-          var selected = key === 'equipment' ? gear.indexOf(v) >= 0 : answers[key] === v;
-          return btn('answer', esc(text), 'pk-choice', ' data-key="' + key + '"' + value(v) + pressed(selected));
-        }).join('') + (extra || '') + '</div></section>';
+    function question(key, label, choices) {
+      return '<section class="pk-question" data-question="' + key + '" role="group" aria-label="' + esc(label) + '"><h2>' + label +
+        '</h2><div class="pk-options">' + choices.map(function (item) {
+          var text = esc(item[1]) + (item[2] ? '<span class="pk-note">' + esc(item[2]) + '</span>' : '');
+          return btn('answer', text, 'pk-choice', ' data-key="' + key + '"' + value(item[0]) + pressed(answers[key] === item[0]));
+        }).join('') + '</div></section>';
     }
     function recommendations() {
-      var main = intents[goals[0]] || {}, secondary = intents[goals[1]] || {};
+      var main = intents[goal] || {};
       return catalog.match(opts.catalog(), Object.assign({}, answers, {
-        intent: goals[0], goal: main.goal, part: main.part,
-        secondary: secondary.goal, secondaryPart: secondary.part,
-        equipment: gear, barbell: answers.barbell === 'yes'
+        intent: goal, goal: main.goal, part: main.part
       }));
     }
-    function missing(askBarbell) {
+    function missing() {
       if (!answers.place) return '场地';
-      if (!gear.length) return '可用器材';
       if (answers.frequency == null) return '每周频次';
-      if (!answers.minutes) return '单次时长';
       if (!answers.experience) return '力量训练经验';
-      if (askBarbell && !answers.barbell) return '杠铃经验';
       return '';
     }
     function conditions() {
-      var h = introHead(2, '这周怎么安排？') +
-        '<p class="pk-note pk-target">' + (goals.length ? '想练的方向：' + goals.map(function (g) { return intents[g].label; }).join('、') : '先从基础力量训练开始') + '</p>' +
-        question('place', '在哪里练？', '', options('place'));
-      if (answers.place === '健身房') {
-        h += question('equipment', '哪些器材可以用？可多选', 'pk-gear', options('equipment'));
-      } else if (answers.place === '在家') {
-        h += question('dumbbells', '家里有哪种哑铃？', '', [
-          { value: 'fixed', label: '一对固定重量' }, { value: 'adjustable', label: '可调或多对' },
-          { value: 'other', label: '没有成对哑铃' }
-        ]);
-        if (answers.dumbbells === 'other') {
-          return h + '<p class="pk-warning" role="status">目前的居家计划都需要一对哑铃。只有壶铃、弹力带或徒手时，暂时没有合适的计划。</p>' +
-            foot(btn('list', '浏览计划库', 'pk-cta'));
-        }
-      }
-      h += question('frequency', '每周最多能稳定练几次？', 'pk-options-days', [{ value: 1 }].concat(options('frequency')),
-        btn('unsure-days', '次数还不确定', 'pk-short', pressed(answers.frequency === 0))) +
-        question('minutes', '每次最多能留多久？', 'pk-options-time', options('minutes')) +
-        question('experience', '力量训练练过吗？', '', options('experience'));
-      var askBarbell = !missing() && recommendations().askBarbell;
-      if (askBarbell) h += question('barbell', '能独立完成杠铃深蹲、卧推和硬拉吗？', '', [
-        { value: 'yes', label: '能独立完成' }, { value: 'no', label: '还在学或不确定' }
-      ]);
-      var need = missing(askBarbell);
+      var h = introHead(2, '平时怎么安排训练？') +
+        '<p class="pk-note pk-target">目标：' + (goal ? esc(intents[goal].label) : '基础力量') + '</p>' +
+        question('place', '通常在哪里练？', [['健身房', '健身房'], ['在家', '家庭']]) +
+        question('frequency', '每周大概练几次？', [[2, '2 次'], [3, '3 次'], [4, '4 次'], [5, '5 次以上'], [1, '通常只有 1 次'], [0, '还不确定']]) +
+        question('experience', '你的力量训练经验？', experience);
+      var need = missing();
       return h + foot((need ? '<div class="pk-hint pk-note" role="status">请选择' + need + '</div>' : '') +
-        btn('match', '召唤训练伙伴', 'pk-cta', need ? ' disabled' : ''));
-    }
-    function answer(key, v) {
-      if (key === 'equipment') {
-        if (gear.indexOf(v) < 0) gear.push(v);
-        else gear.splice(gear.indexOf(v), 1);
-        if (gear.indexOf('杠铃') < 0) delete answers.barbell;
-        return;
-      }
-      if (key === 'place' && answers.place !== v) {
-        gear = v === '健身房' ? ['器械'] : [];
-        delete answers.dumbbells;
-        delete answers.barbell;
-      }
-      if (key === 'experience' && answers.experience !== v) delete answers.barbell;
-      if (key === 'dumbbells') gear = v === 'other' ? [] : ['哑铃'];
-      answers[key] = key === 'frequency' || key === 'minutes' ? Number(v) : v;
+        btn('match', '召唤我的训练伙伴', 'pk-cta', need ? ' disabled' : ''));
     }
     function summary() {
-      var names = goals.map(function (g) { return intents[g].label; }).join('、') || '基础力量';
-      return esc(names + ' · ' + answers.place) + '<br>' +
-        (answers.frequency ? '每周最多 ' + answers.frequency + ' 次 · ' : '') + answers.minutes + ' 分钟内';
+      return esc((goal ? intents[goal].label : '基础力量') + ' · ' + answers.place) +
+        (answers.frequency === 5 ? ' · 每周 5 次及以上' : answers.frequency ? ' · 每周约 ' + answers.frequency + ' 次' : '');
     }
     function match() {
       gap = recommendations();
-      if (missing(gap.askBarbell)) return;
+      if (missing()) return;
       matches = gap.matches;
       index = 0;
       if (opts.onMatch) opts.onMatch(matches.length > 0);
       pages.push(!matches.length ? 'empty' : reduced() ? 'result' : 'hello');
     }
     function reason(c) {
-      var main = intents[goals[0]], secondary = intents[goals[1]];
+      var main = intents[goal];
       var text = main ? main.why : '先熟悉几个基本动作，再根据记录调整重量。';
-      if (secondary && catalog.supports(c, secondary.goal, secondary.part)) text += '也能兼顾' + secondary.label + '。';
-      if (answers.frequency > c.frequency) text += '你每周最多能练 ' + answers.frequency + ' 次，先安排 ' + c.frequency + ' 次。';
+      if (answers.frequency > c.frequencyMax) text += '建议先每周练 ' + c.frequencyMax + ' 次，多出的时间留给恢复。';
+      else if (answers.frequency && answers.frequency < c.frequency) text += '没练完的部分下周接着练，不用补课。';
       return text;
     }
     function relatedText() {
-      return '这套全身训练有' + gap.related.evidence + '，但不是' + intents[goals[0]].label + '专项。';
+      return '这套全身训练有' + gap.related.evidence + '，但不是' + (goal === 'hips' ? '臀腿' : '胸肩背') + '专项。';
     }
     function noMatch() {
       var h = '<h1>暂时没有完全匹配的计划</h1><div class="pk-box pk-gap"><p>' + summary() + '</p>';
       if (gap.adjustments.length) h += '<p class="pk-note">保持其他条件不变，以下调整可以找到计划：</p>' +
         gap.adjustments.map(function (a) {
-          var text = a.key === 'minutes' ? '每次留出 ' + a.value + ' 分钟' : '每周安排 ' + a.value + ' 次';
+          var text = '如果能练到每周 ' + a.value + ' 次';
           return btn('adjust', text + icon('arrow'), 'pk-alt', value(a.key));
         }).join('');
       if (gap.related) h += '<p class="pk-reason">' + esc(relatedText()) + '</p>' + btn('related', '看看全身训练' + icon('arrow'), 'pk-alt');
       if (!gap.adjustments.length && !gap.related) {
-        var explanation = goals[0] === 'core' && answers.experience === '零基础'
-          ? '目前还没有适合零基础的腰腹专项计划。'
-          : '现有计划无法同时满足你的目标和训练条件。';
+        var explanation = answers.frequency === 1 ? '目前没有适合每周只练一次的完整计划。' : '现有计划无法同时满足你的目标和训练条件。';
         h += '<p class="pk-note">' + explanation + '可以返回修改，或自行查看计划要求。</p>';
       }
       return h + '</div>' + foot(btn('back', '修改训练安排', 'pk-cta') +
@@ -23457,7 +23869,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       return source() === 'related' ? gap.related.plan : matches[index];
     }
     function planOptions() {
-      return { source: source(), fixedDumbbells: answers.dumbbells === 'fixed' && current().place.indexOf('在家') >= 0 };
+      return { source: source(), intent: source() === 'recommendation' ? goal : '', place: source() === 'library' ? '' : answers.place };
+    }
+    function unavailable() {
+      return '<h1>目前的家庭计划需要一对哑铃</h1><p class="pk-reason">只有弹力带、壶铃或徒手时，暂时没有匹配的完整计划。可以换个场地，或先看看计划库。</p>' +
+        foot(btn('conditions', '修改训练安排', 'pk-cta') + '<div class="pk-links">' + btn('list', '浏览计划库') + '</div>');
     }
     function planScreen() {
       var selected = current();
@@ -23471,13 +23887,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (!week) h += '<p class="pk-reason">' + esc(detail.blurb) + '</p>';
       if (detail.needsMax) h += '<p class="pk-warning">这套计划需要四项最大重量，可先设置或换个方案。</p>';
       h += '</section>' + (week ? detail.days : detail.days.slice(0, 1)).map(dayHtml).join('');
-      if (options.fixedDumbbells) h += '<p class="pk-reason">按单只重量记录。保留这对哑铃的重量，先把每组次数做稳，不自动加重。</p>';
-      else if (selected.progression === 'dual') h += '<p class="pk-reason">先在范围内增加次数。负重动作每组都做到上限，再尝试加一档。</p>';
+      h += '<p class="pk-reason">' + esc(selected.recovery) + '</p>';
+      if (detail.progression === 'dual') h += '<p class="pk-note pk-easier">先增加次数。每组都做到上限且动作稳定，再试下一档。</p>';
+      if (selected.place.indexOf('在家') >= 0) h += '<p class="pk-note pk-easier">哑铃按单只重量记录。各组达到上限后，可以在记组时选择保持重量。</p>';
       if (selected.guidance) h += '<p class="pk-note pk-easier">' + esc(selected.guidance) + '</p>';
       h += '<p class="pk-note pk-easier">' + esc(selected.easier) + '</p>';
       if (week) h += '<p class="pk-note pk-easier">' + esc(selected.reference) + '</p>';
       if (result) h += btn('back', '修改训练安排', 'pk-alt');
-      var links = week ? btn('back', '收起整周') : btn('week', icon('calendar') + '查看整周');
+      if (options.place === '在家' && !week) h += btn('no-gear', '家里没有哑铃？', 'pk-alt');
+      var links = week ? btn('back', '收起安排') : btn('week', icon('calendar') + '查看完整安排');
       if (result) links += matches.length > 1 ? btn('another', icon('again') + '换一个方案') : btn('list', icon('library') + '探索其他计划');
       return h + foot(btn('start', (detail.needsMax ? '设置四项最大重量' : '开始今天的训练') + icon('arrow'), 'pk-cta') + '<div class="pk-links">' + links + '</div>');
     }
@@ -23526,7 +23944,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     function render() {
       var name = screen();
       var views = {
-        goals: goalScreen, conditions: conditions, hello: meet, empty: noMatch,
+        goals: goalScreen, conditions: conditions, hello: meet, empty: noMatch, unavailable: unavailable,
         result: planScreen, week: planScreen, preview: planScreen, related: planScreen, list: libraryScreen, filters: filterPanel
       };
       return '<div class="plan-picker pk-' + name + '" id="' + id + '">' + views[name]() + '</div>';
@@ -23534,15 +23952,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     function act(action, ds) {
       var v = ds && ds.v;
       switch (action) {
-        case 'pick-tab': tab = Number(v); all = false; break;
-        case 'pick-all': all = !all; break;
-        case 'pick-goal':
-        case 'pick-remove': toggleGoal(v); break;
-        case 'pick-swap': goals.reverse(); break;
-        case 'pick-unsure': goals = []; pages.push('conditions'); break;
-        case 'pick-next': if (goals.length) pages.push('conditions'); break;
-        case 'pick-answer': answer(ds.key, v); break;
-        case 'pick-unsure-days': answers.frequency = 0; break;
+        case 'pick-goal': if (intents[v]) goal = v; break;
+        case 'pick-unsure': goal = ''; pages.push('conditions'); break;
+        case 'pick-next': if (goal) pages.push('conditions'); break;
+        case 'pick-no-gear': pages.push('unavailable'); break;
+        case 'pick-conditions': pages = ['goals', 'conditions']; break;
+        case 'pick-answer': answers[ds.key] = ds.key === 'frequency' ? Number(v) : v; break;
         case 'pick-match': if (screen() === 'conditions' && !missing()) match(); break;
         case 'pick-skip':
           if (screen() === 'hello') {
@@ -23553,9 +23968,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         case 'pick-adjust':
           var adjustment = gap.adjustments.find(function (a) { return a.key === v; });
           if (!adjustment) return false;
-          answer(v, adjustment.value);
+          answers[v] = adjustment.value;
           back();
-          if (!missing(recommendations().askBarbell)) match();
+          if (!missing()) match();
           break;
         case 'pick-related': if (gap.related) pages.push('related'); break;
         case 'pick-another': index = (index + 1) % matches.length; break;
@@ -24330,10 +24745,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       toast('已有训练计划，已回到今天');
       return true;
     }
-    var def = GZ.templateDef(db, id, { fixedDumbbells: options.fixedDumbbells === true });
+    var def = GZ.templateDef(db, id);
     if (!def) return false;
     if (def.needsMax) { maxSettings = true; return true; }
-    try { GZ.startProgram(db, def); } catch (e) { toast(e.message); return false; }
+    try {
+      var program = GZ.startProgram(db, def);
+      // 只保留已确认计划的训练方向和场景，用于反馈和动作替代；自选不带入之前浏览的问卷。
+      if (options.intent) program.trainingIntent = options.intent;
+      if (options.place) program.trainingPlace = options.place;
+    } catch (e) { toast(e.message); return false; }
     if (!save(db)) { toast('未能保存计划，请检查本机存储后重试'); return false; }
     observe(function (state) {
       state.startedAt = Date.now();
@@ -24453,7 +24873,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!t.draft) t.draft = t.recordId ? GZ.blankDraft(db, t.day) : (t.drafts[t.day] || GZ.blankDraft(db, t.day));
     if (!t.recordId) t.drafts[t.day] = t.draft;
     if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
-    return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload, date: t.date || shDate() });
+    var vm = GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload, date: t.date || shDate() });
+    vm.trainingModel = (GZ.activeProgram(db) || {}).trainingModel;
+    return vm;
+  }
+  function trainingStamp(date, vm) {
+    if (vm.trainingModel) return date.slice(2).replace(/-/g, '.') + ' · 第 ' + vm.week + ' 轮 · ' + vm.day;
+    return Home.sessionStamp(date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
   }
   function entry(slot) { var d = S.train.draft; return d[slot] || (d[slot] = { v: null, done: 0 }); }
 
@@ -24882,13 +25308,50 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="inline-rest-track" aria-hidden="true"><i class="rest-fill" style="width:' + pct + '%"></i></div>' +
       '</div></div>';
   }
+  function dumbbellChoice(db, inLog) {
+    var fixed = GZ.fixedDumbbellMode(db);
+    if (fixed === null) return '';
+    if (inLog) {
+      if (typeof GZ.activeProgram(db).fixedDumbbells === 'boolean') return '';
+      return '<div class="effort" role="group" aria-label="这套计划的哑铃重量"><p>下次有更重的哑铃吗？<span>可在计划中修改</span></p>' +
+        '<div class="effort-choices load-mode"><button type="button" data-act="fixedload" data-v="fixed">保持这副</button>' +
+        '<button type="button" data-act="fixedload" data-v="adjustable">可以加重</button></div></div>';
+    }
+    return '<button type="button" class="load-choice" data-act="fixedload" aria-pressed="' + fixed + '">' +
+      (fixed ? '已固定哑铃重量 · 改为可加重' : '只有一对哑铃？固定这套计划的重量') + '</button>';
+  }
+  function changeDumbbells(choice) {
+    var db = load(), previous = GZ.fixedDumbbellMode(db);
+    var fixed = choice ? choice === 'fixed' : !previous;
+    if (previous === null || !GZ.setFixedDumbbells(db, fixed) || !save(db)) {
+      toast('未能保存哑铃设置，请重试');
+      return false;
+    }
+    toast(fixed ? '保持单只重量，先练次数和控制' : '各组达标后再建议加重');
+    return true;
+  }
+  function lastGroupFeedback(en) {
+    return '<div class="effort" role="group" aria-label="末组感受，选填">' +
+      '<p>末组还能做几次？<span>选填</span></p><div class="effort-choices">' +
+      [['easy', '轻松', '4 次以上'], ['steady', '刚好', '2–3 次'], ['hard', '吃力', '0–1 次']].map(function (item) {
+        return '<button type="button" data-act="logeffort" data-v="' + item[0] + '" aria-pressed="' + (en.effort === item[0]) +
+          '">' + item[1] + '<small>' + item[2] + '</small></button>';
+      }).join('') + '</div></div>';
+  }
+  function finalSetPrompts(it, en, reps) {
+    var sc = it.scheme || {}, target = sc.repMax || sc.reps;
+    var reached = Number(reps) >= target && (en.groups || []).length === it.sets - 1 &&
+      (en.groups || []).every(function (g) { return Number(g.reps) >= target; });
+    var effort = it.askEffort || reached || en.effort ? lastGroupFeedback(en) : '';
+    return effort + (reached && it.equip === '哑铃' ? dumbbellChoice(load(), true) : '');
+  }
   function renderSetLog(vm) {
     var ctx = logCtx(vm); if (!ctx) { S.train.log = null; return renderTrain(); }
     var t = S.train, it = ctx.it, en = ctx.en, screen = (t.log.screen === 'rest' ? 'work' : t.log.screen) || 'work';
     var index = (en.groups || []).length;
     var target = SL.targetOf(it, Math.min(index, it.sets - 1));
     var pending = en.pending || SL.defaultPending(en, it);
-    var stamp = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
+    var stamp = trainingStamp(t.date, vm);
     var enter = t._detailIn ? ' qm-enter' : '';
     t._detailIn = false;
     var h = '<div class="set-screen' + enter + ' screen-' + screen + '">';
@@ -25019,6 +25482,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       h += '</div>';
       if (t.log && t.log.iconHint && amrap) h += '<p class="hint">' + esc(SL.ICON_HINT) + '</p>';
       else if (amrap) h += '<p class="hint">至少 ' + esc(viewTarget.reps) + ' 次。按实际完成填写，多做如实记录。</p>';
+      if (vm.trainingModel && !t.recordId && !it.sub && !en.ex && !vm.deload && screen === 'work') {
+        if (cur === it.sets - 1 && (it.inputType === 'sets' || it.inputType === 'linear')) {
+          h += '<div id="finalSetPrompts">' + finalSetPrompts(it, en, showReps) + '</div>';
+        }
+      }
       h += '</div></div>' + inlineDetailRestHtml(it) + '<div class="log-bottom">';
       var can = !repEmpty;
       h += '<button type="button" class="home-cta" data-act="logsave"' + (can ? '' : ' disabled') + '>记下第 ' + (cur + 1) + ' 组</button>';
@@ -25657,6 +26125,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return homeShell(false, body, '');
   }
   function homeCoachPrompt(db, vm, focusItem, started, ready) {
+    if (vm.trainingModel && !vm.editing) {
+      if (vm.locked) return { text: '这一轮的 ' + vm.day + ' 已经完成。', mood: 'idle' };
+      if (!started && !ready) {
+        var phase = GZ.trainingPhase(db);
+        if (phase.day === vm.day) return { text: phase.label + ' · ' + phase.summary, mood: 'idle' };
+      }
+    }
     if (!Coach) {
       return {
         text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
@@ -25714,15 +26189,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     h += '<div class="qm-pad qm-pad-bottom" aria-hidden="true"></div></div>';
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
-    var stampText = Home.sessionStamp(t.date, vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
+    var stampText = trainingStamp(t.date, vm);
     if (vm.dayName && GZ.activePid(db0) !== GZ.LEGACY_PID) stampText += ' · ' + vm.dayName;
     h += '<div class="session-context' + (vm.isNextWeek ? ' is-next-week' : '') + '"><p class="when-line">' + esc(stampText) + '</p>' +
       (vm.isNextWeek ? '<span class="next-week-pill">本周已完成</span>' : '') + '</div>';
     if (vm.locked && vm.lockedInfo) {
       var L = vm.lockedInfo;
-      h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">本周 ' + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
+      h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">' + (vm.trainingModel ? '本轮 ' : '本周 ') + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
         sessionRows(L.items) +
-        '<div class="lk-tip">下周的 ' + vm.day + ' 会在本周 ' + vm.round.leftText + ' 完成后开放</div>' +
+        '<div class="lk-tip">' + (vm.trainingModel ? '完成 ' + vm.round.leftText + ' 后进入下一轮' : '下周的 ' + vm.day + ' 会在本周 ' + vm.round.leftText + ' 完成后开放') + '</div>' +
         '<button type="button" class="btn-primary lk-share" data-act="shareopen" data-id="' + L.id + '">查看今日战报</button>' +
         '<div class="sheet-btns"><div class="btn-ghost" data-act="editLocked" data-id="' + L.id + '">修改这次</div><div class="btn-ghost solid" data-act="day" data-day="' + vm.recommended + '">去练 ' + vm.recommended + '</div></div></div>';
     } else if (!vm.locked) {
@@ -25795,7 +26270,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         var sw = t.swap;
         if (ds.name === sw.curName) { dismissSwap(); return true; }
         sw.sel = ds.name;
-        var sr = GZ.recommendWeight(load(), ds.name, sw.slotRole, { preferLast: true });
+        var sr = GZ.recommendWeight(load(), ds.name, sw.slotRole, { preferLast: true, slot: sw.prescription });
         sw.weight = String(sr.weight); sw.weightTouched = false; sw.recText = sr.text; sw.recUnit = sr.unit; sw.recNote = sr.note; sw.recSourceLabel = sr.sourceLabel || ''; sw.selEquip = sr.equip;
         return true;
       case 'swapscope': t.swap.scope = ds.s; return true;
@@ -25963,6 +26438,11 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       case 'logstep': return logStep(ds);
       case 'logreps':
         logField('reps', el.value);
+        var prompts = document.getElementById('finalSetPrompts');
+        if (prompts) {
+          var groupCtx = logCtx(trainVM());
+          prompts.innerHTML = finalSetPrompts(groupCtx.it, groupCtx.en, el.value);
+        }
         var logEmptyNow = String(el.value).trim() === '';
         el.classList.toggle('is-empty', logEmptyNow);
         var saveBtn = document.querySelector('[data-act=logsave]');
@@ -25980,6 +26460,15 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       case 'logdot': return onLogDot(Number(ds.i));
       case 'closeconfirmyes': return acceptCloseConfirm();
       case 'closeconfirmno': return dismissCloseConfirm();
+      case 'fixedload': return changeDumbbells(ds.v);
+      case 'logeffort':
+        en = entry(t.log.slot);
+        if (en.effort === ds.v) delete en.effort;
+        else en.effort = ds.v;
+        document.querySelectorAll('[data-act=logeffort]').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.dataset.v === en.effort));
+        });
+        return false;
       case 'logsave': return commitSet();
       case 'logretry': return retryQuick();
       case 'logcorrectsave': return saveCorrection();
@@ -26125,9 +26614,17 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     model.nextDay = next && next.name;
     model.nextDayId = next && next.id;
     model.advice = FirstSession.advice(s);
+    var program = GZ.activeProgram(db);
+    if (program && program.trainingModel) {
+      model.context = trainingStamp(s.rec.date, { trainingModel: program.trainingModel, week: s.week, day: s.rec.day });
+      model.roundProgress = (wDone ? rdn.total : rdn.done) + '/' + rdn.total;
+      model.title = wDone ? '第 ' + s.week + ' 轮完成' : '训练完成';
+      model.progressNote = FirstSession.progress(db, s, program.trainingIntent);
+      if (wDone) model.nextPhase = GZ.trainingPhase(db);
+    }
     model.day = s.rec.day;
     model.weekDone = !!wDone;
-    model.cycleDone = !isCont && wDone && nCyc > dCyc;
+    model.cycleDone = !model.roundProgress && !isCont && wDone && nCyc > dCyc;
     model.cycle = dCyc;
     model.recap = Recap ? Recap.buildSessionRecap(db, rec.id) : null;
     return model;
@@ -26268,7 +26765,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var isRust = hl && (hl.kind === 'pr' || hl.kind === 'upgrade');
 
     var topMeta = rc
-      ? '<div class="fin-top"><span class="fin-plan-pill">' + esc(rc.identity.name) + ' · #' + rc.seq + ' 练</span><span class="fin-week-pill">本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal) + '</span></div>'
+      ? '<div class="fin-top"><span class="fin-plan-pill">' + esc(rc.identity.name) + ' · #' + rc.seq + ' 练</span><span class="fin-week-pill">' +
+        (r.roundProgress ? '本轮 ' + esc(r.roundProgress) : '本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal)) + '</span></div>'
       : '';
 
     var pills = '';
@@ -26292,8 +26790,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       '<div class="fin-kpis">' + metrics.map(function (m) {
         return '<span class="fin-kpi">' + m + '</span>';
       }).join('') + '</div>' +
+      (r.progressNote ? '<p class="fin-hl-sub">' + esc(r.progressNote) + '</p>' : '') +
       (r.nextDay ? '<p class="fin-hl-sub">下一练 · ' + esc(r.nextDay) + '</p>' : '') +
-      (r.advice ? '<p class="fin-hl-sub">' + esc(r.advice) + '</p>' : '') + '</div>';
+      (r.advice ? '<p class="fin-hl-sub">' + esc(r.advice) + '</p>' : '') +
+      (r.nextPhase ? '<p class="fin-hl-sub">下一轮 · ' + esc(r.nextPhase.label + '。' + r.nextPhase.advice) + '</p>' : '') + '</div>';
 
     var vizBlock = '';
     if (loaded && rc && RecapCards) {
@@ -26394,16 +26894,30 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var t = S.train, vm = trainVM(), it = vm.items.filter(function (x) { return x.slotId === slot; })[0];
     var ctx = GZ.swapContext(load(), t.day, slot);
     t.swap = { show: true, slotId: slot, dayId: t.day, slotRole: (ctx && ctx.role) || (it && it.role) || 'accessory', category: ctx.category, fit: 'plan', q: '', sel: '', scope: 'once', curName: it.name, planName: it.planName,
-      isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW };
+      isSub: it.sub, editing: !!t.recordId, rotates: ctx.rotates, week: ctx.week, weight: ctx.weightText, ctxW: ctx.weight, lastW: ctx.lastW,
+      prescription: ctx.prescription, options: vm.trainingModel && !t.recordId ? GZ.exerciseOptions(load(), slot) : [] };
   }
-  function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
+  function swapLib() { var sw = S.train.swap; return GZ.buildLibrary(load(), { slotId: sw.slotId, category: sw.category, fit: sw.fit, q: sw.q, current: sw.curName }); }
+  function swapRows(sw) {
+    var lib = swapLib(), h = '';
+    var options = !sw.q && sw.fit === 'plan' && !sw.isSub ? sw.options : null;
+    if (options && options.length) {
+      h = '<div class="sec-h">同类动作</div><div class="list">' + options.map(function (x) {
+        return '<button type="button" class="cell variant" data-act="swappick" data-name="' + esc(x.name) +
+          '" aria-pressed="' + (sw.sel === x.name) + '"><span class="flex1">' + esc(x.name) +
+          '<small>' + esc(x.reason) + '</small></span>' + CHEV + '</button>';
+      }).join('') + '</div><div class="sec-h">其他动作</div>';
+      lib.list = lib.list.filter(function (x) { return !options.some(function (o) { return o.name === x.name; }); });
+    }
+    return h + '<div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div>';
+  }
   function updateSwapList() {
     var el = document.getElementById('swapList'), sw = S.train.swap; if (!el) return;
-    el.innerHTML = '<div class="list">' + libRows(swapLib(), { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div>';
+    el.innerHTML = swapRows(sw);
     var sg = document.getElementById('swapSeg'); if (sg) sg.style.display = sw.q ? 'none' : '';
   }
   function renderSwap() {
-    var t = S.train, sw = t.swap, lib = swapLib(), cat = sw.category, h = '';
+    var t = S.train, sw = t.swap, cat = sw.category, h = '';
     var enter = t._subIn ? ' qm-enter' : '';
     t._subIn = false;
     var vm = trainVM();
@@ -26420,7 +26934,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         ? '<div class="sec-f t1-only">' + esc(cat.hint) + '</div>'
         : '<div id="swapSeg"' + (sw.q ? ' style="display:none"' : '') + '>' + seg(fitChoices(cat).map(function (x) { x.on = (x.data.indexOf('"' + sw.fit + '"') >= 0); return x; }), -1, 'swapfit') + '</div>' +
           (cat.hint ? '<div class="sec-f">' + esc(cat.hint) + '</div>' : '')) +
-      '<div class="lib-list" id="swapList"><div class="list">' + libRows(lib, { pick: true, sel: sw.sel, empty: '没有找到相关动作，请调整筛选或关键词' }) + '</div></div>' +
+      '<div class="lib-list" id="swapList">' + swapRows(sw) + '</div>' +
       '</div>';
     if (sw.sel) {
       var guide = exerciseGuide(load(), sw.sel);
@@ -26433,7 +26947,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (sw.scope === 'perm' && !sw.editing && sw.selEquip !== '自重' && sw.selEquip !== '有氧') h += '<div class="list"><div class="cell"><span class="flex1">起始重量</span><input class="cell-in num" inputmode="decimal" data-act="swapw" value="' + esc(sw.weight) + '" placeholder=" "><span class="unit">' + esc(sw.recUnit) + '</span></div></div>';
       h += '<div class="sec-f">' + (sw.scope === 'once' || sw.editing
         ? '仅替换本次训练，不改变「' + esc(sw.planName) + '」的阶段和重量。'
-        : '从第 ' + sw.week + ' 周起替换，仍按「' + esc(sw.category.label) + '」进阶，保留历史记录。') + '</div>' +
+        : '从第 ' + sw.week + (vm.trainingModel ? ' 轮' : ' 周') + '起替换，仍按「' + esc(sw.category.label) + '」进阶，保留历史记录。') + '</div>' +
         '<button type="button" class="btn-primary swap-ok" data-act="swapok">确认更换</button></div>';
     }
     return h + '</div>';
@@ -26522,7 +27036,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (!save(db)) { toast('这次更换还没记到本机'); return; }
       retargetLogged(en, sw.curName, sw.sel);
       delete en.ex; en.w = null; en.editW = false;
-      toast(r && r.base ? '已更换为 ' + sw.sel : '第 ' + r.fromWeek + ' 周起改为 ' + sw.sel);
+      toast(r && r.base ? '已更换为 ' + sw.sel : GZ.weekText(r.fromWeek, db.params) + '起改为 ' + sw.sel);
       dismissSwap(); clearSlotTransient(sw.slotId); persistOpen(); render();
     };
     if (had) {
@@ -26916,9 +27430,23 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (p.view === 'browse') return renderPlanBrowse();
     var db = load(), cur = GZ.activeProgram(db), vm = GZ.buildPlan(db, { cycle: p.cycle, date: shDate() }), h = '';
     var live = !cur || cur.status === 'active', holding = cur && cur.status === 'paused';
+    var phase = GZ.trainingPhase(db);
     h += planStatusCard(cur);
     h += '<div class="list plan-lib-entry"><div class="cell tap" data-act="openlib" role="button"><span class="flex1">计划库</span><span class="chev">›</span></div></div>';
-    if (live) {
+    if (live && phase) {
+      var target = window.PlanCatalog.intents[cur.trainingIntent];
+      var cadence = GZ.templateCatalog().find(function (c) { return c.id === GZ.templateKey(cur.template); });
+      var frequencyNote = cadence && FirstSession.cadenceAdvice(db, cadence.frequencyMin, shDate());
+      h += '<div class="card next-card phase-card"><div class="row"><div class="flex1"><span class="cap">' +
+        (target ? esc(target.label) + ' · ' : '') + esc(phase.label) + '</span><div class="next-t">下一练 · ' + esc(vm.next.name) +
+        '</div></div><button class="go-btn" data-act="go" data-day="' + esc(vm.next.day) + '">去训练</button></div>' +
+        '<div class="prog"><div class="row between"><span class="cap">第 ' + phase.round + ' 轮</span><span class="cap">' +
+        vm.weekDone + ' / ' + vm.weekPlanned + ' 练</span></div><div class="bar"><div class="bar-in" style="width:' + vm.weekProgress + '%"></div></div></div>' +
+        '<p class="hold-s">' + esc(phase.summary) + '</p><p class="hold-s">' + esc(phase.advice) + '</p>' +
+        (cadence ? '<p class="hold-s">' + esc(cadence.recovery) + '</p>' : '') +
+        (frequencyNote ? '<p class="hold-s">' + esc(frequencyNote) + '</p><button class="load-choice" data-act="openlib">查看其他计划</button>' : '') +
+        dumbbellChoice(db) + '</div>';
+    } else if (live) {
       h += '<div class="card next-card"><div class="row"><div class="flex1"><span class="cap">' + (vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练') + '</span><div class="next-t"><span class="num accent">' + vm.next.day + '</span> ' + vm.next.name + '</div>' +
         '<span class="cap">' + vm.next.weekText + (vm.next.deload ? ' · 减载周' : '') + '</span></div><div class="go-btn" data-act="go" data-day="' + vm.next.day + '">去训练</div></div>' +
         (vm.continuous
@@ -26945,7 +27473,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     h += '<div class="card plan-matrix" data-plan-grid="' + esc(gridSig) + '"><div class="card-title">' + matTitle + '<span class="s">' + gridLabel + '</span></div><div class="grid-head' + (wide ? ' wide' : '') + '"><span class="gw"></span>' +
       vm.days.map(function (d) { return '<span class="gh num">' + d.id + '</span>'; }).join('') + '</div>';
     vm.rows.forEach(function (row, rIdx) {
-      var wkLabel = 'W' + (vm.continuous ? row.week : row.wc);
+      var wkLabel = phase ? row.week + '轮' : 'W' + (vm.continuous ? row.week : row.wc);
       h += '<div class="grid-row' + (wide ? ' wide' : '') + '"><div class="gw"><span class="num">' + wkLabel + '</span>' + (row.deload ? '<span class="dltag">减载</span>' : '') + '</div>' +
         row.cells.map(function (c, cIdx) {
           var isDone = c.status === 'done';
@@ -27058,10 +27586,12 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   function planCard(db, c) {
     var inst = openInstance(db, c.id);
     var ended = !inst && GZ.programList(db).some(function (p) { return GZ.templateKey(p.template) === c.id && p.status === 'ended'; });
+    var legacy = inst && !GZ.programById(db, inst.id).trainingModel;
     return '<div class="card lib-card tap" data-act="browse" data-id="' + c.id + '"><div class="row between"><span class="tpl-name">' + esc(inst && inst.name || c.name) + '</span>' + stPill(inst ? inst.status : (ended ? 'ended' : '')) + '</div>' +
-      '<div class="tpl-days">' + esc(c.days) + ' · 每次约 ' + c.minutes + ' 分钟' + (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' + tplTags(c) +
-      (c.requirement ? '<div class="hold-s">' + esc(c.requirement) + '</div>' : '') +
-      '<div class="tpl-blurb">' + esc(c.blurb) + '</div><div class="lib-more">查看安排 <span class="chev">›</span></div></div>';
+      '<div class="tpl-days">' + (legacy ? '沿用原计划' : '每轮 ' + c.frequency + ' 练 · 每次约 ' + c.minutes + ' 分钟') +
+      (inst && inst.sessions ? ' · 已练 ' + inst.sessions + ' 次' : '') + '</div>' +
+      (legacy ? '' : tplTags(c) + (c.requirement ? '<div class="hold-s">' + esc(c.requirement) + '</div>' : '') +
+      '<div class="tpl-blurb">' + esc(c.blurb) + '</div>') + '<div class="lib-more">查看安排 <span class="chev">›</span></div></div>';
   }
   function renderPlanLib() {
     return '<div class="lib-back" data-act="libback">‹ 计划</div><div class="pg-title">计划库</div>' + renderPlanLibBody();
@@ -27085,23 +27615,24 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     if (!prev) return '<div class="lib-back" data-act="libback">‹ 计划库</div><div class="pg-title">计划详情</div>';
     var inst = openInstance(db, prev.id);
     var h = '<div class="lib-back" data-act="backlib">‹ 计划库</div><div class="pg-title">' + esc(prev.name) + '</div>';
-    h += '<div class="card"><div class="row between"><span class="tpl-days">' + esc(prev.daysLabel) + '</span>' + stPill(inst ? inst.status : '') + '</div><div class="tpl-blurb">' + esc(prev.blurb) + '</div>';
+    var rolling = !inst || GZ.programById(db, inst.id).trainingModel;
+    h += '<div class="card"><div class="row between"><span class="tpl-days">' + (rolling ? '每轮 ' + prev.days.length + ' 练' : '原计划 · ' + prev.days.length + ' 个训练日') + '</span>' + stPill(inst ? inst.status : '') + '</div>' +
+      '<div class="tpl-blurb">' + (rolling ? esc(prev.blurb) : '保留开始时的动作和进阶规则。') + '</div>';
     if (inst) h += '<div class="hold-s">这套' + (inst.status === 'active' ? '正在进行' : '已暂停') + (inst.sessions ? '，已练 ' + inst.sessions + ' 次' : '') + '。</div>';
     var meta = GZ.templateCatalog().find(function (c) { return c.id === prev.id; });
-    if (meta) {
+    if (meta && rolling) {
       h += tplTags(meta) + '<div class="hold-s">每次约 ' + meta.minutes + ' 分钟' + (meta.easier ? ' · ' + esc(meta.easier) : '') + '</div>';
-      [meta.requirement, meta.guidance, meta.reference].forEach(function (line) {
+      [meta.requirement, meta.recovery, meta.guidance, meta.reference].forEach(function (line) {
         if (line) h += '<div class="hold-s">' + esc(line) + '</div>';
       });
     }
     h += '<div class="plan-ops">' + (prev.needsMax
       ? '<button class="btn-ghost" data-act="setmax">需先设置四项最大重量 ›</button>'
       : browseOps(inst, prev.id)) + '</div></div>';
-    h += planCycleCard(db, prev.id, prev.days.length);
     prev.days.forEach(function (d) {
       h += '<div class="card"><div class="card-title"><span class="t"><span class="num">' + esc(d.id) + '</span> ' + esc(d.name) + '</span></div>';
       d.slots.forEach(function (s) {
-        h += '<div class="ov-row">' + roleTag(s.role, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + '</span></div>' +
+        h += '<div class="ov-row">' + roleTag(s.role, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + (s.rest ? ' · 休息 ' + s.rest + ' 秒' : '') + '</span></div>' +
           '<div class="ov-right"><span class="num ov-w">' + esc(s.weight) + '</span></div></div>';
       });
       h += '</div>';
@@ -27124,53 +27655,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     return h;
   }
   function toolsAct(act, ds, el) { return planAct(act, ds, el); }
-  function cycleSource(db, tpl) {
-    var inst = openInstance(db, tpl);
-    if (inst && inst.active) return db.params;
-    if (inst) {
-      var raw = GZ.programById(db, inst.id);
-      if (raw && raw.snap && raw.snap.params) return raw.snap.params;
-    }
-    var def = GZ.templateDef(db, tpl);
-    return Object.assign({}, GZ.defaultParams(), (def && def.params) || {}, (S.plan.tune || {})[tpl] || {});
-  }
-  function writePlanCycle(tpl, fn, tip) {
-    var db = load(), inst = openInstance(db, tpl);
-    var prog = (inst && inst.progression) || ((GZ.templateDef(db, tpl) || {}).progression) || 'gzclp';
-    if (inst && inst.active) { fn(db.params, prog); save(db); toast(tip || '已更新，数据已重算'); return true; }
-    if (inst) {
-      var raw = GZ.programById(db, inst.id);
-      if (!raw || !raw.snap || !raw.snap.params) return false;
-      fn(raw.snap.params, prog); save(db); toast(tip || '已更新这套计划'); return true;
-    }
-    var next = Object.assign({}, cycleSource(db, tpl));
-    fn(next, prog);
-    S.plan.tune = S.plan.tune || {};
-    S.plan.tune[tpl] = prog === 'gzclp'
-      ? { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks, deloadEnabled: next.deloadEnabled, deloadEvery: next.deloadEvery }
-      : { weeksPerCycle: next.weeksPerCycle, totalWeeks: next.totalWeeks };
-    toast('开始这套计划时会用这些设置'); return true;
-  }
-  function planCycleCard(db, tpl, dayCount) {
-    var P = cycleSource(db, tpl), inst = openInstance(db, tpl);
-    var prog = (inst && inst.progression) || ((GZ.templateDef(db, tpl) || {}).progression) || 'gzclp';
-    var gz = prog === 'gzclp', wave = prog === 'w531', weeks = P.weeksPerCycle || P.totalWeeks || 8;
-    var inp = function (k, v, unit) { return '<input class="f-in num" inputmode="numeric" data-act="plannum" data-id="' + esc(tpl) + '" data-k="' + k + '" value="' + v + '" placeholder=" "><span class="f-u">' + unit + '</span>'; };
-    if (gz) {
-      var hg = '<div class="sec-h">减载设置</div><div class="list">' +
-        '<div class="cell"><span class="flex1">减载周</span><label class="ios-sw green"><input type="checkbox" data-act="plandel" data-id="' + esc(tpl) + '" ' + (P.deloadEnabled ? 'checked' : '') + '><i></i></label></div>';
-      if (P.deloadEnabled) hg += '<div class="cell"><span class="flex1">每</span>' + inp('every', P.deloadEvery || 6, '周减载') + '</div>';
-      hg += '</div><div class="sec-f">本版 GZCLP 持续线性进阶，不设固定 8 周轮换。' + (P.deloadEnabled ? '每 ' + (P.deloadEvery || 6) + ' 周减载一次：T1 −50%、T2 −40%、T3 少 1 组（不影响进阶）。' : '这套计划目前不安排减载周。') + '</div>';
-      return hg;
-    }
-    var h = '<div class="sec-h">这套计划的周期</div><div class="list">';
-    if (wave) h += '<div class="cell"><span class="flex1">每轮周数</span><span class="val">固定 4 周 / 轮</span></div><div class="cell"><span class="flex1">计划总周数</span>' + inp('span', P.totalWeeks || 16, '周') + '</div>';
-    else h += '<div class="cell"><span class="flex1">每轮周数</span>' + inp('len', weeks, '周 / 轮') + '</div>';
-    h += '</div><div class="sec-f">';
-    if (wave) h += '5/3/1 固定每 4 周一个波浪，第 4 周为减载恢复周。计划总长度 ' + (P.totalWeeks || 16) + ' 周。';
-    else h += '这套计划每 ' + weeks + ' 周一轮，按该计划原版规则推进。';
-    return h + '</div>';
-  }
   function browseOps(inst, tpl) {
     if (!inst) return '<div class="btn-ghost solid" data-act="starttpl" data-id="' + tpl + '">开始</div>';
     if (inst.status === 'active') return '<div class="btn-ghost" data-act="pausecur">暂停</div><div class="btn-ghost op-end" data-act="endcur">结束</div>';
@@ -27214,6 +27698,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     persistOpen();
   }
   function planAct(act, ds, el) {
+    if (act === 'fixedload') return changeDumbbells();
     var p = S.plan;
     if (act === 'setmax') return openSettings('plan');
     if (act === 'swappick' && p.slot && p.slot.mode === 'pick') {
@@ -27246,16 +27731,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
     if (act === 'backlib') { p.view = 'lib'; return true; }
     if (act === 'browse') { p.tpl = ds.id; p.view = 'browse'; return true; }
-    if (act === 'plannum') {
-      var n = parseInt(el.value, 10);
-      if (!n || n < 1 || n > 52) { toast('请填 1 到 52 周'); return true; }
-      return writePlanCycle(ds.id || p.tpl, function (params, prog) {
-        if (ds.k === 'span') params.totalWeeks = n;
-        else if (ds.k === 'every') params.deloadEvery = prog === 'gzclp' ? n : Math.min(n, params.weeksPerCycle || params.totalWeeks || n);
-        else { params.weeksPerCycle = n; if (prog !== 'w531') params.totalWeeks = n; }
-      });
-    }
-    if (act === 'plandel') return writePlanCycle(ds.id || p.tpl, function (params) { params.deloadEnabled = !!el.checked; });
     if (act === 'pausecur') {
       var cur = GZ.activeProgram(load());
       if (!cur || cur.status !== 'active') return false;
@@ -27304,12 +27779,9 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       confirmBox('开始「' + cat.name + '」？', note, function () {
         var dbn = load(), def = GZ.templateDef(dbn, ds.id);
         if (!def) { toast('没有这套计划'); return; }
-        var tune = (S.plan.tune || {})[ds.id];
-        if (tune) def.params = Object.assign({}, def.params, tune);
         if (openInstance(dbn, ds.id)) { toast('已有这套计划，请继续训练'); return; }
         try { GZ.startProgram(dbn, def); } catch (e) { toast(e.message); return; }
         if (!saveTransition(dbn)) return toast('未能保存，请重试');
-        if (S.plan.tune) delete S.plan.tune[ds.id];
         resetTrain(); S.plan.view = ''; S.tab = 'train'; toast('已开始 ' + def.name); render();
       });
       return false;
@@ -27383,7 +27855,8 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }).join('') + '</div>';
   }
   function renderStats(skipBar) {
-    var s = GZ.buildStats(viewDb()), st = S.stats, k = s.kpi, prof = s.profile || { mode: 'strength' };
+    var db = viewDb(), s = GZ.buildStats(db), st = S.stats, k = s.kpi, prof = s.profile || { mode: 'strength' };
+    var unit = db.params.__rounds ? '轮' : '周';
     if (!s.e1rm.length) st.lift = 0;
     else if (st.lift < 0 || st.lift >= s.e1rm.length) st.lift = 0;
     if (!s.weightTrend.length) st.day = 0;
@@ -27409,13 +27882,13 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? esc(unitTxt) : '') + '</span><span class="cap hero-d">' + esc(cur.bestDate) + '</span></div>';
       if (weeksN < 2) {
         var emptyTitle = weeksN === 1
-          ? ('已记录 1 周' + esc(cur.name) + '，再跨 1 周就能看到趋势')
-          : ('再跨 2 周记录' + esc(cur.name) + '就能看到趋势');
+          ? ('已记录 1 ' + unit + esc(cur.name) + '，再跨 1 ' + unit + '就能看到趋势')
+          : ('再跨 2 ' + unit + '记录' + esc(cur.name) + '就能看到趋势');
         h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < weeksN ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
           '<div class="ec-t">' + emptyTitle + '</div><div class="ec-s">' + esc(cur.emptyHint || '至少跨 2 个训练周记录才能画出趋势线') + '</div></div>';
       } else {
         h += '<canvas id="c_e1" class="cv"></canvas>' +
-          '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">' + esc(unitTxt) + ' / 周</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">W' + s.totalWeeks + ' 预测</span></div></div>';
+          '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">' + esc(unitTxt) + ' / ' + unit + '</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">第 ' + s.totalWeeks + ' ' + unit + '预测</span></div></div>';
       }
       if (cur.sampleTip && weeksN >= 2) h += '<div class="tip">' + esc(cur.sampleTip) + '</div>';
       else if (cur.vs1RM !== null && cur.vs1RM > 3) h += '<div class="tip">已超过录入 1RM ' + cur.vs1RM + '%，可以在设置里更新 1RM</div>';
@@ -27437,7 +27910,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     }
 
     if (prof.mode !== 'cardio' && s.volume && s.volume.stacks && s.volume.stacks.length) {
-      h += '<div class="card"><div class="card-title"><span class="t">每周容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
+      h += '<div class="card"><div class="card-title"><span class="t">每' + unit + '容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
         s.volume.stacks.map(function (x) { return '<div class="lg"><div class="sw" style="background:' + x.color + '"></div>' + esc(x.name) + '</div>'; }).join('') + '</div></div>';
     }
 
@@ -27758,7 +28231,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
     var mainLab = rc.mainLabel || GZ.roleLabel(GZ.progressionOf(db).id, 'main');
     if (!vm.logs.length) {
       h += '<div class="card recap-diag"><div class="recap-top"><span class="recap-status info">刚开始</span></div>' +
-        '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按周复盘。</p>' +
+        '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按' + (db.params.__rounds ? '轮' : '周') + '复盘。</p>' +
         (historyReadOnly()
           ? '<p class="cap">这套计划还没有训练记录。</p>'
           : '<button type="button" class="recap-empty-cta" data-act="sharetrain">去「今天」完成第一练 ›</button>') + '</div>';
@@ -27788,7 +28261,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (filter !== 'all' && filter !== 'warn' && dayIds.indexOf(filter) < 0) filter = 'all';
       var chips = [{ k: 'all', label: '全部' }].concat(dayIds.map(function (id) { return { k: id, label: id }; }));
       if (rc.hasWarn) chips.push({ k: 'warn', label: '仅看预警' });
-      h += '<div class="sec-h">按周复盘与记录</div><div class="recap-chips" role="group" aria-label="筛选训练记录">' + chips.map(function (c) {
+      h += '<div class="sec-h">按' + (db.params.__rounds ? '轮' : '周') + '复盘与记录</div><div class="recap-chips" role="group" aria-label="筛选训练记录">' + chips.map(function (c) {
         return '<button type="button" class="chip' + (filter === c.k ? ' on' : '') + '" data-act="wfilter" data-f="' + esc(c.k) + '" aria-pressed="' + (filter === c.k) + '">' + esc(c.label) + '</button>';
       }).join('') + '</div>';
       var shown = 0;
@@ -27802,7 +28275,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
           (g.range ? '<span class="recap-range">' + esc(g.range) + '</span>' : '') + '</div><div class="row dflags">' +
           (g.days || []).map(function (d) { return '<span class="dflag num ' + (d.on ? 'on' : '') + '">' + esc(d.id) + '</span>'; }).join('') +
           '<span class="recap-focus ' + esc(g.focusTone || 'info') + '">' + esc(g.focus) + '</span></div></div>' +
-          '<button type="button" class="wk-share" data-act="weekopen" data-week="' + g.week + '">分享周报</button></div>' +
+          '<button type="button" class="wk-share" data-act="weekopen" data-week="' + g.week + '">' + (db.params.__rounds ? '分享本轮' : '分享周报') + '</button></div>' +
           '<div class="recap-week-bar"><span class="recap-week-vol num">' + esc(g.volText) + (g.dv ? '<em class="recap-dv ' + (g.dvUp ? 'up' : 'down') + '">' + esc(g.dv) + '</em>' : '') + '</span>' +
           '<button type="button" class="recap-wtoggle" data-act="wtoggle" data-week="' + g.week + '" data-open="' + (wOpen ? '1' : '0') + '" aria-expanded="' + wOpen + '">' + (wOpen ? '收起 ' + list.length + ' 次 ⌃' : '展开 ' + list.length + ' 次 ⌄') + '</button></div>';
         if (wOpen) {
@@ -28138,10 +28611,10 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       if (sh.kind === 'week') sh.week = data.week;
       if (sh.kind === 'month') sh.ym = data.ym;
     }
-    var title = sh.kind === 'week' ? '分享本周训练' : sh.kind === 'month' ? '分享本月训练' : '小红书训练战报';
     var db = shareDb(sh), period = '';
+    var title = sh.kind === 'week' ? (db.params.__rounds ? '分享本轮训练' : '分享本周训练') : sh.kind === 'month' ? '分享本月训练' : '小红书训练战报';
     if (data && sh.kind === 'week' && data.weeks && data.weeks.length) {
-      period = '<label class="share-period">' + esc(data.weekText) + ' ▾<select data-act="weekpick" aria-label="选择训练周">' +
+      period = '<label class="share-period">' + esc(data.weekText) + ' ▾<select data-act="weekpick" aria-label="选择训练' + (db.params.__rounds ? '轮' : '周') + '">' +
         data.weeks.map(function (w) { return '<option value="' + w + '"' + (w === data.week ? ' selected' : '') + '>' + esc(GZ.weekText(w, db.params)) + '</option>'; }).join('') +
         '</select></label>';
     } else if (data && sh.kind === 'month' && data.months && data.months.length) {
@@ -28149,7 +28622,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
         data.months.map(function (m) { return '<option value="' + m + '"' + (m === data.ym ? ' selected' : '') + '>' + esc(Monthly.ymText(m)) + '</option>'; }).join('') +
         '</select></label>';
     }
-    var kinds = [['day', '这次'], ['week', '周报'], ['month', '月报']].map(function (k) {
+    var kinds = [['day', '这次'], ['week', db.params.__rounds ? '本轮' : '周报'], ['month', '月报']].map(function (k) {
       var on = sh.kind === k[0];
       return '<button type="button" class="share-kind-btn' + (on ? ' on' : '') + '" data-act="sharekind" data-kind="' + k[0] + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + k[1] + '</button>';
     }).join('');
