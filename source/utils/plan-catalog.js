@@ -10,22 +10,19 @@
     fat_loss: '减脂与体重管理', muscle_gain: '增肌与健康增重', reshape: '身材塑形',
     posture: '躯干与肩背控制', health: '恢复训练习惯', strength: '提升力量'
   };
-  // 浏览方向只决定显示顺序。保留具体诉求，避免「胸肩背」退化成任意增肌计划。
+  // 推荐只选一个目标。计划库仍按目标、部位等独立筛选。
   var intents = {
-    fat: { label: '减脂', goal: 'fat_loss', why: '减脂期间，用全身力量训练维持肌肉和力量。' },
     muscle: { label: '增肌', goal: 'muscle_gain', why: '想增肌，先稳定完成每组次数，再逐步增加训练量。' },
-    strength: { label: '力量', goal: 'strength', why: '想提高力量，每周重复练习主要动作，记录重量和次数。' },
-    health: { label: '恢复习惯', goal: 'health', why: '先从每周两练恢复习惯，两次之间留一天休息。' },
-    upper: { label: '胸肩背', goal: 'muscle_gain', part: ['胸肌', '肩背'], why: '这一周同时安排胸部推举、肩部和背部练习。' },
-    hips: { label: '臀腿', goal: 'reshape', part: '臀腿', why: '每周两次以上练臀腿，分别练蹲起和伸髋。' },
-    back: { label: '肩背', goal: 'reshape', part: '肩背', why: '每周多次练划船和肩部动作，重点在肩背。' },
-    core: { label: '腰腹', goal: 'reshape', part: '腰腹', why: '用死虫式和鸟狗式练习四肢移动时保持躯干稳定。' },
-    posture: { label: '体态', goal: 'posture', part: '肩背', why: '从肩背发力和躯干稳定练起，练习控制身体。' }
+    fat: { label: '减脂', goal: 'fat_loss', why: '减脂期间，用全身力量训练维持肌肉和力量，配合饮食和日常活动。' },
+    strength: { label: '提升力量', goal: 'strength', why: '反复练习主要动作，动作稳定后再加重。' },
+    hips: { label: '塑造臀腿', goal: 'reshape', part: '臀腿', why: '每轮安排多次臀腿练习，分别练蹲起和伸髋。' },
+    upper: { label: '强化胸肩背', goal: 'muscle_gain', part: ['胸肌', '肩背'], why: '每轮重点练胸、肩和背，也保留下肢训练。' }
   };
-  var experience = ['零基础', '初学者', '有经验', '高阶训练者'];
+  var experience = ['零基础', '初学者', '有经验'];
   var regular = experience.slice(1), advanced = experience.slice(2);
   var simple = ['健身房', '在家'], gym = ['健身房'];
   var equipment = ['器械', '哑铃', '杠铃', '单杠'];
+  function roundLabel(n) { return '每轮 ' + n + ' 练'; }
   function filter(key, label, values, format) {
     return { key: key, label: label, options: values.map(function (value) {
       return { value: value, label: format ? format(value) : value };
@@ -36,7 +33,7 @@
     filter('experience', '适合人群', experience),
     filter('place', '场地', simple),
     filter('equipment', '器材', equipment, function (e) { return e === '器械' ? '固定器械' : e; }),
-    filter('frequency', '每周频次', [2, 3, 4, 5, 6], function (n) { return '每周 ' + n + ' 练'; }),
+    filter('frequency', '每轮几练', [2, 3, 4, 5, 6], roundLabel),
     filter('minutes', '单次时长', [20, 25, 30, 45, 60, 75], function (n) { return n + ' 分钟内'; }),
     filter('part', '重点部位', ['全身', '肩背', '胸肌', '臀腿', '腰腹', '手臂']),
     filter('type', '训练类型', ['力量训练', '身体控制'])
@@ -52,10 +49,10 @@
   register('肩背活动 跪姿俯卧撑 俯卧撑', 'assist', '自重', 0, 0);
   register('鸟狗式 站姿提踵 臀桥 死虫式 卷腹', 'accessory', '自重', 0, 0);
   register('高脚杯深蹲 哑铃罗马尼亚硬拉 哑铃俯身划船 站姿哑铃推肩 哑铃分腿蹲', 'assist', '哑铃', 1, 2);
-  register('反向飞鸟 锤式弯举', 'accessory', '哑铃', 1, 1);
+  register('反向飞鸟 锤式弯举 哑铃侧平举', 'accessory', '哑铃', 1, 1);
   register('腿举 坐姿器械推胸 坐姿器械推肩', 'assist', '器械', 2.5, 5);
   register('坐姿划船 高位下拉 胸部支撑划船', 'assist', '器械', 2.5, 2.5);
-  register('坐姿腿弯举 面拉 绳索夹胸', 'accessory', '器械', 2.5, 2.5);
+  register('坐姿腿弯举 面拉', 'accessory', '器械', 2.5, 2.5);
   register('腿外展 提踵 蝴蝶机反向飞鸟', 'accessory', '器械', 2.5, 5);
   register('杠铃深蹲', 'main', '杠铃', 10, 2.5);
   register('臀推 罗马尼亚硬拉', 'assist', '杠铃', 10, 2.5);
@@ -63,7 +60,7 @@
 
   var plans = [], weeks = Object.create(null);
   // 每行是固定训练日：[日名, [动作, 组数, 最少次数, 最多次数, 组间秒数], ...]。
-  // 时长按一周较长的一练预留，包括组间休息、准备与换动作。周频次和器材从整周内容取得。
+  // 时长按较长的一练预留，包括组间休息、准备与换动作。frequency 保留标准一轮天数。
   function plan(id, name, blurb, targets, audience, places, minutes, parts, type, easier, week) {
     var names = [];
     week.forEach(function (day) {
@@ -74,7 +71,7 @@
     weeks[id] = week;
     plans.push({
       id: id, name: name, blurb: blurb, goals: targets, focus: targets[0], progression: 'dual',
-      days: '每周 ' + week.length + ' 练', frequency: week.length, minutes: minutes,
+      days: roundLabel(week.length), frequency: week.length, minutes: minutes,
       experience: audience, place: places, part: parts,
       equipment: equipment.filter(function (eq) { return names.some(function (n) { return exercises[n].equip === eq; }); }),
       type: type, easier: easier, keywords: names
@@ -91,11 +88,23 @@
       ['蹲与推', ['高脚杯深蹲', 3, 8, 12, 90], ['站姿哑铃推肩', 3, 8, 10, 90], ['哑铃俯身划船', 3, 8, 12, 75], ['臀桥', 2, 10, 15, 60]],
       ['髋与拉', ['哑铃罗马尼亚硬拉', 3, 8, 12, 90], ['哑铃俯身划船', 3, 8, 12, 90], ['跪姿俯卧撑', 3, 6, 12, 75], ['锤式弯举', 2, 10, 15, 60]]
     ]);
-  plan('db_strength', '哑铃基础力量', '三次分别先练深蹲、推肩和髋铰链，用较低次数练稳定发力。',
-    ['strength', 'muscle_gain'], regular, simple, 30, ['全身'], '力量训练', '高脚杯深蹲可改为徒手深蹲，俯卧撑可改跪姿。', [
-      ['蹲起发力', ['高脚杯深蹲', 4, 5, 8, 120], ['哑铃俯身划船', 3, 6, 8, 105], ['俯卧撑', 3, 5, 8, 90], ['死虫式', 2, 6, 10, 60]],
-      ['推举发力', ['站姿哑铃推肩', 4, 5, 8, 120], ['哑铃分腿蹲', 3, 5, 8, 105], ['反向飞鸟', 3, 10, 12, 75], ['鸟狗式', 2, 6, 8, 60]],
-      ['髋部发力', ['哑铃罗马尼亚硬拉', 4, 5, 8, 120], ['哑铃俯身划船', 4, 6, 8, 105], ['俯卧撑', 3, 5, 8, 90]]
+  plan('machine_build', '固定器械全身增肌', '重点练胸肩背。两次推胸配合划船、下拉和推肩，每次也练腿举或腿弯举。',
+    ['muscle_gain', 'fat_loss'], regular, gym, 40, ['全身', '胸肌', '肩背'], '力量训练', '推肩时若腰背离开靠垫，先减轻一档，缩小下放幅度。', [
+      ['推胸与划船', ['坐姿器械推胸', 4, 8, 12, 120], ['坐姿划船', 3, 8, 12, 105], ['腿举', 3, 8, 12, 120], ['坐姿腿弯举', 2, 10, 15, 75], ['蝴蝶机反向飞鸟', 2, 12, 15, 60]],
+      ['下拉与推肩', ['高位下拉', 4, 8, 12, 105], ['坐姿器械推肩', 3, 8, 12, 105], ['腿举', 3, 10, 15, 120], ['面拉', 2, 12, 15, 60], ['死虫式', 2, 6, 10, 60]],
+      ['划船与推胸', ['胸部支撑划船', 3, 8, 12, 105], ['坐姿器械推胸', 4, 8, 12, 120], ['坐姿腿弯举', 3, 10, 15, 75], ['坐姿器械推肩', 2, 10, 12, 90], ['提踵', 2, 12, 15, 60]]
+    ]);
+  plan('upper_db', '哑铃全身增肌', '不用训练凳。俯卧撑练胸，划船练背，推肩和侧平举练肩。下肢轮流练深蹲、硬拉和分腿蹲。',
+    ['muscle_gain', 'fat_loss'], regular, simple, 35, ['全身', '胸肌', '肩背'], '力量训练', '俯卧撑可改为跪姿；分腿蹲先徒手扶墙练稳。', [
+      ['推胸与蹲起', ['俯卧撑', 4, 6, 12, 105], ['哑铃俯身划船', 3, 8, 12, 105], ['高脚杯深蹲', 3, 8, 12, 105], ['哑铃侧平举', 2, 12, 15, 60]],
+      ['推肩与伸髋', ['站姿哑铃推肩', 3, 8, 12, 105], ['哑铃罗马尼亚硬拉', 3, 8, 12, 120], ['死虫式', 2, 6, 10, 60], ['反向飞鸟', 3, 10, 15, 75], ['臀桥', 2, 12, 15, 60]],
+      ['划船与分腿蹲', ['哑铃俯身划船', 4, 8, 12, 105], ['俯卧撑', 4, 6, 12, 105], ['哑铃分腿蹲', 3, 8, 10, 105], ['哑铃侧平举', 2, 12, 15, 60]]
+    ]);
+  plan('db_strength', '哑铃基础力量', '三练分别以深蹲、推肩和硬拉开场。首个动作每组做 5–8 次，组间充分休息，练习稳定发力。',
+    ['strength', 'muscle_gain'], regular, simple, 35, ['全身'], '力量训练', '高脚杯深蹲可改为徒手深蹲，俯卧撑可改跪姿。', [
+      ['蹲起发力', ['高脚杯深蹲', 4, 5, 8, 150], ['哑铃俯身划船', 3, 6, 8, 120], ['俯卧撑', 3, 5, 8, 120], ['死虫式', 2, 6, 10, 60]],
+      ['推举发力', ['站姿哑铃推肩', 4, 5, 8, 150], ['哑铃分腿蹲', 3, 5, 8, 120], ['哑铃俯身划船', 3, 6, 8, 120], ['鸟狗式', 2, 6, 8, 60]],
+      ['髋部发力', ['哑铃罗马尼亚硬拉', 4, 5, 8, 150], ['俯卧撑', 3, 5, 8, 120], ['哑铃俯身划船', 3, 6, 8, 120], ['站姿提踵', 2, 10, 15, 75]]
     ]);
   plan('hips_db', '哑铃臀腿训练', '两次臀腿训练分别侧重深蹲和硬拉，中间穿插一次上肢与核心训练。',
     ['reshape', 'muscle_gain'], regular, simple, 30, ['臀腿'], '力量训练', '分腿蹲不稳时先去掉哑铃，扶墙浅蹲。', [
@@ -108,12 +117,6 @@
       ['臀推与腿后侧', ['臀推', 4, 6, 10, 135], ['罗马尼亚硬拉', 3, 8, 10, 120], ['坐姿腿弯举', 3, 10, 15, 90], ['腿外展', 3, 12, 15, 75], ['提踵', 3, 12, 15, 60]],
       ['背与胸肩', ['坐姿划船', 4, 8, 12, 105], ['坐姿器械推胸', 4, 8, 12, 105], ['高位下拉', 3, 8, 12, 90], ['坐姿器械推肩', 3, 8, 12, 90], ['面拉', 3, 12, 15, 60]],
       ['深蹲与外展', ['杠铃深蹲', 4, 6, 10, 150], ['臀推', 3, 8, 12, 105], ['腿举', 3, 10, 12, 105], ['腿外展', 3, 12, 15, 60], ['卷腹', 3, 10, 15, 60]]
-    ]);
-  plan('upper_gym', '器械胸肩背训练', '从坐姿推胸和划船开始，再用下拉和推肩练不同方向的推拉。三练以上肢为主。',
-    ['reshape', 'muscle_gain', 'posture'], regular, gym, 30, ['肩背', '胸肌'], '力量训练', '夹胸可换成坐姿器械推胸，减小手臂后展幅度。', [
-      ['胸与背', ['坐姿器械推胸', 3, 8, 12, 90], ['坐姿划船', 3, 8, 12, 90], ['绳索夹胸', 3, 10, 15, 60], ['面拉', 3, 12, 15, 60]],
-      ['背与肩', ['高位下拉', 4, 8, 12, 90], ['坐姿器械推肩', 3, 8, 12, 90], ['蝴蝶机反向飞鸟', 3, 10, 15, 60], ['死虫式', 3, 8, 10, 60]],
-      ['肩胛与推拉', ['胸部支撑划船', 4, 8, 12, 90], ['坐姿器械推胸', 3, 10, 12, 90], ['面拉', 3, 10, 15, 60], ['卷腹', 3, 10, 15, 60]]
     ]);
   plan('posture_db', '哑铃肩背与核心', '用轻哑铃练划船和后展，三次训练都安排死虫式或鸟狗式，练习躯干稳定。',
     ['posture', 'reshape'], regular, simple, 20, ['肩背', '腰腹'], '身体控制', '反向飞鸟先不拿哑铃，俯身时只向前倾一点。', [
@@ -137,7 +140,7 @@
     });
   }
 
-  // 原有计划的名称、标识、简介、周次与训练内容仍由 engine 提供。这里只补充统一检索信息。
+  // 经典计划的名称、标识、轮次与训练内容仍由 engine 提供。目录按轮说明训练安排。
   var classic = Object.create(null);
   function describe(id, targets, audience, gear, minutes, parts, keywords, easier) {
     classic[id] = {
@@ -159,16 +162,16 @@
   describe('531', ['strength', 'muscle_gain'], advanced, ['杠铃', '器械', '单杠'], 60, ['全身'],
     '杠铃深蹲 平板卧推 站姿实力推 传统硬拉 引体向上 波浪 训练最大重量',
     '需先设置四项最大力量。悬垂举腿可先屈膝抬腿。');
-  describe('fierce5', ['muscle_gain', 'strength'], advanced, withBar, 45, ['全身'],
+  describe('fierce5', ['muscle_gain', 'strength', 'fat_loss'], advanced, withBar, 45, ['全身'],
     '杠铃深蹲 前蹲 平板卧推 站姿实力推 面拉 高位下拉 线性',
     '前蹲可先用高脚杯深蹲熟悉动作。');
-  describe('gbr', ['muscle_gain', 'reshape'], advanced, withBar, 60, ['全身'],
+  describe('gbr', ['muscle_gain', 'reshape', 'fat_loss'], advanced, withBar, 60, ['全身'],
     '杠铃深蹲 平板卧推 传统硬拉 腿举 引体向上 肌肥大 上下肢',
     '引体向上可改为高位下拉。');
   describe('phul', ['muscle_gain', 'strength', 'reshape'], advanced, fullGym, 60, ['全身'],
     '杠铃深蹲 前蹲 平板卧推 传统硬拉 杠铃划船 肌肥大 上下肢',
     '保加利亚分腿蹲可改为双脚着地的普通分腿蹲。');
-  describe('phat', ['muscle_gain', 'strength'], ['高阶训练者'], withBar, 60, ['全身', '肩背', '胸肌', '手臂'],
+  describe('phat', ['muscle_gain', 'strength'], advanced, withBar, 60, ['全身', '肩背', '胸肌', '手臂'],
     '哑铃卧推 引体向上 杠铃深蹲 哈克深蹲 肌肥大 分化',
     '单臂哑铃划船可换胸部支撑划船。');
   describe('ppl', ['muscle_gain', 'strength'], advanced, withBar, 60, ['全身'],
@@ -177,19 +180,56 @@
   describe('strongcurves', ['reshape', 'muscle_gain'], advanced, fullGym, 60, ['臀腿', '全身'],
     '臀推 腿外展 杠铃深蹲 传统硬拉 高脚杯深蹲',
     '臀推可换成徒手臀桥，分腿蹲先扶稳支撑。');
+  classic.gzclp.blurb = '四练一轮，依次以深蹲、实力推、卧推和硬拉为主，每练五项。需有杠铃基础，能在末组判断何时停下。';
+  classic.sl5x5.blurb = '三练一轮，第一练和第三练动作相同。每次练三项，做满 5×5（硬拉 1×5）后加重。';
+  classic.ppl.blurb = '六练一轮，按拉、推、腿的顺序练两遍。主项末组尽量多做，适合有高频训练经验的人。';
 
   function isPublished(id) { return !!(classic[id] || weeks[id]); }
-  var requirements = {
-    gzclp: '需杠铃基础，能判断末组余力',
-    '531': '需杠铃基础和四项最大重量',
-    machine_two: '不需要杠铃经验',
-    db_two: '一对哑铃，无需训练凳'
-  };
-  var notes = {
-    machine_two: '在腿举机上调好靠背，让腰背贴紧、双脚踩稳踏板。推胸机把手对齐胸部中段。先试轻档，按器械实际配重记录。',
-    db_two: '高脚杯深蹲用双手托住一只哑铃。推肩和划船各手一只，始终按单只重量记录。',
-    gzclp: '本版固定每周四练、每练五项；末组保留一到两次余力。不同于作者三练轮转示例。',
-    sl5x5: '本版每周固定蹲推划、蹲举拉、蹲推划三天，不是原版跨周交替的 A/B 轮换。'
+  // 范围只描述每周能排几次；跨周接着做下一练，不改槽位、进阶或周期长度。
+  function schedule(model, min, max, recovery, requirement, guidance) {
+    return { trainingModel: model, frequencyMin: min, frequencyMax: max,
+      recovery: recovery, requirement: requirement, guidance: guidance };
+  }
+  var fullRest = '两练之间至少休息一天，跨周接着练。';
+  var splitRest = '上下肢交替练，连练两天后休息一天。';
+  var dbGear = '一对哑铃，无需训练凳';
+  var schedules = {
+    machine_two: schedule('foundation', 2, 3, fullRest, '健身房固定器械，不需要杠铃经验',
+      '腿举时腰背贴紧靠垫，双脚踩稳踏板。推胸机把手对齐胸部中段。先试轻档，按器械实际配重记录。'),
+    db_two: schedule('foundation', 2, 3, fullRest, dbGear,
+      '高脚杯深蹲用双手托住一只哑铃。推肩和划船各手一只，始终按单只重量记录。'),
+    machine_build: schedule('volume', 2, 3, fullRest, '健身房固定器械和绳索，需熟悉基本推拉动作',
+      '先调好座椅和靠背，记下档位。推胸和划船时控制回程，全程保持肩膀放松、不耸肩。'),
+    upper_db: schedule('volume', 2, 3, fullRest, dbGear,
+      '俯卧撑时躯干和腿一起移动。侧平举和反向飞鸟用轻重量，避免摆动借力。'),
+    db_strength: schedule('strength', 2, 3, fullRest, dbGear + '，需掌握蹲起和屈髋',
+      '先用轻重量热身，正式组结束时保留一到两次余力。哑铃太轻时可换更重的规格，不必追求力竭。'),
+    hips_db: schedule('volume', 2, 3, '两次臀腿训练之间至少隔一天，跨轮也一样。', dbGear,
+      '分腿蹲两侧都做完算一组。硬拉时先向后推髋，哑铃贴腿下放。'),
+    hips_gym: schedule('volume', 2, 3, '臀腿日之间至少隔一天，深蹲日后先休息再练臀推。', '需杠铃基础、深蹲架、臀推凳和固定器械',
+      '臀推前固定好凳子，顶端收紧臀部。深蹲先设置好保护杆，再逐组热身。'),
+    posture_db: schedule('volume', 2, 3, fullRest, dbGear,
+      '先用轻哑铃，躯干稳定后再扩大动作幅度。鸟狗式和死虫式左右交替做。'),
+    gzclp: schedule('gzclp', 3, 4, '实力推和卧推之间至少休息一天，硬拉后休息再练深蹲。', '需杠铃基础，能判断末组余力',
+      '末组保留一到两次余力。这一轮只练了前三次，下周就从第四练接着做。'),
+    sl5x5: schedule('linear', 2, 3, fullRest, '需杠铃基础、深蹲架和卧推凳',
+      '本版按蹲推划、蹲举拉、蹲推划的三练顺序循环，不是原版跨周交替的 A/B 轮换。'),
+    greyskull: schedule('linear', 2, 3, fullRest, '需杠铃基础和单杠，能判断末组余力',
+      '杠铃主项末组尽量多做，动作即将变形时停止。反握引体按目标次数做。'),
+    '531': schedule('wave', 4, 4, splitRest, '需杠铃基础和四项最大重量',
+      '用四项最大重量估算训练最大重量。主项按四周循环调整，随后用较轻重量做同一动作。'),
+    fierce5: schedule('linear', 2, 3, fullRest, '需杠铃基础，能独立完成前蹲',
+      '蹲和推先练稳定的五次，辅助动作在规定范围内逐步增加次数。'),
+    gbr: schedule('volume', 3, 4, splitRest, '需杠铃基础，能完成深蹲和硬拉',
+      '下肢和上肢各有两种编排，依次轮换。少练一次时接着上次的顺序继续。'),
+    phul: schedule('volume', 3, 4, splitRest, '需杠铃基础，熟悉低次数训练',
+      '先完成上下肢力量日，再练上下肢增肌日。力量日留足组间休息，不沿用增肌日的重量。'),
+    phat: schedule('volume', 4, 5, '两个力量日后休息一天，后三练结束再休息。', '需杠铃基础和高频、大训练量经验',
+      '两练力量加三练增肌。先确认能从上一次训练中恢复，再增加重量或次数。'),
+    ppl: schedule('linear', 5, 6, '每轮至少休息一天，疲劳时在腿日后加休。', '需杠铃基础，能稳定完成高频分化训练',
+      '拉、推、腿各有两种编排。这一轮只练了前五次，第六练顺延到下周，不跳过腿日。'),
+    strongcurves: schedule('volume', 3, 4, '优先隔天练，硬拉后休息再开始下一轮。', '需杠铃基础，熟悉臀推、深蹲和硬拉',
+      '每练都有臀腿动作。连续训练时控制用力程度，臀推和硬拉都不要靠腰部后仰完成。')
   };
   var methods = {
     gzclp: 'Cody Lefever · GZCLP', sl5x5: 'StrongLifts · 5×5',
@@ -199,15 +239,16 @@
     ppl: 'Reddit · Linear Progression PPL', strongcurves: 'Bret Contreras 与 Kellie Davis · Strong Curves'
   };
   function enrich(c) {
-    var out = Object.assign({}, c, classic[c.id]);
+    var out = Object.assign({}, c, classic[c.id], schedules[c.id]);
     if (!isPublished(c.id)) return out;
-    if (classic[c.id]) out.frequency = parseInt(out.days.replace(/\D/g, ''), 10);
+    if (classic[c.id]) {
+      out.frequency = parseInt(out.days.replace(/\D/g, ''), 10);
+      out.days = roundLabel(out.frequency);
+    }
     out.barbell = out.equipment.indexOf('杠铃') >= 0;
-    out.requirement = requirements[c.id] || (out.barbell ? '需杠铃基础' : '适合练过基本动作的人');
-    out.guidance = notes[c.id] || '';
-    out.reference = methods[c.id] ? '参考 ' + methods[c.id] + '，按本版周表和进阶规则执行。' :
+    out.reference = methods[c.id] ? '参考 ' + methods[c.id] + '，按本版编排和进阶规则执行。' :
       (out.frequency === 2 ? '参考 Hevy 两日全身训练结构；动作、组次和休息按本版器材编排。' :
-        '按 ACSM 力量训练原则编排，具体动作与周表为本版设计。');
+        '按 ACSM 力量训练原则编排，具体动作与组次为本版设计。');
     Object.keys(out).forEach(function (key) {
       if (Array.isArray(out[key])) out[key] = out[key].slice();
     });
@@ -260,59 +301,42 @@
   }
   // 仅在专项目标未命中时，允许用户主动查看有相关练习的全身方案。
   var relatedMoves = {
-    machine_two: { hips: '腿举和腿弯举', upper: '推胸、推肩和划船', back: '划船和下拉', posture: '坐姿划船' },
-    db_two: { hips: '深蹲和臀桥', upper: '俯卧撑、推肩和划船', back: '推肩和划船', posture: '哑铃划船' },
-    db_strength: { hips: '深蹲和硬拉', upper: '俯卧撑、推肩和划船', back: '推肩和划船', core: '死虫式和鸟狗式' }
+    machine_two: { hips: '腿举和坐姿腿弯举', upper: '坐姿器械推胸、坐姿器械推肩和坐姿划船' },
+    db_two: { hips: '高脚杯深蹲和臀桥', upper: '跪姿俯卧撑、站姿哑铃推肩和哑铃俯身划船' }
   };
-  function foundation(c) { return c.id === 'machine_two' || c.id === 'db_two'; }
-  // 库筛选使用精确频次、包含某件器材；伙伴必须能排下整周并备齐全部器材。
+  // 库按标准一轮天数精确筛选；推荐按每周可练次数排序。5 代表 5 练及以上。
   function match(catalog, preferences) {
-    var p = preferences || {}, place = p.place === '家里有简单器械' ? '在家' : p.place;
-    var gear = list(p.equipment == null && place === '健身房' ? '器械' : p.equipment);
-    var matches = [], related = [], adjustments = [], askBarbell = false;
+    var p = preferences || {}, intent = intents[p.intent] || {};
+    var goal = intent.goal || p.goal, part = intent.part || p.part;
+    var frequency = Math.min(5, Number(p.frequency) || 0);
+    var matches = [], related = [], minimum = Infinity;
     catalog.forEach(function (c) {
-      // 「还不确定」只从两套入门全身计划起步，不因时长短而改推专项。
-      if (!p.goal && !p.part && !foundation(c)) return;
-      // 5/3/1 需先提供四项最大重量，保留主动选择入口。
-      if (!isPublished(c.id) || c.id === '531' || !accepts(c, 'place', place) ||
-          !accepts(c, 'experience', p.experience || '零基础') ||
-          !c.equipment.every(function (e) { return gear.indexOf(e) >= 0; })) return;
-      var overDays = p.frequency && c.frequency > p.frequency;
-      var overTime = p.minutes && c.minutes > p.minutes;
-      if (!supports(c, p.goal, p.part)) {
-        var evidence = relatedMoves[c.id] && relatedMoves[c.id][p.intent];
-        if (!overDays && !overTime && evidence) related.push({ plan: c, evidence: evidence });
-        return;
-      }
-      if (c.barbell) {
-        if (!overDays && !overTime && p.goal) askBarbell = true;
-        if (p.barbell !== true || !p.goal) return;
-      }
-      if (!overDays && !overTime) matches.push(c);
-      // 不建议放宽能力要求，不把需要同时改两项的方案说成只差一项。
-      else if (!overDays) adjustments.push({ key: 'minutes', value: c.minutes });
-      else if (!overTime) adjustments.push({ key: 'frequency', value: c.frequency });
+      if (!isPublished(c.id) || c.id === '531' || !accepts(c, 'place', p.place) ||
+          !accepts(c, 'experience', p.experience || '零基础')) return;
+      if (!goal && !part && c.trainingModel !== 'foundation') return;
+      // 没有部位偏好时只推全身计划；不能只因臀腿计划也能增肌就当成全身方案。
+      var direct = supports(c, goal, list(part).length ? part : '全身');
+      var evidence = relatedMoves[c.id] && relatedMoves[c.id][p.intent];
+      if (!direct && !evidence) return;
+      // 可用天数不足时不压缩一轮；有额外时间也不要求超过建议上限。
+      if (frequency && frequency < c.frequencyMin) minimum = Math.min(minimum, c.frequencyMin);
+      else if (direct) matches.push(c);
+      else related.push(c);
     });
     function priority(c) {
-      var primary = p.goal ? c.goals[0] === p.goal : foundation(c);
-      var secondary = p.secondary && supports(c, p.secondary, p.secondaryPart);
-      return [Number(primary), p.frequency ? c.frequency : -c.frequency, Number(!!secondary),
-        Number(p.goal === 'strength' && c.barbell),
-        Number(place === '健身房' && c.equipment.indexOf('器械') >= 0), Number(foundation(c)),
-        -c.equipment.length, -c.minutes];
+      // 频次未定先从短轮次开始。频次相同时优先主目标，再看场地与经验。
+      return [Math.min(frequency, c.frequencyMax), -Math.abs(frequency - Math.min(5, c.frequency)),
+        Number(c.goals[0] === goal), Number(c.barbell), Number(c.place.length === 1)];
     }
-    matches.sort(function (a, b) {
+    function compare(a, b) {
       var x = priority(a), y = priority(b);
       for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
       return 0;
-    });
-    var suggestions = [];
-    if (!matches.length) ['minutes', 'frequency'].forEach(function (key) {
-      var values = adjustments.filter(function (a) { return a.key === key; }).map(function (a) { return a.value; });
-      if (values.length) suggestions.push({ key: key, value: Math.min.apply(null, values) });
-    });
-    return { matches: matches, askBarbell: askBarbell, adjustments: suggestions,
-      related: matches.length ? null : related[0] || null };
+    }
+    var alternative = !matches.length && related.sort(compare)[0];
+    return { matches: matches.sort(compare),
+      related: alternative ? { plan: alternative, evidence: relatedMoves[alternative.id][p.intent] } : null,
+      adjustments: !matches.length && !alternative && minimum < Infinity ? [{ key: 'frequency', value: minimum }] : [] };
   }
 
   return { plans: plans, days: days, filters: filters, enrich: enrich, search: search, match: match,
