@@ -166,6 +166,7 @@
       groups: en.groups.slice(0, -1),
       pending: { reps: removed.reps, weight: removed.weight, touched: true }
     });
+    delete next.effort;
     if (it && it.inputType !== 'wave') {
       syncWeight(next, it, removed.weight);
       if (next.w != null) next.pending.weightTouched = true;
@@ -322,6 +323,7 @@
         v: en.v,
         pending: en.pending || null,
         w: en.w,
+        effort: en.effort,
         sets: hasSets ? en.sets.slice() : null,
         miss: !!en.miss,
         reps: en.reps
@@ -329,6 +331,7 @@
     }
     var next = Object.assign({}, en, { held: held, groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
     delete next.reps;
+    delete next.effort;
     return next;
   }
 
@@ -337,6 +340,7 @@
     if (!bag) {
       var clean = Object.assign({}, en, { groups: [], done: 0, v: null, pending: null, sets: null, miss: false });
       delete clean.reps;
+      delete clean.effort;
       return clean;
     }
     var restored = Object.assign({}, en, {
@@ -350,6 +354,8 @@
     });
     if (bag.reps !== undefined) restored.reps = bag.reps;
     else delete restored.reps;
+    if (bag.effort) restored.effort = bag.effort;
+    else delete restored.effort;
     return restored;
   }
 

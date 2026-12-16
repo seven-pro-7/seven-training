@@ -301,6 +301,8 @@
       var isActive = GZ && GZ.activePid ? GZ.activePid(db) === pid : true;
       var progDays = isActive ? (db.days || []) : ((prog.snap && prog.snap.days) || []);
       var progParams = isActive ? (db.params || {}) : ((prog.snap && prog.snap.params) || {});
+      // 滚动计划只有显式规定了周期才颁发周期徽章。
+      if (prog.trainingModel && !(progParams.weeksPerCycle > 0)) return;
       var dayIds = progDays.map(function (d) { return d.id; });
       if (!dayIds.length) return;
       var wpc = Math.max(1, Number(progParams.weeksPerCycle) || (prog.progression === 'gzclp' ? 8 : 4));
@@ -361,7 +363,7 @@
           var g = r1(lastW[name] - (firstW[name] || 0));
           if (g > bestGain) { bestGain = g; bestGainName = name; }
         });
-        var detail = '完整跑完 ' + wpc + ' 周 · ' + cycleSessions.length + ' 练' +
+        var detail = '完整跑完 ' + wpc + (prog.trainingModel ? ' 轮 · ' : ' 周 · ') + cycleSessions.length + ' 练' +
           (bestGain > 0 ? (' · ' + bestGainName + ' +' + fmtW(bestGain) + ' kg') : (' · 累计 ' + (vol / 1000).toFixed(1) + ' t'));
         var stamp = {
           id: 'cycle:' + pid + ':' + c,
@@ -374,7 +376,7 @@
           startDate: first.rec.date,
           endDate: last.rec.date,
           recordId: last.rec.id,
-          title: (prog.name || '训练计划') + ' 第 ' + c + ' 轮通关',
+          title: (prog.name || '训练计划') + ' 第 ' + c + (prog.trainingModel === 'wave' ? ' 个波浪完成' : prog.trainingModel ? ' 个周期完成' : ' 轮通关'),
           desc: detail
         };
         stamps.push(stamp);
@@ -727,7 +729,8 @@
 
   function planProfile(db) {
     var days = (db && Array.isArray(db.days)) ? db.days : [];
-    var planDays = Math.max(2, Math.min(6, days.length || 4));
+    var program = db && GZ && GZ.activeProgram && GZ.activeProgram(db);
+    var planDays = Math.max(2, Math.min(6, (program && program.preferredFrequency) || days.length || 4));
     var cardioSlots = 0, weightedSlots = 0;
     days.forEach(function (d) {
       (d.slots || []).forEach(function (s) {

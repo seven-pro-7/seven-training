@@ -297,7 +297,7 @@ async function testCycleAndRecap() {
 // 6. 全部计划模板推荐、评估与非 GZCLP 术语防泄露
 (function () {
   var catalog = GZ.templateCatalog();
-  assert.ok(Array.isArray(catalog) && catalog.length === 44, '44 套模板完整');
+  assert.ok(catalog.some(t => t.id === 'machine_two') && catalog.some(t => t.id === 'db_two'), '两种场景均有基础计划');
   catalog.forEach(function (tpl) {
     var db = GZ.normalize(GZ.defaults());
     db.params.bodyWeight = 68;
@@ -318,7 +318,7 @@ async function testCycleAndRecap() {
       assert.ok(ev && typeof ev.pct === 'number' && ev.pct >= 0 && ev.pct <= 100);
     });
   });
-  ok('全部 12 套计划模板推荐与评估通过，非 GZCLP 零 T1/T2/T3 泄露');
+  ok('全部公开计划模板推荐与评估通过，非 GZCLP 零 T1/T2/T3 泄露');
 })();
 
 // 7. 构建产物与 Web / 小程序契约检查
@@ -379,7 +379,7 @@ async function testPhase2BadgesAndPoster() {
   GZ.saveRecord(db, { date: '2026-06-05', day: 'B2', bw: 70, entries: makePassEntries(db, 'B2', { B2_1: { w: 140, v: 5 } }), createdAt: Date.parse('2026-06-05T10:00:00Z') });
 
   // 切入有氧计划记 2 次 35 分钟 -> 70 分钟解锁 cardio-60
-  GZ.startProgram(db, GZ.templateDef(db, 'liss3'));
+  GZ.startProgram(db, require('./legacy-program')('liss3'));
   var cDay0 = db.days[0].id;
   var cDay1 = db.days[1].id;
   GZ.saveRecord(db, { date: '2026-06-07', day: cDay0, entries: makePassEntries(db, cDay0, { [db.days[0].slots[0].id]: { mins: 35 } }), createdAt: Date.parse('2026-06-07T10:00:00Z') });

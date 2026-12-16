@@ -91,12 +91,13 @@ function checkNoBadNumbers(obj, ctx) {
 
 function testAll12Templates() {
   const catalog = GZ.templateCatalog();
-  assert.strictEqual(catalog.length, 44, '统一目录应包含 44 套计划');
+  assert.ok(catalog.every(c => c.id !== 'liss3' && c.id !== 'hybrid4'));
+  catalog.push({ id: 'liss3', legacy: true }, { id: 'hybrid4', legacy: true });
 
   for (const cat of catalog) {
     // 1. 零记录态校验
     const db0 = GZ.normalize(GZ.defaults(false));
-    if (cat.id !== 'gzclp') GZ.startProgram(db0, GZ.templateDef(db0, cat.id));
+    if (cat.id !== 'gzclp') GZ.startProgram(db0, cat.legacy ? require('./legacy-program')(cat.id) : GZ.templateDef(db0, cat.id));
     const s0 = GZ.buildStats(db0);
     const r0 = GZ.buildReview(db0);
     checkNoBadNumbers(s0, cat.id + '@0');
@@ -210,7 +211,7 @@ function testAll12Templates() {
       assert.ok(!wtDays.includes('HZ1') && !wtDays.includes('HZ2'), 'hybrid4 纯有氧日 HZ1/HZ2 不得进入重量走势');
     }
   }
-  console.log('ok  全部 12 套内置模板：画像、KPI、预警同源、主项去重、重量走势过滤、容量分层、有氧时长、全模态 PR 与动作详情校验通过');
+  console.log('ok  公开及历史模板：画像、KPI、预警同源、主项去重、重量走势过滤、容量分层、有氧时长、全模态 PR 与动作详情校验通过');
 }
 
 function testWaveDeloadAndRegressionAndSwap() {
@@ -360,7 +361,7 @@ async function testWebPlanSwitching() {
   const cardioPid = GZ.activePid(db);
 
   // 2) Hybrid4
-  GZ.startProgram(db, GZ.templateDef(db, 'hybrid4'));
+  GZ.startProgram(db, require('./legacy-program')('hybrid4'));
   simulateWeeks(db, 2, 0);
   const hybridPid = GZ.activePid(db);
 
@@ -502,7 +503,7 @@ async function testWebPlanSwitching() {
     assert.strictEqual(v.pplDayChipRow, true, 'PPL >5 天应启用横向滚动 chip-row');
 
     assert.strictEqual(new Set(v.slLifts).size, v.slLifts.length, 'SL 5×5 Web 主项无重复');
-    assert.strictEqual(v.slDays.length, 3, 'SL 5×5 切换后应正常渲染 3 个训练日');
+    assert.strictEqual(v.slDays.length, 2, 'SL 5×5 趋势只展示 A、B 两个轮换日，不按每周建议次数重复 A');
     assert.ok(v.slKpis[3].includes('全项'), 'SL 5×5 KPI4 应展示全项达标率');
 
     assert.strictEqual(v.hyHasCardioCanvas, true, 'Hybrid4 应渲染每周有氧时长图');
