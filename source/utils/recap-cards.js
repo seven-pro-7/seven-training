@@ -340,11 +340,11 @@
     var seqText = seqPrefix + recap.seq;
     // 右侧巨型系列编号
     drawText(ctx, seqText, W - PAD, 128, 108, P.id === 'dark' ? 'rgba(245,247,248,0.14)' : 'rgba(20,20,20,0.09)', 700, 'right');
-    var seqSub = recap.kind === 'day' ? ('本计划第 ' + recap.seq + ' 练') : (recap.kind === 'week' ? '周度训练复盘' : '月度出勤复盘');
+    var seqSub = recap.kind === 'day' ? ('本计划第 ' + recap.seq + ' 练') : (recap.kind === 'week' ? (recap.identity.rolling ? '本轮训练复盘' : '周度训练复盘') : '月度出勤复盘');
     drawText(ctx, seqSub, W - PAD, 240, 20, P.muted, 600, 'right');
 
     // 左侧身份与课次标题
-    var kicker = recap.identity.name + ' · ' + recap.weekText + (recap.kind === 'day' && recap.matrix ? ' · 本周 ' + recap.matrix.weekDone + '/' + recap.matrix.weekTotal : '');
+    var kicker = recap.identity.name + ' · ' + recap.weekText + (recap.kind === 'day' && recap.matrix ? ' · ' + recap.matrix.weekDone + '/' + recap.matrix.weekTotal + ' 练' : '');
     setFont(ctx, 23, 500);
     drawText(ctx, ellipsis(ctx, kicker, INW - 220), PAD, 138, 23, P.mintBright, 600);
     setFont(ctx, 50, 700);
@@ -381,7 +381,7 @@
 
     // 巨型容量与右侧三联 KPI
     var volY = heroY + 188;
-    var volLabel = recap.kind === 'week' ? '本周累计容量' : recap.kind === 'month' ? '本月累计容量' : '本次训练容量';
+    var volLabel = recap.kind === 'week' ? (recap.identity.rolling ? '本轮累计容量' : '本周累计容量') : recap.kind === 'month' ? '本月累计容量' : '本次训练容量';
     drawText(ctx, volLabel, PAD + 32, volY, 20, P.muted, 600);
     var volStr = comma(recap.volume);
     var volSz = 128;
@@ -505,7 +505,7 @@
       fillRound(ctx, PAD + 28, botY + 122, Math.max(24, Math.round((INW - 56) * Math.min(100, nextGoal.pct) / 100)), 16, 8, P.mintBright);
       drawText(ctx, nextGoal.summary, PAD + 28, botY + 156, 21, P.muted, 500);
     } else {
-      var mHead = recap.kind === 'week' ? '本周肌群刺激焦点' : recap.kind === 'month' ? '本月肌群刺激焦点' : '今日肌群刺激焦点';
+      var mHead = recap.kind === 'week' ? (recap.identity.rolling ? '本轮肌群刺激焦点' : '本周肌群刺激焦点') : recap.kind === 'month' ? '本月肌群刺激焦点' : '今日肌群刺激焦点';
       drawText(ctx, mHead, PAD + 28, botY + 26, 20, P.muted, 600);
       drawText(ctx, recap.muscles.activeCount + ' 个部位 · 共 ' + recap.muscles.totalSets + ' 组', W - PAD - 28, botY + 26, 20, P.mintBright, 600, 'right');
       var topM = (recap.muscles.ranked || []).slice(0, 4);
@@ -749,7 +749,7 @@
     drawText(ctx, '周期出勤矩阵', PAD + 28, matY + 26, 23, P.ink, 700);
     var matSub = recap.kind === 'month'
       ? (recap.weekText + ' · 本月出勤 ' + (recap.seq || 0) + ' 练')
-      : (recap.weekText + ' · 本周完成 ' + mat.weekDone + '/' + Math.max(1, mat.weekTotal));
+      : (recap.weekText + ' · 已完成 ' + mat.weekDone + '/' + Math.max(1, mat.weekTotal));
     drawText(ctx, matSub, W - PAD - 28, matY + 29, 19, P.muted, 600, 'right');
 
     var cols = mat.dayIds.length || 4;
@@ -825,14 +825,14 @@
       var eachH = curves.length === 1 ? (chartH - 104) : Math.floor((chartH - 120) / 2);
       curves.forEach(function (cv, idx) {
         var cy = chartY + 76 + idx * (eachH + 18);
-        drawDetailedCurvePanel(ctx, cv, PAD + 28, cy, INW - 56, eachH, P);
+        drawDetailedCurvePanel(ctx, cv, PAD + 28, cy, INW - 56, eachH, P, recap.identity.rolling);
       });
     }
 
     drawFooter(ctx, P, '数据仅来源于本计划的真实训练记录，计划间彼此独立。', '3/3');
   }
 
-  function drawDetailedCurvePanel(ctx, cv, x, y, w, h, P) {
+  function drawDetailedCurvePanel(ctx, cv, x, y, w, h, P, rolling) {
     fillRound(ctx, x, y, w, h, 20, P.cardAlt, P.border, 1);
     drawText(ctx, cv.name, x + 22, y + 18, 25, P.ink, 700);
     setFont(ctx, 25, 700);
@@ -947,7 +947,7 @@
       }
       var showLabel = isLast || i === 0 || (pts.length <= 5) || (i % 2 === 0);
       if (showLabel) {
-        drawText(ctx, 'W' + p.week, xy[0], plotY + plotH + 10, 16, isLast ? P.ink : P.muted, isLast ? 700 : 500, 'center');
+        drawText(ctx, rolling ? p.week + '轮' : 'W' + p.week, xy[0], plotY + plotH + 10, 16, isLast ? P.ink : P.muted, isLast ? 700 : 500, 'center');
       }
     });
   }

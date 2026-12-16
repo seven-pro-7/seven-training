@@ -3802,7 +3802,8 @@
     }).join('') + '</div>';
   }
   function renderStats(skipBar) {
-    var s = GZ.buildStats(viewDb()), st = S.stats, k = s.kpi, prof = s.profile || { mode: 'strength' };
+    var db = viewDb(), s = GZ.buildStats(db), st = S.stats, k = s.kpi, prof = s.profile || { mode: 'strength' };
+    var unit = db.params.__rounds ? '轮' : '周';
     if (!s.e1rm.length) st.lift = 0;
     else if (st.lift < 0 || st.lift >= s.e1rm.length) st.lift = 0;
     if (!s.weightTrend.length) st.day = 0;
@@ -3828,13 +3829,13 @@
       h += '<span class="cap">最佳 e1RM</span><div class="hero"><span class="num hero-v">' + cur.best + '</span><span class="hero-u">' + (cur.n ? esc(unitTxt) : '') + '</span><span class="cap hero-d">' + esc(cur.bestDate) + '</span></div>';
       if (weeksN < 2) {
         var emptyTitle = weeksN === 1
-          ? ('已记录 1 周' + esc(cur.name) + '，再跨 1 周就能看到趋势')
-          : ('再跨 2 周记录' + esc(cur.name) + '就能看到趋势');
+          ? ('已记录 1 ' + unit + esc(cur.name) + '，再跨 1 ' + unit + '就能看到趋势')
+          : ('再跨 2 ' + unit + '记录' + esc(cur.name) + '就能看到趋势');
         h += '<div class="empty-chart"><div class="ec-dots">' + [0, 1].map(function (i) { return '<i class="' + (i < weeksN ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
           '<div class="ec-t">' + emptyTitle + '</div><div class="ec-s">' + esc(cur.emptyHint || '至少跨 2 个训练周记录才能画出趋势线') + '</div></div>';
       } else {
         h += '<canvas id="c_e1" class="cv"></canvas>' +
-          '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">' + esc(unitTxt) + ' / 周</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">W' + s.totalWeeks + ' 预测</span></div></div>';
+          '<div class="mini"><div class="mi"><span class="num mi-v">' + cur.slope + '</span><span class="mi-l">' + esc(unitTxt) + ' / ' + unit + '</span></div><div class="mi"><span class="num mi-v">' + cur.r2 + '</span><span class="mi-l">R²</span></div><div class="mi"><span class="num mi-v accent">' + cur.predict + '</span><span class="mi-l">第 ' + s.totalWeeks + ' ' + unit + '预测</span></div></div>';
       }
       if (cur.sampleTip && weeksN >= 2) h += '<div class="tip">' + esc(cur.sampleTip) + '</div>';
       else if (cur.vs1RM !== null && cur.vs1RM > 3) h += '<div class="tip">已超过录入 1RM ' + cur.vs1RM + '%，可以在设置里更新 1RM</div>';
@@ -3856,7 +3857,7 @@
     }
 
     if (prof.mode !== 'cardio' && s.volume && s.volume.stacks && s.volume.stacks.length) {
-      h += '<div class="card"><div class="card-title"><span class="t">每周容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
+      h += '<div class="card"><div class="card-title"><span class="t">每' + unit + '容量</span><span class="s">重量 × 组 × 次</span></div><canvas id="c_v" class="cv"></canvas><div class="legend">' +
         s.volume.stacks.map(function (x) { return '<div class="lg"><div class="sw" style="background:' + x.color + '"></div>' + esc(x.name) + '</div>'; }).join('') + '</div></div>';
     }
 
@@ -4177,7 +4178,7 @@
     var mainLab = rc.mainLabel || GZ.roleLabel(GZ.progressionOf(db).id, 'main');
     if (!vm.logs.length) {
       h += '<div class="card recap-diag"><div class="recap-top"><span class="recap-status info">刚开始</span></div>' +
-        '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按周复盘。</p>' +
+        '<p class="recap-lead">完成第一次训练后，这里会生成节奏判断、下步建议和按' + (db.params.__rounds ? '轮' : '周') + '复盘。</p>' +
         (historyReadOnly()
           ? '<p class="cap">这套计划还没有训练记录。</p>'
           : '<button type="button" class="recap-empty-cta" data-act="sharetrain">去「今天」完成第一练 ›</button>') + '</div>';
@@ -4207,7 +4208,7 @@
       if (filter !== 'all' && filter !== 'warn' && dayIds.indexOf(filter) < 0) filter = 'all';
       var chips = [{ k: 'all', label: '全部' }].concat(dayIds.map(function (id) { return { k: id, label: id }; }));
       if (rc.hasWarn) chips.push({ k: 'warn', label: '仅看预警' });
-      h += '<div class="sec-h">按周复盘与记录</div><div class="recap-chips" role="group" aria-label="筛选训练记录">' + chips.map(function (c) {
+      h += '<div class="sec-h">按' + (db.params.__rounds ? '轮' : '周') + '复盘与记录</div><div class="recap-chips" role="group" aria-label="筛选训练记录">' + chips.map(function (c) {
         return '<button type="button" class="chip' + (filter === c.k ? ' on' : '') + '" data-act="wfilter" data-f="' + esc(c.k) + '" aria-pressed="' + (filter === c.k) + '">' + esc(c.label) + '</button>';
       }).join('') + '</div>';
       var shown = 0;
@@ -4221,7 +4222,7 @@
           (g.range ? '<span class="recap-range">' + esc(g.range) + '</span>' : '') + '</div><div class="row dflags">' +
           (g.days || []).map(function (d) { return '<span class="dflag num ' + (d.on ? 'on' : '') + '">' + esc(d.id) + '</span>'; }).join('') +
           '<span class="recap-focus ' + esc(g.focusTone || 'info') + '">' + esc(g.focus) + '</span></div></div>' +
-          '<button type="button" class="wk-share" data-act="weekopen" data-week="' + g.week + '">分享周报</button></div>' +
+          '<button type="button" class="wk-share" data-act="weekopen" data-week="' + g.week + '">' + (db.params.__rounds ? '分享本轮' : '分享周报') + '</button></div>' +
           '<div class="recap-week-bar"><span class="recap-week-vol num">' + esc(g.volText) + (g.dv ? '<em class="recap-dv ' + (g.dvUp ? 'up' : 'down') + '">' + esc(g.dv) + '</em>' : '') + '</span>' +
           '<button type="button" class="recap-wtoggle" data-act="wtoggle" data-week="' + g.week + '" data-open="' + (wOpen ? '1' : '0') + '" aria-expanded="' + wOpen + '">' + (wOpen ? '收起 ' + list.length + ' 次 ⌃' : '展开 ' + list.length + ' 次 ⌄') + '</button></div>';
         if (wOpen) {
@@ -4557,10 +4558,10 @@
       if (sh.kind === 'week') sh.week = data.week;
       if (sh.kind === 'month') sh.ym = data.ym;
     }
-    var title = sh.kind === 'week' ? '分享本周训练' : sh.kind === 'month' ? '分享本月训练' : '小红书训练战报';
     var db = shareDb(sh), period = '';
+    var title = sh.kind === 'week' ? (db.params.__rounds ? '分享本轮训练' : '分享本周训练') : sh.kind === 'month' ? '分享本月训练' : '小红书训练战报';
     if (data && sh.kind === 'week' && data.weeks && data.weeks.length) {
-      period = '<label class="share-period">' + esc(data.weekText) + ' ▾<select data-act="weekpick" aria-label="选择训练周">' +
+      period = '<label class="share-period">' + esc(data.weekText) + ' ▾<select data-act="weekpick" aria-label="选择训练' + (db.params.__rounds ? '轮' : '周') + '">' +
         data.weeks.map(function (w) { return '<option value="' + w + '"' + (w === data.week ? ' selected' : '') + '>' + esc(GZ.weekText(w, db.params)) + '</option>'; }).join('') +
         '</select></label>';
     } else if (data && sh.kind === 'month' && data.months && data.months.length) {
@@ -4568,7 +4569,7 @@
         data.months.map(function (m) { return '<option value="' + m + '"' + (m === data.ym ? ' selected' : '') + '>' + esc(Monthly.ymText(m)) + '</option>'; }).join('') +
         '</select></label>';
     }
-    var kinds = [['day', '这次'], ['week', '周报'], ['month', '月报']].map(function (k) {
+    var kinds = [['day', '这次'], ['week', db.params.__rounds ? '本轮' : '周报'], ['month', '月报']].map(function (k) {
       var on = sh.kind === k[0];
       return '<button type="button" class="share-kind-btn' + (on ? ' on' : '') + '" data-act="sharekind" data-kind="' + k[0] + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + k[1] + '</button>';
     }).join('');

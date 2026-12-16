@@ -83,6 +83,8 @@
     var prog = GZ.progressionOf(db).id;
     var mainLabel = GZ.roleLabel(prog, 'main');
     var weekText = GZ.weekText(week, db.params);
+    var rolling = !!db.params.__rounds, report = rolling ? '训练复盘' : '训练周报';
+    var compareTo = rolling ? '较上轮 ' : '较上周 ';
     var p = Share.profile(db.params.shareProfile);
     var volT = (volume / 1000).toFixed(2);
     var pool = Share.THINGS.map(function (th) { return H.compare(volume, th, '本周累计 ' + volT + ' t，'); }).filter(Boolean);
@@ -97,15 +99,19 @@
     var nFun = items.length, fv = Number(opts.funVariant) || 0;
     var fi = nFun ? ((Math.trunc(fv) % nFun) + nFun) % nFun : 0;
     var fp = items[fi] || { e: '💪', tag: '数据彩蛋', text: '认真练习的一周', basis: '' };
+    if (rolling) {
+      fp = Object.assign({}, fp);
+      ['text', 'tag', 'basis'].forEach(function (k) { fp[k] = (fp[k] || '').replace(/周/g, '轮'); });
+    }
     var summary = weekText + '完成 ' + cur.length + ' / ' + (db.days || []).length + ' 次，累计容量 ' + volT + ' t' +
-      (volDelta === null ? '。' : '，较上周 ' + (volDelta >= 0 ? '+' : '') + volDelta + '%。') +
-      (adds ? '有 ' + adds + ' 项达到加重条件。' : '本周没有动作达到加重条件。');
-    var caption = (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + weekText + '训练周报\n' +
+      (volDelta === null ? '。' : '，' + compareTo + (volDelta >= 0 ? '+' : '') + volDelta + '%。') +
+      (adds ? '有 ' + adds + ' 项达到加重条件。' : (rolling ? '本轮' : '本周') + '没有动作达到加重条件。');
+    var caption = (p.name || '训练者') + (p.handle ? ' ' + p.handle : '') + ' · ' + weekText + report + '\n' +
       cur.length + ' / ' + (db.days || []).length + ' 次 / 累计容量 ' + Math.round(volume) + ' kg' +
-      (volDelta === null ? '' : '（较上周 ' + (volDelta >= 0 ? '+' : '') + volDelta + '%）') + '\n' +
-      fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 #周度回顾';
+      (volDelta === null ? '' : '（' + compareTo + (volDelta >= 0 ? '+' : '') + volDelta + '%）') + '\n' +
+      fp.e + ' ' + fp.text + '\n' + summary + '\n#训练打卡 ' + (rolling ? '#训练复盘' : '#周度回顾');
     return {
-      week: week, weeks: weeks, weekText: weekText, title: weekText + '训练周报', range: rangeText(cur),
+      week: week, weeks: weeks, weekText: weekText, title: weekText + report, range: rangeText(cur), rolling: rolling,
       profile: p, name: p.name || '训练者', hasName: !!p.name,
       sessions: cur.length, total: (db.days || []).length, days: days, deload: GZ.isDeloadWeek(week, db.params),
       volume: volume, volumeText: volT, volDelta: volDelta, adds: adds, reps: reps, sets: sets,
@@ -117,7 +123,7 @@
   }
 
   async function draw(canvas, data, style) {
-    var metaParts = [data.hasName ? data.name : '', data.range || '', '周报'].filter(Boolean);
+    var metaParts = [data.hasName ? data.name : '', data.range || '', data.rolling ? '训练复盘' : '周报'].filter(Boolean);
     var rows = (data.sessionRows || []).map(function (s) {
       var bars = (s.exBars || []).map(function (b) { return Number(b.volume) || 0; });
       var barNames = (s.exBars || []).map(function (b) { return b.name; });
@@ -137,14 +143,14 @@
     var spec = {
       brand: '',
       meta: metaParts.join(' · '),
-      title: data.weekText + ' · 训练周报',
-      heroLabel: '本周容量',
+      title: data.weekText + (data.rolling ? ' · 训练复盘' : ' · 训练周报'),
+      heroLabel: data.rolling ? '本轮容量' : '本周容量',
       totalVolume: Number(data.volume) || 0,
       adds: Number(data.adds) || 0,
       monolithSub: sub,
       monolithSection: '各课次容量',
-      mosaicCaption: '色块高度 = 该课次容量占比 · 本周顺序 · 非排行',
-      scoreSub: '柱高 = 单项动作容量 · 本周共用刻度',
+      mosaicCaption: '色块高度 = 该课次容量占比 · 训练顺序 · 非排行',
+      scoreSub: '柱高 = 单项动作容量 · 共用刻度',
       scoreBarUnit: '动作',
       scoreNote: '每组柱对应一节训练里的各动作容量，柱矮只代表该动作容量较小。',
       rows: rows,

@@ -3468,8 +3468,8 @@
         r2: reg ? reg.r2.toFixed(2) : '—',
         predict: reg ? fmtW(Math.round(reg.predict(totalWeeks) * 10) / 10) : '—',
         oneRM: oneRM, vs1RM: best && oneRM ? Math.round((best[1] / oneRM - 1) * 1000) / 10 : null,
-        emptyHint: '每次 ' + dayList + ' 的' + srcText + '会估算一次 1RM，至少跨 2 个训练周才能画出趋势线',
-        sampleTip: weekPeaks.length < 2 ? '至少跨越 2 个训练周才能回归趋势' : weekPeaks.length < 4 ? '样本较少，趋势仅供参考' : ''
+        emptyHint: '每次 ' + dayList + ' 的' + srcText + '会估算一次 1RM，至少跨 2 个训练' + (P.__rounds ? '轮' : '周') + '才能画出趋势线',
+        sampleTip: weekPeaks.length < 2 ? '至少跨越 2 个训练' + (P.__rounds ? '轮' : '周') + '才能回归趋势' : weekPeaks.length < 4 ? '样本较少，趋势仅供参考' : ''
       });
     });
 
@@ -3770,7 +3770,7 @@
 
     var logs = S.slice().reverse().map(function (s) { return logView(s, P); });
     insights.forEach(function (i) { i.icon = INS_ICON[i.type] || 'i'; });
-    var pRules = progressionRules(curProg.id);
+    var pRules = progressionRules(curProg.id, P.__rounds);
 
     // ---------- 复盘：去重后的分析包装（Web 趋势页「复盘」专用；与趋势页共用 classifyJudgment 语义底座） ----------
     // 原则：不复读趋势页的累计量与 e1RM 回归，只给节奏结论、近况结构、下步关注与按周明细入口。
@@ -3848,7 +3848,14 @@
       { label: '负荷趋势', value: loadVal, sub: loadSub }
     ];
 
-    // 下步关注：剔除趋势页已有的累计总量、e1RM 回归与周容量复读，补充非 GZCLP 预警，按 预警 > 提醒 > 亮点 排序
+    if (P.__rounds && S.length) {
+      var phase = trainingPhase(db, rp);
+      recapStatus = { key: phase.stage, label: phase.label, tone: phase.stage === 'recovery' ? 'tip' : 'info',
+        text: phase.summary + '。' + phase.advice };
+      recapMetrics[1].sub = '第 ' + lastWeekCard.week + ' 轮' + (lastWeekCard.deload ? '减载' : fullStreak ? '已完成' : '进行中');
+      recapMetrics[2].sub = loadSub.replace(/周/g, '轮');
+    }
+    // 下步关注：剔除趋势页已有的累计量与回归。
     var actPri = { warn: 0, tip: 1, up: 2, info: 3 };
     var rawActions = insights.filter(function (i) {
       if (i.type === 'trend') return false;
@@ -4770,8 +4777,32 @@
       ]
     }
   };
-  function progressionRules(progId) {
-    return PROGRESSION_RULES[progId] || PROGRESSION_RULES.dual;
+  function progressionRules(progId, rolling) {
+    var base = PROGRESSION_RULES[progId] || PROGRESSION_RULES.dual;
+    if (!rolling) return base;
+    var rules = clone(base);
+    if (progId === 'gzclp') {
+      rules.general = [
+        '每轮 A1 → B1 → A2 → B2，没完成的训练日顺延。',
+        'T1 休息 3–5 分钟，T2 休息 2–3 分钟，T3 休息 60–90 秒。末组保留一两次余力。',
+        '每 6 轮减载一次：T1 −50%，T2 −40%，T3 少 1 组，下一轮恢复原进度。'
+      ];
+    } else if (progId === 'w531') {
+      rules.summary = '主项以训练最大重量（1RM 的 90% 向下取整）为基准。每四轮一个波浪，第四轮减载。';
+      rules.rules = [
+        { title: '每轮按训练最大重量的百分比安排', rows: [
+          ['第 1 轮', '65%×5、75%×5、85%×5+', '积累训练量'],
+          ['第 2 轮', '70%×3、80%×3、90%×3+', '提高强度'],
+          ['第 3 轮', '75%×5、85%×3、95%×1+', '高强度练习'],
+          ['第 4 轮', '40%×5、50%×5、60%×5', '不追加次数，BBB 减至 3 组']
+        ] }
+      ];
+      rules.general = ['每个主项独立判定。完成规定组次后，下个波浪上肢加 2.5 kg、下肢加 5 kg。',
+        '未达标的主项先保持，连续两个波浪未达标则下调至 90%，向下对齐档位。'];
+    } else {
+      rules.general.push('末组感受可不填。达标但吃力时先保持，不额外加重；未达标时按实际组次处理。');
+    }
+    return rules;
   }
   function ruleModeNote(P) {
     var th = (P && P.t3Threshold) || 25;

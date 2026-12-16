@@ -163,6 +163,7 @@
     var badge = progDef.name || (isGzclp ? 'GZCLP' : '周期计划');
     return {
       programId: prog ? prog.id : '',
+      rolling: !!(prog && prog.trainingModel),
       name: name,
       progId: progDef.id || 'gzclp',
       progName: badge,
@@ -178,7 +179,8 @@
     var sessions = (rp && rp.sessions) || [];
     var maxWeek = focusWeek || 1;
     sessions.forEach(function (s) { if (s.week > maxWeek) maxWeek = s.week; });
-    var totalWeeks = Math.max(maxWeek, Number(db.params && db.params.weeksPerCycle) || 4);
+    var rolling = !!db.params.__rounds;
+    var totalWeeks = Math.max(maxWeek, Number(db.params && db.params.weeksPerCycle) || (rolling ? 1 : 4));
     var endW = Math.min(totalWeeks, Math.max(maxWeek, 4));
     var startW = Math.max(1, endW - 5);
     if (focusWeek && focusWeek < startW) {
@@ -223,7 +225,7 @@
       });
       rows.push({
         week: w,
-        label: 'W' + w,
+        label: rolling ? w + '轮' : 'W' + w,
         deload: GZ.isDeloadWeek ? GZ.isDeloadWeek(w, db.params) : false,
         cells: cells
       });
@@ -735,17 +737,19 @@
     var muscles = aggregateMuscles(db, cur);
     var curves = buildWeeklyCurves(db, rp, cur, 2);
     var matrix = buildCycleMatrix(db, rp, cur.length ? cur[cur.length - 1].rec.id : '', wk.week);
+    var current = identity.rolling ? '本轮' : '本周', prior = identity.rolling ? '较上轮' : '较上周';
+    var report = identity.rolling ? '训练复盘' : '训练周报';
     var vsPrev = wk.volDelta !== null ? {
       pct: wk.volDelta,
       up: wk.volDelta >= 0,
-      shortText: '较上周 ' + (wk.volDelta >= 0 ? '+' : '') + wk.volDelta + '%'
+      shortText: prior + ' ' + (wk.volDelta >= 0 ? '+' : '') + wk.volDelta + '%'
     } : null;
 
     var primaryHl = vsPrev && vsPrev.up
-      ? { kind: 'delta', tag: '周度提升', headline: '本周较上周 +' + vsPrev.pct + '%', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，累计 ' + comma(wk.volume) + ' kg' }
+      ? { kind: 'delta', tag: '容量提升', headline: current + prior + ' +' + vsPrev.pct + '%', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，累计 ' + comma(wk.volume) + ' kg' }
       : wk.adds > 0
-        ? { kind: 'upgrade', tag: '加重', headline: '本周 ' + wk.adds + ' 项达成加重', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，共 ' + wk.sets + ' 组' }
-        : { kind: 'steady', tag: '周度完成', headline: wk.weekText + ' · ' + wk.sessions + '/' + wk.total + ' 练', detail: '累计容量 ' + comma(wk.volume) + ' kg，按周期推进' };
+        ? { kind: 'upgrade', tag: '加重', headline: current + ' ' + wk.adds + ' 项达成加重', detail: '完成 ' + wk.sessions + '/' + wk.total + ' 次训练，共 ' + wk.sets + ' 组' }
+        : { kind: 'steady', tag: '训练进度', headline: wk.weekText + ' · ' + wk.sessions + '/' + wk.total + ' 练', detail: '累计容量 ' + comma(wk.volume) + ' kg，按周期推进' };
 
     var rows = (wk.sessionRows || []).map(function (s) {
       return {
@@ -765,11 +769,11 @@
       week: wk.week,
       weeks: wk.weeks,
       seq: wk.week,
-      seqPrefix: 'W',
+      seqPrefix: identity.rolling ? 'R' : 'W',
       totalSessions: validList.length,
       shortDate: wk.range || wk.weekText,
       weekText: wk.weekText,
-      title: wk.weekText + ' · 训练周报',
+      title: wk.weekText + ' · ' + report,
       identity: identity,
       profile: wk.profile,
       volume: r0(wk.volume),
@@ -796,7 +800,7 @@
       raw: wk
     };
     recap.captions = {
-      concise: identity.name + ' · ' + wk.weekText + '周报\n完成 ' + wk.sessions + '/' + wk.total + ' 练，累计容量 ' + comma(wk.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (wk.adds ? '，加重 ' + wk.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #周度复盘 #' + identity.progName.replace(/\s+/g, ''),
+      concise: identity.name + ' · ' + wk.weekText + report + '\n完成 ' + wk.sessions + '/' + wk.total + ' 练，累计容量 ' + comma(wk.volume) + ' kg' + (vsPrev ? '（' + vsPrev.shortText + '）' : '') + (wk.adds ? '，加重 ' + wk.adds + ' 项' : '') + '。\n' + recap.honestFun + '\n#力量训练 #训练复盘 #' + identity.progName.replace(/\s+/g, ''),
       detailed: wk.caption || ''
     };
     return recap;
