@@ -2469,11 +2469,19 @@
 
   /** 某训练日第 week 次时，槽位实际执行的动作（考虑“从某周起更换”） */
   function effectiveSlot(db, s, week, hist) {
+    var prevBlock = s.blocks && week > 1 && (week - 1) % 4 === 0 ? curvesSlot(s, week - 1) : null;
+    if (s.blocks) s = curvesSlot(s, week);
     var ch = null;
     (s.changes || []).forEach(function (c) { if (c.fromWeek <= week && (!ch || c.fromWeek >= ch.fromWeek)) ch = c; });
     // 自动轮换：本轮开始后用户没有手动换过，就用编排好的动作
     var auto = autoChange(db, s, cycleOf(week, db.params).cycle, hist);
     if (auto && (!ch || ch.fromWeek < auto.fromWeek)) ch = auto;
+    if (!ch && prevBlock && (prevBlock.name !== s.name || s.scheme.repMin > prevBlock.scheme.repMin)) {
+      // 换动作或从低次数回到高次数时，不直接沿用上一段的重量。
+      var prior = hist && hist.byPrescription && hist.byPrescription[prescriptionKey(s)];
+      var weight = prior && prior[s.name] || s.scheme.weight;
+      return { slot: s, change: { fromWeek: week, weight: weight }, resetNow: true };
+    }
     if (!ch) return { slot: s, change: null, resetNow: false };
     var lib = libFindIn(db, ch.name);
     var slot = Object.assign({}, s, { name: ch.name, equip: ch.equip || (lib ? lib.equip : '') });
@@ -2492,6 +2500,7 @@
   function startState(s, st, ef, week, prog) {
     prog = prog || PROGRESSIONS.gzclp;
     var raw = ef.resetNow ? prog.freshState(ef.slot, ef.change.weight) : st;
+    if (s.blocks) raw = Object.assign({}, raw, { stage: prog.initState(ef.slot).stage });
     var baseW = raw && raw.weight != null ? raw.weight : 0;
     var adj = null;
     (s.adjusts || []).forEach(function (a) { if (a.fromWeek === week) adj = a; });
@@ -2629,6 +2638,19 @@
         var rk = normalizeRole(res.role, res.equip, s.prog);
         vol[rk] = (vol[rk] || 0) + res.volume;
         if (res.detach) return;
+        if (s.scheme && s.scheme.phatPower && !rec.deload && !res.sub && res.judgment !== '跳过') {
+          // PHAT 速度组只参考本计划力量日实际完成的 3–5 次组，不用下一次建议重量。
+          var entry = rec.entries[s.id], power = 0;
+          res.loads.forEach(function (ld, i) {
+            var g = entry.groups && entry.groups[i];
+            var reps = g ? g.reps : ld.value;
+            if (reps >= 3 && reps <= 5) power = Math.max(power, g && g.weight > 0 ? g.weight : res.weight);
+          });
+          if (power > 0) {
+            if (!hist.phatPower) hist.phatPower = {};
+            hist.phatPower[s.id] = { name: res.name, weight: power };
+          }
+        }
         var prev10 = states[s.id] && states[s.id].last3x10 || 0;
         states[s.id] = { stage: res.nextStage, weight: res.nextWeight, fail: res.nextFail || 0, cycleMiss: res.nextCycleMiss || 0, last3x10: res.nextLast3x10 != null ? res.nextLast3x10 : prev10 };
         if (s.scheme && s.scheme.gbr) {
@@ -2699,6 +2721,7 @@
     var ef = effectiveSlot(db, s, round, rp.hist), slot = loadSlot(db, ef.slot, mode);
     var state = startState(s, rp.states[s.id], ef, round, progressionOf(db, slot));
     var recent = [], sc = slot.scheme || {}, since = ef.change ? ef.change.fromWeek : 1;
+    if (s.blocks) since = Math.max(since, round - (round - 1) % 4);
     for (var i = rp.sessions.length - 1; !ef.resetNow && i >= 0 && recent.length < 3; i--) {
       var session = rp.sessions[i];
       if (session.week < since || session.rec.deload) continue;
@@ -2738,7 +2761,8 @@
     var mode = { fixedDumbbells: fixedDumbbellMode(db) };
     var targets = day.slots.map(function (s) { return phaseSlot(db, rp, day, s, round, mode); });
     // 优先关注需要恢复的位置；专用计划始终围绕自己的主项，不把辅助动作的失败套到主项上。
-    var focus = !wave && !gz && targets.find(function (x) { return x.recovery; });
+    var focus = template === 'phat' && targets.find(function (x) { return x.slot.scheme.phatSpeed; });
+    focus = focus || (!wave && !gz && targets.find(function (x) { return x.recovery; }));
     focus = focus || targets.find(function (x) { return slotRole(x.slot) === 'main'; }) ||
       targets.find(function (x) { return x.slot.equip !== '自重' && x.slot.prog !== 'cardio'; }) || targets[0];
     var s = focus.slot, st = focus.state, sc = s.scheme || {}, last = focus.last;
@@ -2767,6 +2791,12 @@
     }
 
     target += schemeText(s);
+    if (template === 'strongcurves') {
+      var segment = Math.ceil(wk / 4);
+      return phase(wk === 12 ? 'review' : 'block' + segment, '第 ' + segment + ' 阶段 · ' + ['积累次数', '增加负荷', '强化力量'][segment - 1],
+        target, wk === 12 ? '本轮后复盘臀推和蹲起表现。下一周期回到高次数，重新确认重量。' :
+          (focus.recovery ? '上次表现下降，先确认恢复和动作质量。' : '每四轮调整动作或组次。按本阶段的次数范围练，各组达上限后再加重。'));
+    }
     if (template === 'gbr' && wk <= 2) {
       return phase('ramp', '渐进起步 · ' + wk + '/2', target,
         '这一轮以同组次工作重量的 ' + (wk === 1 ? 85 : 95) + '% 为目标，按器械档位取整。未达次数下限先练稳。');
@@ -2780,6 +2810,7 @@
     if (template === 'phat' && (round % 12 === 0 || (round % 12 >= 6 && focus.recovery))) {
       return phase('review', '评估恢复', target, '若持续疲劳，可用平时重量的 60%–70% 练 1–3 周。按恢复情况手动调整，不强制减载。');
     }
+    if (sc.phatSpeed) return phase('speed', '速度练习', target, '按力量日同动作重量的 65% 练，快速发力。速度明显下降时调轻，不追求额外次数。');
     if (focus.recovery) {
       var relief = fixed ? '先换更容易的变式，或延长组间休息。' :
         (st.weight < last.weight ? '用调整后的重量练稳每一组，先补足规定次数。' : '可先多休息一天，或手动调轻一档再练。');
@@ -3066,7 +3097,7 @@
         var ef0 = effectiveSlot(db, s0, week, hist), st0 = startState(s0, states[s0.id], ef0, week, progressionOf(db, s0));
         if (e.ex === ef0.slot.name) { delete e.ex; }
         else {
-          var subRec = recommendWeight(db, e.ex, slotRole(s0), { preferLast: true, rp: full, e1rm: hist && hist.e1rm, slot: s0 });
+          var subRec = recommendWeight(db, e.ex, slotRole(s0), { preferLast: true, rp: full, e1rm: hist && hist.e1rm, slot: ef0.slot });
           subDefault = subRec && subRec.weight != null ? subRec.weight : (lastW[e.ex] !== undefined ? lastW[e.ex] : st0.weight);
           if (subRec && (subRec.source === 'bodyweight' || subRec.source === 'cardio')) subDefault = subRec.weight;
           if (manualW(e) === null) e.w = subDefault;
@@ -3084,7 +3115,7 @@
       var recHit = !deload && equipNow !== '有氧' && equipNow !== '自重' ? recommendWeight(db, res.name, rk, { preferLast: true, rp: full, e1rm: hist && hist.e1rm, slot: s }) : null;
       var recSourceLabel = recHit && recHit.sourceLabel && !shownManual && Math.abs(Number(showW) - Number(recHit.weight)) < 0.051 ? recHit.sourceLabel : '';
       var showSets = deload ? res.dSets : def.sets;
-      var doneLog = logged(s0, e);
+      var doneLog = logged(s, e);
       total += 1; if (doneLog || e.skip) filled += 1;
       var dots = [];
       for (var k = 0; k < showSets; k++) {
@@ -4013,7 +4044,7 @@
     }
     s.changes = (s.changes || []).filter(function (c) { return c.fromWeek < fromWeek; });
     s.adjusts = (s.adjusts || []).filter(function (a) { return a.fromWeek < fromWeek; });
-    if (fromWeek === 1) {
+    if (fromWeek === 1 && !s.blocks) {
       s.name = name; s.equip = lib ? lib.equip : '';
       if (loadStep != null) s.scheme = Object.assign({}, s.scheme, { weight: w, step: loadStep });
       if (w !== null && w !== initWeight(s, db.params)) s.init = { type: 'fixed', value: w };
@@ -4370,13 +4401,13 @@
       day.slots.forEach(function (s) {
         var e = entries[s.id];
         if (!e) return;
+        var ef = effectiveSlot(db, s, before + 1, null);
         if (ownerPid === activePid(db) && assistedLoad(db, s) && s.scheme && !rec.deload) {
-          var effort = lastEffort(s, rec.entries[s.id]);
+          var effort = lastEffort(ef.slot, rec.entries[s.id]);
           if (effort) e.effort = effort;
-          if (e.ex && manualW(e) === null) e.w = recommendWeight(db, e.ex, slotRole(s), { slot: s }).weight;
+          if (e.ex && manualW(e) === null) e.w = recommendWeight(db, e.ex, slotRole(s), { slot: ef.slot }).weight;
         }
         if (e.slotName) return;
-        var ef = effectiveSlot(db, s, before + 1, null);
         writeProgrammed(e, { name: ef.slot.name, role: slotRole(ef.slot), step: ef.slot.step, lift: ef.slot.lift, init: ef.slot.init });
       });
     }
