@@ -5,10 +5,11 @@
  */
 (function (root, factory) {
   var home = (typeof module === 'object' && module.exports) ? require('./home-copy.js') : (root && root.HomeCopy);
-  var api = factory(home);
+  var setLog = (typeof module === 'object' && module.exports) ? require('./set-log.js') : (root && root.SetLog);
+  var api = factory(home, setLog);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.CompanionCoach = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Home) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Home, SetLog) {
   'use strict';
 
   var STORAGE_KEY = 'training_companion_coach_v1';
@@ -73,6 +74,37 @@
     var q = Home && Home.weightQualifier ? Home.weightQualifier(it) : (it.equip === '哑铃' ? '单只' : it.equip === '负重' ? '外加' : '');
     if (q) return ' ' + q + ' ' + w + ' kg';
     return ' ' + w + ' kg';
+  }
+
+  // 波浪组的汇总重量是顶组重量；开场报第一组，与记组页使用同一份处方。
+  function openingTask(it) {
+    if (!it) return '按今日课表热身';
+    var lift = shortLift(it.name);
+    var target = SetLog.targetOf(it, 0);
+    if (it.isCardio || it.inputType === 'cardio') return lift + ' ' + target.reps + ' 分钟';
+    var first = it.loads && it.loads[0];
+    var load = loadPhrase(first && first.weight != null ? Object.assign({}, it, { weightText: first.weight }) : it);
+    return lift + load + (target.reps > 0 ? '，首组 ' + target.text + ' 次' : '');
+  }
+
+  // nextGoals 已经按类别折叠，不能拿它判断今天能否解锁。同 share.validSessions，
+  // 主项需有机会判为「加重/保持」；固定组只判完成，波浪组在恢复周才结算。
+  function reachableGoal(badges, lead) {
+    if (!badges || !badges.prog || !badges.earned || !lead || lead.skip || lead.logged) return null;
+    var strength = lead.tier === 'T1' && lead.lift && !lead.sub && !lead.isBW &&
+      !lead.isCardio && lead.equip !== '自重' && lead.inputType !== 'cardio' &&
+      lead.inputType !== 'fixed' && lead.inputType !== 'wave' && lead.inputType !== 'deload';
+    var best = null;
+    (badges.defs || []).forEach(function (def) {
+      var pg = badges.prog[def.id];
+      if (!pg || badges.earned[def.id] || !(pg.pct >= 0.85 && pg.pct < 1)) return;
+      var match = strength && def.m === 'lift-' + lead.lift && lead.weight >= pg.t;
+      var oneAway = (def.m === 'count' || def.m === 'month') && pg.t - pg.v === 1;
+      if ((match || oneAway) && (!best || pg.pct > best.pct)) {
+        best = { id: def.id, title: def.title, pct: pg.pct, strength: match };
+      }
+    });
+    return best;
   }
 
   function hashStr(str) {
@@ -207,12 +239,12 @@
       { id: 'hsp4', text: '已拿下 {done} 组，保持动作幅度接着来。' },
       { id: 'hsp5', text: '第 {done} 组稳稳落盘，喘匀了开第 {nextSet} 组。' },
       { id: 'hsp6', text: '{lift}进度 {done}/{sets}，歇够了再上，不急。' },
-      { id: 'hsp7', text: '回完消息记得回来，第 {nextSet} 组在等你。' },
+      { id: 'hsp7', text: '我来记组数，你安心歇一会儿。' },
       { id: 'hsp8', text: '这组质量在线，把这份控制感带进下组。' },
       { id: 'hsp9', text: '先喝一小口水，给{lift}第 {nextSet} 组回回血。' },
       { id: 'hsp10', text: '已点亮 {done} 组，下组照样把离心放慢。' },
       { id: 'hsp11', text: '趁组间松口气，别把上一组的紧张攥着。' },
-      { id: 'hsp12', text: '切出去刷两眼没关系，心率稳了就开下组。' },
+      { id: 'hsp12', text: '先歇一歇，下一组是第 {nextSet} 组。' },
       { id: 'hsp13', text: '{lift}越做越顺，还有 {leftSets} 组就收工。' },
       { id: 'hsp14', text: '这组完成得很干脆，保持节奏推进第 {nextSet} 组。' },
       { id: 'hsp15', text: '休息不是偷懒，是为了第 {nextSet} 组更有力。' },
@@ -221,26 +253,26 @@
       { id: 'hsp18', text: '把呼吸沉下来，{lift}第 {nextSet} 组准备接力。' },
       { id: 'hsp19', text: '还剩 {leftSets} 组，稳扎稳打比抢速度划算。' },
       { id: 'hsp20', text: '神经系统缓一缓，第 {nextSet} 组发力更干脆。' },
-      { id: 'hsp21', text: '手机可以刷，组间别歇凉了就行。' },
+      { id: 'hsp21', text: '喝口水吧，{lift}还剩 {leftSets} 组。' },
       { id: 'hsp22', text: '{lift}记到第 {done} 组，动作轨迹越来越稳。' },
       { id: 'hsp23', text: '每一组都在攒容量，歇好再冲第 {nextSet} 组。' },
       { id: 'hsp24', text: '感觉顺手就趁热推进，下组依然核心先稳。' },
       { id: 'hsp25', text: '第 {done} 组过关，松一松肩颈准备下一组。' },
       { id: 'hsp26', text: '这节奏挺舒服，{lift}还有 {leftSets} 组。' },
       { id: 'hsp27', text: '别小看这一分钟恢复，下组会轻快不少。' },
-      { id: 'hsp28', text: '聊完天记得归位，第 {nextSet} 组目标清晰。' },
+      { id: 'hsp28', text: '第 {done} 组已记好，休息也算训练的一部分。' },
       { id: 'hsp29', text: '动作质量没掉线，稳稳拿捏第 {nextSet} 组。' },
       { id: 'hsp30', text: '已落盘 {done} 组，专注发力点，不借力糊弄。' },
-      { id: 'hsp31', text: '心跳降下来了就上，{lift}手感正热。' },
+      { id: 'hsp31', text: '按自己的节奏来，{lift}还有 {leftSets} 组。' },
       { id: 'hsp32', text: '不赶时间，把第 {nextSet} 组也做得漂漂亮亮。' },
       { id: 'hsp33', text: '刚才那组很扎实，歇够直接切第 {nextSet} 组。' },
       { id: 'hsp34', text: '在铁馆里最怕歇着歇着忘了组数，我帮你记着。' },
       { id: 'hsp35', text: '{lift}稳步推进中，剩余 {leftSets} 组。' },
-      { id: 'hsp36', text: '呼气放长一点，恢复会比你想的快。' },
+      { id: 'hsp36', text: '呼气放长一点，慢慢调整节奏。' },
       { id: 'hsp37', text: '组数一点点变少，实力一点点变厚。' },
       { id: 'hsp38', text: '第 {done} 组搞定，下组起手前先找好支撑。' },
       { id: 'hsp39', text: '稳住这份专注度，{lift}今天状态挺硬。' },
-      { id: 'hsp40', text: '刷完这条就放下手机，准备第 {nextSet} 组。' },
+      { id: 'hsp40', text: '第 {nextSet} 组不赶，先把呼吸调匀。' },
       { id: 'hsp41', text: '已经啃下 {done}/{sets} 组，后程照样稳推。' },
       { id: 'hsp42', text: '把状态维持住，{lift}第 {nextSet} 组继续。' }
     ],
@@ -273,7 +305,7 @@
       { id: 'hspl4', text: '收官组在眼前，多喘两口气，一次过关。' },
       { id: 'hspl5', text: '还差最后 1 组，动作守住别在终点线变形。' },
       { id: 'hspl6', text: '{lift}临门一脚，第 {nextSet} 组稳稳落袋。' },
-      { id: 'hspl7', text: '做完下组就能切下一项了，攒足劲上。' },
+      { id: 'hspl7', text: '下组做完，{lift}就能收尾了。' },
       { id: 'hspl8', text: '最后 1 组最考验专注，吸气锁核心再起手。' },
       { id: 'hspl9', text: '就差这最后 1 组，干脆利落收了它。' },
       { id: 'hspl10', text: '终点线就在面前，把第 {nextSet} 组打成代表作。' },
@@ -283,7 +315,7 @@
     homeStartedPartialAmrap: [
       { id: 'hspa1', text: '下组是{lift}冲刺组，歇够再上，守住动作多做。' },
       { id: 'hspa2', text: '最后 1 组不设上限，深呼吸攒足一口气。' },
-      { id: 'hspa3', text: '冲刺组来了，多歇半分钟换多两下完全值。' },
+      { id: 'hspa3', text: '下一组是冲刺组，按实际完成次数记录。' },
       { id: 'hspa4', text: '下组就是刷表现的末组，把今天余力全交出来。' },
       { id: 'hspa5', text: '准备迎战冲刺组，保持发力干净，尽量拉满。' },
       { id: 'hspa6', text: '{lift}末组冲刺前多缓一缓，别带着喘上场。' },
@@ -317,50 +349,60 @@
       { id: 'hspco4', text: '别憋气太久，下组发力时记得配合吐气。' }
     ],
     homeStartedPartialCardio: [
-      { id: 'hspca1', text: '走动缓一缓别立刻坐下，让心率平稳回落。' },
-      { id: 'hspca2', text: '小口抿水润润喉，呼吸匀了进下一段。' },
-      { id: 'hspca3', text: '鼻吸口呼放长气息，心肺恢复会快很多。' },
-      { id: 'hspca4', text: '节奏拿捏得不错，准备接上下一段心肺。' }
+      { id: 'hspca1', text: '{lift}已记 {done} 段，接下来是第 {nextSet} 段。' },
+      { id: 'hspca2', text: '小口抿水润润喉，准备好再进下一段。' },
+      { id: 'hspca3', text: '还剩 {leftSets} 段有氧，按自己的节奏来。' },
+      { id: 'hspca4', text: '下一段{lift}，记得按实际分钟数记录。' }
     ],
 
-    // ---- 切去别的应用后回到本页（用户常态：点完一组回微信/刷手机再切回来）----
+    // ---- 仅提示记录进度，不猜测离开期间的行为和恢复状态 ----
     homeReturn: [
-      { id: 'hret1', text: '欢迎回来，{lift}第 {nextSet} 组随时开干。' },
-      { id: 'hret2', text: '消息回完了吧，深吸气准备{lift}第 {nextSet} 组。' },
-      { id: 'hret3', text: '回来得正好，歇够了就拿下第 {nextSet} 组。' },
-      { id: 'hret4', text: '手机一放，状态归位，继续{lift}第 {nextSet} 组。' },
-      { id: 'hret5', text: '心率也稳了，把{lift}剩余 {leftSets} 组接上。' },
+      { id: 'hret1', text: '欢迎回来，接下来是{lift}第 {nextSet} 组。' },
+      { id: 'hret2', text: '进度在这儿：{lift}已记 {done} 组。' },
+      { id: 'hret3', text: '不赶时间，准备好再做第 {nextSet} 组。' },
+      { id: 'hret4', text: '{lift}刚记到第 {done} 组，从这里接着来。' },
+      { id: 'hret5', text: '还有 {leftSets} 组{lift}，按自己的节奏来。' },
       { id: 'hret6', text: '回来就对了，{lift}进度 {done}/{sets} 等你续上。' },
-      { id: 'hret7', text: '刚好回满血，直接开{lift}第 {nextSet} 组。' },
-      { id: 'hret8', text: '切回来那一刻就赢了一半，稳稳上第 {nextSet} 组。' },
-      { id: 'hret9', text: '别让肌肉凉下去，顺手把第 {nextSet} 组点亮。' },
-      { id: 'hret10', text: '歇得差不多了，集中注意力搞定第 {nextSet} 组。' },
-      { id: 'hret11', text: '等你回来好几秒啦，{lift}第 {nextSet} 组走起。' },
+      { id: 'hret7', text: '组数我记着呢，下一组是第 {nextSet} 组。' },
+      { id: 'hret8', text: '第 {nextSet} 组，先想好这组的动作要点。' },
+      { id: 'hret9', text: '第 {nextSet} 组做完，再点亮对应圆圈。' },
+      { id: 'hret10', text: '继续之前，先看一眼第 {nextSet} 组目标。' },
+      { id: 'hret11', text: '接着练{lift}，第 {nextSet} 组从容一点。' },
       { id: 'hret12', text: '重新聚焦，{lift}还剩 {leftSets} 组收尾。' },
-      { id: 'hret13', text: '刷完手机换个脑子，现在全身心交给下组。' },
-      { id: 'hret14', text: '状态回正，站好位把第 {nextSet} 组拿下来。' },
+      { id: 'hret13', text: '一共 {sets} 组，前 {done} 组都记下了。' },
+      { id: 'hret14', text: '下一组{lift}，先确认起始位置。' },
       { id: 'hret15', text: '没忘组数，现在轮到{lift}第 {nextSet} 组。' },
-      { id: 'hret16', text: '回来顺口气，第 {nextSet} 组按目标稳推。' }
+      { id: 'hret16', text: '回来顺口气，第 {nextSet} 组按目标来。' }
     ],
 
     // ---- 动作切换提示 ----
+    homeNextCardio: [
+      { id: 'hnc1', text: '接下来是有氧：{task}。' },
+      { id: 'hnc2', text: '下一项{task}，按实际时长记。' },
+      { id: 'hnc3', text: '轮到{task}，按自己的节奏来。' }
+    ],
+    homeNextDeload: [
+      { id: 'hnd1', text: '减载日，接下来练{task}。' },
+      { id: 'hnd2', text: '减载不赶进度，下一项{task}。' },
+      { id: 'hnd3', text: '按减载安排，下一项{task}。' }
+    ],
     homeStartedNext: [
       { id: 'hsn1', text: '已完成 {filled}/{total} 项，接下来轮到{lift}。' },
       { id: 'hsn2', text: '前面收得很稳，切到{lift}继续推进。' },
-      { id: 'hsn3', text: '热身已经到位，接着把{lift}安排上。' },
+      { id: 'hsn3', text: '轮到{lift}了，先看第一组目标。' },
       { id: 'hsn4', text: '节奏很顺，下一项是{lift}{load}。' },
       { id: 'hsn5', text: '上一项漂亮交卷，顺势切进{lift}。' },
       { id: 'hsn6', text: '喝口水调好器械，准备开{lift}{load}。' },
       { id: 'hsn7', text: '无缝衔接，下面把{lift}第 1 组立住。' },
       { id: 'hsn8', text: '已经清掉 {filled} 项，接下来专攻{lift}。' },
-      { id: 'hsn9', text: '手感正好，切到{lift}别让身体歇凉。' },
+      { id: 'hsn9', text: '接下来练{lift}，按自己的节奏来。' },
       { id: 'hsn10', text: '下一关是{lift}{load}，先做顺第一组。' },
       { id: 'hsn11', text: '换个动作换份新鲜感，{lift}准备起手。' },
       { id: 'hsn12', text: '前面完成度很硬，接着拿下{lift}。' },
       { id: 'hsn13', text: '按菜单走，现在轮到{lift}{load}登场。' },
       { id: 'hsn14', text: '进场调一下重量，{lift}马上开练。' },
       { id: 'hsn15', text: '步调稳得很，下一站去把{lift}收了。' },
-      { id: 'hsn16', text: '休息两分钟刚好换场，{lift}安排上。' },
+      { id: 'hsn16', text: '换场不用赶，下一项是{lift}。' },
       { id: 'hsn17', text: '进度条稳步拉升，现在专心打{lift}。' },
       { id: 'hsn18', text: '一项接一项地啃，接下来看{lift}。' }
     ],
@@ -426,52 +468,54 @@
       { id: 'hdl7', text: '轻重慢做最见功底，享受这套丝滑节奏。' }
     ],
     homeNearGoal: [
-      { id: 'hng1', text: '练完今天，距「{goalTitle}」只差一步了。' },
-      { id: 'hng2', text: '「{goalTitle}」进度 {goalPct}%，今天顺势冲线。' },
-      { id: 'hng3', text: '再推进一点就解锁「{goalTitle}」，稳稳拿下。' },
-      { id: 'hng4', text: '离「{goalTitle}」还差 {goalRemain}{goalUnit}，今天很有机会。' },
-      { id: 'hng5', text: '里程碑就在眼前，把今天 {total} 项踏实收完。' }
+      { id: 'hng1', text: '按目标完成{lift}，有机会解锁「{goalTitle}」。' },
+      { id: 'hng2', text: '{lift}按计划达标，就有机会拿到「{goalTitle}」。' },
+      { id: 'hng3', text: '今天{lift}达标，有望点亮「{goalTitle}」。' }
+    ],
+    homeNearCount: [
+      { id: 'hng4', text: '先练{lift}，完成本次训练有望解锁「{goalTitle}」。' },
+      { id: 'hng5', text: '从{lift}开始，离「{goalTitle}」还差一练。' }
     ],
     homeFirstPlan: [
-      { id: 'hfp1', text: '计划第 1 练，从{lift}{load}稳稳起步。' },
-      { id: 'hfp2', text: '今天是起点基准，{lift}{load}找准动作节奏。' },
-      { id: 'hfp3', text: '新周期启程，先拿下{lift}第一组。' },
-      { id: 'hfp4', text: '第 1 练不急着拼极限，先把{lift}轨迹做顺。' },
-      { id: 'hfp5', text: '新计划开局，今天先把{focus}基本盘打稳。' }
+      { id: 'hfp1', text: '计划第 1 练，先做{task}。' },
+      { id: 'hfp2', text: '新计划第一项：{task}。' },
+      { id: 'hfp3', text: '新周期起步，先练{task}。' },
+      { id: 'hfp4', text: '首练不赶，先来{task}。' },
+      { id: 'hfp5', text: '新计划开场：{task}。' }
     ],
     homeRegular: [
-      { id: 'hreg1', text: '今天练{focus}，先从{lift}{load}开局。' },
-      { id: 'hreg2', text: '首项是{lift}{load}，充分热身后直接上。' },
-      { id: 'hreg3', text: '本节共 {total} 个动作，先把{lift}稳稳拿下。' },
-      { id: 'hreg4', text: '准备好了吗？今天先攻克{lift}{load}。' },
-      { id: 'hreg5', text: '按计划推进{focus}日，把第一组质量立住。' },
-      { id: 'hreg6', text: '今天{lift}{load}，专注呼吸与核心稳定。' },
-      { id: 'hreg7', text: '菜单已备好，热完身就拿{lift}开刀。' },
-      { id: 'hreg8', text: '今天主打{focus}，{total} 个动作稳步清空。' },
-      { id: 'hreg9', text: '进场别犹豫，{lift}{load}做完第一组就顺了。' },
-      { id: 'hreg10', text: '保持这周的惯性，先把{lift}漂亮拿下。' },
-      { id: 'hreg11', text: '开练前活动两分钟关节，{lift}会轻快很多。' },
-      { id: 'hreg12', text: '今天把手机调静音，专注拿下{focus}日。' },
-      { id: 'hreg13', text: '第 1 项{lift}{load}已就位，随时起手。' },
-      { id: 'hreg14', text: '踏实练完这 {total} 项，今天又是满分打卡。' }
+      { id: 'hreg1', text: '今天先练{task}。' },
+      { id: 'hreg2', text: '热身后先做{task}。' },
+      { id: 'hreg3', text: '今天 {total} 项，先练{task}。' },
+      { id: 'hreg4', text: '准备好了吗？先来{task}。' },
+      { id: 'hreg5', text: '第一项：{task}。' },
+      { id: 'hreg6', text: '{task}，注意呼吸。' },
+      { id: 'hreg7', text: '今天的开胃菜：{task}。' },
+      { id: 'hreg8', text: '先看开场目标：{task}。' },
+      { id: 'hreg9', text: '{task}，慢慢找节奏。' },
+      { id: 'hreg10', text: '按课表来，先练{task}。' },
+      { id: 'hreg11', text: '热好身再开始：{task}。' },
+      { id: 'hreg12', text: '{task}，按自己的节奏来。' },
+      { id: 'hreg13', text: '打头阵的是{task}。' },
+      { id: 'hreg14', text: '一项项来，先做{task}。' }
     ],
     homeTimeMorning: [
-      { id: 'htm1', text: '早安，晨练先把关节活动开，再上{lift}。' },
-      { id: 'htm2', text: '一早开练，今天拿下{focus}会很爽。' },
-      { id: 'htm3', text: '早起铁人已上线，热身给足再开{lift}。' }
+      { id: 'htm1', text: '早安，热身后先练{task}。' },
+      { id: 'htm2', text: '晨练第一项：{task}。' },
+      { id: 'htm3', text: '早起开练，先来{task}。' }
     ],
     homeTimeNoon: [
-      { id: 'htn1', text: '午间抽空来一练，节奏紧凑，专注{lift}质量。' },
-      { id: 'htn2', text: '午休充电局，高效拿下这节{focus}。' }
+      { id: 'htn1', text: '午间第一项：{task}。' },
+      { id: 'htn2', text: '中午好，先练{task}。' }
     ],
     homeTimeEvening: [
-      { id: 'hte1', text: '忙完一天来换换脑子，今天练{focus}。' },
-      { id: 'hte2', text: '晚练状态通常在线，{lift}{load}稳住发挥。' },
-      { id: 'hte3', text: '把白天的杂事放门外，专心撸完{lift}。' }
+      { id: 'hte1', text: '晚上好，先来{task}。' },
+      { id: 'hte2', text: '晚练第一项：{task}。' },
+      { id: 'hte3', text: '今晚开场练{task}。' }
     ],
     homeTimeNight: [
-      { id: 'htl1', text: '练得比较晚，量力而行，练完早点休息。' },
-      { id: 'htl2', text: '深夜铁馆局，控好节奏，别影响今晚睡眠。' }
+      { id: 'htl1', text: '夜练先做{task}，量力而行。' },
+      { id: 'htl2', text: '夜深了，先按计划练{task}。' }
     ],
 
     // ---- 组间休息页 · 常规休息大池（42条通用 + 阶段 + 部位 + 切回，共 119 条）----
@@ -483,15 +527,15 @@
       { id: 'rn5', text: '让神经系统缓一缓，下一组稳稳发力。' },
       { id: 'rn6', text: '呼吸放慢，吸气沉到腹腔，准备迎接下组。' },
       { id: 'rn7', text: '吐气比吸气更长一点，心率降得更快。' },
-      { id: 'rn8', text: '回完消息记得回来，别把肌肉歇凉了。' },
+      { id: 'rn8', text: '这组已经记好，安心歇一会儿。' },
       { id: 'rn9', text: '第 {done} 组收得挺稳，保持这份控制感。' },
       { id: 'rn10', text: '趁休息复盘一下刚才的发力点准不准。' },
-      { id: 'rn11', text: '切出去刷两分钟没问题，到点我提醒你。' },
+      { id: 'rn11', text: '组间时间留给自己，下一组不急。' },
       { id: 'rn12', text: '不用一直盯着倒计时，走两步放松更解乏。' },
       { id: 'rn13', text: '小口补水别猛灌，免得下组核心不好发力。' },
       { id: 'rn14', text: '刚才那组很扎实，喘匀了直接复制。' },
       { id: 'rn15', text: '肌肉正在回充能量，再给它一点时间。' },
-      { id: 'rn16', text: '先别光顾着刷手机，呼吸先顺平了再说。' },
+      { id: 'rn16', text: '留意呼吸，感觉准备好了再继续。' },
       { id: 'rn17', text: '好的休息也是训练的一部分，不必赶秒。' },
       { id: 'rn18', text: '放松面部和牙关，上一组的紧绷全卸掉。' },
       { id: 'rn19', text: '已拿下 {done}/{sets} 组，节奏拿捏得很稳。' },
@@ -501,7 +545,7 @@
       { id: 'rn23', text: '感觉呼吸顺畅了，下组发力自然更干脆。' },
       { id: 'rn24', text: '还剩 {leftSets} 组，体力分配得刚刚好。' },
       { id: 'rn25', text: '鼻吸口呼三轮，你会发现累意散掉一大半。' },
-      { id: 'rn26', text: '切歌或回消息都行，别聊太嗨忘了第 {nextSet} 组。' },
+      { id: 'rn26', text: '先让肩膀松一松，再准备第 {nextSet} 组。' },
       { id: 'rn27', text: '每次认真歇完，都是给下一组买保险。' },
       { id: 'rn28', text: '肩膀自然垂下，把刚才的酸胀慢慢散开。' },
       { id: 'rn29', text: '下组依然守住离心控制，不靠惯性弹起。' },
@@ -513,7 +557,7 @@
       { id: 'rn35', text: '心率回落的过程，就是力量重新攒起来的时候。' },
       { id: 'rn36', text: '不追求喘着粗气硬上，稳稳拿捏才高级。' },
       { id: 'rn37', text: '抹把汗缓一缓，第 {nextSet} 组照样按目标走。' },
-      { id: 'rn38', text: '手机屏幕不会帮你涨力量，歇够就回来干。' },
+      { id: 'rn38', text: '休息也在计划里，放心歇会儿。' },
       { id: 'rn39', text: '每一组都在打磨神经募集，越做越稳。' },
       { id: 'rn40', text: '把注意力收回到呼吸上，下组专注度更高。' },
       { id: 'rn41', text: '刚才的节奏很舒服，{lift}今天状态在线。' },
@@ -536,7 +580,7 @@
       { id: 'rnbl2', text: '只剩收官 1 组，歇满歇透再一鼓作气拿下。' },
       { id: 'rnbl3', text: '马上给{lift}收尾，深呼吸把状态调到最满。' },
       { id: 'rnbl4', text: '最后 1 组前别赶时间，恢复越足收得越漂亮。' },
-      { id: 'rnbl5', text: '撑过下组就能切下一项了，攒足最后一口气。' },
+      { id: 'rnbl5', text: '休息后是{lift}的最后一组。' },
       { id: 'rnbl6', text: '终点线就在眼前，下组守住动作绝不凑合。' },
       { id: 'rnbl7', text: '前面 {done} 组都稳过，末组顺势画个圆满句号。' },
       { id: 'rnbl8', text: '最后 1 组目标 {target}，喝口水准备稳稳收网。' },
@@ -551,9 +595,9 @@
       { id: 'rnba3', text: '冲刺组看的是扎实余量，动作品质永远排第一。' },
       { id: 'rnba4', text: '马上迎来{lift}末组冲刺，喝口水把专注度拉高。' },
       { id: 'rnba5', text: '把前面几组攒的节奏感，全兑现到下组冲刺里。' },
-      { id: 'rnba6', text: '冲刺组前别急着跳过休息，多十秒多一下。' },
+      { id: 'rnba6', text: '冲刺组前别赶时间，按实际次数记录。' },
       { id: 'rnba7', text: '下组冲刺留 1 下安全余量，既过瘾又稳妥。' },
-      { id: 'rnba8', text: '最能看进步的一组来了，心率落稳再上场。' },
+      { id: 'rnba8', text: '休息后是冲刺组，目标 {target}，量力而行。' },
       { id: 'rnba9', text: '深吸两口气，下组{lift}看看今天能刷到几下。' },
       { id: 'rnba10', text: '末组冲刺在即，守住发力线，稳稳往上冲。' }
     ],
@@ -561,7 +605,7 @@
       { id: 'rndl1', text: '减载周歇得轻松些，下组继续精雕动作细节。' },
       { id: 'rndl2', text: '轻重量最适合找发力感，呼吸平稳就能接着做。' },
       { id: 'rndl3', text: '这周重在养状态，把每一下都做得像示范视频。' },
-      { id: 'rndl4', text: '关节零负担的感觉很舒服，下组保持慢放快起。' },
+      { id: 'rndl4', text: '减载日不追重量，注意动作节奏。' },
       { id: 'rndl5', text: '减载组间放空大脑，给神经系统彻底充个电。' },
       { id: 'rndl6', text: '动作干净比重量更值钱，下组继续稳控。' },
       { id: 'rndl7', text: '轻松恢复的一课，下组顺手把节奏打满。' },
@@ -596,28 +640,33 @@
       { id: 'rnco5', text: '刚才控得很稳，下组继续放慢回落节奏。' }
     ],
     restNormalCardio: [
-      { id: 'rnca1', text: '保持慢走别骤停，让心率平缓落回舒适区。' },
+      { id: 'rnca1', text: '有氧间歇，先把节奏放慢一些。' },
       { id: 'rnca2', text: '小口抿水润喉，把呼吸拉长到深而慢。' },
-      { id: 'rnca3', text: '双肩放沉配合鼻吸口呼，心肺回血很快。' },
-      { id: 'rnca4', text: '刚才配速很稳，歇匀后继续下一段心肺。' },
-      { id: 'rnca5', text: '趁间歇抖松小腿和脚踝，下段步频更轻快。' }
+      { id: 'rnca3', text: '有氧还剩 {leftSets} 段，先调整呼吸。' },
+      { id: 'rnca4', text: '休息一下，下一段{lift}目标 {target}。' },
+      { id: 'rnca5', text: '第 {done} 段已记好，有氧间歇不用赶。' }
     ],
     restReturn: [
       { id: 'rret1', text: '回来啦，休息还没到点，再稳两口气。' },
-      { id: 'rret2', text: '切回来刚好，心率稳了也能随时提前开练。' },
-      { id: 'rret3', text: '消息处理完了吧，准备切回{lift}第 {nextSet} 组。' },
-      { id: 'rret4', text: '欢迎归位，收收心准备目标 {target}。' },
-      { id: 'rret5', text: '回来得巧，再缓几秒就能满血开第 {nextSet} 组。' },
-      { id: 'rret6', text: '手机放稳，把注意力拉回{lift}的发力节奏。' },
-      { id: 'rret7', text: '歇得差不多了，觉得状态到了直接点跳过也行。' },
-      { id: 'rret8', text: '回来正好收心，脑子里过一遍第 {nextSet} 组起手。' },
-      { id: 'rret9', text: '呼吸已平，准备好就去拿捏第 {nextSet} 组。' },
-      { id: 'rret10', text: '没错过倒计时，趁这几秒调整好站姿和状态。' },
-      { id: 'rret11', text: '刷完手机正好换脑，下组照样稳稳发力。' },
-      { id: 'rret12', text: '归位成功，{lift}第 {nextSet} 组马上登场。' }
+      { id: 'rret2', text: '计时还在走，下一组是第 {nextSet} 组。' },
+      { id: 'rret3', text: '组间休息中，{lift}已记 {done}/{sets} 组。' },
+      { id: 'rret4', text: '先休息，下一组目标 {target}。' },
+      { id: 'rret5', text: '还在休息，趁现在喝一小口水。' },
+      { id: 'rret6', text: '第 {done} 组已记下，休息后接着练{lift}。' },
+      { id: 'rret7', text: '倒计时还没结束，下一组不赶。' },
+      { id: 'rret8', text: '趁休息，想想第 {nextSet} 组的起始位置。' },
+      { id: 'rret9', text: '再歇一会儿，{lift}还剩 {leftSets} 组。' },
+      { id: 'rret10', text: '休息计时中，可以先看看下组目标。' },
+      { id: 'rret11', text: '我来看表，你先歇着。下组 {target}。' },
+      { id: 'rret12', text: '休息结束后，轮到{lift}第 {nextSet} 组。' }
     ],
 
-    // ---- 组间末 10 秒倒计时（44条）----
+    // ---- 组间末 10 秒倒计时 ----
+    restUrgentDeload: [
+      { id: 'rud1', text: '休息快结束了，减载组关注动作节奏。' },
+      { id: 'rud2', text: '减载日，下一组按计划轻松做。' },
+      { id: 'rud3', text: '减载第 {nextSet} 组，不必额外加量。' }
+    ],
     restUrgent: [
       { id: 'ru1', text: '准备上场，第 {nextSet} 组目标 {target}。' },
       { id: 'ru2', text: '还有几秒，收紧核心准备开第 {nextSet} 组。' },
@@ -628,16 +677,16 @@
       { id: 'ru7', text: '深吸一口气，第 {nextSet} 组干脆利落拿下。' },
       { id: 'ru8', text: '时间差不多了，{lift}第 {nextSet} 组就位。' },
       { id: 'ru9', text: '收心入位，盯紧第 {nextSet} 组目标 {target}。' },
-      { id: 'ru10', text: '到点了铁子，第 {nextSet} 组准时发车。' },
-      { id: 'ru11', text: '身体已经回满血，稳稳起手第 {nextSet} 组。' },
+      { id: 'ru10', text: '倒计时还剩几秒，第 {nextSet} 组准备发车。' },
+      { id: 'ru11', text: '第 {nextSet} 组快到了，留意起始位置。' },
       { id: 'ru12', text: '最后几秒调整呼吸，起手要稳不要急。' },
       { id: 'ru13', text: '回到发力位，把第 {nextSet} 组动作做干净。' },
       { id: 'ru14', text: '休息见底，锁好核心迎接第 {nextSet} 组。' },
-      { id: 'ru15', text: '别恋战手机了，第 {nextSet} 组目标 {target} 走起。' },
+      { id: 'ru15', text: '倒计时快结束了，第 {nextSet} 组目标 {target}。' },
       { id: 'ru16', text: '准备起手，把上一组的好手感续上。' },
       { id: 'ru17', text: '倒数几秒，集中精神拿下这 {target}。' },
-      { id: 'ru18', text: '状态拉满，{lift}第 {nextSet} 组随时出击。' },
-      { id: 'ru19', text: '站稳脚跟吸气绷紧，第 {nextSet} 组开始了。' },
+      { id: 'ru18', text: '还有几秒，准备{lift}第 {nextSet} 组。' },
+      { id: 'ru19', text: '先确认起始位置，第 {nextSet} 组快到了。' },
       { id: 'ru20', text: '计时将尽，稳住节奏把第 {nextSet} 组吃掉。' }
     ],
     restUrgentLast: [
@@ -647,13 +696,13 @@
       { id: 'rul4', text: '最后 1 组马上开始，动作守住绝不散架。' },
       { id: 'rul5', text: '倒数几秒进末组，干脆利落给{lift}画句号。' },
       { id: 'rul6', text: '终点线前的最后 1 组，深吸一口气直接拿下。' },
-      { id: 'rul7', text: '末组归位，做完这 {target} 就切下一项。' },
+      { id: 'rul7', text: '准备末组，{lift}目标 {target}。' },
       { id: 'rul8', text: '最后 1 组就位，用干净的节奏完美收网。' }
     ],
     restUrgentAmrap: [
       { id: 'rua1', text: '冲刺组倒计时，守住动作底线尽量多做。' },
       { id: 'rua2', text: '最后这组不设上限，深吸气放开拉满。' },
-      { id: 'rua3', text: '倒计时归零，{lift}冲刺组全力出击。' },
+      { id: 'rua3', text: '休息将结束，{lift}冲刺组按实际次数记。' },
       { id: 'rua4', text: '冲刺组上场，稳住轨迹多抠出一两下。' },
       { id: 'rua5', text: '全副精神收回来，末组冲刺看看今天上限。' },
       { id: 'rua6', text: '准备冲刺，记住核心全程锁紧，稳中求多。' },
@@ -662,13 +711,13 @@
     ],
     restUrgentCardio: [
       { id: 'ruc1', text: '准备出发，第 {nextSet} 组目标 {target}。' },
-      { id: 'ruc2', text: '休息快结束了，稳住步频开启下一段。' },
+      { id: 'ruc2', text: '休息快结束了，准备接上下一段有氧。' },
       { id: 'ruc3', text: '还有几秒，调整呼吸准备继续。' },
-      { id: 'ruc4', text: '心率回稳，马上切入第 {nextSet} 段心肺。' },
-      { id: 'ruc5', text: '倒数几秒，摆臂放松准备重新起速。' },
+      { id: 'ruc4', text: '间歇快结束了，接下来是第 {nextSet} 段有氧。' },
+      { id: 'ruc5', text: '倒数几秒，下一段从舒服的节奏开始。' },
       { id: 'ruc6', text: '回到节奏里，下一段目标 {target} 稳稳拿下。' },
       { id: 'ruc7', text: '深吸一口气，准备顺滑接上下一段。' },
-      { id: 'ruc8', text: '间歇见底，踩稳配速继续推进。' }
+      { id: 'ruc8', text: '间歇将结束，下一段记实际时长。' }
     ],
 
     // ---- 单动作完成 / 进阶 / 回调 / 未完成（70条）----
@@ -825,7 +874,7 @@
 
   /**
    * 1. 今日列表页开场白
-   * ctx: { vm, focusItem, started, ready, date, totalRecords, progRecords, lastDate, nextGoal, nowMs, shanghai, picker }
+   * ctx: { vm, focusItem, started, ready, date, totalRecords, progRecords, lastDate, badges, nowMs, shanghai, picker }
    */
   function homeLine(ctx) {
     ctx = ctx || {};
@@ -859,14 +908,22 @@
           lift: shortLift(focus.name), done: done, sets: sets, nextSet: nextSet, leftSets: sets - done
         };
         var partKey = date + '|' + day + '|' + focus.slotId + '|' + done + retSuffix;
-        if (ctx.returning) {
-          var rRet = choose(picker, 'homeReturn', partKey, POOLS.homeReturn, partVars);
-          return { text: rRet.text, mood: 'idle', bucket: rRet.bucket, id: rRet.id };
+        var cardio = !!(focus.isCardio || focus.inputType === 'cardio');
+        var isFocusAmrapNext = !vm.deload && !cardio && (focus.dots || focus.inputType
+          ? SetLog.isAmrapIndex(focus, done) : nextSet === sets && focus.amrap);
+        if (ctx.returning && ctx.restSeconds > 0) {
+          return restLine({
+            date: date, day: day, slotId: focus.slotId, doneIndex: done, totalSets: sets,
+            liftName: focus.name, isCardio: cardio, deload: vm.deload, isAmrapNext: isFocusAmrapNext,
+            targetText: SetLog.targetOf(focus, done).text, unitWord: cardio ? '分钟' : '次',
+            urgent: ctx.restSeconds <= 10, returning: true, returnSeq: ctx.returnSeq, picker: picker
+          });
         }
-        var isFocusAmrapNext = !vm.deload && !!(
-          (focus.dots && focus.dots[done] && focus.dots[done].amrap) ||
-          (nextSet === sets && (focus.amrap || focus.inputType === 'amrap' || focus.inputType === 'wave'))
-        );
+        if (cardio || vm.deload) {
+          var special = cardio ? 'homeStartedPartialCardio' : 'restNormalDeload';
+          var rSpecial = choose(picker, special, partKey, POOLS[special], partVars);
+          return { text: rSpecial.text, mood: 'idle', bucket: rSpecial.bucket, id: rSpecial.id };
+        }
         if (isFocusAmrapNext) {
           var rAmp = choose(picker, 'homeStartedPartialAmrap', partKey + '|amrap', POOLS.homeStartedPartialAmrap, partVars);
           return { text: rAmp.text, mood: 'idle', bucket: rAmp.bucket, id: rAmp.id };
@@ -875,8 +932,12 @@
           var rLst = choose(picker, 'homeStartedPartialLast', partKey + '|last', POOLS.homeStartedPartialLast, partVars);
           return { text: rLst.text, mood: 'idle', bucket: rLst.bucket, id: rLst.id };
         }
+        if (ctx.returning) {
+          var rRet = choose(picker, 'homeReturn', partKey, POOLS.homeReturn, partVars);
+          return { text: rRet.text, mood: 'idle', bucket: rRet.bucket, id: rRet.id };
+        }
         var partPool = POOLS.homeStartedPartial.slice();
-        var mv = inferMovement(focus.name, !!(focus.isCardio || focus.inputType === 'cardio'));
+        var mv = inferMovement(focus.name, cardio);
         if (mv === 'lower') partPool = POOLS.homeStartedPartialLower.concat(partPool);
         else if (mv === 'push') partPool = POOLS.homeStartedPartialPush.concat(partPool);
         else if (mv === 'pull') partPool = POOLS.homeStartedPartialPull.concat(partPool);
@@ -889,12 +950,18 @@
       }
       var filled = Number(vm.filled) || 0;
       var total = Number(vm.total) || ((vm.items && vm.items.length) || 0);
+      var nextKey = date + '|' + day + '|' + filled + '|' + (targetIt ? targetIt.slotId : '') + retSuffix;
+      if (targetIt && (targetIt.isCardio || targetIt.inputType === 'cardio' || vm.deload)) {
+        var nextBucket = vm.deload ? 'homeNextDeload' : 'homeNextCardio';
+        var task = choose(picker, nextBucket, nextKey, POOLS[nextBucket], { task: openingTask(targetIt) });
+        return { text: task.text, mood: 'idle', bucket: task.bucket, id: task.id };
+      }
       var nextName = shortLift(targetIt && targetIt.name);
       var nextLoad = loadPhrase(targetIt);
       var poolS = POOLS.homeStartedNext.slice();
       if (total > 1 && total - filled === 1) poolS = POOLS.homeStartedLast.concat(poolS);
       else if (total >= 3 && filled >= Math.ceil(total / 2)) poolS = POOLS.homeStartedHalf.concat(poolS);
-      var rNext = choose(picker, 'homeStartedNext', date + '|' + day + '|' + filled + '|' + (targetIt ? targetIt.slotId : '') + retSuffix, poolS, {
+      var rNext = choose(picker, 'homeStartedNext', nextKey, poolS, {
         filled: filled, total: total, lift: nextName, load: nextLoad
       });
       return { text: rNext.text, mood: 'idle', bucket: rNext.bucket, id: rNext.id };
@@ -932,29 +999,23 @@
       return { text: rDl.text, mood: 'idle', bucket: rDl.bucket, id: rDl.id };
     }
 
-    var ng = ctx.nextGoal || null;
-    var totalItems = Number(vm.total) || ((vm.items && vm.items.length) || 0);
-    if (ng && Number(ng.pct) >= 85 && ng.title) {
-      var rNg = choose(picker, 'homeNearGoal', date + '|' + day + '|' + (ng.id || ng.title), POOLS.homeNearGoal, {
-        goalTitle: ng.title,
-        goalPct: Math.round(Number(ng.pct) || 0),
-        goalRemain: ng.remain != null ? ng.remain : '',
-        goalUnit: ng.unit || '',
-        total: totalItems
-      });
-      return { text: rNg.text, mood: 'idle', bucket: rNg.bucket, id: rNg.id };
-    }
-
     var leadVars = {
-      focus: dayFocus(vm.dayName || day),
-      lift: shortLift(targetIt && targetIt.name),
-      load: loadPhrase(targetIt),
-      total: totalItems
+      task: openingTask(targetIt),
+      total: Number(vm.total) || ((vm.items && vm.items.length) || 0)
     };
 
     if (progRecords === 0) {
       var rFp = choose(picker, 'homeFirstPlan', date + '|' + day + '|fp', POOLS.homeFirstPlan, leadVars);
       return { text: rFp.text, mood: 'idle', bucket: rFp.bucket, id: rFp.id };
+    }
+
+    var ng = reachableGoal(ctx.badges, lead);
+    if (ng) {
+      var bucket = ng.strength ? 'homeNearGoal' : 'homeNearCount';
+      var rNg = choose(picker, bucket, date + '|' + day + '|' + ng.id, POOLS[bucket], {
+        goalTitle: ng.title, lift: shortLift(lead.name)
+      });
+      return { text: rNg.text, mood: 'idle', bucket: rNg.bucket, id: rNg.id };
     }
 
     var tb = timeBucket(ctx.nowMs || Date.now(), ctx.shanghai);
@@ -992,6 +1053,11 @@
       target: target.trim()
     };
 
+    if (ctx.deload && !ctx.isCardio) {
+      var dl = ctx.urgent ? 'restUrgentDeload' : 'restNormalDeload';
+      var rDl = choose(picker, dl, key, POOLS[dl], vars);
+      return { text: rDl.text, mood: ctx.urgent ? 'listen' : 'idle', bucket: rDl.bucket, id: rDl.id };
+    }
     if (ctx.urgent) {
       if (ctx.isCardio) {
         var rUc = choose(picker, 'restUrgentCardio', key, POOLS.restUrgentCardio, vars);
@@ -1009,13 +1075,8 @@
       return { text: rU.text, mood: 'listen', bucket: rU.bucket, id: rU.id };
     }
 
-    if (ctx.returning) {
-      var rRt = choose(picker, 'restReturn', key, POOLS.restReturn, vars);
-      return { text: rRt.text, mood: 'idle', bucket: rRt.bucket, id: rRt.id };
-    }
     if (ctx.isCardio) {
-      var cPool = POOLS.restNormalCardio.concat(POOLS.restNormal);
-      var rNc = choose(picker, 'restNormalCardio', key, cPool, vars);
+      var rNc = choose(picker, 'restNormalCardio', key, POOLS.restNormalCardio, vars);
       return { text: rNc.text, mood: 'idle', bucket: rNc.bucket, id: rNc.id };
     }
     if (isAmrapNext) {
@@ -1027,8 +1088,11 @@
       return { text: rNl.text, mood: 'idle', bucket: rNl.bucket, id: rNl.id };
     }
 
+    if (ctx.returning) {
+      var rRt = choose(picker, 'restReturn', key, POOLS.restReturn, vars);
+      return { text: rRt.text, mood: 'idle', bucket: rRt.bucket, id: rRt.id };
+    }
     var nPool = POOLS.restNormal.slice();
-    if (ctx.deload) nPool = POOLS.restNormalDeload.concat(nPool);
     var mv = inferMovement(ctx.liftName, !!ctx.isCardio);
     if (mv === 'lower') nPool = POOLS.restNormalLower.concat(nPool);
     else if (mv === 'push') nPool = POOLS.restNormalPush.concat(nPool);

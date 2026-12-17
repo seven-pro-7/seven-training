@@ -1,7 +1,7 @@
 /**
  * 无头浏览器走首页：矮屏滚到底最后一项不被挡住，以及完成、结算、改正、撤销、更换、跳过。
  * 用独立的 Chrome 配置，不读本机训练档案。
- * 运行：node scripts/verify-home-flow.js
+ * 运行：node scripts/verify-home-flow.js [--coach-only]
  */
 var http = require('http');
 var fs = require('fs');
@@ -516,8 +516,8 @@ async function main() {
   if (!list) throw new Error('chrome 没有起来');
   var browser = await cdp(list.webSocketDebuggerUrl);
 
-  async function openAt(w, h) {
-    var t = await browser.send('Target.createTarget', { url: 'about:blank' });
+  async function openAt(w, h, browserContextId) {
+    var t = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId: browserContextId });
     var a = await browser.send('Target.attachToTarget', { targetId: t.result.targetId, flatten: true });
     var s = a.result.sessionId;
     await browser.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, s);
@@ -538,6 +538,62 @@ async function main() {
       throw new Error((ex.exception && ex.exception.description) || ex.text || '页面脚本失败');
     }
     return msg.result.result.value;
+  }
+
+  // 单独的浏览器档案：推举徽章进度 95%，今天 A2 主项是卧推。
+  var context = (await browser.send('Target.createBrowserContext')).result.browserContextId;
+  var coach = await openAt(320, 568, context);
+  await run(coach.s, `(() => {
+    var db = GZ.defaults(false);
+    db.params.oneRM.bench = 98;
+    db.records = ['A1', 'B1'].map((day, i) => ({
+      id: 'fixture-' + i, day, createdAt: i + 1,
+      date: new Date(Date.now() - (3 - i) * 86400000).toISOString().slice(0, 10),
+      entries: { [day + '_1']: { v: 5, w: 47.5 } }
+    }));
+    db = GZ.normalize(db);
+    var goal = GZShare.badgeState(db).nextGoals[0];
+    if (goal.id !== 'lift-ohp-50' || goal.pct !== 0.95) throw new Error('徽章前置条件错误');
+    localStorage.setItem('training_db_v1', JSON.stringify(db));
+  })()`);
+  await browser.send('Page.reload', { ignoreCache: true }, coach.s);
+  await sleep(2800);
+  console.log(await run(coach.s, `(async () => {
+    var title = () => document.querySelector('.guide-title').textContent;
+    var opening = title();
+    if (!opening.includes('平板卧推 75 kg，首组 3 次') || document.documentElement.scrollWidth > innerWidth)
+      throw new Error('窄屏 A2 开场错误：' + opening);
+    var row = document.querySelector('.qm-item[data-slot="A2_1"] .qm-row');
+    if (row) { row.click(); await new Promise(r => setTimeout(r, 300)); }
+    document.querySelector('.qm-item[data-slot="A2_1"] .qm-set').click();
+    await new Promise(r => setTimeout(r, 300));
+    var slot = document.querySelector('#companionSlot');
+    var now = Date.now;
+    function returnAfter(ms) {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Date.now = () => now() + ms;
+      delete document.visibilityState;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+    var before = title();
+    returnAfter(5000);
+    if (title() !== before) throw new Error('短暂离开不应换句');
+    returnAfter(30000);
+    var current = title();
+    var vars = { lift: '平板卧推', nextSet: 2, done: 1, sets: 5, leftSets: 4, target: '3 次' };
+    if (!document.querySelector('.qm-rest time') || slot !== document.querySelector('#companionSlot') ||
+        !CompanionCoach.POOLS.restReturn.some(t => current === t.text.replace(/\\{(\\w+)\\}/g, (_, k) => vars[k])))
+      throw new Error('列表休息切回错误：' + current);
+    Date.now = now;
+    return 'A2: ' + opening + ' / ' + current;
+  })()`));
+  await browser.send('Target.disposeBrowserContext', { browserContextId: context });
+  if (process.argv.includes('--coach-only')) {
+    browser.close();
+    chrome.kill();
+    server.close();
+    return;
   }
 
   var narrow = [['390x640', 390, 640], ['360x640', 360, 640]];
