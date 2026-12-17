@@ -345,22 +345,32 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   var Coach = require('../source/utils/companion-coach.js');
   var totalTpl = 0;
   var globalIds = {};
+  var shapes = new Set();
   Object.keys(Coach.POOLS).forEach(function (k) {
+    assert.doesNotMatch(k, /(Lower|Push|Pull|Core)$/);
     Coach.POOLS[k].forEach(function (item) {
       totalTpl += 1;
       assert.ok(!globalIds[item.id], '模板 ID 必须全局唯一，发现重复: ' + item.id);
       globalIds[item.id] = k;
       assert.ok(!/\bT[123]\b/.test(item.text), '模板不应硬编码 T1/T2/T3: ' + item.text);
+      assert.doesNotMatch(item.text, /离心|沉肩|核心收紧|发力点|动作轨迹|心率|关节|动作质量|回满血|练到力竭/);
+      assert.ok(item.topic && ['normal', 'buddy', 'egg'].includes(item.tone));
+      if (/Urgent|Deload|^ex(Miss|StageChange|Reset)/.test(k)) assert.strictEqual(item.tone, 'normal');
+      var shape = item.text.replace(/\{\w+\}/g, '').replace(/[\p{P}\p{S}\s]/gu, '');
+      assert.ok(!shapes.has(shape), '仅标点或变量不同：' + item.text);
+      shapes.add(shape);
       var renderedLen = item.text.replace(/\{\w+\}/g, '深蹲').length;
       assert.ok(renderedLen >= 6 && renderedLen <= 32, '渲染后长度应适中: ' + item.text + ' (' + renderedLen + ')');
     });
   });
-  assert.ok(totalTpl >= 400, '文案模板数应 >= 400，实际 ' + totalTpl);
+  assert.ok(totalTpl >= 2000, '全计划文案预算不足，实际 ' + totalTpl);
 
   var mem = {};
   var picker = Coach.createPicker({ store: { get: function () { return mem; }, set: function (v) { mem = v; } } });
-  var first = picker.pick('restNormal', '2026-12-10|A1|S1|1|normal', Coach.POOLS.restNormal);
-  var same = picker.pick('restNormal', '2026-12-10|A1|S1|1|normal', Coach.POOLS.restNormal);
+  var vars = { lift: '卧推', done: 1, sets: 5, leftSets: 4, nextSet: 2, target: '5 次' };
+  var first = picker.pick('restNormal', '2026-12-10|A1|S1|1|normal', Coach.POOLS.restNormal, vars);
+  var same = picker.pick('restNormal', '2026-12-10|A1|S1|1|normal', Coach.POOLS.restNormal, vars);
+  assert.ok(first.id && first.text);
   assert.strictEqual(first.id, same.id, '同上下文重绘必须锁定同一条文案');
 
   // 全牌堆零重复：模拟连续 35 组常规休息、35 组列表点亮、20 组末 10 秒催上场，均应 0 重复
@@ -399,13 +409,6 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
     }
   }
 
-  // 动作部位分类校验
-  assert.strictEqual(Coach.inferMovement('杠铃深蹲', false), 'lower');
-  assert.strictEqual(Coach.inferMovement('哑铃上斜卧推', false), 'push');
-  assert.strictEqual(Coach.inferMovement('高位下拉', false), 'pull');
-  assert.strictEqual(Coach.inferMovement('悬垂举腿', false), 'core');
-  assert.strictEqual(Coach.inferMovement('跑步机慢跑', true), 'cardio');
-
   // 末组 / AMRAP / 切回应用专属路由校验
   var rLast = Coach.restLine({
     date: '2026-12-11', day: 'A1', slotId: 'S_LAST', doneIndex: 4, nextSet: 5, totalSets: 5,
@@ -431,7 +434,7 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
     liftName: '杠铃卧推', targetText: '5', unitWord: '次', urgent: false, returning: true, returnSeq: 2, picker: deckPicker
   });
   assert.strictEqual(rRet1.bucket, 'restReturn');
-  assert.notStrictEqual(rRet1.id, rRet2.id, '切回应用多次应给不同提示');
+  assert.strictEqual(rRet1.id, rRet2.id, '休息阶段未变，切回不应换句');
 
   var vmRet = {
     day: 'A1', dayName: '下肢主导', total: 4, filled: 0, deload: false, locked: false, editing: false,
@@ -440,22 +443,15 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   var hRet1 = Coach.homeLine({ vm: vmRet, focusItem: vmRet.items[0], started: true, returning: true, returnSeq: 1, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
   var hRet2 = Coach.homeLine({ vm: vmRet, focusItem: vmRet.items[0], started: true, returning: true, returnSeq: 2, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
   assert.strictEqual(hRet1.bucket, 'homeReturn');
-  assert.notStrictEqual(hRet1.id, hRet2.id, '列表页切回应用多次应给不同提示');
+  assert.strictEqual(hRet1.id, hRet2.id, '列表同阶段多次切回不换句');
   var hAmrap = Coach.homeLine({ vm: vmRet, focusItem: Object.assign({}, vmRet.items[0], { done: 4 }), started: true, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
   assert.strictEqual(hAmrap.bucket, 'homeStartedPartialAmrap');
   var hLast = Coach.homeLine({ vm: vmRet, focusItem: Object.assign({}, vmRet.items[0], { done: 4, amrap: false }), started: true, date: '2026-12-11', totalRecords: 5, progRecords: 5, picker: deckPicker });
   assert.strictEqual(hLast.bucket, 'homeStartedPartialLast');
 
-  // 部位隔离与减载周不触发过激冲刺校验
+  // 减载周不触发过激冲刺
   var memIso = {};
   var isoPicker = Coach.createPicker({ store: { get: function () { return memIso; }, set: function (v) { memIso = v; } } });
-  for (var sq = 0; sq < 40; sq++) {
-    var sqRest = Coach.restLine({
-      date: '2026-12-11', day: 'A1', slotId: 'SQ_' + sq, doneIndex: 2, nextSet: 3, totalSets: 5,
-      liftName: '杠铃深蹲', targetText: '5', unitWord: '次', urgent: false, picker: isoPicker
-    });
-    assert.ok(!/^rn(pu|pl|co|ca)\d+$/.test(sqRest.id), '深蹲不应触发推/拉/核心/有氧专属提示: ' + sqRest.id + ' ' + sqRest.text);
-  }
   var dlRest = Coach.restLine({
     date: '2026-12-11', day: 'A1', slotId: 'DL_1', doneIndex: 4, nextSet: 5, totalSets: 5,
     liftName: '杠铃深蹲', targetText: '5', unitWord: '次', isAmrapNext: true, deload: true, urgent: false, picker: isoPicker
@@ -532,7 +528,7 @@ check('教练文案库：丰富度、无 T1/T2/T3 硬编码、同上下文锁定
   assert.ok(appJs.indexOf('Coach.homeLine(') >= 0 && appJs.indexOf('Coach.restLine(') >= 0 && appJs.indexOf('Coach.exerciseLine(') >= 0 && appJs.indexOf('Coach.celebrateLine(') >= 0);
   assert.ok(appJs.indexOf('data-act="celskip"') >= 0 && appJs.indexOf('data-comp-size="L"') >= 0);
   assert.ok(appJs.indexOf('nextDayPreview') >= 0 && appJs.indexOf('preview-pill') >= 0 && appJs.indexOf('下次预告 · ') >= 0);
-  assert.ok(appJs.indexOf('refreshCoachOnReturn') >= 0 && appJs.indexOf('data-amrap=') >= 0 && appJs.indexOf('data-lift=') >= 0);
+  assert.ok(appJs.includes('refreshCoachOnReturn') && appJs.includes('Coach.restLine(rest.coach)'));
   assert.ok(viewJs.indexOf('setRestUrgent') >= 0 && viewJs.indexOf("if (viewScene !== 'home') return;") >= 0);
 });
 
@@ -640,10 +636,10 @@ check('切回应用：计时器、末组、减载和有氧优先，所有候选�
   resume({}, false, 0, 'homeReturn');
   resume({}, false, 45, 'restReturn');
   resume({}, false, 10, 'restUrgent');
-  resume({ done: 4 }, false, 0, 'homeStartedPartialLast');
-  resume({ done: 4 }, false, 45, 'restNormalBeforeLast');
-  resume({ done: 4, amrap: true }, false, 0, 'homeStartedPartialAmrap');
-  resume({ done: 4, amrap: true }, false, 45, 'restNormalBeforeAmrap');
+  resume({ done: 4 }, false, 0, 'homeReturn');
+  resume({ done: 4 }, false, 45, 'restReturn');
+  resume({ done: 4, amrap: true }, false, 0, 'homeReturn');
+  resume({ done: 4, amrap: true }, false, 45, 'restReturn');
   resume({ done: 4, amrap: true }, false, 8, 'restUrgentAmrap');
   resume({ done: 4, amrap: true }, true, 45, 'restNormalDeload');
   resume({ done: 4, amrap: true }, true, 8, 'restUrgentDeload');
@@ -659,6 +655,72 @@ check('切回应用：计时器、末组、减载和有氧优先，所有候选�
   checkPool(Coach.homeLine, next, 'homeNextDeload', function (text) {
     assert.match(text, /减载.*平板卧推 40 kg，首组 5 次/);
   });
+});
+
+check('只在前台计曝光：预览不推进训练日，同状态刷新复用，切计划仍避重', function () {
+  var Coach = require('../source/utils/companion-coach');
+  var saved = { recent: { restNormal: ['rn1'] } };
+  var store = { get: () => JSON.parse(JSON.stringify(saved)), set: v => { saved = v; } };
+  var ctx = { date: '2026-12-17', programId: 'a', day: 'day', slotId: '1', doneIndex: 1,
+    totalSets: 5, targetText: '6', liftName: '卧推', picker: Coach.createPicker({ store }) };
+  Coach.restLine({ ...ctx, hidden: true });
+  Coach.restLine({ ...ctx, editing: true });
+  assert.ok(!saved.days);
+  Coach.homeLine({ ...ctx, progRecords: 2, totalRecords: 2, vm: { items: [{ name: '卧推', reps: 6, sets: 5 }] } });
+  assert.strictEqual(saved.days.length, 0);
+  var cue = Coach.restLine(ctx);
+  assert.strictEqual(saved.days.length, 1);
+  assert.strictEqual(saved.days[0].events.length, 2);
+  ctx.picker = Coach.createPicker({ store });
+  assert.strictEqual(Coach.restLine(ctx).text, cue.text);
+  assert.notStrictEqual(Coach.restLine({ ...ctx, programId: 'b' }).id, cue.id);
+  assert.strictEqual(saved.days[0].events.length, 3);
+  assert.ok(!JSON.stringify(saved).includes('卧推'));
+  var denied = () => { throw new Error('存储不可用'); };
+  ctx.picker = Coach.createPicker({ store: { get: denied, set: denied } });
+  assert.strictEqual(Coach.restLine(ctx).text, Coach.restLine(ctx).text);
+});
+
+check('彩蛋至少隔 52 练，语义优先轮换，相同整句跨池避重', function () {
+  var Coach = require('../source/utils/companion-coach');
+  var picker = Coach.createPicker({ store: { get() {}, set() {} }, random: () => 0 });
+  var pool = [{ id: 'egg', topic: 'fun', tone: 'egg', text: '记数我来' }];
+  for (var i = 0; i < 60; i++) pool.push({ id: 'i' + i, topic: 't' + (i % 4), tone: 'normal', text: '普通' + i });
+  var last;
+  for (var d = 1; d <= 53; d++) {
+    var line = picker.pick('test', d + '|slot', pool);
+    assert.strictEqual(line.tone === 'egg', d === 1 || d === 53);
+    assert.notStrictEqual(line.topic, last);
+    last = line.topic;
+  }
+  assert.strictEqual(picker.snapshot().days.length, 26);
+  var alt = picker.pick('other', '53|next', [
+    { id: 'same', text: '记数{who}', topic: 'test', tone: 'normal' },
+    { id: 'other', text: '我帮你记数', topic: 'test', tone: 'normal' }
+  ], { who: '我来' });
+  assert.strictEqual(alt.id, 'other');
+});
+
+check('开场与换项：同计划历史只填有证据的分句，区间、单只、自重、波浪和有氧不串单位', function () {
+  var Coach = require('../source/utils/companion-coach');
+  var ctx = { totalRecords: 3, progRecords: 3, date: '2026-12-15', vm: { day: 'A', items: [
+    { name: '哑铃卧推', equip: '哑铃', weightText: '12', inputType: 'sets', scheme: { repMin: 8, repMax: 12 } }
+  ] }, history: { monthCount: 2, progRecords: 3, forItem: () => ['上次实记 10 kg 单只'] } };
+  assert.strictEqual(Coach.targetText(ctx.vm.items[0], 1), '8–12');
+  var facts = 0;
+  checkPool(Coach.homeLine, ctx, 'homeRegular', function (text) {
+    if (text.includes('上次实记')) { facts++; assert.match(text, /单只 12 kg/); }
+    else assert.match(text, /卧推 单只 12 kg，首组 8–12 次/);
+  });
+  assert.ok(facts);
+  var bbb = { slotId: 'b', name: '卧推', badge: 'BBB', inputType: 'fixed', sets: 5, reps: 10, weightText: '30' };
+  checkPool(Coach.homeLine, { vm: { items: [bbb] }, started: true }, 'homeStartedNext',
+    text => assert.match(text, /卧推 BBB 30 kg，首组 10 次/));
+  var cardio = { name: '单车', inputType: 'cardio', reps: 40, sets: 1, isCardio: true };
+  assert.match(Coach.homeLine({ vm: { items: [cardio] } }).text, /单车 40 分钟/);
+  var wave = { name: '卧推', inputType: 'wave', loads: [{ amrap: false }], preview: { delta: '+2.5', nextWeight: '65' } };
+  assert.ok(Coach.quietDay({ items: [wave, bbb] }));
+  checkPool(Coach.exerciseLine, { item: wave }, 'exUpgrade', text => assert.match(text, /顶组.*65 kg/));
 });
 
 if (failed) { console.error(failed + ' failed'); process.exit(1); }

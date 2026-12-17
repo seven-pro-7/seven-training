@@ -159,6 +159,7 @@
     if (!fromSync) { var prev = rawLoad(); if (prev && prev.params && prev.days) { prev = GZ.normalize(prev); GZ.stampConfig(prev, db); } }
     if (window.__SEVEN_FAIL_DB) return false;
     var wrote = writeJson(KEY, db);
+    coachHistory = null;
     if (!fromSync) Sync.schedule();
     return wrote !== false;
   }
@@ -613,7 +614,9 @@
     if (!t.draft) t.draft = t.recordId ? GZ.blankDraft(db, t.day) : (t.drafts[t.day] || GZ.blankDraft(db, t.day));
     if (!t.recordId) t.drafts[t.day] = t.draft;
     if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
-    return GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload });
+    var vm = GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload });
+    vm.programId = GZ.activePid(db);
+    return vm;
   }
   function entry(slot) { var d = S.train.draft; return d[slot] || (d[slot] = { v: null, done: 0 }); }
 
@@ -1026,18 +1029,19 @@
       var nextN = index + 1;
       var restUrgent = left > 0 && left <= 10;
       var restUnit = it.inputType === 'cardio' ? '分钟' : '次';
-      var isAmrapNext = !!(SL && SL.isAmrapIndex ? SL.isAmrapIndex(it, index) : (target && target.amrap));
-      var restCue = Coach ? Coach.restLine({
-        date: t.date, day: vm.day, slotId: it.slotId, doneIndex: index,
-        nextSet: nextN, totalSets: it.sets, liftName: it.name,
-        targetText: target.text, unitWord: restUnit,
-        isCardio: it.inputType === 'cardio', isAmrapNext: isAmrapNext,
-        deload: !!vm.deload, urgent: restUrgent
-      }) : null;
+      if (Coach) target.text = Coach.targetText(it, index);
+      // 保留这次渲染的真实处方，末段切换无需从 DOM 拼回动作、单位和进阶。
+      rest.coach = Coach && {
+        programId: vm.programId, item: it, editing: vm.editing, quiet: Coach.quietDay(vm),
+        date: t.date, day: vm.day, doneIndex: index, deload: !!vm.deload, returning: returnedTo(vm, it)
+      };
+      var restCue = Coach ? Coach.restLine(Object.assign({}, rest.coach, {
+        urgent: restUrgent, hidden: coachHidden()
+      })) : null;
       if (restCue) {
         h += '<div class="set-coach is-rest' + (restUrgent ? ' is-urgent' : '') + '">' +
           '<div class="set-coach-slot' + (restUrgent ? ' is-urgent' : '') + '" id="companionSlot" data-comp-size="S" data-comp-scene="rest" data-comp-mood="' + (restUrgent ? 'listen' : 'idle') + '" aria-hidden="true"></div>' +
-          '<p class="set-coach-line" data-rest-coach="1" data-day="' + esc(vm.day) + '" data-slot="' + esc(it.slotId) + '" data-done="' + index + '" data-next="' + nextN + '" data-sets="' + (it.sets || 0) + '" data-lift="' + esc(it.name) + '" data-target="' + esc(target.text) + '" data-unit="' + restUnit + '" data-cardio="' + (it.inputType === 'cardio' ? '1' : '0') + '" data-amrap="' + (isAmrapNext ? '1' : '0') + '" data-deload="' + (vm.deload ? '1' : '0') + '" data-urgent="' + (restUrgent ? '1' : '0') + '">' + esc(restCue.text) + '</p></div>';
+          '<p class="set-coach-line" data-rest-coach="1" data-urgent="' + (restUrgent ? '1' : '0') + '">' + esc(restCue.text) + '</p></div>';
       }
       h += '<p class="rest-kicker">第 ' + index + ' 组已记在本机</p>';
       h += '<div class="rest-clock" aria-live="polite">' + fmtSec(left) + '</div>';
@@ -1054,7 +1058,8 @@
     } else if (screen === 'done' || screen === 'miss') {
       var p = it.preview;
       var nxt = Home.nextExercise(vm, it.slotId);
-      var exCue = Coach ? Coach.exerciseLine({ date: t.date, day: vm.day, slotId: it.slotId, item: it, screen: screen, deload: !!vm.deload }) : null;
+      var exCue = Coach ? Coach.exerciseLine({ date: t.date, day: vm.day, slotId: it.slotId, item: it, screen: screen,
+        programId: vm.programId, editing: vm.editing, hidden: coachHidden(), quiet: Coach.quietDay(vm), deload: !!vm.deload }) : null;
       var exEv = 'ex:' + t.date + ':' + vm.day + ':' + it.slotId + ':' + (it.done || 0) + ':' + (it.value != null ? it.value : '') + ':' + screen;
       if (exCue) {
         h += '<div class="set-coach is-' + screen + ' mood-' + exCue.mood + '">' +
@@ -1768,14 +1773,26 @@
       '<div class="plan-ops"><div class="btn-ghost" data-act="opendetail">打开这套计划</div></div></div></section>';
     return homeShell(false, body, '');
   }
-  function homeCoachPrompt(db, vm, focusItem, started, ready, extra) {
-    var recs = (db && db.records || []).filter(function (r) { return r && r.date; });
-    var pid = GZ.activePid(db);
-    var progRecs = recs.filter(function (r) { return GZ.recPid(r) === pid; });
-    var todayStr = shDate();
-    var todayRecs = progRecs.filter(function (r) { return r.date === todayStr; });
-    var trainedToday = todayRecs.length > 0;
-    var todayRec = todayRecs.length ? todayRecs[todayRecs.length - 1] : null;
+  var coachHistory, coachHistoryKey, returnTask = '';
+  try { returnTask = sessionStorage.getItem('training_coach_return') || ''; } catch (_) {}
+  window.addEventListener('storage', function (e) { if (e.key === KEY) coachHistory = null; });
+  function coachHidden() { return document.visibilityState === 'hidden' || !!S.review.share; }
+  function taskKey(vm, it) {
+    return JSON.stringify([vm.programId, S.train.date, vm.day, it.slotId, it.done, it.name]);
+  }
+  function returnedTo(vm, it) { return it && returnTask === taskKey(vm, it); }
+  function rememberReturn(vm, it) {
+    returnTask = it ? taskKey(vm, it) : '';
+    try { sessionStorage.setItem('training_coach_return', returnTask); } catch (_) {}
+  }
+  function homeCoachPrompt(db, vm, focusItem, started, ready) {
+    var date = S.train.date || shDate();
+    var key = [vm.programId, date, S.train.recordId].join('|');
+    if (!coachHistory || key !== coachHistoryKey) {
+      coachHistory = CompanionHistory.build(db, date, S.train.recordId);
+      coachHistoryKey = key;
+    }
+    var trainedToday = coachHistory.trainedToday;
     if (!Coach) {
       return {
         text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
@@ -1783,27 +1800,25 @@
           : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。')),
         mood: 'idle',
         trainedToday: trainedToday,
-        todayRecId: todayRec ? todayRec.id : ''
+        todayRecId: coachHistory.todayRecId
       };
     }
-    var lastDate = '';
-    recs.forEach(function (r) { if (r.date && r.date > lastDate) lastDate = r.date; });
     var badges = null;
-    if (progRecs.length && !started && !trainedToday && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
+    if (coachHistory.progRecords && !started && !trainedToday && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
       try { badges = Share.badgeState(db); } catch (e) {}
     }
+    var resting = rest.show && restLeft() > 0 && itemBySlot(vm, rest.slot);
+    if (resting && returnedTo(vm, resting)) focusItem = resting;
     var cue = Coach.homeLine({
       vm: vm, focusItem: focusItem, started: started, ready: ready,
-      trainedToday: trainedToday,
-      date: S.train.date || todayStr,
-      totalRecords: recs.length, progRecords: progRecs.length,
-      lastDate: lastDate, badges: badges,
-      restSeconds: extra && extra.restSeconds,
-      returning: !!(extra && extra.returning),
-      returnSeq: (extra && extra.returnSeq) || 0
+      trainedToday: trainedToday, date: date, programId: vm.programId,
+      totalRecords: coachHistory.totalRecords, progRecords: coachHistory.progRecords,
+      history: coachHistory, lastDate: coachHistory.lastDate, badges: badges,
+      restSeconds: resting ? restLeft() : 0, hidden: coachHidden(),
+      returning: returnedTo(vm, focusItem)
     });
     cue.trainedToday = trainedToday;
-    cue.todayRecId = todayRec ? todayRec.id : '';
+    cue.todayRecId = coachHistory.todayRecId;
     return cue;
   }
   function renderTrain() {
@@ -2282,7 +2297,8 @@
     t.result = buildFinish(db, rec);
     if (navigator.vibrate) navigator.vibrate(20);
     if (SL.shouldCelebrate({ persisted: true, backfill: backfill }) && !motionReduce()) {
-      var celCue = Coach ? Coach.celebrateLine({ recordId: rec && rec.id, result: t.result }) : { headline: '这一练稳稳拿下！', subline: '已记在本机', levelUp: false, mood: 'happy' };
+      var celCue = Coach ? Coach.celebrateLine({ date: sessionDate, programId: GZ.recPid(rec), hidden: coachHidden(),
+        recordId: rec && rec.id, result: t.result, quiet: Coach.quietDay(vm) }) : { headline: '这一练稳稳拿下！', subline: '已记在本机', levelUp: false, mood: 'happy' };
       companionBus('complete', { persisted: true, eventId: rec && rec.id ? ('session:' + rec.id) : '', redo: false, backfill: false, levelUp: !!celCue.levelUp });
       t.celebrate = { line: celCue.headline, subline: celCue.subline || '已记在本机', levelUp: !!celCue.levelUp };
     } else {
@@ -2842,25 +2858,11 @@
       var coachWrap = document.querySelector('.set-coach.is-rest');
       if (coachWrap) coachWrap.classList.toggle('is-urgent', restUrgent);
       var coachEl = document.querySelector('[data-rest-coach="1"]');
-      if (coachEl && Coach) {
+      if (coachEl && rest.coach && !coachHidden()) {
         var flag = restUrgent ? '1' : '0';
         if (coachEl.dataset.urgent !== flag) {
           coachEl.dataset.urgent = flag;
-          var nextCue = Coach.restLine({
-            date: S.train.date || shDate(),
-            day: coachEl.dataset.day || S.train.day || '',
-            slotId: coachEl.dataset.slot || '',
-            doneIndex: Number(coachEl.dataset.done) || 0,
-            nextSet: Number(coachEl.dataset.next) || 1,
-            totalSets: Number(coachEl.dataset.sets) || 0,
-            liftName: coachEl.dataset.lift || '',
-            targetText: coachEl.dataset.target || '',
-            unitWord: coachEl.dataset.unit || '次',
-            isCardio: coachEl.dataset.cardio === '1',
-            isAmrapNext: coachEl.dataset.amrap === '1',
-            deload: coachEl.dataset.deload === '1',
-            urgent: restUrgent
-          });
+          var nextCue = Coach.restLine(Object.assign({}, rest.coach, { urgent: restUrgent }));
           if (nextCue && nextCue.text) coachEl.textContent = nextCue.text;
         }
       }
@@ -2882,9 +2884,14 @@
     if (backToWork) S.train.log.screen = 'work';
     renderRest();
     if (expired) { toast('休息结束'); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
-    if (backToWork || listed) render(true);
+    rest.coach = null;
+    if (backToWork || listed) {
+      if (document.visibilityState === 'hidden') rest.needsRender = true;
+      else render(true);
+    }
   }
   function beginRest(sec, name, slot, opts) {
+    rememberReturn(null, null);
     clearInterval(rest.timer); rest.show = true; rest.open = false; rest.total = sec; rest.name = name; rest.slot = slot || '';
     rest.list = !!(opts && opts.list);
     rest.until = Date.now() + sec * 1000; rest.left = sec; companionBus('rest', { on: true });
@@ -5213,47 +5220,29 @@
       if (s) finishRest(false);
       if (e.target.closest('[data-rest-toggle]')) { rest.open = !rest.open; renderRest(); }
     });
-    var _hiddenAt = 0, _returnSeq = 0;
+    var _hiddenAt = 0;
     function refreshCoachOnReturn() {
-      if (!Coach || S.tab !== 'train') return;
+      if (!Coach || S.tab !== 'train' || coachHidden()) return;
       var t = S.train;
-      if (!t || t.celebrate || t.result || (t.swap && t.swap.show)) return;
+      if (!t || t.recordId || t.celebrate || t.result || (t.swap && t.swap.show)) return;
+      var vm = trainVM();
+      if (vm.locked || vm.editing || !Home.sessionStarted(vm) || vm.filled === vm.total) return;
+      var resting = rest.show && restLeft() > 0 && itemBySlot(vm, rest.slot);
+      var focusIt = resting || Home.focusItem(vm, t.focus);
+      if (!focusIt || !(focusIt.done > 0 && focusIt.done < focusIt.sets)) return;
       var restEl = document.querySelector('[data-rest-coach="1"]');
-      if (restEl && rest.show && restLeft() > 10) {
-        var rCue = Coach.restLine({
-          date: t.date || shDate(),
-          day: restEl.dataset.day || t.day || '',
-          slotId: restEl.dataset.slot || '',
-          doneIndex: Number(restEl.dataset.done) || 0,
-          nextSet: Number(restEl.dataset.next) || 1,
-          totalSets: Number(restEl.dataset.sets) || 0,
-          liftName: restEl.dataset.lift || '',
-          targetText: restEl.dataset.target || '',
-          unitWord: restEl.dataset.unit || '次',
-          isCardio: restEl.dataset.cardio === '1',
-          isAmrapNext: restEl.dataset.amrap === '1',
-          deload: restEl.dataset.deload === '1',
-          urgent: false,
-          returning: true,
-          returnSeq: _returnSeq
-        });
+      if (restEl && rest.coach && resting && restLeft() > 10) {
+        rememberReturn(vm, resting);
+        rest.coach.returning = true;
+        var rCue = Coach.restLine(rest.coach);
         if (rCue && rCue.text) restEl.textContent = rCue.text;
         return;
       }
       if (t.log) return;
       var guideEl = document.querySelector('.guide-title');
       if (!guideEl) return;
-      var db = load(), vm = trainVM();
-      if (!vm || vm.locked || vm.editing) return;
-      var started = Home.sessionStarted(vm);
-      var ready = vm.total > 0 && vm.filled === vm.total;
-      if (!started || ready) return;
-      // 列表休息没有详情页的 data-rest-coach；按计时器所属动作恢复，不猜测是否已休息好。
-      var resting = rest.show && restLeft() > 0 && itemBySlot(vm, rest.slot);
-      var focusIt = resting || Home.focusItem(vm, t.focus);
-      var hCue = homeCoachPrompt(db, vm, focusIt, started, ready, {
-        returning: true, returnSeq: _returnSeq, restSeconds: resting ? restLeft() : 0
-      });
+      rememberReturn(vm, focusIt);
+      var hCue = homeCoachPrompt(load(), vm, focusIt, true, false);
       if (hCue && hCue.text) guideEl.textContent = hCue.text;
     }
     document.addEventListener('visibilitychange', function () {
@@ -5261,7 +5250,8 @@
       var awayMs = _hiddenAt ? (Date.now() - _hiddenAt) : 0;
       _hiddenAt = 0;
       if (rest.show && rest.until) tickRest();
-      if (awayMs >= 20000) { _returnSeq += 1; refreshCoachOnReturn(); }
+      if (rest.needsRender) { rest.needsRender = false; render(true); }
+      if (awayMs >= 20000) refreshCoachOnReturn();
       var c = Sync.cfg(); if (Sync.on() && (!c.lastAt || Date.now() - c.lastAt > 30000)) Sync.run();
     });
     window.addEventListener('pagehide', flushOpen);

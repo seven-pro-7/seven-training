@@ -577,16 +577,42 @@ async function main() {
       document.dispatchEvent(new Event('visibilitychange'));
     }
     var before = title();
+    const events = () => JSON.parse(localStorage.getItem(CompanionCoach.STORAGE_KEY)).days.at(-1).events.length;
+    var logged = events();
     returnAfter(5000);
-    if (title() !== before) throw new Error('短暂离开不应换句');
+    if (title() !== before || events() !== logged) throw new Error('短暂离开不应换句');
     returnAfter(30000);
     var current = title();
     var vars = { lift: '平板卧推', nextSet: 2, done: 1, sets: 5, leftSets: 4, target: '3 次' };
     if (!document.querySelector('.qm-rest time') || slot !== document.querySelector('#companionSlot') ||
         !CompanionCoach.POOLS.restReturn.some(t => current === t.text.replace(/\\{(\\w+)\\}/g, (_, k) => vars[k])))
       throw new Error('列表休息切回错误：' + current);
+    if (events() !== logged + 1) throw new Error('切回只应记录一次可见提示');
+    returnAfter(65000);
+    if (title() !== current || events() !== logged + 1) throw new Error('同阶段切回应复用提示');
+    sessionStorage.setItem('test-return', current);
     Date.now = now;
     return 'A2: ' + opening + ' / ' + current;
+  })()`));
+  await browser.send('Page.reload', { ignoreCache: true }, coach.s);
+  await sleep(1800);
+  console.log(await run(coach.s, `(async () => {
+    const title = () => document.querySelector('.guide-title').textContent;
+    if (title() !== sessionStorage.getItem('test-return')) throw new Error('刷新丢失切回状态：' + title());
+    const now = Date.now;
+    const events = () => JSON.parse(localStorage.getItem(CompanionCoach.STORAGE_KEY)).days.at(-1).events.length;
+    const before = events();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Date.now = () => now() + 600000;
+    await new Promise(r => setTimeout(r, 550));
+    if (events() !== before) throw new Error('后台倒计时消耗提示');
+    delete document.visibilityState;
+    document.dispatchEvent(new Event('visibilitychange'));
+    Date.now = now;
+    if (events() !== before + 1 || document.querySelector('.qm-rest time') ||
+        title() === sessionStorage.getItem('test-return')) throw new Error('计时到期后切回错误：' + title());
+    return '到时切回：' + title();
   })()`));
   await browser.send('Target.disposeBrowserContext', { browserContextId: context });
   if (process.argv.includes('--coach-only')) {
