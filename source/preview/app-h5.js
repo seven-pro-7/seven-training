@@ -69,7 +69,7 @@
       exerciseThumb(exerciseGuide(db, slot.name)) +
       '<span class="plan-move-title">' + esc(slot.name) + (full ? roleTag(slot.role, slot.badge) : '') + '</span>' +
       (weight ? '<span class="num ov-w">' + esc(weight) + '</span>' : '') +
-      '<span class="plan-move-info">' + esc(slot.text) + (mode !== 'first' && rest ? ' · ' + rest : '') + '</span>' +
+      '<span class="plan-move-info">' + esc(slot.text) + (mode !== 'first' && rest ? ' · ' + esc(rest) : '') + '</span>' +
       '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
   }
   function libRows(lib, opts) {
