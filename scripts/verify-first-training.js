@@ -32,6 +32,40 @@ async function browse(p, id) {
   await p.locator(`#body [data-act=browse][data-id="${id}"]`).click();
   await act(p, 'pick-start');
 }
+async function checkGuide(p, index, exit) {
+  const rows = p.locator('#body button[data-act=plan-guide]');
+  const row = rows.nth(index);
+  const before = await state(p);
+  const draft = await state(p, 'training_open_v1');
+  await row.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const top = await p.locator('#body').evaluate(el => el.scrollTop);
+  const name = await row.getAttribute('data-name');
+  const summary = await row.getAttribute('data-summary');
+  await row.click();
+  assert.equal(await p.locator('#body .sub-title').innerText(), name);
+  assert.equal(await p.locator('#body .lib-desc').textContent(), summary);
+  assert.equal(await p.locator('#body .ex-stage').getAttribute('data-motion'), require('../source/utils/exercise-guide').get(name).motionId);
+  assert.equal(await p.locator('#body .ex-figure svg').count(), 1);
+  assert.deepEqual(await p.locator('#body .ex-cues dl:last-child dt').allTextContents(), ['准备', '动作', '呼吸']);
+  assert.equal(await p.locator('#body [data-act=basew], #body [data-act=pick-start], #body [data-act=starttpl]').count(), 0);
+  if (exit === 'history') {
+    await p.locator('#body [data-ex-slow]').click();
+    assert.equal(await p.locator('#body [data-ex-slow]').getAttribute('aria-pressed'), 'true');
+    await p.locator('#body [data-ex-play]').click();
+    assert.equal(await p.locator('#body [data-ex-play]').innerText(), '播放');
+    await shot(p, 'plan_guide');
+    await p.goBack();
+  } else {
+    assert.equal(await p.locator('#body [data-ex-play]').isVisible(), false);
+    if (exit === 'escape') await p.keyboard.press('Escape');
+    else await act(p, 'plan-guide-back');
+  }
+  await row.waitFor();
+  assert.equal(await row.evaluate(el => document.activeElement === el), true);
+  assert.equal(await p.locator('#body').evaluate(el => el.scrollTop), top);
+  assert.deepEqual(await state(p), before);
+  assert.deepEqual(await state(p, 'training_open_v1'), draft);
+}
 async function main() {
   browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/local/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await page(null, false);
@@ -59,6 +93,8 @@ async function main() {
   assert.equal(await p.locator('.pk-day').count(), 2);
   assert.match(await content(p), /下拉与推肩/);
   assert.match(await content(p), /组间休息 105 秒/);
+  await checkGuide(p, 4, 'history');
+  assert.equal(await p.locator('.pk-day').count(), 2);
   await act(p, 'pick-back');
   await act(p, 'pick-another');
   assert.match(await content(p), /一对哑铃练全身/);
@@ -287,11 +323,16 @@ async function main() {
   await act(weights, 'openlib');
   await weights.locator('#body [data-act=browse][data-id=sl5x5]').click();
   assert.doesNotMatch(await content(weights), /每轮周数|总周数|8 周|12 周/);
+  assert.equal(await weights.locator('#body .ov-row[data-act=plan-guide]').count(), 6);
+  await shot(weights, 'plan_moves');
+  await checkGuide(weights, 3, 'button');
   await act(weights, 'starttpl');
   assert.deepEqual((await state(weights)).programs.map(x => x.status), ['paused', 'active']);
   await weights.locator('.tb-item[data-tab=plan]').click();
   await act(weights, 'openlib');
   await weights.locator('#body [data-act=browse][data-id=db_two]').click();
+  await checkGuide(weights, 0, 'escape');
+  assert.match(await weights.locator('#body .ov-w').first().innerText(), /4 kg/);
   await act(weights, 'resumetpl');
   assert.equal((await state(weights)).days[0].slots[0].adjusts[0].weight, 4);
   assert.equal((await state(weights, 'training_open_v1')).programId, (await state(weights)).activeProgramId);
@@ -332,6 +373,17 @@ async function main() {
   await recovery.close();
   const narrow = await page();
   await narrow.setViewportSize({ width: 320, height: 568 });
+  await act(narrow, 'pick-list');
+  await narrow.locator('#body [data-act=browse][data-id=phat]').click();
+  await act(narrow, 'pick-week');
+  const moves = narrow.locator('#body .pk-move');
+  assert.equal(await moves.count(), 25);
+  assert.ok(await moves.evaluateAll(rows => rows.every(row => row.scrollWidth <= row.clientWidth && row.clientHeight >= 44)));
+  await checkGuide(narrow, 10, 'button');
+  await act(narrow, 'pick-back');
+  await checkGuide(narrow, 0, 'escape');
+  await act(narrow, 'pick-back');
+  await act(narrow, 'pick-back');
   assert.ok(await narrow.locator('.plan-picker').evaluate(el => el.scrollWidth <= el.clientWidth));
   await act(narrow, 'pick-unsure');
   await act(narrow, 'pick-answer', '在家');

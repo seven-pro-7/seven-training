@@ -51,6 +51,27 @@
       '<span class="flex1">动作图解<small>' + esc(guide.equipLabel) + '</small></span>' + EXPAND + '</summary>' +
       exerciseStage(guide, false) + exerciseCues(guide) + '</details>';
   }
+  function exerciseDetail(name, guide, description, backAct, backTitle, extra) {
+    return '<div class="subpage lib-detail">' + subpageTop(backAct, backTitle) +
+      '<div class="sub-scroll"><h1 class="sub-title">' + esc(name) + '</h1>' +
+      (description ? '<p class="lib-desc">' + esc(description) + '</p>' : '') +
+      '<section class="ex-guide">' + exerciseStage(guide, true) + '<h2>动作要点</h2>' + exerciseCues(guide) + '</section>' +
+      (extra || '') + '</div></div>';
+  }
+  // 预览只读：展示所点这一行的处方，不用当前计划的同名动作或动作库的基线代替。
+  function planExerciseRow(db, slot, mode) {
+    var full = mode === 'library';
+    var rest = slot.rest ? '组间休息 ' + slot.rest + ' 秒' : '';
+    var weight = full ? slot.weight : '';
+    var summary = [slot.text, weight, rest].filter(Boolean).join(' · ');
+    return '<button type="button" class="plan-move ' + (full ? 'ov-row' : 'pk-move') + '" data-act="plan-guide" data-name="' +
+      esc(slot.name) + '" data-summary="' + esc(summary) + '" aria-label="' + esc(slot.name + '，' + summary + '，查看动作图解和要点') + '">' +
+      exerciseThumb(exerciseGuide(db, slot.name)) +
+      '<span class="plan-move-title">' + esc(slot.name) + (full ? roleTag(slot.role, slot.badge) : '') + '</span>' +
+      (weight ? '<span class="num ov-w">' + esc(weight) + '</span>' : '') +
+      '<span class="plan-move-info">' + esc(slot.text) + (mode !== 'first' && rest ? ' · ' + esc(rest) : '') + '</span>' +
+      '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+  }
   function libRows(lib, opts) {
     opts = opts || {};
     if (!lib.list.length) return '<div class="empty-tip">' + (opts.empty || '没有找到相关动作') + '</div>';
@@ -717,6 +738,7 @@
     start: startFirst, restore: restoreFile, catalog: GZ.templateCatalog,
     preview: function (id) { return planAct('browse', { id: id }); },
     card: function (c) { return planCard(pickerDb || load(), c); },
+    exerciseRow: function (slot, mode) { return planExerciseRow(pickerDb, slot, mode); },
     detail: function (id, options) { return GZ.templatePreview(pickerDb || load(), id, options); },
     onMatch: function (matched) { observe(function (s) { s.attempts.push({ at: Date.now(), matched: matched }); }); },
     partner: function () {
@@ -3580,10 +3602,7 @@
       : browseOps(inst, prev.id)) + '</div></div>';
     prev.days.forEach(function (d) {
       h += '<div class="card"><div class="card-title"><span class="t"><span class="num">' + esc(d.id) + '</span> ' + esc(d.name) + '</span></div>';
-      d.slots.forEach(function (s) {
-        h += '<div class="ov-row">' + roleTag(s.role, s.badge) + '<div class="ov-main"><span class="ovn">' + esc(s.name) + '</span><span class="ov-sub">' + esc(s.text) + (s.rest ? ' · 休息 ' + s.rest + ' 秒' : '') + '</span></div>' +
-          '<div class="ov-right"><span class="num ov-w">' + esc(s.weight) + '</span></div></div>';
-      });
+      d.slots.forEach(function (s) { h += planExerciseRow(db, s, 'library'); });
       h += '</div>';
     });
     h += '<div class="sec-f">' + (prev.live
@@ -5009,11 +5028,8 @@
         '<input class="f-in num" inputmode="decimal" data-act="basew" data-name="' + esc(name) + '" value="' + (base ? esc(GZ.fmtW(base.lastWeight)) : '') + '" placeholder="未记录">' +
         '<span class="f-u">' + esc(refRec.unit) + '</span></label>' +
       '<div class="cell"><span class="flex1">1RM 换算参考</span><b class="num">' + esc(refRec.text + ' ' + refRec.unit) + '</b></div></div>' : '';
-    return '<div class="subpage lib-detail">' + subpageTop('libdetailback', backTitle) +
-      '<div class="sub-scroll"><h1 class="sub-title">' + esc(name) + '</h1>' +
-      (item ? '<p class="lib-desc">' + esc(item.part) + '</p>' : '') +
-      '<section class="ex-guide">' + exerciseStage(guide, true) + '<h2>动作要点</h2>' + exerciseCues(guide) + '</section>' +
-      weight + '<div class="sec-f">' + esc(base ? '个人基线独立于任何训练计划，修改后立即保存；参考值按个人四大项 1RM 换算。' : refRec.note) + '</div></div></div>';
+    return exerciseDetail(name, guide, item && item.part, 'libdetailback', backTitle,
+      weight + '<div class="sec-f">' + esc(base ? '个人基线独立于任何训练计划，修改后立即保存；参考值按个人四大项 1RM 换算。' : refRec.note) + '</div>');
   }
   function renderLibrary() {
     var db = load(), st = S.settings;
@@ -5289,7 +5305,7 @@
     if (S.train && S.train._celTimer) { clearTimeout(S.train._celTimer); S.train._celTimer = null; }
     S.train.result = null;
     S.train.celebrate = null;
-    if (S.plan) { S.plan.detail = null; S.plan.slot = null; }
+    if (S.plan) { S.plan.detail = null; S.plan.slot = null; S.plan.guide = null; }
     S.stats.ex = null;
     S.review.wall = false;
     S.review.share = null;
@@ -5693,6 +5709,7 @@
   var EDIT_ACT = { editcancel: 1, editsave: 1, eddate: 1, edbw: 1, eddeload: 1, ednote: 1, edskip: 1, edw: 1, edwstep: 1, edwreset: 1, edamrap: 1, edstep: 1, eddone: 1, edreps: 1, edmiss: 1, ed5rm: 1, edset: 1, edsetstep: 1 };
   var EDIT_LIVE_INPUT = { edbw: 1, ednote: 1, edw: 1, edamrap: 1, edreps: 1, ed5rm: 1, edset: 1 };
   function isSubpage() {
+    if (S.plan.guide) return true;
     if (gateOnboard()) return false;
     if (S.edit) return true;
     if (S.tab === 'train') {
@@ -5740,7 +5757,7 @@
   var _lastRoute = '', _lastDepth = 0, _scrollByRoute = {};
   function syncHistory() {
     if (_inPopstate || !window.history || !window.history.pushState) return;
-    var target = routeStack().length;
+    var target = routeStack().length + Number(!!S.plan.guide);
     try {
       while (_histDepth < target) {
         _histDepth++;
@@ -5798,6 +5815,17 @@
     }
     var theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#F8F8F8');
+    var guide = S.plan.guide;
+    if (guide) {
+      document.getElementById('navTitle').textContent = '动作图解';
+      body.innerHTML = '<div class="pg-plan"><div class="page">' +
+        exerciseDetail(guide.name, exerciseGuide(load(), guide.name), guide.summary, 'plan-guide-back', guide.backTitle) + '</div></div>';
+      body.scrollTop = keepScroll ? y : 0;
+      window.ExerciseStage.attachAll(body);
+      if (!keepScroll) body.querySelector('.sub-back').focus({ preventScroll: true });
+      syncHistory();
+      return;
+    }
     if (gateOnboard()) {
       if (tb) tb.style.display = 'none';
       document.getElementById('navTitle').textContent = recoveryNeeded ? '恢复数据' : maxSettings ? '设置' : introPicker.title();
@@ -5909,12 +5937,34 @@
     nav.classList.toggle('edge', body.scrollTop > 4);
     nav.classList.toggle('titled', body.scrollTop > 46);
   }
+  function closePlanGuide() {
+    var guide = S.plan.guide;
+    if (!guide) return;
+    S.plan.guide = null;
+    window.ExerciseStage.destroyAll();
+    render(true);
+    var body = document.getElementById('body');
+    body.scrollTop = guide.scroll;
+    // 同一动作可能在同一日出现两次（如主项和 BBB），按行恢复焦点。
+    var row = body.querySelectorAll('[data-act="plan-guide"]')[guide.index];
+    if (row) row.focus({ preventScroll: true });
+  }
   function handle(e, type) {
     var el = e.target.closest('[data-act]');
     if (!el) return;
     var tag = el.tagName, isField = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
     if (type === 'click' && isField) return;
     if (type === 'change' && !isField) return;
+    if (type === 'click' && el.dataset.act === 'plan-guide') {
+      var body = document.getElementById('body');
+      S.plan.guide = {
+        name: el.dataset.name, summary: el.dataset.summary, backTitle: gateOnboard() ? introPicker.title() : '计划详情',
+        scroll: body.scrollTop, index: Array.prototype.indexOf.call(body.querySelectorAll('[data-act="plan-guide"]'), el)
+      };
+      render();
+      return;
+    }
+    if (type === 'click' && el.dataset.act === 'plan-guide-back') return closePlanGuide();
     if (el.dataset.act.indexOf('pick-') === 0) {
       if (type !== 'click') return;
       var picker = choosingFirst ? introPicker : libraryPicker, before = picker.screen();
@@ -5961,6 +6011,7 @@
   /** 当前如果在二级页面里，返回上一级要触发的动作；根页面和轻弹层里不响应 */
   function parentBack() {
     if (document.querySelector('.mask')) return null;
+    if (S.plan.guide) return { planGuide: true };
     if (gateOnboard()) {
       return !recoveryNeeded && (maxSettings || introPicker.depth()) ? { onboard: true } : null;
     }
@@ -5971,6 +6022,7 @@
   }
   function runParentBack(back) {
     if (!back) return;
+    if (back.planGuide) return closePlanGuide();
     if (back.onboard) { if (maxSettings) maxSettings = false; else introPicker.back(); render(); return; }
     if (back.filters) { libraryPicker.back(); render(); return; }
     var prevTab = S.tab, wasEditing = !!S.edit;
@@ -6120,6 +6172,11 @@
     });
     bindSwipeBack();
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && S.plan.guide) {
+        closePlanGuide();
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Escape' && S.edit) {
         S.edit = null;
         render(true);
