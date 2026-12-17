@@ -1788,29 +1788,17 @@
     }
     var lastDate = '';
     recs.forEach(function (r) { if (r.date && r.date > lastDate) lastDate = r.date; });
-    var nextGoal = null;
-    if (recs.length > 0 && !started && !trainedToday && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
-      try {
-        var bs = Share.badgeState(db);
-        var ng0 = bs && Array.isArray(bs.nextGoals) && bs.nextGoals[0];
-        var def = ng0 && bs.byId && bs.byId[ng0.id];
-        var pg = ng0 && bs.prog && bs.prog[ng0.id];
-        if (def && pg && pg.t > 0) {
-          nextGoal = {
-            id: def.id, title: def.title,
-            pct: Math.round((pg.pct || 0) * 100),
-            remain: Math.max(0, Math.round((pg.t - pg.v) * 10) / 10),
-            unit: pg.u || ''
-          };
-        }
-      } catch (e) {}
+    var badges = null;
+    if (progRecs.length && !started && !trainedToday && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
+      try { badges = Share.badgeState(db); } catch (e) {}
     }
     var cue = Coach.homeLine({
       vm: vm, focusItem: focusItem, started: started, ready: ready,
       trainedToday: trainedToday,
       date: S.train.date || todayStr,
       totalRecords: recs.length, progRecords: progRecs.length,
-      lastDate: lastDate, nextGoal: nextGoal,
+      lastDate: lastDate, badges: badges,
+      restSeconds: extra && extra.restSeconds,
       returning: !!(extra && extra.returning),
       returnSeq: (extra && extra.returnSeq) || 0
     });
@@ -5260,8 +5248,12 @@
       var started = Home.sessionStarted(vm);
       var ready = vm.total > 0 && vm.filled === vm.total;
       if (!started || ready) return;
-      var focusIt = Home.focusItem(vm, t.focus);
-      var hCue = homeCoachPrompt(db, vm, focusIt, started, ready, { returning: true, returnSeq: _returnSeq });
+      // 列表休息没有详情页的 data-rest-coach；按计时器所属动作恢复，不猜测是否已休息好。
+      var resting = rest.show && restLeft() > 0 && itemBySlot(vm, rest.slot);
+      var focusIt = resting || Home.focusItem(vm, t.focus);
+      var hCue = homeCoachPrompt(db, vm, focusIt, started, ready, {
+        returning: true, returnSeq: _returnSeq, restSeconds: resting ? restLeft() : 0
+      });
       if (hCue && hCue.text) guideEl.textContent = hCue.text;
     }
     document.addEventListener('visibilitychange', function () {
