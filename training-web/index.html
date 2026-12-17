@@ -15773,7 +15773,7 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
   add('exMiss', 'log', `
 {lift}这次没达到目标，按实际情况记就好。
 这次{lift}先记到这里，记录不必凑整。
-没达到预定次数也没关系，{lift}照实记。
+跟计划有出入也没关系，{lift}照实记。
 {lift}的实际记录，比填满目标更重要。
 今天的{lift}没达标，也值得留下记录。
 `);
@@ -20893,7 +20893,6 @@ input, textarea { border: none; background: transparent; -webkit-appearance: non
       var left = restLeft();
       var nextN = index + 1;
       var restUrgent = left > 0 && left <= 10;
-      var restUnit = it.inputType === 'cardio' ? '分钟' : '次';
       if (Coach) target.text = Coach.targetText(it, index);
       // 保留这次渲染的真实处方，末段切换无需从 DOM 拼回动作、单位和进阶。
       rest.coach = Coach && {

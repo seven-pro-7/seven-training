@@ -718,6 +718,8 @@ check('开场与换项：同计划历史只填有证据的分句，区间、单�
     text => assert.match(text, /卧推 BBB 30 kg，首组 10 次/));
   var cardio = { name: '单车', inputType: 'cardio', reps: 40, sets: 1, isCardio: true };
   assert.match(Coach.homeLine({ vm: { items: [cardio] } }).text, /单车 40 分钟/);
+  checkPool(Coach.exerciseLine, { item: { ...cardio, preview: { judgment: '未完成' } } }, 'exMiss',
+    text => assert.doesNotMatch(text, /次数|公斤|kg|下一组/));
   var wave = { name: '卧推', inputType: 'wave', loads: [{ amrap: false }], preview: { delta: '+2.5', nextWeight: '65' } };
   assert.ok(Coach.quietDay({ items: [wave, bbb] }));
   checkPool(Coach.exerciseLine, { item: wave }, 'exUpgrade', text => assert.match(text, /顶组.*65 kg/));

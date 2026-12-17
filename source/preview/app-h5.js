@@ -1028,7 +1028,6 @@
       var left = restLeft();
       var nextN = index + 1;
       var restUrgent = left > 0 && left <= 10;
-      var restUnit = it.inputType === 'cardio' ? '分钟' : '次';
       if (Coach) target.text = Coach.targetText(it, index);
       // 保留这次渲染的真实处方，末段切换无需从 DOM 拼回动作、单位和进阶。
       rest.coach = Coach && {
