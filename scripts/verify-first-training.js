@@ -19,6 +19,11 @@ async function page(seed, reduced = true) {
   return p;
 }
 const act = (p, name, v = '') => p.locator(`#body [data-act="${name}"]${v ? `[data-v="${v}"]` : ''}`).first().click();
+const quickEdit = (p, key) => p.locator(`#body [data-act=logqedit][data-k="${key}"]`).click();
+async function setReps(p, reps) {
+  if (!await p.locator('#body [data-act=logreps]').count()) await quickEdit(p, 'reps');
+  await p.selectOption('#body [data-act=logreps]', reps);
+}
 async function answer(p, ...values) {
   for (const v of values) await act(p, 'pick-answer', v);
 }
@@ -79,9 +84,10 @@ async function main() {
   assert.equal(db.params.totalWeeks, undefined);
   assert.ok(!db.params.shareProfile?.gender);
   assert.match(await content(p), /腿举/);
+  await quickEdit(p, 'weight');
   assert.equal(await p.inputValue('[data-act=logw]'), '2.5');
   assert.equal(await p.locator('[data-act=logeffort]').count(), 0);
-  await p.selectOption('#body [data-act=logreps]', '12');
+  await setReps(p, '12');
   await act(p, 'logsave');
   assert.ok((await state(p, 'training_first_session_v1')).firstLogAt);
   await p.reload();
@@ -92,7 +98,7 @@ async function main() {
   for (let group = 1; group < 12; group++) {
     if (await p.locator('[data-act=lognext]').count()) await act(p, 'lognext');
     if (await p.locator('[data-act=logrestskip]').count()) await act(p, 'logrestskip');
-    await p.selectOption('#body [data-act=logreps]', group < 3 ? '12' : '10');
+    await setReps(p, group < 3 ? '12' : '10');
     if (group === 2) {
       await act(p, 'logeffort', 'easy');
       await act(p, 'logeffort', 'easy');
@@ -128,7 +134,7 @@ async function main() {
   for (let i = 0; i < 12; i++) {
     if (await p.locator('[data-act=lognext]').count()) await act(p, 'lognext');
     if (await p.locator('[data-act=logrestskip]').count()) await act(p, 'logrestskip');
-    await p.selectOption('#body [data-act=logreps]', '10');
+    await setReps(p, '10');
     await act(p, 'logsave');
   }
   await p.waitForSelector('.fin-hero');
@@ -166,7 +172,7 @@ async function main() {
   assert.equal(await home.locator('[data-act=fixedload]').count(), 0);
   for (let i = 0; i < 3; i++) {
     if (await home.locator('[data-act=logrestskip]').count()) await act(home, 'logrestskip');
-    await home.selectOption('#body [data-act=logreps]', '12');
+    await setReps(home, '12');
     if (i < 2) await act(home, 'logsave');
   }
   await act(home, 'fixedload', 'fixed');
@@ -269,7 +275,7 @@ async function main() {
   assert.match(await content(walk), /跑步机坡走/);
   await act(walk, 'qmopen');
   assert.equal(await walk.locator('[data-act=logw]').count(), 0);
-  await walk.selectOption('#body [data-act=logreps]', '7');
+  await setReps(walk, '7');
   await act(walk, 'logsave');
   await walk.waitForSelector('.fin-hero');
   assert.match(await walk.locator('.fin-hero').innerText(), /7\s*分钟/);
@@ -279,6 +285,7 @@ async function main() {
   const weights = await page();
   await browse(weights, 'db_two');
   assert.equal((await state(weights, 'training_first_session_v1')).source, 'library');
+  await quickEdit(weights, 'weight');
   assert.equal(await weights.inputValue('[data-act=logw]'), '1');
   await weights.fill('[data-act=logw]', '4');
   await act(weights, 'logback');
@@ -302,6 +309,7 @@ async function main() {
   assert.equal((await state(ppl)).programs[0].ruleVersion, 1);
   assert.match(await content(ppl), /传统硬拉/);
   assert.match(await content(ppl), /选填，不影响加重/);
+  await quickEdit(ppl, 'weight');
   await ppl.fill('[data-act=logw]', '50');
   await ppl.selectOption('#body [data-act=logreps]', '5');
   await act(ppl, 'logeffort', 'hard');
