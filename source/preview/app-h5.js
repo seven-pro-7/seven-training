@@ -246,6 +246,7 @@
     if (window.__SEVEN_FAIL_DB) return false;
     var wrote = writeJson(KEY, db);
     if (wrote && !fromSync) Sync.schedule();
+    coachHistory = null;
     return wrote !== false;
   }
   var bootReady = false, restoredOpen = null, openBootUncertain = false;
@@ -844,6 +845,7 @@
     if (!t.recordId && t.deload === undefined && t.deloads && t.deloads[t.day]) t.deload = true;
     var vm = GZ.buildTrain(db, { day: t.day, recordId: t.recordId, draft: t.draft, deload: t.deload, date: t.date || shDate() });
     vm.trainingModel = (GZ.activeProgram(db) || {}).trainingModel;
+    vm.programId = GZ.activePid(db);
     return vm;
   }
   function trainingStamp(date, vm) {
@@ -1321,19 +1323,29 @@
     t.log = { slot: slot, screen: screen, correct: null, quickEdit: null };
     if (fromList) t._detailIn = true;
   }
-  function detailRestRow(it) {
+  function detailRestRow(vm, it, index) {
     if (!rest.show || !rest.until) return '';
     if (rest.slot && rest.slot !== it.slotId) return '';
     var left = restLeft();
     if (left <= 0) return '';
     var urgent = left <= 10;
+    var hint = '';
+    if (Coach && index > 0 && index < it.sets) {
+      rest.coach = {
+        programId: vm.programId, item: it, editing: vm.editing, quiet: Coach.quietDay(vm),
+        date: S.train.date, day: vm.day, doneIndex: index, deload: !!vm.deload, returning: returnedTo(vm, it)
+      };
+      var cue = Coach.restLine(Object.assign({}, rest.coach, { urgent: urgent, hidden: coachHidden() }));
+      hint = '<div class="set-coach is-rest' + (urgent ? ' is-urgent' : '') + '">' +
+        '<p class="set-coach-line" data-rest-coach="1" data-urgent="' + (urgent ? '1' : '0') + '">' + esc(cue.text) + '</p></div>';
+    }
     return '<div class="detail-rest' + (urgent ? ' is-urgent' : '') + '" role="status" aria-label="组间休息倒计时">' +
       '<span class="detail-rest-left">休息 <time class="rest-clock num" aria-live="polite">' + fmtSec(left) + '</time></span>' +
       '<div class="detail-rest-acts">' +
       '<button type="button" data-act="logrest" data-d="-30" aria-label="减少 30 秒">−30</button>' +
       '<button type="button" data-act="logrest" data-d="30" aria-label="增加 30 秒">+30</button>' +
       '<button type="button" class="detail-rest-skip" data-act="logrestskip">跳过</button>' +
-      '</div></div>';
+      '</div></div>' + hint;
   }
   function dumbbellChoice(db, inLog) {
     var fixed = GZ.fixedDumbbellMode(db);
@@ -1394,7 +1406,8 @@
     if (screen === 'done' || screen === 'miss') {
       var p = it.preview;
       var nxt = Home.nextExercise(vm, it.slotId);
-      var exCue = Coach ? Coach.exerciseLine({ date: t.date, day: vm.day, slotId: it.slotId, item: it, screen: screen, deload: !!vm.deload }) : null;
+      var exCue = Coach ? Coach.exerciseLine({ date: t.date, day: vm.day, slotId: it.slotId, item: it, screen: screen,
+        programId: vm.programId, editing: vm.editing, hidden: coachHidden(), quiet: Coach.quietDay(vm), deload: !!vm.deload }) : null;
       var exEv = 'ex:' + t.date + ':' + vm.day + ':' + it.slotId + ':' + (it.done || 0) + ':' + (it.value != null ? it.value : '') + ':' + screen;
       if (exCue) {
         h += '<div class="set-coach is-' + screen + ' mood-' + exCue.mood + '">' +
@@ -1472,7 +1485,7 @@
           '<details class="ex-tips"><summary>要点' + EXPAND + '</summary>' + exerciseCues(guide) + '</details></div>';
       }
       h += '<div class="set-path-wrap">' + logDots(it, en, cur) + '<p class="path-cap">第 ' + (cur + 1) + ' / ' + it.sets + ' 组</p></div>';
-      h += detailRestRow(it);
+      h += detailRestRow(vm, it, index);
       var repUnit = it.isCardio ? '分钟' : '次';
       var repEmpty = showReps == null || String(showReps).trim() === '';
       var repPh = it.isCardio ? '选择分钟' : '选择次数';
@@ -2306,43 +2319,60 @@
       }).join('') + '<div class="plan-ops"><button class="btn-ghost" data-act="exploreplans">探索其他计划</button></div></div></section>';
     return homeShell(false, body, '');
   }
+  var coachHistory, coachHistoryKey, returnTask = '';
+  try { returnTask = sessionStorage.getItem('training_coach_return') || ''; } catch (_) {}
+  window.addEventListener('storage', function (e) { if (e.key === KEY) coachHistory = null; });
+  function coachHidden() { return document.visibilityState === 'hidden' || !!S.review.share; }
+  function taskKey(vm, it) {
+    return JSON.stringify([vm.programId, S.train.date, vm.day, it.slotId, it.done, it.name]);
+  }
+  function returnedTo(vm, it) { return it && returnTask === taskKey(vm, it); }
+  function rememberReturn(vm, it) {
+    returnTask = it ? taskKey(vm, it) : '';
+    try { sessionStorage.setItem('training_coach_return', returnTask); } catch (_) {}
+  }
   function homeCoachPrompt(db, vm, focusItem, started, ready) {
-    if (vm.trainingModel && !vm.editing) {
-      if (vm.locked) return { text: '这一轮的 ' + vm.day + ' 已经完成。', mood: 'idle' };
-      if (!started && !ready) {
-        var phase = GZ.trainingPhase(db);
-        if (phase.day === vm.day) return { text: phase.label + ' · ' + phase.summary, mood: 'idle' };
-      }
+    var date = S.train.date || shDate();
+    var key = [vm.programId, date, S.train.recordId].join('|');
+    if (!coachHistory || key !== coachHistoryKey) {
+      coachHistory = CompanionHistory.build(db, date, S.train.recordId);
+      coachHistoryKey = key;
     }
+    var trainedToday = coachHistory.trainedToday;
     if (!Coach) {
       return {
         text: vm.locked ? ('本周的 ' + vm.day + ' 已经完成。')
           : (vm.editing ? Home.guidePrompt({ editing: true, name: focusItem && focusItem.name })
-          : (ready ? (vm.isNextWeek ? '下周这一练的动作都记好了。' : '今天的动作都记好了。')
-          : (vm.isNextWeek ? '本周训练已完成，下面展示下周的训练安排。' : '练完一组，再点亮对应组。'))),
-        mood: 'idle'
+          : (ready ? '今天的动作都记好了。' : '练完一组，再点亮对应组。')),
+        mood: 'idle',
+        trainedToday: trainedToday,
+        todayRecId: coachHistory.todayRecId
       };
     }
-    var recs = (db && db.records || []).filter(function (r) { return r && r.date; });
-    var pid = GZ.activePid(db);
-    var progRecs = recs.filter(function (r) { return (r.programId || 'p_init') === pid; });
-    var lastDate = '';
-    recs.forEach(function (r) { if (r.date && r.date > lastDate) lastDate = r.date; });
-    var homeHint = null;
-    if (recs.length > 0 && !started && !vm.locked && !vm.editing && !vm.deload) {
+    var badges = null, homeHint = null;
+    if (coachHistory.progRecords && !started && !trainedToday && !vm.locked && !vm.editing && !vm.deload && Share && Share.badgeState) {
       try {
-        var bs = Share && Share.badgeState ? Share.badgeState(db) : null;
-        if (Goals && Goals.computeHomeHint) {
-          homeHint = Goals.computeHomeHint(db, vm, bs);
-        }
+        badges = Share.badgeState(db);
+        if (Goals && Goals.computeHomeHint) homeHint = Goals.computeHomeHint(db, vm, badges);
       } catch (e) {}
     }
-    return Coach.homeLine({
+    var resting = rest.show && restLeft() > 0 && itemBySlot(vm, rest.slot);
+    if (resting && returnedTo(vm, resting)) focusItem = resting;
+    var cue = Coach.homeLine({
       vm: vm, focusItem: focusItem, started: started, ready: ready,
-      date: S.train.date || shDate(),
-      totalRecords: recs.length, progRecords: progRecs.length,
-      lastDate: lastDate, homeHint: homeHint
+      trainedToday: trainedToday, date: date, programId: vm.programId,
+      totalRecords: coachHistory.totalRecords, progRecords: coachHistory.progRecords,
+      history: coachHistory, lastDate: coachHistory.lastDate, badges: badges, homeHint: homeHint,
+      restSeconds: resting ? restLeft() : 0, hidden: coachHidden(),
+      returning: returnedTo(vm, focusItem)
     });
+    if (vm.trainingModel && !started && !trainedToday && !vm.locked && !vm.editing) {
+      var phase = GZ.trainingPhase(db);
+      if (phase && phase.day === vm.day) cue.text = phase.label + ' · ' + cue.text;
+    }
+    cue.trainedToday = trainedToday;
+    cue.todayRecId = coachHistory.todayRecId;
+    return cue;
   }
   function renderTrain() {
     syncTrainToday();
@@ -2359,10 +2389,10 @@
     var it = Home.focusItem(vm, t.focus);
     var started = Home.sessionStarted(vm);
     var ready = vm.total > 0 && vm.filled === vm.total;
-    var homeCue = homeCoachPrompt(db0, vm, it, started, ready);
-    if (ready && !vm.editing && !vm.locked && !sessionReady(vm)) {
-      homeCue = { text: '还没有实际完成的组。至少记下一组才能保存。', mood: 'idle' };
-    }
+    var homeCue = ready && !vm.editing && !vm.locked && !sessionReady(vm)
+      ? { text: '还没有实际完成的组。至少记下一组才能保存。', mood: 'idle' }
+      : homeCoachPrompt(db0, vm, it, started, ready);
+    var nextDayPreview = !!(homeCue.trainedToday && !vm.isNextWeek && !vm.locked && !vm.editing && !started);
     var homeEv = homeCue.mood === 'comfort' ? ('comeback:' + (t.date || shDate())) : '';
     var gTier = companionGrowthTier(db0);
     h += '<div class="qm-stage"><div class="qm-pad qm-pad-top" aria-hidden="true"></div>';
@@ -2372,16 +2402,19 @@
     h += '<section class="training-block" aria-label="训练">';
     if (!vm.editing) h += backupNag();
     var stampText = trainingStamp(t.date, vm);
+    if (nextDayPreview) stampText = '下次预告 · ' + stampText.split(' · ').slice(1).join(' · ');
     if (vm.dayName && GZ.activePid(db0) !== GZ.LEGACY_PID) stampText += ' · ' + vm.dayName;
-    h += '<div class="session-context' + (vm.isNextWeek ? ' is-next-week' : '') + '"><p class="when-line">' + esc(stampText) + '</p>' +
+    h += '<div class="session-context' + (vm.isNextWeek ? ' is-next-week' : nextDayPreview ? ' is-preview' : '') + '"><p class="when-line">' + esc(stampText) + '</p>' +
+      (nextDayPreview ? '<button type="button" class="preview-pill" data-act="shareopen" data-id="' + esc(homeCue.todayRecId) + '">今日已练 · 战报 ›</button>' : '') +
       (vm.isNextWeek ? '<span class="next-week-pill">本周已完成</span>' : '') + '</div>';
     if (vm.locked && vm.lockedInfo) {
       var L = vm.lockedInfo;
+      var nextBtnLabel = (L.date === shDate() ? '预告 ' : '去练 ') + vm.recommended;
       h += '<div class="card locked"><div class="lk-head"><div class="lk-ic">✓</div><div class="flex1"><div class="lk-t">' + (vm.trainingModel ? '本轮 ' : '本周 ') + vm.day + ' 已完成</div><div class="lk-s">' + L.dateText + ' · 容量 ' + L.vol + ' kg</div></div></div>' +
         sessionRows(L.items) +
         '<div class="lk-tip">' + (vm.trainingModel ? '完成 ' + vm.round.leftText + ' 后进入下一轮' : '下周的 ' + vm.day + ' 会在本周 ' + vm.round.leftText + ' 完成后开放') + '</div>' +
         '<button type="button" class="btn-primary lk-share" data-act="shareopen" data-id="' + L.id + '">查看今日战报</button>' +
-        '<div class="sheet-btns"><div class="btn-ghost" data-act="editLocked" data-id="' + L.id + '">修改这次</div><div class="btn-ghost solid" data-act="day" data-day="' + vm.recommended + '">去练 ' + vm.recommended + '</div></div></div>';
+        '<div class="sheet-btns"><div class="btn-ghost" data-act="editLocked" data-id="' + L.id + '">修改这次</div><div class="btn-ghost solid" data-act="day" data-day="' + vm.recommended + '">' + esc(nextBtnLabel) + '</div></div></div>';
     } else if (!vm.locked) {
       if (vm.editing) h += '<button type="button" class="edit-cancel" data-act="cancelEdit">取消编辑</button>';
       h += exerciseStack(vm);
@@ -2959,6 +2992,7 @@
     if (SL.shouldCelebrate({ persisted: true, backfill: backfill }) && !motionReduce()) {
       var rHl = t.result && t.result.recap && t.result.recap.highlights ? t.result.recap.highlights : {};
       var celCue = Coach ? Coach.celebrateLine({
+        date: sessionDate, programId: GZ.recPid(rec), hidden: coachHidden(), quiet: Coach.quietDay(vm),
         recordId: rec && rec.id,
         result: t.result,
         challengeDone: rHl.challengeDone || null,
@@ -3572,6 +3606,18 @@
       if (barWrap) barWrap.classList.toggle('is-urgent', rest.left > 0 && rest.left <= 10);
       var floatIn = document.getElementById('rest');
       if (floatIn && floatIn.innerHTML) floatIn.innerHTML = '';
+      var restUrgent = rest.left > 0 && rest.left <= 10;
+      var coachWrap = document.querySelector('.set-coach.is-rest');
+      if (coachWrap) coachWrap.classList.toggle('is-urgent', restUrgent);
+      var coachEl = document.querySelector('[data-rest-coach="1"]');
+      if (coachEl && rest.coach && !coachHidden()) {
+        var flag = restUrgent ? '1' : '0';
+        if (coachEl.dataset.urgent !== flag) {
+          coachEl.dataset.urgent = flag;
+          var nextCue = Coach.restLine(Object.assign({}, rest.coach, { urgent: restUrgent }));
+          if (nextCue && nextCue.text) coachEl.textContent = nextCue.text;
+        }
+      }
       return;
     }
     if (S.tab === 'train' && !S.train.log) {
@@ -3590,9 +3636,14 @@
     if (S.train.log && S.train.log.screen === 'rest') S.train.log.screen = 'work';
     renderRest();
     if (expired) { toast('休息结束'); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
-    if (hadInline || listed) render(true);
+    rest.coach = null;
+    if (hadInline || listed) {
+      if (document.visibilityState === 'hidden') rest.needsRender = true;
+      else render(true);
+    }
   }
   function beginRest(sec, name, slot, opts) {
+    rememberReturn(null, null);
     clearInterval(rest.timer); rest.show = true; rest.open = false; rest.total = sec; rest.name = name; rest.slot = slot || '';
     rest.list = !!(opts && opts.list);
     rest.until = Date.now() + sec * 1000; rest.left = sec; companionBus('rest', { on: true });
@@ -6430,10 +6481,39 @@
       if (s) finishRest(false);
       if (e.target.closest('[data-rest-toggle]')) { rest.open = !rest.open; renderRest(); }
     });
+    var _hiddenAt = 0;
+    function refreshCoachOnReturn() {
+      if (!Coach || S.tab !== 'train' || gateOnboard() || S.edit || coachHidden() || !GZ.canTrain(load())) return;
+      var t = S.train;
+      if (!t || t.recordId || t.celebrate || t.result || (t.swap && t.swap.show)) return;
+      var vm = trainVM();
+      if (vm.locked || vm.editing || !Home.sessionStarted(vm) || vm.filled === vm.total) return;
+      var resting = rest.show && restLeft() > 0 && itemBySlot(vm, rest.slot);
+      var focusIt = resting || Home.focusItem(vm, t.focus);
+      if (!focusIt || !(focusIt.done > 0 && focusIt.done < focusIt.sets)) return;
+      var restEl = document.querySelector('[data-rest-coach="1"]');
+      if (restEl && rest.coach && resting && restLeft() > 10) {
+        rememberReturn(vm, resting);
+        rest.coach.returning = true;
+        var rCue = Coach.restLine(rest.coach);
+        if (rCue && rCue.text) restEl.textContent = rCue.text;
+        return;
+      }
+      if (t.log) return;
+      var guideEl = document.querySelector('.guide-title');
+      if (!guideEl) return;
+      rememberReturn(vm, focusIt);
+      var hCue = homeCoachPrompt(load(), vm, focusIt, true, false);
+      if (hCue && hCue.text) guideEl.textContent = hCue.text;
+    }
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') { flushOpen(); return; }
-      if (syncTrainToday() && S.tab === 'train') render(true);
+      if (document.visibilityState === 'hidden') { _hiddenAt = Date.now(); flushOpen(); return; }
+      var awayMs = _hiddenAt ? (Date.now() - _hiddenAt) : 0;
+      _hiddenAt = 0;
+      if (syncTrainToday() && S.tab === 'train') rest.needsRender = true;
       if (rest.show && rest.until) tickRest();
+      if (rest.needsRender) { rest.needsRender = false; render(true); }
+      if (awayMs >= 20000) refreshCoachOnReturn();
       var c = Sync.cfg(); if (Sync.on() && (!c.lastAt || Date.now() - c.lastAt > 30000)) Sync.run();
     });
     window.addEventListener('pageshow', function () {

@@ -27,7 +27,7 @@ alwaysApply: true
 
 ## 通用角色 `role` 与命名边界
 
-- 产品全局、动作库 `LIB`、12 套模板、引擎回放/统计、双端 UI 与样式类全面使用通用角色 `role`：
+- 产品全局、动作库 `LIB`、全部计划模板、引擎回放/统计、双端 UI 与样式类全面使用通用角色 `role`：
   - `main` → `主项`
   - `assist` → `辅助`
   - `accessory` → `孤立`
@@ -35,8 +35,15 @@ alwaysApply: true
 - 任何计划专属命名（如 GZCLP 的三阶徽章、5/3/1 的 `BBB`）**只能**配置在 `ROLE_LABELS[progId]` 及该计划专属规则内部，界面统一走 `slotBadge` / `roleLabel`，样式类统一走 `.r-main` / `.r-assist` / `.r-accessory` / `.r-cardio`。
 - 严禁把某个具体计划的专有分层名写进全局规范文档、通用工具代码、跨计划 API 或其他计划的文案、图例与规则速查中。动作库按动作模式筛选，不按单一计划的专属层级划分。
 
+## 训练伙伴（平台级能力）
+
+- 全计划平等适配。不得以 GZCLP 或任何单一计划的组数、进阶、频率、语料容量或验收结果代表全平台。有氧和力量转有氧在相关计划里是常规任务，不得因其他计划少见而降级。
+- 按当前计划实例、当日课表和真实槽位读取 `buildTrain`、`progressionOf` 和 `set-log.js` 的目标、单位及阶段；不根据计划名、内部层级或末组位置猜测。只跨计划共享文案去重历史，不跨计划引用表现、推断目标或进阶。不提供动作技术指导或推断身体状态。
+- 用 `templateCatalog()` 动态枚举全部计划，经 `templateDef`、`startProgram` 逐套验证每个训练日和槽位，按各自频率和进阶回放至少 52 练。各自高频提示在滚动 26 个训练日内句式和整句均不重复，按全计划及混合切换路径的实际峰值备足语料。漏测、零触发冒充通过、任一计划失败均不可接受。
+
 ## 新增计划时
 
 - 只复用已有进阶（`gzclp` / `linear` / `dual` / `w531` / `fixed` / `cardio`），给每个槽位设 `prog` 与标准 `role`（`main` / `assist` / `accessory` / `cardio`）。
 - 起步重量直接通过 `weightFromBase` / `seedByScheme` 从用户共享底座 `oneRM` 换算，绝不调用某单一计划的专属比例、不读取其他计划训练历史。
 - 改某套计划的动作或规则，不得改写其他计划的 `snap` 或记录。
+- 新增或调整计划必须同步验证训练伙伴：执行 `node scripts/verify-companion.js`、`node scripts/verify-companion-history.js` 和 `node scripts/verify-companion-freshness.js`；新输入类型、计量单位或任务路径必须补充断言。

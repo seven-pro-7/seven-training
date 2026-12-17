@@ -546,6 +546,7 @@
       nextGoals: nextGoals,
       visibleNext: visibleNext,
       metrics: M,
+      monthCounts: monthCnt, // 伙伴只按当月进度判断是否差一练，不使用历史最高水位。
       events: events,
       planContext: opts.planContext || null,
       topAddEx: topAddEx || '',
