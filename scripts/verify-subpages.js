@@ -369,7 +369,9 @@ var WEB_SCRIPT = `(async function () {
   await wait(100);
   if (!q('.set-screen')) throw new Error('未能进入记组页');
   var beforeName = q('.set-name').textContent.trim();
+  click('[data-act=logqedit][data-k=reps]');
   typeIn('[data-act=logreps]', '9');
+  click('[data-act=logqdone]');
   await wait(40);
   // AMRAP 末组不预填测试：确认 moreSheet 仍是轻弹层
   click('[data-act=logmore]');
