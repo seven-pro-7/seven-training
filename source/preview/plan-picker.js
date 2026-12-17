@@ -170,11 +170,9 @@
         '开始吧</h1><div class="pk-note">' + summary() + '</div></div>' + btn('skip', '跳过' + icon('arrow'), 'pk-skip');
     }
     function dayHtml(day, i) {
+      var mode = screen() === 'week' ? 'week' : 'first';
       return '<section class="pk-box pk-day"><h2><span>' + (i ? '第 ' + (i + 1) + ' 练' : '今天') + '</span>' + esc(day.name) + '</h2>' +
-        day.slots.map(function (slot) {
-          var rest = screen() === 'week' && slot.rest ? '<br>组间休息 ' + slot.rest + ' 秒' : '';
-          return '<div class="pk-move"><b>' + esc(slot.name) + '</b><span class="pk-note">' + esc(slot.text) + rest + '</span></div>';
-        }).join('') + '</section>';
+        day.slots.map(function (slot) { return opts.exerciseRow(slot, mode); }).join('') + '</section>';
     }
     function source() {
       if (pages.indexOf('preview') >= 0) return 'library';
