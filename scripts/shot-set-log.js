@@ -138,7 +138,7 @@ async function main() {
   await sleep(100);
   if (!await ev(page.s, `document.querySelector('[data-ex-play]').hidden && !!document.querySelector('.ex-figure g[opacity=".2"]')`)) throw new Error('减弱动态未显示双影');
   await b.send('Emulation.setEmulatedMedia', {features:[]}, page.s);
-  console.log('commit1', await ev(page.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} document.querySelector('[data-act=logsave]').click(); await wait(200); return document.querySelector('.screen-work .inline-rest .rest-clock').textContent; })()`));
+  console.log('commit1', await ev(page.s, `(async function(){function wait(ms){return new Promise(function(r){setTimeout(r,ms);});} document.querySelector('[data-act=logsave]').click(); await wait(200); return document.querySelector('.screen-work .detail-rest .rest-clock').textContent; })()`));
   await chromeOk(page.s, 'rest');
   await shot(page.s, 'log-rest-390x844.png');
   await ev(page.s, `document.querySelector('[data-act=logrestskip]').click()`);

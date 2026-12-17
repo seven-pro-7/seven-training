@@ -117,42 +117,38 @@ var WEB_CHECK = `(async function () {
   q('[data-act=missclose]').click();
   await wait(120);
 
-  // 3) 单动作完整记录页 · 当前组次数 ([data-act=logreps]) 与重量输入框 ([data-act=logw])
+  // 3) 单动作完整记录页：非末组只读展示当前重量与目标次数（避免误操作），末组使用 [data-act=logreps] 下拉选择
   q('.qm-item.is-open [data-act=qmopen]').click();
   await wait(150);
-  var logreps = q('[data-act=logreps]');
-  if (!logreps || logreps.tagName !== 'SELECT') throw new Error('记组页次数应为 SELECT，实际 ' + (logreps && logreps.tagName));
-  if (logreps.value !== '3') throw new Error('第 1 组非末组应默认选中目标次数 3，实际 ' + logreps.value);
-  // 点击「调整」确认重量仍为数字输入框
-  var wAdj = q('[data-act=logwedit]');
-  if (wAdj) {
-    wAdj.click();
-    await wait(80);
-    var logw = q('[data-act=logw]');
-    if (!logw || logw.tagName !== 'INPUT') throw new Error('重量调整应保持 INPUT 输入框');
-    q('[data-act=logwedit]').click();
-    await wait(80);
-  }
-  // 使用下拉框选择次数并保存第 1 组
-  pick(q('[data-act=logreps]'), '4');
-  await wait(60);
+  if (q('[data-act=logreps]') || q('[data-act=logw]')) throw new Error('非末组详情页不应出现可编辑输入');
+  if (!q('.work-card.is-readonly')) throw new Error('非末组详情页缺少只读重量与目标次数展示');
   q('[data-act=logsave]').click();
   await wait(150);
-  // 从休息屏返回第 2 组
+  if (!q('.detail-rest .rest-clock')) throw new Error('记下第 1 组后缺少组图标下方的倒计时');
   var skipRest = q('[data-act=logrestskip]');
   if (skipRest) { skipRest.click(); await wait(120); }
 
-  // 4) 更正第 1 组次数 ([data-act=correps])
+  // 4) 更正第 1 组次数 ([data-act=correps]) 与重量 ([data-act=corw])
   q('[data-act=logfix]').click();
   await wait(120);
   var correps = q('[data-act=correps]');
   if (!correps || correps.tagName !== 'SELECT') throw new Error('更正页次数应为 SELECT，实际 ' + (correps && correps.tagName));
-  if (correps.value !== '4') throw new Error('更正页应带出原记录 4 次，实际 ' + correps.value);
+  if (correps.value !== '3') throw new Error('更正页应带出原记录 3 次，实际 ' + correps.value);
   var corw = q('[data-act=corw]');
   if (!corw || corw.tagName !== 'INPUT') throw new Error('更正页重量应保持 INPUT 输入框');
-  pick(correps, '3');
+  pick(correps, '4');
   await wait(60);
   q('[data-act=logcorrectsave]').click();
+  await wait(120);
+
+  // 切到末组图标验证末组 [data-act=logreps] 下拉选择
+  var allDots = document.querySelectorAll('.set-path .sp');
+  allDots[allDots.length - 1].click();
+  await wait(120);
+  var amrapSelect = q('[data-act=logreps]');
+  if (!amrapSelect || amrapSelect.tagName !== 'SELECT') throw new Error('末组实际次数应为 SELECT，实际 ' + (amrapSelect && amrapSelect.tagName));
+  if (q('[data-act=logw]')) throw new Error('末组重量也应只读不编辑');
+  allDots[allDots.length - 1].click();
   await wait(120);
 
   // 5) 详情页「更多操作 -> 按目标完成」进入末组门控屏 ([data-act=gatereps])

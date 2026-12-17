@@ -737,11 +737,28 @@ Page({
     const corRepsVal = bag.reps != null ? bag.reps : g.reps;
     const repIdx = showReps !== '' && showReps != null ? Math.max(0, Math.min(cap, Number(showReps) || 0)) : Math.max(0, Math.min(cap, Number(target.reps) || 0));
     const corRepIdx = corRepsVal !== '' && corRepsVal != null ? Math.max(0, Math.min(cap, Number(corRepsVal) || 0)) : 0;
+    const goalVal = target.reps != null && target.reps !== '' ? target.reps : (target.text || '');
+    const hasCustomR = !!(pending.touched && showReps != null && String(showReps).trim() !== '');
+    const displayReps = hasCustomR ? showReps : (goalVal !== '' ? goalVal : showReps);
+    const repsCustom = hasCustomR && String(displayReps) !== String(goalVal);
+    const canTapW = !it.isCardio && !!it.canAdjust;
+    const quickEdit = this._logQuickEdit === 'weight' && canTapW ? 'weight' : (this._logQuickEdit === 'reps' && !amrap ? 'reps' : '');
     const listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
+    const isMiss = !!(en.v === '未完成' || en.miss || (p && (p.judgment === '降阶' || p.judgment === '退阶' || p.judgment === '重置' || p.judgment === '未完成' || p.judgment === '减轻')));
     return {
       screen, slot: it.slotId, name: it.name, scheme: Home.schemeLine(it), badge: it.badge || '',
       stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
       showWeight: !it.isBW && !it.isCardio,
+      canTapW: canTapW,
+      manual: !!it.manual,
+      isBW: !!it.isBW,
+      isCardio: !!it.isCardio,
+      amrap: amrap,
+      quickEdit: quickEdit,
+      repsCustom: repsCustom,
+      isMiss: isMiss,
+      doneKicker: isMiss ? '未达到目标' : '本动作已记下',
+      targetVal: displayReps,
       weight: pending.weight, unit: it.unitText || 'kg',
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
@@ -752,7 +769,7 @@ Page({
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
       iconHint: iconHint,
       reps: showReps, repOptions, repIdx, corRepIdx, repsUnit: it.isCardio ? '分钟' : '次', repsPh: it.isCardio ? '选择分钟' : '选择次数',
-      canSave: showReps != null && String(showReps).trim() !== '',
+      canSave: !amrap || (showReps != null && String(showReps).trim() !== ''),
       cta: '记下第 ' + (cur + 1) + ' 组',
       restActive: !!(screen === 'work' && left > 0 && (!this.restSlot || this.restSlot === it.slotId)),
       restUrgent: left > 0 && left <= 10,
@@ -799,12 +816,53 @@ Page({
       }
     }, 250);
   },
+  logQuickEdit(e) {
+    const k = e.currentTarget.dataset.k;
+    this._logQuickEdit = this._logQuickEdit === k ? '' : k;
+    this.refresh();
+  },
+  logQuickDone() {
+    this._logQuickEdit = '';
+    this.refresh();
+  },
+  onLogW(e) {
+    const val = e.detail.value;
+    const en = this.entry(this.logSlot);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    if (!it) return;
+    en.pending = en.pending || SL.defaultPending(en, it);
+    en.pending.weight = val;
+    en.pending.weightTouched = true;
+    const clean = SL.syncWeight(en, it, val);
+    if (clean != null) this.syncWeightToPlan(it, en, clean);
+    this.setData({ 'log.weight': val });
+    this.persistOpen();
+  },
+  logResetW() {
+    const en = this.entry(this.logSlot);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    if (!it) return;
+    delete en.w;
+    if (en.pending) { delete en.pending.weight; en.pending.weightTouched = false; }
+    this.syncWeightToPlan(it, en, null, { reset: true });
+    this.refresh();
+  },
+  logResetReps() {
+    const en = this.entry(this.logSlot);
+    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    if (!it || !en.pending) return;
+    const goal = SL.prescribedReps(it, Math.min((en.groups || []).length, Math.max(0, (it.sets || 1) - 1)));
+    en.pending.reps = goal != null ? goal : '';
+    en.pending.touched = false;
+    this.refresh();
+  },
   logBack() {
     if (this.logScreen === 'correct') {
       const en = this.entry(this.logSlot);
       en.correctPending = null;
       return this.logWork();
     }
+    this._logQuickEdit = '';
     this.foldLogInputs();
     this.persistOpen();
     this.closeLog();
@@ -812,12 +870,14 @@ Page({
   logWork() {
     const en = this.entry(this.logSlot);
     en.correctPending = null;
+    this._logQuickEdit = '';
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     this.logScreen = it && (en.groups || []).length >= it.sets ? 'done' : 'work';
     this.refresh();
   },
-  logNext(e) { this.openLog(e.currentTarget.dataset.slot); },
+  logNext(e) { this._logQuickEdit = ''; this.openLog(e.currentTarget.dataset.slot); },
   logFix(e) {
+    this._logQuickEdit = '';
     this.logScreen = 'correct';
     this.logCorrect = Number(e.currentTarget.dataset.i);
     this.entry(this.logSlot).correctPending = null;
@@ -903,6 +963,7 @@ Page({
     this.logHold = null;
     this.logHoldReps = '';
     this.logIconHint = false;
+    this._logQuickEdit = '';
     if (result.last) {
       this.logScreen = 'done';
       this.restUntil = 0;
@@ -1003,6 +1064,7 @@ Page({
       return;
     }
     if (!result.ok) return;
+    this._logQuickEdit = '';
     if (result.entry && result.entry.groups && result.entry.groups[result.index]) {
       this.syncWeightToPlan(it, result.entry, result.entry.groups[result.index].weight);
     }

@@ -1492,7 +1492,7 @@
       for (i = 0; i < n; i++) if (arr[i] === null || arr[i] === undefined || arr[i] === '') return false;
       return true;
     }
-    if (s.prog === 'fixed') return e.v === '完成' || e.v === 1 || e.v === '1' || (isPhatSpeed(s) && e.v === '未完成');
+    if (s.prog === 'fixed') return e.v === '完成' || e.v === '未完成' || e.v === 1 || e.v === '1';
     return hasValue(e);
   }
 
@@ -1659,10 +1659,14 @@
         r.judgment = '降阶'; r.nextStage = def.next; r.nextWeight = w; r.nextFail = 0;
       }
     } else if (role === 'assist') {
-      var done = e.v === '完成';
+      var t2Groups = e && Array.isArray(e.groups) && e.groups.length >= def.sets ? e.groups.slice(0, def.sets) : null;
+      var t2GroupMiss = t2Groups && t2Groups.some(function (g) { return (Number(g && g.reps) || 0) < def.reps; });
+      var done = e.v === '完成' && !t2GroupMiss;
       var knownReps = e.reps !== undefined && e.reps !== null && e.reps !== '';
       // 未完成又没填实际次数时不估算。以前用「目标次数 − 2」会把没记的次数算进容量。
-      var actual = done ? def.sets * def.reps : (knownReps ? Number(e.reps) : null);
+      var actual = t2Groups
+        ? t2Groups.reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0)
+        : (done ? def.sets * def.reps : (knownReps ? Number(e.reps) : null));
       r.workReps = actual;
       r.actualReps = actual;
       r.repsKnown = actual != null;
@@ -2258,15 +2262,16 @@
     var amrap = e && e.v !== null && e.v !== undefined && e.v !== '' ? Number(e.v) : null;
     if (e && e.skip || amrap === null || isNaN(amrap)) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = tm0; r.nextStage = '第' + wk + '周'; r.barNext = waveTop(tm0, wk, inc); return r; }
     r.input = amrap;
-    // 只有旧式末组记录才假定前两组已完成。新处方逐组核对，末组超额不补前组缺口。
-    var actual = sc.checkSets && Array.isArray(e.groups) && e.groups.length ? e.groups : null;
+    // 完整逐组记录按实记重量和次数重算；新处方的漏组也不能靠末组超额抵消。
+    var actual = Array.isArray(e.groups) && e.groups.length && (sc.checkSets || e.groups.length >= rows.length) ? e.groups : null;
     var missed = !!e.miss || amrap < top.reps;
     r.workReps = 0;
     r.loads.forEach(function (ld, i) {
       var reps = actual ? Number(actual[i] && actual[i].reps) || 0 : (i === rows.length - 1 ? amrap : ld.reps);
       if (reps < ld.reps) missed = true;
       r.workReps += reps;
-      r.volume += ld.weight * reps;
+      var weight = actual && actual[i] && Number(actual[i].weight) > 0 ? Number(actual[i].weight) : ld.weight;
+      r.volume += weight * reps;
     });
     r.volume = fix(r.volume);
     if (tm0 > 0 && wk !== 4 && equipOf(s.name, s.equip) !== '自重') {
@@ -2311,8 +2316,9 @@
     if (half) sets = Math.ceil(sc.sets / 2);
     var mw = manualW(e), w = mw !== null ? mw : st.weight, r = resultBase(s, st, w);
     r.manual = mw !== null; r.inputMode = 'fixed'; r.sets = sets; r.reps = sc.reps; r.autoWeight = st.weight; r.nextWeight = st.weight; r.nextStage = sets + '×' + sc.reps;
-    var done = e && (e.v === '完成' || e.v === 1 || e.v === '1');
-    if (isPhatSpeed(s) && logged(s, e)) {
+    if (!logged(s, e)) { r.judgment = '跳过'; r.workReps = 0; return r; }
+    var done = e.v !== '未完成';
+    if (isPhatSpeed(s)) {
       // 速度组按每组实记的次数和重量计容量；本次临时调轻不改变力量日或下次速度组。
       var groups = Array.isArray(e.groups) && e.groups.length >= sets ? e.groups.slice(0, sets) : null;
       if (groups) {
@@ -2339,8 +2345,19 @@
       if (st.adjusted) r.nextWeight = st.baseWeight;
       return applyLoadFactor(r);
     }
-    if (e && e.skip || !done) { r.judgment = '跳过'; r.workReps = 0; return r; }
-    r.input = '完成'; r.judgment = '完成'; r.workReps = sets * sc.reps; r.volume = fix(w * r.workReps);
+    var fGroups = e && Array.isArray(e.groups) && e.groups.length >= sets ? e.groups.slice(0, sets) : null;
+    var fGroupMiss = fGroups && fGroups.some(function (g) { return (Number(g && g.reps) || 0) < sc.reps; });
+    if (!done || fGroupMiss) {
+      var known = e.reps !== undefined && e.reps !== null && e.reps !== '';
+      var actual = fGroups
+        ? fGroups.reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0)
+        : (known ? Number(e.reps) : null);
+      r.input = '未完成'; r.judgment = '未完成'; r.workReps = actual; r.actualReps = actual; r.repsKnown = actual != null;
+      r.volume = actual == null ? 0 : fix(w * actual);
+      return applyLoadFactor(r);
+    }
+    var fReps = fGroups ? fGroups.reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0) : (sets * sc.reps);
+    r.input = '完成'; r.judgment = '完成'; r.workReps = fReps; r.volume = fix(w * r.workReps);
     return applyLoadFactor(r);
   }
   function cardioMinutes(s, st) {
