@@ -197,7 +197,7 @@ async function main() {
   for (let i = 0; i < 4; i++) {
     if (i) {
       const item = skipped.locator('#body .qm-item:not(.is-skip)').first();
-      const open = item.locator('[data-act=qmopen]');
+      const open = item.locator('[data-act=qmopen]:not([aria-hidden=true])');
       if (!await open.isVisible()) await item.locator('.qm-row').click();
       await open.click();
     }
