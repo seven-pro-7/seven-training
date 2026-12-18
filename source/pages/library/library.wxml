@@ -9,7 +9,7 @@
     <view class="list" wx:if="{{baselines.length}}">
       <view wx:for="{{baselines}}" wx:key="name" class="cell base-row">
         <view class="base-open" data-name="{{item.name}}" bindtap="openBaselineDetail">
-          <view class="base-n"><text class="b">{{item.name}}</text><text class="equip-tag eq-{{item.equip}}">{{item.equipLabel}}</text></view>
+          <view class="base-n"><text class="b">{{item.name}}</text><text class="equip-tag">{{item.equipLabel}}</text></view>
           <view class="base-s">{{item.meta}}</view>
         </view>
         <input class="f-in num" type="digit" value="{{item.weightText}}" data-name="{{item.name}}" placeholder-class="num-ph" bindblur="onBaseline" />

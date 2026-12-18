@@ -105,7 +105,6 @@ page {
 
 /* 器械类型：去彩虹化，统一中性微标签，避免干扰主数据 */
 .equip-tag { display: inline-flex; align-items: center; height: 34rpx; padding: 0 10rpx; border-radius: 10rpx; font-size: 20rpx; font-weight: 600; line-height: 34rpx; flex-shrink: 0; color: #4B5563; background: var(--fill); }
-.eq-杠铃, .eq-哑铃, .eq-自重, .eq-负重, .eq-器械, .eq-有氧 { color: #4B5563; background: var(--fill); }
 .lib-rec { font-size: 24rpx; color: var(--label2); margin-top: 6rpx; line-height: 1.4; }
 .jtag { font-size: 24rpx; font-weight: 600; }
 
