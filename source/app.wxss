@@ -131,8 +131,8 @@ page {
 .sess-next { font-size: 22rpx; color: var(--label2); text-align: right; line-height: 1.35; }
 
 /* 按钮 */
-.btn-primary { display: flex; align-items: center; justify-content: center; background: var(--mint); color: var(--label); border-radius: 999rpx;
-  font-size: 34rpx; font-weight: 700; height: 96rpx; line-height: 96rpx; border: none; padding: 0 32rpx; box-sizing: border-box; }
+.btn-primary { display: flex; align-items: center; justify-content: center; width: 100% !important; margin: 0; background: var(--mint); color: var(--label); border-radius: 999rpx;
+  font-size: 34rpx; font-weight: 700; height: 96rpx; line-height: 1.2; border: none; padding: 0 32rpx; box-sizing: border-box; }
 .btn-primary::after { border: none; }
 .btn-primary:active { opacity: 0.9; }
 .btn-ghost { display: flex; align-items: center; justify-content: center; height: 96rpx; border-radius: 999rpx; background: var(--card); border: 2rpx solid var(--line); color: var(--label); font-size: 30rpx; font-weight: 600; box-sizing: border-box; }
