@@ -10,6 +10,20 @@ const PLACE_TABS = [
   { key: '在家', label: '在家' }
 ];
 
+const WIZARD_INTENTS = Object.keys(Catalog.intents || {}).map((key) => ({
+  key,
+  label: Catalog.intents[key].label,
+  why: Catalog.intents[key].why
+}));
+const WIZARD_PLACES = ['健身房', '在家'];
+const WIZARD_FREQS = [
+  { v: 2, label: '2 练' },
+  { v: 3, label: '3 练' },
+  { v: 4, label: '4 练' },
+  { v: 5, label: '5+ 练' }
+];
+const WIZARD_EXPS = ['零基础', '初学者', '有经验'];
+
 Page({
   data: {
     mode: 'current',
@@ -24,6 +38,17 @@ Page({
     q: '',
     catalog: [],
     catalogTotal: 0,
+    wizardOpen: false,
+    wizardIntents: WIZARD_INTENTS,
+    wizardPlaces: WIZARD_PLACES,
+    wizardFreqs: WIZARD_FREQS,
+    wizardExps: WIZARD_EXPS,
+    wizIntent: 'muscle',
+    wizPlace: '健身房',
+    wizFreq: 3,
+    wizExp: '零基础',
+    wizWhy: Catalog.intents && Catalog.intents.muscle ? Catalog.intents.muscle.why : '',
+    wizResult: null,
     preview: null,
     previewDayIdx: 0,
     share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' }
@@ -86,9 +111,12 @@ Page({
     else this.logs = [];
     const ovIdx = vm && vm.overview && vm.overview.length ? Math.min(this.data.ovIdx || 0, vm.overview.length - 1) : 0;
     const cat = this.buildCatalogRows(db, this.data.q, this.data.place);
+    const wizResult = this.buildWizardResult(this.data.wizIntent, this.data.wizPlace, this.data.wizFreq, this.data.wizExp);
     let mode = this.data.mode;
+    let wizardOpen = this.data.wizardOpen;
     if (!hasPlan || this._forceCatalog) {
       mode = 'catalog';
+      if (!hasPlan && !this._wizardTouched) wizardOpen = true;
       this._forceCatalog = false;
     } else if (mode !== 'catalog') {
       mode = 'current';
@@ -100,9 +128,53 @@ Page({
       programs,
       vm,
       ovIdx,
+      wizardOpen,
+      wizResult,
       catalog: cat.rows,
       catalogTotal: cat.total
     });
+  },
+  buildWizardResult(intent, place, frequency, experience) {
+    const all = GZ.templateCatalog();
+    const res = Catalog.match(all, { intent, place, frequency, experience });
+    const fmt = (c) => ({
+      id: c.id,
+      name: c.name,
+      blurb: c.blurb,
+      days: c.days,
+      minutes: c.minutes ? (c.minutes + ' 分钟') : '',
+      equipText: (c.equipment || []).map((e) => (e === '器械' ? '固定器械' : e)).join(' · ')
+    });
+    return {
+      matches: (res.matches || []).slice(0, 3).map(fmt),
+      related: res.related ? { plan: fmt(res.related.plan), evidence: res.related.evidence } : null,
+      minFreq: res.adjustments && res.adjustments[0] ? res.adjustments[0].value : 0
+    };
+  },
+  toggleWizard() {
+    this._wizardTouched = true;
+    this.setData({ wizardOpen: !this.data.wizardOpen });
+  },
+  onWizIntent(e) {
+    const wizIntent = e.currentTarget.dataset.v;
+    const wizWhy = (Catalog.intents[wizIntent] && Catalog.intents[wizIntent].why) || '';
+    const wizResult = this.buildWizardResult(wizIntent, this.data.wizPlace, this.data.wizFreq, this.data.wizExp);
+    this.setData({ wizIntent, wizWhy, wizResult });
+  },
+  onWizPlace(e) {
+    const wizPlace = e.currentTarget.dataset.v;
+    const wizResult = this.buildWizardResult(this.data.wizIntent, wizPlace, this.data.wizFreq, this.data.wizExp);
+    this.setData({ wizPlace, wizResult });
+  },
+  onWizFreq(e) {
+    const wizFreq = Number(e.currentTarget.dataset.v) || 3;
+    const wizResult = this.buildWizardResult(this.data.wizIntent, this.data.wizPlace, wizFreq, this.data.wizExp);
+    this.setData({ wizFreq, wizResult });
+  },
+  onWizExp(e) {
+    const wizExp = e.currentTarget.dataset.v;
+    const wizResult = this.buildWizardResult(this.data.wizIntent, this.data.wizPlace, this.data.wizFreq, wizExp);
+    this.setData({ wizExp, wizResult });
   },
   onMode(e) {
     const m = e.currentTarget.dataset.m;

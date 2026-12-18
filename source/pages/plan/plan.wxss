@@ -107,3 +107,24 @@
 .pv-slot-w { font-size: 26rpx; font-weight: 600; color: var(--label); flex-shrink: 0; }
 .pv-ref { display: block; margin-top: 12rpx; }
 
+.wiz-card { padding: 28rpx 32rpx; }
+.wiz-title { font-size: 32rpx; font-weight: 700; color: var(--label); margin-bottom: 4rpx; }
+.wiz-body { margin-top: 24rpx; padding-top: 20rpx; border-top: 1rpx solid var(--sep); display: flex; flex-direction: column; gap: 24rpx; }
+.wiz-step { display: flex; flex-direction: column; gap: 14rpx; }
+.wiz-k { font-size: 26rpx; font-weight: 700; color: var(--label); }
+.wiz-row { display: flex; align-items: flex-start; gap: 16rpx; }
+.wiz-sub-k { width: 64rpx; flex-shrink: 0; font-size: 24rpx; color: var(--label2); line-height: 56rpx; }
+.wiz-chips { flex: 1; display: flex; flex-wrap: wrap; gap: 12rpx; }
+.wiz-chip { height: 56rpx; line-height: 56rpx; padding: 0 22rpx; border-radius: 999rpx; background: var(--fill); color: var(--label2); font-size: 24rpx; font-weight: 600; }
+.wiz-chip.on { background: var(--ink); color: #FFFFFF; }
+.wiz-why { font-size: 24rpx; color: var(--mint-deep); line-height: 1.5; background: var(--mint-soft); padding: 14rpx 18rpx; border-radius: 18rpx; }
+.wiz-res { display: flex; flex-direction: column; gap: 14rpx; padding-top: 16rpx; border-top: 1rpx solid var(--sep); }
+.wiz-res-h { font-size: 24rpx; font-weight: 700; color: var(--label2); }
+.wiz-hit { padding: 20rpx 22rpx; border-radius: 22rpx; background: var(--fill2); border: 2rpx solid var(--line); display: flex; flex-direction: column; gap: 6rpx; }
+.wiz-hit:active { opacity: 0.85; }
+.wiz-hit-name { font-size: 30rpx; font-weight: 700; color: var(--label); }
+.wiz-hit-go { font-size: 24rpx; font-weight: 600; color: var(--mint-deep); }
+.wiz-hit-blurb { font-size: 24rpx; color: var(--label2); line-height: 1.45; }
+.wiz-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12rpx; }
+.wiz-adj { font-size: 26rpx; font-weight: 600; color: var(--mint-deep); padding: 8rpx 20rpx; border-radius: 999rpx; background: var(--mint-soft); }
+
