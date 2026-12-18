@@ -3,6 +3,11 @@
     <text class="stats-title">趋势</text>
     <view class="gear-btn" bindtap="goMe" aria-role="button" aria-label="设置"><view class="gear-dot"></view></view>
   </view>
+  <view class="card" wx:if="{{!hasPlan}}">
+    <view class="empty-tip">先选择一套训练计划并完成记录，这里会自动生成你的力量走势、周容量与最佳纪录。</view>
+    <button class="btn-primary" bindtap="goPlan">去挑选训练计划</button>
+  </view>
+  <block wx:if="{{hasPlan && s}}">
   <view class="kpis">
     <view class="kpi" wx:for="{{s.kpi.cards}}" wx:key="key">
       <text class="k-l">{{item.label}}</text>
@@ -96,5 +101,6 @@
   <block wx:if="{{s.bw.length >= 2}}">
     <view class="sec-h">体重</view>
     <view class="card"><canvas type="2d" id="c_bw" class="cv short"></canvas></view>
+  </block>
   </block>
 </view>

@@ -1,34 +1,255 @@
 const GZ = require('../../utils/engine.js');
+const Catalog = require('../../utils/plan-catalog.js');
 const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
 const app = getApp();
 
+const PLACE_TABS = [
+  { key: '', label: '全部' },
+  { key: '健身房', label: '健身房' },
+  { key: '在家', label: '在家' }
+];
+
 Page({
-  data: { vm: null, ovIdx: 0, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
+  data: {
+    mode: 'current',
+    hasPlan: false,
+    activeProgram: null,
+    programs: [],
+    showMyPlans: false,
+    vm: null,
+    ovIdx: 0,
+    placeTabs: PLACE_TABS,
+    place: '',
+    q: '',
+    catalog: [],
+    catalogTotal: 0,
+    preview: null,
+    previewDayIdx: 0,
+    share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' }
+  },
+  onLoad() {
+    this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (evt && evt.dataChanged) this.refresh();
+    });
+  },
+  onUnload() {
+    if (this._unsubCloud) this._unsubCloud();
+  },
   onShow() {
-    this.refresh();
     const g = app.globalData;
+    if (g && g.openPlanPicker) {
+      g.openPlanPicker = false;
+      this._forceCatalog = true;
+    }
+    this.refresh();
     if (g && g.shareRecordId) {
       const id = g.shareRecordId;
       g.shareRecordId = null;
       this.setData({ share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
     }
   },
+  buildCatalogRows(db, q, place) {
+    const all = GZ.templateCatalog();
+    const selected = place ? { place: place } : {};
+    const matched = Catalog && Catalog.search ? Catalog.search(all, q || '', selected) : all;
+    const byTpl = {};
+    (db.programs || []).forEach((p) => {
+      const k = GZ.templateKey(p.template);
+      if (!byTpl[k] || p.status === 'active') byTpl[k] = p;
+    });
+    return {
+      total: all.length,
+      rows: matched.map((c) => {
+        const inst = byTpl[c.id];
+        return {
+          id: c.id,
+          name: c.name,
+          blurb: c.blurb,
+          days: c.days,
+          minutes: c.minutes ? (c.minutes + ' 分钟') : '',
+          placeText: (c.place || []).join(' / '),
+          expText: (c.experience || []).join(' · '),
+          equipText: (c.equipment || []).map((e) => (e === '器械' ? '固定器械' : e)).join(' · '),
+          statusTag: inst ? (inst.status === 'active' ? '进行中' : inst.status === 'paused' ? '已暂停' : '') : ''
+        };
+      })
+    };
+  },
   refresh() {
     const db = store.load();
-    this.logs = GZ.buildReview(db).logs;
-    this.setData({ vm: GZ.buildPlan(db, { cycle: this.cycle }) });
+    const hasPlan = !!(db.days && db.days.length);
+    const active = GZ.activeProgram(db);
+    const programs = GZ.programList(db);
+    const vm = hasPlan ? GZ.buildPlan(db, { cycle: this.cycle }) : null;
+    if (hasPlan) this.logs = (GZ.buildReview(db).logs) || [];
+    else this.logs = [];
+    const ovIdx = vm && vm.overview && vm.overview.length ? Math.min(this.data.ovIdx || 0, vm.overview.length - 1) : 0;
+    const cat = this.buildCatalogRows(db, this.data.q, this.data.place);
+    let mode = this.data.mode;
+    if (!hasPlan || this._forceCatalog) {
+      mode = 'catalog';
+      this._forceCatalog = false;
+    } else if (mode !== 'catalog') {
+      mode = 'current';
+    }
+    this.setData({
+      mode,
+      hasPlan,
+      activeProgram: active,
+      programs,
+      vm,
+      ovIdx,
+      catalog: cat.rows,
+      catalogTotal: cat.total
+    });
+  },
+  onMode(e) {
+    const m = e.currentTarget.dataset.m;
+    if (m === 'current' && !this.data.hasPlan) return;
+    this.setData({ mode: m });
+  },
+  toggleMyPlans() {
+    this.setData({ showMyPlans: !this.data.showMyPlans });
+  },
+  onPlace(e) {
+    const place = e.currentTarget.dataset.v || '';
+    const cat = this.buildCatalogRows(store.load(), this.data.q, place);
+    this.setData({ place, catalog: cat.rows, catalogTotal: cat.total });
+  },
+  onQuery(e) {
+    const q = e.detail.value || '';
+    const cat = this.buildCatalogRows(store.load(), q, this.data.place);
+    this.setData({ q, catalog: cat.rows, catalogTotal: cat.total });
+  },
+  openPreview(e) {
+    const id = e.currentTarget.dataset.id;
+    const db = store.load();
+    const preview = GZ.templatePreview(db, id);
+    if (!preview) return;
+    const meta = GZ.templateCatalog().find((c) => c.id === preview.id) || {};
+    preview.gearNote = meta.gear || '';
+    preview.restNote = meta.rest || '';
+    preview.minutesText = meta.minutes ? (meta.minutes + ' 分钟/练') : '';
+    preview.reference = meta.reference || '';
+    this.setData({ preview, previewDayIdx: 0 });
+  },
+  closePreview() { this.setData({ preview: null }); },
+  onPreviewDay(e) { this.setData({ previewDayIdx: Number(e.currentTarget.dataset.i) || 0 }); },
+  goSetOneRM() {
+    this.setData({ preview: null });
+    wx.switchTab({ url: '/pages/settings/settings' });
+  },
+  startSelectedPlan() {
+    const preview = this.data.preview;
+    if (!preview) return;
+    const db = store.load();
+    if (preview.live) {
+      const target = (db.programs || []).find((p) => GZ.templateKey(p.template) === preview.id && p.status !== 'ended');
+      if (target) {
+        try {
+          if (target.status === 'paused' || !target.active) GZ.resumeProgram(db, target.id);
+          store.save(db);
+          store.saveOpen(null);
+          this.cycle = undefined;
+          this.setData({ preview: null, mode: 'current', showMyPlans: false });
+          this.refresh();
+          wx.showToast({ title: '已切换到 ' + target.name, icon: 'success' });
+          wx.switchTab({ url: '/pages/train/train' });
+          return;
+        } catch (err) {
+          wx.showToast({ title: err.message || '切换失败', icon: 'none' });
+          return;
+        }
+      }
+    }
+    try {
+      const def = GZ.templateDef(db, preview.id);
+      GZ.startProgram(db, def);
+      store.save(db);
+      store.saveOpen(null);
+      this.cycle = undefined;
+      this.setData({ preview: null, mode: 'current', showMyPlans: false });
+      this.refresh();
+      wx.showToast({ title: '已开始 ' + preview.name, icon: 'success' });
+      wx.switchTab({ url: '/pages/train/train' });
+    } catch (err) {
+      wx.showToast({ title: (err && err.message) || '创建计划失败', icon: 'none', duration: 2400 });
+    }
+  },
+  onSwitchProgram(e) {
+    const pid = e.currentTarget.dataset.id;
+    const db = store.load();
+    try {
+      GZ.switchProgram(db, pid);
+      store.save(db);
+      store.saveOpen(null);
+      this.cycle = undefined;
+      this.setData({ showMyPlans: false, mode: 'current' });
+      this.refresh();
+      wx.showToast({ title: '已切换计划', icon: 'success' });
+    } catch (err) {
+      wx.showToast({ title: (err && err.message) || '切换失败', icon: 'none' });
+    }
+  },
+  onTogglePause(e) {
+    const pid = e.currentTarget.dataset.id;
+    const status = e.currentTarget.dataset.status;
+    const db = store.load();
+    try {
+      if (status === 'paused') GZ.resumeProgram(db, pid);
+      else GZ.pauseProgram(db, pid);
+      store.save(db);
+      this.refresh();
+      wx.showToast({ title: status === 'paused' ? '已恢复计划' : '已暂停计划', icon: 'none' });
+    } catch (err) {
+      wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+    }
+  },
+  onEndProgram(e) {
+    const pid = e.currentTarget.dataset.id;
+    const name = e.currentTarget.dataset.name || '当前计划';
+    wx.showModal({
+      title: '结束「' + name + '」？',
+      content: '历史训练记录会完整保留，结束后该计划变为只读，可随时开启新计划。',
+      confirmColor: '#C83E3B',
+      success: (r) => {
+        if (!r.confirm) return;
+        const db = store.load();
+        try {
+          GZ.endProgram(db, pid);
+          store.save(db);
+          store.saveOpen(null);
+          this.refresh();
+          wx.showToast({ title: '已结束计划', icon: 'none' });
+        } catch (err) {
+          wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+        }
+      }
+    });
   },
   onCycle(e) {
     const d = Number(e.currentTarget.dataset.d), vm = this.data.vm;
+    if (!vm) return;
     const next = vm.cycle + d;
     if (next < 1 || next > vm.maxCycle) return;
     this.cycle = next;
     this.setData({ vm: GZ.buildPlan(store.load(), { cycle: next }) });
   },
-  goNext(e) { app.globalData.gotoDay = e.currentTarget.dataset.day; wx.switchTab({ url: '/pages/train/train' }); },
+  goNext(e) {
+    const active = this.data.activeProgram;
+    if (active && active.status === 'paused') {
+      const db = store.load();
+      GZ.resumeProgram(db, active.id);
+      store.save(db);
+    }
+    app.globalData.gotoDay = e.currentTarget.dataset.day;
+    wx.switchTab({ url: '/pages/train/train' });
+  },
   onOv(e) { this.setData({ ovIdx: Number(e.currentTarget.dataset.i) }); },
   onCell(e) {
     const c = e.currentTarget.dataset.c;
+    if (!c) return;
     if (c.status === 'done') {
       if (c.recordId) {
         this.setData({ 'share.show': false });

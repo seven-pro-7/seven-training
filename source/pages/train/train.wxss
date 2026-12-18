@@ -358,3 +358,9 @@
 .rest-skip { padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px #141414; }
 .text-link { color: #6B7280; }
 .screen-fail { background: #F8F8F8; }
+.train-empty { min-height: 76vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 48rpx 24rpx; box-sizing: border-box; }
+.train-empty-t { font-size: 44rpx; font-weight: 700; color: var(--label); margin-top: 28rpx; letter-spacing: -0.6rpx; }
+.train-empty-s { font-size: 28rpx; color: var(--label2); line-height: 1.6; margin: 16rpx 0 40rpx; max-width: 560rpx; }
+.train-empty-cta { width: 100%; max-width: 520rpx; }
+.train-empty-sub { margin-top: 28rpx; font-size: 28rpx; font-weight: 600; color: var(--label2); padding: 12rpx 24rpx; }
+

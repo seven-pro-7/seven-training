@@ -1,5 +1,6 @@
 const GZ = require('../../utils/engine.js');
 const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
 const Share = require('../../utils/share.js');
 const Badges = require('../../utils/badges.js');
 const Goals = require('../../utils/goals.js');
@@ -7,7 +8,15 @@ const Monthly = require('../../utils/monthly.js');
 const app = getApp();
 
 Page({
-  data: { tab: 0, gtab: 0, vm: null, open: {}, showRules: false, rules: GZ.RULES, general: GZ.GENERAL_RULES, bento: null, goalsHub: null, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
+  data: { tab: 0, gtab: 0, hasPlan: false, vm: null, open: {}, showRules: false, rules: GZ.RULES, general: GZ.GENERAL_RULES, bento: null, goalsHub: null, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
+  onLoad() {
+    this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (evt && evt.dataChanged) this.refresh();
+    });
+  },
+  onUnload() {
+    if (this._unsubCloud) this._unsubCloud();
+  },
   toggleRules() { this.setData({ showRules: !this.data.showRules }); },
   onShow() {
     if (app && app.globalData && app.globalData.reviewJump) {
@@ -22,7 +31,19 @@ Page({
   },
   refresh() {
     const db = store.load();
-    const vm = GZ.buildReview(db);
+    const hasPlan = !!(db.days && db.days.length);
+    const rawVm = GZ.buildReview(db) || {};
+    const vm = Object.assign({
+      weeks: [],
+      logs: [],
+      insights: [],
+      rules: [],
+      generalRules: []
+    }, rawVm, {
+      weeks: Array.isArray(rawVm.weeks) ? rawVm.weeks : [],
+      logs: Array.isArray(rawVm.logs) ? rawVm.logs : [],
+      insights: Array.isArray(rawVm.insights) ? rawVm.insights : []
+    });
     const bs = Share.badgeState(db);
     const curated = Badges.curateWall(bs);
     const lt = Goals.collectLifetime(db);
@@ -97,7 +118,7 @@ Page({
       litCards,
       litCount: litCards.length
     };
-    this.setData({ vm, bento, goalsHub, rules: vm.rules || GZ.RULES, general: vm.generalRules || GZ.GENERAL_RULES });
+    this.setData({ hasPlan, vm, bento, goalsHub, rules: (vm.rules && vm.rules.length) ? vm.rules : GZ.RULES, general: (vm.generalRules && vm.generalRules.length) ? vm.generalRules : GZ.GENERAL_RULES });
   },
   openGoalsTab() { this.setData({ tab: 1, gtab: 0 }); },
   onGTab(e) { this.setData({ gtab: Number(e.currentTarget.dataset.g) === 1 ? 1 : 0 }); },
@@ -120,9 +141,9 @@ Page({
   openMonth() { this.setData({ share: { show: true, kind: 'month', recordId: '', week: 0, ym: this.data.bento.ym } }); },
   closeShare() { this.setData({ 'share.show': false }); },
   copySummary() {
-    const v = this.data.vm;
-    const lines = ['【' + (v.ruleTitle || '训练小结') + '】'].concat(v.insights.map((i) => '· ' + i.text));
-    v.weeks.slice().reverse().forEach((w) => lines.push('W' + w.week + '：' + w.sessions + '/' + w.total + ' 次，容量 ' + w.volText + (w.dv ? '（' + w.dv + '）' : '') + '，加重 ' + w.adds + ' 项'));
+    const v = this.data.vm || { insights: [], weeks: [] };
+    const lines = ['【' + (v.ruleTitle || '训练小结') + '】'].concat((v.insights || []).map((i) => '· ' + i.text));
+    (v.weeks || []).slice().reverse().forEach((w) => lines.push('W' + w.week + '：' + w.sessions + '/' + w.total + ' 次，容量 ' + w.volText + (w.dv ? '（' + w.dv + '）' : '') + '，加重 ' + w.adds + ' 项'));
     wx.setClipboardData({ data: lines.join('\n') });
   }
 });
