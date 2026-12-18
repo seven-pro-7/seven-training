@@ -3,37 +3,36 @@ const Home = require('../../utils/home-copy.js');
 const SL = require('../../utils/set-log.js');
 const Recap = require('../../utils/recap.js');
 const Guide = require('../../utils/mini-exercise-guide');
-const Companion = require('../../utils/companion-core.js');
+const Layout = require('../../utils/layout.js');
+const MiniCompanion = require('../../utils/mini-companion.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
 const app = getApp();
 
-let _companionIdleUri = '';
-function companionDataUri(state) {
-  if (!state || state === 'idle') {
-    if (_companionIdleUri) return _companionIdleUri;
-  }
-  const svg = Companion.staticDocument(state || 'idle');
-  let uri = '';
-  if (typeof wx !== 'undefined' && wx.arrayBufferToBase64) {
-    const bytes = new Uint8Array(svg.length);
-    for (let i = 0; i < svg.length; i++) bytes[i] = svg.charCodeAt(i);
-    uri = 'data:image/svg+xml;base64,' + wx.arrayBufferToBase64(bytes.buffer);
-  } else {
-    uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  }
-  if (!state || state === 'idle') _companionIdleUri = uri;
-  return uri;
-}
-
 function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
 
 Page({
-  data: { vm: null, emptyState: null, companionSrc: '', date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false }, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
+  data: {
+    vm: null, emptyState: null,
+    companionSrc: '', companionMood: 'idle', companionGrowth: 0,
+    topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
+    date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false },
+    share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' }
+  },
 
   onLoad() {
     this.day = null; this.draft = null; this.drafts = {}; this.deloads = {}; this.recordId = null; this.deload = undefined;
-    this.setData({ companionSrc: companionDataUri('idle') });
+    const nav = Layout.getCustomNavMetrics();
+    const g = MiniCompanion.growthInfo(this.db());
+    this.setData({
+      topInset: nav.topInset,
+      navTop: nav.navTop,
+      navHeight: nav.navHeight,
+      menuRightInset: nav.menuRightInset,
+      companionGrowth: g.tier,
+      companionMood: 'idle',
+      companionSrc: MiniCompanion.svgDataUri('idle', { size: 'M', growthTier: g.tier })
+    });
     this.setDate(GZ.today());
     this.restoreOpen();
     this._openReady = true;
@@ -59,7 +58,26 @@ Page({
     this.refresh();
   },
   onHide() { this.persistOpen(); },
-  onUnload() { if (this._unsubCloud) this._unsubCloud(); this.persistOpen(); this.clearTimer(); },
+  onUnload() { if (this._unsubCloud) this._unsubCloud(); this.clearCompanionTap(); this.persistOpen(); this.clearTimer(); },
+  clearCompanionTap() {
+    if (this._companionTapTimer) {
+      clearTimeout(this._companionTapTimer);
+      this._companionTapTimer = null;
+    }
+  },
+  onCompanionTap() {
+    this.clearCompanionTap();
+    const tier = this.data.companionGrowth || 0;
+    const baseMood = this._baseCompanionMood || 'idle';
+    const baseSrc = this._baseCompanionSrc || MiniCompanion.svgDataUri(baseMood, { size: 'M', growthTier: tier });
+    const tapped = MiniCompanion.nextTapMood(this.data.companionMood || 'idle', tier);
+    this.setData({ companionMood: tapped.mood, companionSrc: tapped.src });
+    if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+    this._companionTapTimer = setTimeout(() => {
+      this._companionTapTimer = null;
+      this.setData({ companionMood: baseMood, companionSrc: baseSrc });
+    }, 1600);
+  },
 
   openSnap() {
     // setData 是异步的，体重和备注以页面字段为准，避免切后台时把刚输入的内容写成空的
@@ -165,10 +183,17 @@ Page({
       if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
       const paused = active && active.status === 'paused';
       const ended = active && active.status === 'ended';
+      const g = MiniCompanion.growthInfo(db);
+      const emptyMood = paused ? 'comfort' : 'idle';
+      const emptySrc = MiniCompanion.svgDataUri(emptyMood, { size: 'M', growthTier: g.tier });
+      this._baseCompanionMood = emptyMood;
+      this._baseCompanionSrc = emptySrc;
       this.setData({
         vm: null,
         log: null,
-        companionSrc: this.data.companionSrc || companionDataUri('idle'),
+        companionGrowth: g.tier,
+        companionMood: emptyMood,
+        companionSrc: emptySrc,
         emptyState: paused ? {
           kind: 'paused',
           programId: active.id,
@@ -230,12 +255,23 @@ Page({
     });
     const exBlocks = items.map((it) => ({ key: it.slotId, item: it }));
     const loggedCur = !!(curItem && curItem.doneLogged);
+    const restLeft = this.restUntil ? Math.max(0, Math.ceil((this.restUntil - Date.now()) / 1000)) : 0;
+    const homeCue = MiniCompanion.buildHomeCue(db, vm, {
+      date: this.date || GZ.today(),
+      focusItem: curItem,
+      started: started,
+      ready: ready,
+      restSeconds: restLeft
+    });
+    const fallbackPrompt = Home.guidePrompt({
+      dayName: vm.dayName, name: curItem && curItem.name, done: curItem && curItem.done, sets: curItem && curItem.sets,
+      logged: loggedCur, skipped: curItem && curItem.skip, ready: ready, started: started, editing: vm.editing,
+      isNextWeek: !!vm.isNextWeek
+    });
+    this._baseCompanionMood = homeCue.mood;
+    this._baseCompanionSrc = homeCue.src;
     const home = {
-      prompt: Home.guidePrompt({
-        dayName: vm.dayName, name: curItem && curItem.name, done: curItem && curItem.done, sets: curItem && curItem.sets,
-        logged: loggedCur, skipped: curItem && curItem.skip, ready: ready, started: started, editing: vm.editing,
-        isNextWeek: !!vm.isNextWeek
-      }),
+      prompt: homeCue.text || fallbackPrompt,
       stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
       isNextWeek: !!vm.isNextWeek,
       index: pos.index, total: pos.total, started: started, ready: ready,
@@ -255,6 +291,9 @@ Page({
     if (this.logOn && !log) this.logOn = false;
     const patch = {
       vm, exBlocks, focus, goalStatus, home, log,
+      companionGrowth: homeCue.growthTier,
+      companionMood: this._companionTapTimer ? this.data.companionMood : homeCue.mood,
+      companionSrc: this._companionTapTimer ? this.data.companionSrc : homeCue.src,
       saveFail: !!this.saveFail,
       profileName: (sp.name || '').trim() || 'Seven',
       profileAvatar: sp.avatar || '',
@@ -679,9 +718,21 @@ Page({
     const rc = s ? Recap.buildSessionRecap(db, rec.id) : null;
     const hl = rc && rc.highlights && rc.highlights.primary ? rc.highlights.primary : null;
     const lead = rc && rc.curves && rc.curves[0] ? rc.curves[0] : null;
+    const celCue = model ? MiniCompanion.buildCelebrateCue(db, {
+      logId: rec.id,
+      recap: rc,
+      cycleDone: cycleDone,
+      weekDone: weekDone,
+      roundProgress: isCont,
+      cycle: doneCyc,
+      adds: model.adds
+    }, { recordId: rec.id }) : null;
     const result = model ? Object.assign(model, {
       context: Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day),
       logId: rec.id,
+      coachSrc: celCue ? celCue.src : '',
+      coachMood: celCue ? celCue.mood : 'happy',
+      coachHeadline: celCue ? celCue.headline : '',
       volumeText: String(model.volume).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
       planTag: rc ? (rc.identity.name + ' · #' + rc.seq + ' 练') : '',
       weekTag: rc ? ('本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal)) : '',
@@ -824,6 +875,14 @@ Page({
     const quickEdit = this._logQuickEdit === 'weight' && canTapW ? 'weight' : (this._logQuickEdit === 'reps' && !amrap ? 'reps' : '');
     const listBackText = vm.isNextWeek ? '返回下周列表' : '返回今日列表';
     const isMiss = !!(en.v === '未完成' || en.miss || (p && (p.judgment === '降阶' || p.judgment === '退阶' || p.judgment === '重置' || p.judgment === '未完成' || p.judgment === '减轻')));
+    const db = this.db();
+    const restActive = !!(screen === 'work' && left > 0 && (!this.restSlot || this.restSlot === it.slotId));
+    const exCue = screen === 'done'
+      ? MiniCompanion.buildExerciseCue(db, vm, it, { screen: isMiss ? 'miss' : 'done', date: this.date || GZ.today() })
+      : null;
+    const restCue = restActive
+      ? MiniCompanion.buildRestCue(db, vm, it, left, { date: this.date || GZ.today() })
+      : null;
     return {
       screen, slot: it.slotId, name: it.name, scheme: Home.schemeLine(it), badge: it.badge || '',
       stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
@@ -837,6 +896,12 @@ Page({
       repsCustom: repsCustom,
       isMiss: isMiss,
       doneKicker: isMiss ? '未达到目标' : '本动作已记下',
+      coachText: exCue ? exCue.text : '',
+      coachMood: exCue ? exCue.mood : 'idle',
+      coachSrc: exCue ? exCue.src : '',
+      restCoachText: restCue ? restCue.text : '',
+      restCoachMood: restCue ? restCue.mood : 'idle',
+      restCoachSrc: restCue ? restCue.src : '',
       targetVal: displayReps,
       weight: pending.weight, unit: it.unitText || 'kg',
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
@@ -850,7 +915,7 @@ Page({
       reps: showReps, repOptions, repIdx, corRepIdx, repsUnit: it.isCardio ? '分钟' : '次', repsPh: it.isCardio ? '选择分钟' : '选择次数',
       canSave: !amrap || (showReps != null && String(showReps).trim() !== ''),
       cta: '记下第 ' + (cur + 1) + ' 组',
-      restActive: !!(screen === 'work' && left > 0 && (!this.restSlot || this.restSlot === it.slotId)),
+      restActive: restActive,
       restUrgent: left > 0 && left <= 10,
       restText: fmtSec(left),
       restPct: Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)),
@@ -886,12 +951,23 @@ Page({
         return;
       }
       if (inDetail) {
-        this.setData({
+        const urgent = left <= 10;
+        const patch = {
           'log.restActive': true,
-          'log.restUrgent': left <= 10,
+          'log.restUrgent': urgent,
           'log.restText': fmtSec(left),
           'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100))
-        });
+        };
+        if (urgent && !(this.data.log && this.data.log.restUrgent) && this.data.vm) {
+          const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+          if (it) {
+            const cue = MiniCompanion.buildRestCue(this.db(), this.data.vm, it, left, { date: this.date || GZ.today() });
+            patch['log.restCoachText'] = cue.text;
+            patch['log.restCoachMood'] = cue.mood;
+            patch['log.restCoachSrc'] = cue.src;
+          }
+        }
+        this.setData(patch);
       }
     }, 250);
   },

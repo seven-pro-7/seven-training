@@ -1,6 +1,6 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "训练",
-  "backgroundColor": "#EEF5FC",
+  "backgroundColor": "#F8F8F8",
   "usingComponents": { "share-sheet": "/components/share-sheet/share-sheet" }
 }

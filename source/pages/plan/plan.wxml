@@ -116,6 +116,79 @@
       <text class="large-title">选择一套训练计划</text>
       <text class="cat-sub">共 {{catalogTotal}} 套公开计划，涵盖固定器械、哑铃、杠铃与经典力量方案，按训练日滚动推进。</text>
     </view>
+
+    <!-- 两步帮我选计划向导 -->
+    <view class="card wiz-card">
+      <view class="row between" bindtap="toggleWizard">
+        <view class="flex1">
+          <view class="wiz-title">不知道选哪套？两步帮你匹配</view>
+          <text class="cap">按训练目标、场地、每周频次与经验精准筛选</text>
+        </view>
+        <view class="btn-small">{{wizardOpen ? '收起' : '开始匹配'}}</view>
+      </view>
+      <view class="wiz-body" wx:if="{{wizardOpen}}">
+        <view class="wiz-step">
+          <text class="wiz-k">1. 你最想达成什么目标？</text>
+          <view class="wiz-chips">
+            <view wx:for="{{wizardIntents}}" wx:key="key" class="wiz-chip {{wizIntent === item.key ? 'on' : ''}}" data-v="{{item.key}}" bindtap="onWizIntent">{{item.label}}</view>
+          </view>
+          <text class="wiz-why" wx:if="{{wizWhy}}">{{wizWhy}}</text>
+        </view>
+        <view class="wiz-step">
+          <text class="wiz-k">2. 场地、每周频次与训练经验</text>
+          <view class="wiz-row">
+            <text class="wiz-sub-k">场地</text>
+            <view class="wiz-chips">
+              <view wx:for="{{wizardPlaces}}" wx:key="*this" class="wiz-chip {{wizPlace === item ? 'on' : ''}}" data-v="{{item}}" bindtap="onWizPlace">{{item}}</view>
+            </view>
+          </view>
+          <view class="wiz-row">
+            <text class="wiz-sub-k">每周</text>
+            <view class="wiz-chips">
+              <view wx:for="{{wizardFreqs}}" wx:key="v" class="wiz-chip {{wizFreq === item.v ? 'on' : ''}}" data-v="{{item.v}}" bindtap="onWizFreq">{{item.label}}</view>
+            </view>
+          </view>
+          <view class="wiz-row">
+            <text class="wiz-sub-k">经验</text>
+            <view class="wiz-chips">
+              <view wx:for="{{wizardExps}}" wx:key="*this" class="wiz-chip {{wizExp === item ? 'on' : ''}}" data-v="{{item}}" bindtap="onWizExp">{{item}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="wiz-res" wx:if="{{wizResult}}">
+          <block wx:if="{{wizResult.matches.length}}">
+            <text class="wiz-res-h">为你推荐（{{wizResult.matches.length}} 套）</text>
+            <view class="wiz-hit" wx:for="{{wizResult.matches}}" wx:key="id" data-id="{{item.id}}" bindtap="openPreview">
+              <view class="row between">
+                <text class="wiz-hit-name">{{item.name}}</text>
+                <text class="wiz-hit-go">查看 ›</text>
+              </view>
+              <text class="cap">{{item.days}}{{item.minutes ? ' · ' + item.minutes : ''}}{{item.equipText ? ' · ' + item.equipText : ''}}</text>
+              <text class="wiz-hit-blurb">{{item.blurb}}</text>
+            </view>
+          </block>
+          <block wx:elif="{{wizResult.related}}">
+            <text class="wiz-res-h">相近全身方案推荐</text>
+            <text class="wiz-why">当前条件下没有专项计划，但「{{wizResult.related.plan.name}}」包含 {{wizResult.related.evidence}}：</text>
+            <view class="wiz-hit" data-id="{{wizResult.related.plan.id}}" bindtap="openPreview">
+              <view class="row between">
+                <text class="wiz-hit-name">{{wizResult.related.plan.name}}</text>
+                <text class="wiz-hit-go">查看 ›</text>
+              </view>
+              <text class="cap">{{wizResult.related.plan.days}}{{wizResult.related.plan.minutes ? ' · ' + wizResult.related.plan.minutes : ''}}</text>
+              <text class="wiz-hit-blurb">{{wizResult.related.plan.blurb}}</text>
+            </view>
+          </block>
+          <view class="wiz-empty" wx:elif="{{wizResult.minFreq}}">
+            <text class="cap">当前目标与场地组合至少需要每周 {{wizResult.minFreq}} 练。</text>
+            <text class="wiz-adj" data-v="{{wizResult.minFreq}}" bindtap="onWizFreq">调整为每周 {{wizResult.minFreq}} 练</text>
+          </view>
+          <text class="cap" wx:else>当前组合暂无直接匹配，可在下方全部计划中自由浏览。</text>
+        </view>
+      </view>
+    </view>
+
     <view class="cat-search">
       <input class="cat-search-in" value="{{q}}" placeholder="搜索计划名、目标、器材或动作" placeholder-class="ph" bindinput="onQuery" />
     </view>

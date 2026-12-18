@@ -107,6 +107,12 @@ function createMockWx(cloudHandler) {
     showToast() {},
     showModal(opts) { if (opts && opts.success) opts.success({ confirm: true }); },
     switchTab() {},
+    getWindowInfo() {
+      return { statusBarHeight: 59, screenWidth: 393, windowWidth: 393, windowHeight: 852 };
+    },
+    getMenuButtonBoundingClientRect() {
+      return { top: 61, bottom: 93, height: 32, width: 87, left: 296, right: 383 };
+    },
     navigateTo() {},
     navigateBack() {},
     showTabBar() {},
@@ -222,10 +228,73 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.train.data.vm, null);
   assert.strictEqual(pages.train.data.emptyState.kind, 'none');
   assert.ok(pages.train.data.companionSrc.startsWith('data:image/svg+xml;base64,'), '训练伙伴应编码为稳定 base64 SVG');
+  assert.ok(pages.train.data.topInset >= 103, `自定义导航栏顶部安全区应避开灵动岛与微信胶囊(实际 ${pages.train.data.topInset})`);
+  assert.strictEqual(pages.train.data.navTop, 61, '单动作页顶部返回栏应与微信胶囊顶边对齐');
+  assert.strictEqual(pages.train.data.navHeight, 32);
   assert.strictEqual(pages.plan.data.mode, 'catalog');
   assert.strictEqual(pages.plan.data.catalogTotal, 18, '计划库应展示全部 18 套公开计划');
+  assert.strictEqual(pages.plan.data.wizardOpen, true, '新用户进入计划库应默认展开两步推荐向导');
+  assert.ok(pages.plan.data.wizResult && pages.plan.data.wizResult.matches.length > 0, '两步向导默认条件应给出推荐计划');
   assert.strictEqual(pages.stats.data.hasPlan, false);
   assert.strictEqual(pages.settings.data.hasPlan, false);
+
+  // 两步首练推荐向导：校验 5 大目标 × 场地组合均正常返回
+  for (const intent of pages.plan.data.wizardIntents) {
+    pages.plan.onWizIntent({ currentTarget: { dataset: { v: intent.key } } });
+    for (const pl of ['健身房', '在家']) {
+      pages.plan.onWizPlace({ currentTarget: { dataset: { v: pl } } });
+      const wr = pages.plan.data.wizResult;
+      assert.ok(wr && (wr.matches.length > 0 || wr.related || wr.minFreq > 0), `两步向导无有效输出: ${intent.key} / ${pl}`);
+    }
+  }
+  pages.plan.onWizPlace({ currentTarget: { dataset: { v: '健身房' } } });
+
+  // 训练页 WXSS 回归防线：禁止旧版 .ex 双重 padding，确保主 CTA 吸底且撑满宽度
+  const trainWxss = fs.readFileSync(path.join(SOURCE, 'pages/train/train.wxss'), 'utf8');
+  assert.ok(!/\.ex\s*\{\s*padding:\s*28rpx/.test(trainWxss), 'train.wxss 不得残留旧版 .ex 双重 padding');
+  assert.ok(/\.home-action\s*\{[^}]*position:\s*fixed/.test(trainWxss), 'train.wxss 主 CTA 容器应吸底固定在 tabBar 上方');
+  assert.ok(/\.home-cta\s*\{[^}]*width:\s*100%/.test(trainWxss), 'train.wxss 主 CTA 按钮应撑满宽度兼容微信 button');
+
+  // 逐套验收全部 18 套公开计划的训练伙伴文案、情绪、SVG 与非 GZCLP 零 T1/T2/T3 泄露
+  const MiniCompanion = require('../source/utils/mini-companion.js');
+  const allCatalog = GZ.templateCatalog();
+  assert.strictEqual(allCatalog.length, 18);
+  const allowedMoods = { idle: 1, listen: 1, happy: 1, surprise: 1, comfort: 1, sleep: 1 };
+  for (const tpl of allCatalog) {
+    const testDb = GZ.emptyProfile();
+    testDb.params.oneRM = { squat: 100, bench: 80, deadlift: 120, ohp: 50 };
+    testDb.params.oneRMProfile = { squat: 100, bench: 80, deadlift: 120, ohp: 50 };
+    const def = GZ.templateDef(testDb, tpl.id);
+    GZ.startProgram(testDb, def);
+    const testVm = GZ.buildTrain(testDb, { date: '2026-12-18' });
+    assert.ok(testVm && testVm.items && testVm.items.length > 0, `${tpl.id} 应生成训练动作`);
+    const first = testVm.items[0];
+    const homeCue = MiniCompanion.buildHomeCue(testDb, testVm, { date: '2026-12-18', focusItem: first, started: false });
+    const startedCue = MiniCompanion.buildHomeCue(testDb, testVm, { date: '2026-12-18', focusItem: first, started: true });
+    const restCue = MiniCompanion.buildRestCue(testDb, testVm, first, 8, { date: '2026-12-18' });
+    const exCue = MiniCompanion.buildExerciseCue(testDb, testVm, first, { date: '2026-12-18', screen: 'done' });
+    const celCue = MiniCompanion.buildCelebrateCue(testDb, { logId: 'rec_' + tpl.id, adds: 1, weekDone: false }, { recordId: 'rec_' + tpl.id });
+
+    [homeCue, startedCue, restCue, exCue, celCue].forEach((c) => {
+      assert.ok(c && typeof c.text === 'string' && c.text.trim().length > 0, `${tpl.id} 伙伴文案不能为空`);
+      assert.ok(allowedMoods[c.mood], `${tpl.id} 非法伙伴情绪: ${c.mood}`);
+      assert.ok(c.src && c.src.startsWith('data:image/svg+xml;base64,'), `${tpl.id} 伙伴 SVG 编码失败`);
+      assert.ok(!/undefined|NaN|\bnull\b/.test(c.text), `${tpl.id} 伙伴文案含异常占位: ${c.text}`);
+      if (tpl.id !== 'gzclp') {
+        assert.ok(!/\bT[123]\b/.test(c.text), `非 GZCLP 计划 ${tpl.id} 伙伴文案泄露 T1/T2/T3: ${c.text}`);
+      }
+    });
+    assert.strictEqual(restCue.mood, 'listen', `${tpl.id} 休息最后 10 秒伙伴应切换 listen 提醒`);
+    if (tpl.id !== 'gzclp') {
+      testVm.items.forEach((it) => {
+        assert.ok(!/^T[123]$/.test(it.badge || ''), `非 GZCLP 计划 ${tpl.id} 动作徽章泄露 ${it.badge}`);
+      });
+    }
+  }
+  const tap1 = MiniCompanion.nextTapMood('idle', 1);
+  const tap2 = MiniCompanion.nextTapMood(tap1.mood, 1);
+  assert.notStrictEqual(tap1.mood, tap2.mood, '点击训练伙伴应能轮换情绪');
+  console.log('✓ 全部 18 套公开计划训练伙伴（首页/开练/休息/单动作/结算）逐套验收通过');
 
   // 遍历 18 套计划的详情预览
   for (const row of pages.plan.data.catalog) {

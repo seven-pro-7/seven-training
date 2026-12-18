@@ -1,7 +1,7 @@
 <import src="../exercise-guide.wxml" />
 <view class="page">
   <view class="set-screen screen-{{log.screen}}" wx:if="{{log}}">
-    <view class="set-top">
+    <view class="set-top" style="padding-top: {{navTop}}px; padding-right: {{menuRightInset}}px; min-height: {{navHeight}}px;">
       <view class="back-btn" bindtap="logBack" aria-role="button" aria-label="{{log.backLabel}}">‹</view>
       <text class="set-meta" wx:if="{{log.screen === 'work' || log.screen === 'correct'}}">{{log.stamp}}</text>
     </view>
@@ -9,6 +9,10 @@
       <text class="{{log.isMiss ? 'miss-kicker' : 'done-kicker'}}">{{log.doneKicker}}</text>
       <text class="set-name">{{log.name}}</text>
       <text class="set-scheme">{{log.scheme}}</text>
+      <view class="coach-strip {{log.coachMood === 'comfort' ? 'is-comfort' : log.coachMood === 'happy' ? 'is-happy' : ''}}" wx:if="{{log.coachText}}">
+        <image class="coach-avatar" src="{{log.coachSrc}}" mode="aspectFit" aria-label="训练伙伴" />
+        <text class="coach-copy">{{log.coachText}}</text>
+      </view>
       <view class="set-path">
         <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
       </view>
@@ -84,6 +88,10 @@
           <view class="detail-rest-btn" data-d="30" bindtap="logRest">+30</view>
           <view class="detail-rest-btn is-skip" bindtap="logSkipRest">跳过</view>
         </view>
+      </view>
+      <view class="coach-strip" wx:if="{{log.restActive && log.restCoachText}}">
+        <image class="coach-avatar" src="{{log.restCoachSrc}}" mode="aspectFit" aria-label="训练伙伴" />
+        <text class="coach-copy">{{log.restCoachText}}</text>
       </view>
       <view class="work-card is-amrap" wx:if="{{log.amrap}}">
         <view class="work-row" wx:if="{{!log.isCardio}}">
@@ -206,9 +214,9 @@
   </view>
   <view class="muse-home {{home.live ? 'session-live' : 'session-ready'}}" wx:elif="{{vm}}">
     <view class="home-wash"></view>
-    <view class="home-scroll">
+    <view class="home-scroll {{(home.started && home.mode !== 'edit' && home.mode !== 'ready') ? 'has-links' : ''}}" style="padding-top: {{topInset}}px;">
       <view class="session-guide">
-        <view class="pedestal">
+        <view class="pedestal" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
           <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
           <view class="ground-shadow"></view>
         </view>
@@ -361,15 +369,15 @@
         </view>
 
         </block>
-        <view class="home-action" wx:if="{{!vm.locked}}">
-          <view wx:if="{{home.mode === 'retry'}}" class="save-fail-note">这次训练还没记到本机。可以再试一次。</view>
-          <button wx:if="{{home.mode === 'retry'}}" class="home-cta" bindtap="onSubmit">完成训练</button>
-          <button wx:elif="{{home.mode === 'edit'}}" class="home-cta" bindtap="onSubmit">保存修改</button>
-          <button wx:elif="{{home.mode === 'log'}}" class="home-cta" bindtap="onStart">{{home.cta}}</button>
-          <view class="home-links" wx:if="{{home.started && home.mode !== 'edit' && home.mode !== 'ready'}}"><text data-slot="{{home.slot}}" bindtap="openSwap">换动作</text><text class="sep">·</text><text data-slot="{{home.slot}}" bindtap="onSkip">{{home.skipLabel}}</text></view>
-        </view>
       </block>
       </view>
+    </view>
+    <view class="home-action" wx:if="{{!vm.locked}}">
+      <view wx:if="{{home.mode === 'retry'}}" class="save-fail-note">这次训练还没记到本机。可以再试一次。</view>
+      <button wx:if="{{home.mode === 'retry'}}" class="home-cta" bindtap="onSubmit">完成训练</button>
+      <button wx:elif="{{home.mode === 'edit'}}" class="home-cta" bindtap="onSubmit">保存修改</button>
+      <button wx:elif="{{home.mode === 'log'}}" class="home-cta" bindtap="onStart">{{home.cta}}</button>
+      <view class="home-links" wx:if="{{home.started && home.mode !== 'edit' && home.mode !== 'ready'}}"><text data-slot="{{home.slot}}" bindtap="openSwap">换动作</text><text class="sep">·</text><text data-slot="{{home.slot}}" bindtap="onSkip">{{home.skipLabel}}</text></view>
     </view>
   </view>
 
@@ -395,10 +403,14 @@
       <view class="text-link" bindtap="onCloseConfirmNo">取消</view>
     </view>
   </view>
-  <view class="finish-screen" wx:if="{{result}}">
+  <view class="finish-screen" wx:if="{{result}}" style="padding-top: {{topInset}}px;">
     <view class="fin-top" wx:if="{{result.planTag}}">
       <text class="fin-plan-pill">{{result.planTag}}</text>
       <text class="fin-week-pill">{{result.weekTag}}</text>
+    </view>
+    <view class="fin-companion" wx:if="{{result.coachSrc}}">
+      <image class="fin-companion-img" src="{{result.coachSrc}}" mode="aspectFit" aria-label="训练伙伴" />
+      <text class="fin-companion-copy" wx:if="{{result.coachHeadline}}">{{result.coachHeadline}}</text>
     </view>
     <text class="finish-ctx">{{result.context}}</text>
     <text class="finish-title">{{result.title}}</text>
@@ -478,8 +490,8 @@
       <text bindtap="gotoStats">查看数据</text>
     </view>
   </view>
-  <view class="train-empty" wx:if="{{!log && !vm && emptyState}}">
-    <view class="pedestal">
+  <view class="train-empty" wx:if="{{!log && !vm && emptyState}}" style="padding-top: {{topInset}}px;">
+    <view class="pedestal" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
       <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
       <view class="ground-shadow"></view>
     </view>
