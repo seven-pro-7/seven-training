@@ -1,14 +1,35 @@
 {
-  "description": "",
-  "packOptions": { "ignore": [{ "type": "folder", "value": "preview" }, { "type": "file", "value": "README.md" }], "include": [] },
+  "description": "个人训练追踪 · 微信小程序",
+  "cloudfunctionRoot": "cloudfunctions/",
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "preview" },
+      { "type": "folder", "value": "cloudfunctions" },
+      { "type": "file", "value": "README.md" }
+    ],
+    "include": []
+  },
   "setting": {
-    "urlCheck": false, "es6": true, "enhance": true, "postcss": true, "minified": true,
-    "showShadowRootInWxmlPanel": true, "compileHotReLoad": true, "babelSetting": { "ignore": [], "disablePlugins": [], "outputPath": "" }
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "showShadowRootInWxmlPanel": true,
+    "compileHotReLoad": true,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
   },
   "compileType": "miniprogram",
   "libVersion": "3.4.0",
   "appid": "touristappid",
   "projectname": "training",
   "condition": {},
-  "editorSetting": { "tabIndent": "insertSpaces", "tabSize": 2 }
+  "editorSetting": {
+    "tabIndent": "insertSpaces",
+    "tabSize": 2
+  }
 }

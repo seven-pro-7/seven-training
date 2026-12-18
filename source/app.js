@@ -1,7 +1,14 @@
+const store = require('./utils/store.js');
+const cloud = require('./utils/cloud.js');
+
 App({
-  globalData: { gotoDay: null, editRecordId: null, shareRecordId: null, trainHost: null },
+  globalData: { gotoDay: null, editRecordId: null, shareRecordId: null, trainHost: null, openPlanPicker: false },
   onLaunch() {
-    // 首次启动时初始化默认参数与第 1 周示例记录
-    require('./utils/store.js').load();
+    store.load();
+    cloud.init();
+    cloud.pullOnLaunch();
+  },
+  onShow() {
+    cloud.pullOnShow();
   }
 });

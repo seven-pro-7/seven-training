@@ -3,19 +3,43 @@ const Home = require('../../utils/home-copy.js');
 const SL = require('../../utils/set-log.js');
 const Recap = require('../../utils/recap.js');
 const Guide = require('../../utils/mini-exercise-guide');
+const Companion = require('../../utils/companion-core.js');
 const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
 const app = getApp();
+
+let _companionIdleUri = '';
+function companionDataUri(state) {
+  if (!state || state === 'idle') {
+    if (_companionIdleUri) return _companionIdleUri;
+  }
+  const svg = Companion.staticDocument(state || 'idle');
+  let uri = '';
+  if (typeof wx !== 'undefined' && wx.arrayBufferToBase64) {
+    const bytes = new Uint8Array(svg.length);
+    for (let i = 0; i < svg.length; i++) bytes[i] = svg.charCodeAt(i);
+    uri = 'data:image/svg+xml;base64,' + wx.arrayBufferToBase64(bytes.buffer);
+  } else {
+    uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  if (!state || state === 'idle') _companionIdleUri = uri;
+  return uri;
+}
 
 function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
 
 Page({
-  data: { vm: null, date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false }, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
+  data: { vm: null, emptyState: null, companionSrc: '', date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false }, share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' } },
 
   onLoad() {
     this.day = null; this.draft = null; this.drafts = {}; this.deloads = {}; this.recordId = null; this.deload = undefined;
+    this.setData({ companionSrc: companionDataUri('idle') });
     this.setDate(GZ.today());
     this.restoreOpen();
     this._openReady = true;
+    this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (evt && evt.dataChanged && !this.logOn) this.refresh();
+    });
   },
   setDate(d) { this.date = d; this.setData({ date: d, dateText: GZ.dateLabel(d) }); },
   syncToday() {
@@ -35,7 +59,7 @@ Page({
     this.refresh();
   },
   onHide() { this.persistOpen(); },
-  onUnload() { this.persistOpen(); this.clearTimer(); },
+  onUnload() { if (this._unsubCloud) this._unsubCloud(); this.persistOpen(); this.clearTimer(); },
 
   openSnap() {
     // setData 是异步的，体重和备注以页面字段为准，避免切后台时把刚输入的内容写成空的
@@ -133,8 +157,48 @@ Page({
   refresh() {
     this.syncToday();
     const db = this.db();
-    if (!this.day) this.day = GZ.recommend(db).day;
-    if (!GZ.dayById(db, this.day)) this.day = db.days[0].id;
+    const active = GZ.activeProgram(db);
+    if (!db.days || !db.days.length || !GZ.canTrain(db)) {
+      this.day = null;
+      this.draft = null;
+      this.logOn = false;
+      if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
+      const paused = active && active.status === 'paused';
+      const ended = active && active.status === 'ended';
+      this.setData({
+        vm: null,
+        log: null,
+        companionSrc: this.data.companionSrc || companionDataUri('idle'),
+        emptyState: paused ? {
+          kind: 'paused',
+          programId: active.id,
+          title: '「' + active.name + '」已暂停',
+          sub: '历史记录和进度已完整保留，随时可以继续训练，或挑选一套新计划。',
+          cta: '继续训练',
+          subAction: '浏览全部计划'
+        } : ended ? {
+          kind: 'ended',
+          title: '「' + active.name + '」已结束',
+          sub: '这套计划的历史记录已归档，挑选下一套计划即可开始新阶段。',
+          cta: '挑选下一套计划',
+          subAction: '去设置导入备份'
+        } : {
+          kind: 'none',
+          title: '先选一套训练计划',
+          sub: '内置 18 套公开力量与塑形计划，涵盖固定器械、哑铃、杠铃与经典方案；数据按微信账号云端自动同步。',
+          cta: '浏览 18 套训练计划',
+          subAction: '从网页版导入备份'
+        }
+      });
+      return;
+    }
+    if (this.data.emptyState) this.setData({ emptyState: null });
+    if (!this.day || !GZ.dayById(db, this.day)) {
+      this.day = GZ.recommend(db).day;
+      if (!GZ.dayById(db, this.day)) this.day = db.days[0].id;
+      this.draft = null;
+      this.focus = null;
+    }
     if (!this.drafts) this.drafts = {};
     if (!this.draft) this.draft = this.drafts[this.day] || GZ.blankDraft(db, this.day);
     this.drafts[this.day] = this.draft;
@@ -276,6 +340,21 @@ Page({
   onExpandOpen() { if (!this.expanded) { this.expanded = true; this.moreOpen = false; this.refresh(); } },
   onMore() { this.moreOpen = !this.moreOpen; this.setData({ moreOpen: this.moreOpen }); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
+  goChoosePlan() { app.globalData.openPlanPicker = true; wx.switchTab({ url: '/pages/plan/plan' }); },
+  goImportBackup() { wx.switchTab({ url: '/pages/settings/settings' }); },
+  onResumePaused() {
+    const st = this.data.emptyState;
+    if (!st || !st.programId) return this.goChoosePlan();
+    const db = this.db();
+    try {
+      GZ.resumeProgram(db, st.programId);
+      store.save(db);
+      this.refresh();
+      wx.showToast({ title: '已恢复训练', icon: 'success' });
+    } catch (err) {
+      wx.showToast({ title: (err && err.message) || '恢复失败', icon: 'none' });
+    }
+  },
   goMe() { this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
   onEditLocked(e) {
     const id = e.currentTarget.dataset.id;

@@ -209,7 +209,7 @@
     <view class="home-scroll">
       <view class="session-guide">
         <view class="pedestal">
-          <image class="companion-slot" src="/assets/companion-idle.svg" mode="aspectFit" aria-label="训练伙伴" />
+          <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
           <view class="ground-shadow"></view>
         </view>
         <text class="guide-title">{{home.prompt}}</text>
@@ -477,6 +477,18 @@
       <text bindtap="closeResult">完成返回</text>
       <text bindtap="gotoStats">查看数据</text>
     </view>
+  </view>
+  <view class="train-empty" wx:if="{{!log && !vm && emptyState}}">
+    <view class="pedestal">
+      <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
+      <view class="ground-shadow"></view>
+    </view>
+    <text class="train-empty-t">{{emptyState.title}}</text>
+    <text class="train-empty-s">{{emptyState.sub}}</text>
+    <button class="btn-primary train-empty-cta" wx:if="{{emptyState.kind === 'paused'}}" bindtap="onResumePaused">{{emptyState.cta}}</button>
+    <button class="btn-primary train-empty-cta" wx:else bindtap="goChoosePlan">{{emptyState.cta}}</button>
+    <view class="train-empty-sub" wx:if="{{emptyState.kind === 'paused'}}" bindtap="goChoosePlan">{{emptyState.subAction}}</view>
+    <view class="train-empty-sub" wx:else bindtap="goImportBackup">{{emptyState.subAction}}</view>
   </view>
   <share-sheet show="{{share.show}}" kind="{{share.kind}}" record-id="{{share.recordId}}" week="{{share.week}}" ym="{{share.ym}}" bindclose="closeShare" />
 </view>
