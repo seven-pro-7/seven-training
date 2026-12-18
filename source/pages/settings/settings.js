@@ -1,5 +1,6 @@
 const GZ = require('../../utils/engine.js');
 const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
 const Share = require('../../utils/share.js');
 
 function libNames(db) {
@@ -64,13 +65,34 @@ function syncOpenTargets(targets, opts) {
 }
 
 Page({
-  data: { p: null, profile: { name: '', handle: '', signature: '', showWeight: false }, lifts: [], steps: [], days: [], dIdx: 0, libNames: { main: [], assist: [], accessory: [], cardio: [] }, libCount: 0, customCount: 0, liftNames: LIFT_NAMES, showImport: false, recordCount: 0, tmPct: 90, backupText: '', ruleNote: '' },
+  data: {
+    p: null, hasPlan: false, planName: '', planCount: 0,
+    profile: { name: '', handle: '', signature: '', showWeight: false },
+    lifts: [], steps: [], days: [], dIdx: 0,
+    libNames: { main: [], assist: [], accessory: [], cardio: [] },
+    libCount: 0, customCount: 0, liftNames: LIFT_NAMES,
+    showImport: false, recordCount: 0, tmPct: 90, backupText: '', ruleNote: '',
+    cloudStatus: cloud.statusSummary()
+  },
+  onLoad() {
+    this._unsubCloud = cloud.subscribe((st, evt) => {
+      if (evt && evt.dataChanged) this.refresh();
+      else this.setData({ cloudStatus: st });
+    });
+  },
+  onUnload() {
+    if (this._unsubCloud) this._unsubCloud();
+  },
   onShow() { this.refresh(); },
 
   refresh() {
-    const db = store.load(), P = db.params, rp = GZ.replay(db), names = libNames(db);
-    const curProg = GZ.progressionOf(db).id;
-    const days = db.days.map((d) => ({
+    const db = store.load(), P = db.params, hasPlan = !!(db.days && db.days.length);
+    const active = GZ.activeProgram(db);
+    const programs = GZ.programList(db);
+    const names = libNames(db);
+    const rp = hasPlan ? GZ.replay(db) : { counts: {} };
+    const curProg = hasPlan ? GZ.progressionOf(db).id : 'dual';
+    const days = hasPlan ? db.days.map((d) => ({
       id: d.id, name: d.name,
       slots: d.slots.map((s) => {
         const wk = (rp.counts[d.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
@@ -79,31 +101,61 @@ Page({
         const list = roleList.indexOf(ef.slot.name) < 0 ? [ef.slot.name].concat(roleList) : roleList;
         const eq = GZ.equipOf(ef.slot.name, ef.slot.equip), rec = GZ.recommendWeight(db, ef.slot.name, rk, { preferLast: false, slot: s });
         return {
-        id: s.id, role: rk, badge: GZ.slotBadge(s, curProg), name: ef.slot.name, equip: eq, equipLabel: eq + (eq === '哑铃' ? '·单只' : eq === '负重' ? '·外加' : ''),
-        recText: rec.text + (rec.unit === '自重' ? '' : ' ' + rec.unit), recNote: rec.note, recWeight: rec.weight,
-        init: s.init, opts: list, optIdx: list.indexOf(ef.slot.name),
-        changeText: ef.change && ef.change.name ? GZ.weekText(ef.change.fromWeek, P) + '起更换 · 原 ' + s.name : '',
-        initW: GZ.fmtW(GZ.initWeight(s, P)),
-        baseIdx: s.init.type === 'pct' ? GZ.LIFT_ORDER.indexOf(s.init.base) : 0,
-        baseName: s.init.type === 'pct' ? GZ.LIFTS[s.init.base] : '',
-        pctText: s.init.type === 'pct' ? Math.round(s.init.pct * 100) : '',
-        stepText: ef.slot.scheme && ef.slot.scheme.weekly ? '每三练结算，达标后 +' + ef.slot.scheme.step + ' kg' :
-          ef.slot.scheme && ef.slot.scheme.phatSpeed ? '力量日同动作重量的 65%' :
-          eq === '有氧' ? '有氧 · 记分钟' : eq === '自重' ? '自重 · 达上限后改负重' : eq === '哑铃' ? GZ.dumbbellStepText(GZ.dumbbellFineInc(ef.slot.name, eq, GZ.incOf(ef.slot, P))) : ('步幅 +' + GZ.stepOf(ef.slot, P) + ' kg · 按 ' + GZ.incOf(ef.slot, P) + ' kg 档')
-      }; })
-    }));
-    const isGz = curProg === 'gzclp';
-    const isWave = curProg === 'w531';
+          id: s.id, role: rk, badge: GZ.slotBadge(s, curProg), name: ef.slot.name, equip: eq, equipLabel: eq + (eq === '哑铃' ? '·单只' : eq === '负重' ? '·外加' : ''),
+          recText: rec.text + (rec.unit === '自重' ? '' : ' ' + rec.unit), recNote: rec.note, recWeight: rec.weight,
+          init: s.init, opts: list, optIdx: list.indexOf(ef.slot.name),
+          changeText: ef.change && ef.change.name ? GZ.weekText(ef.change.fromWeek, P) + '起更换 · 原 ' + s.name : '',
+          initW: GZ.fmtW(GZ.initWeight(s, P)),
+          baseIdx: s.init.type === 'pct' ? GZ.LIFT_ORDER.indexOf(s.init.base) : 0,
+          baseName: s.init.type === 'pct' ? GZ.LIFTS[s.init.base] : '',
+          pctText: s.init.type === 'pct' ? Math.round(s.init.pct * 100) : '',
+          stepText: ef.slot.scheme && ef.slot.scheme.weekly ? '每三练结算，达标后 +' + ef.slot.scheme.step + ' kg' :
+            ef.slot.scheme && ef.slot.scheme.phatSpeed ? '力量日同动作重量的 65%' :
+            eq === '有氧' ? '有氧 · 记分钟' : eq === '自重' ? '自重 · 达上限后改负重' : eq === '哑铃' ? GZ.dumbbellStepText(GZ.dumbbellFineInc(ef.slot.name, eq, GZ.incOf(ef.slot, P))) : ('步幅 +' + GZ.stepOf(ef.slot, P) + ' kg · 按 ' + GZ.incOf(ef.slot, P) + ' kg 档')
+        };
+      })
+    })) : [];
+    const dIdx = days.length ? Math.min(this.data.dIdx || 0, days.length - 1) : 0;
+    const isGz = hasPlan && curProg === 'gzclp';
+    const isWave = hasPlan && curProg === 'w531';
     const showTM = isGz || isWave;
-    const pRules = GZ.progressionRules ? GZ.progressionRules(curProg, P.__rounds, GZ.activeProgram(db)) : { name: curProg, summary: '' };
+    const pRules = hasPlan && GZ.progressionRules ? GZ.progressionRules(curProg, P.__rounds, active) : { name: curProg, summary: '' };
     this.setData({
-      p: P, profile: Share.profile(P.shareProfile), isGz, isWave, showTM, mainLabel: GZ.roleLabel(curProg, 'main'), progName: pRules.name, progSummary: pRules.summary, ruleNote: isGz ? GZ.ruleModeNote(P) : '', days, libCount: GZ.libUnique(db).length, customCount: db.customLib.length, recordCount: db.records.length, tmPct: Math.round((P.tmRatio || 0.9) * 100), backupText: GZ.backupLabel(store.lastBackup()),
+      p: P, hasPlan, dIdx,
+      planName: active ? active.name : '尚未选择计划',
+      planCount: programs.length,
+      profile: Share.profile(P.shareProfile),
+      isGz, isWave, showTM,
+      mainLabel: GZ.roleLabel(curProg, 'main'),
+      progName: pRules.name, progSummary: pRules.summary,
+      ruleNote: isGz ? GZ.ruleModeNote(P) : '',
+      days,
+      libCount: GZ.libUnique(db).length,
+      customCount: (db.customLib || []).length,
+      recordCount: (db.records || []).length,
+      tmPct: Math.round((P.tmRatio || 0.9) * 100),
+      backupText: GZ.backupLabel(store.lastBackup()),
       baselineText: Object.keys(db.exerciseBaselines || {}).length ? Object.keys(db.exerciseBaselines).length + ' 个' : '练过自动记下',
-      lifts: GZ.LIFT_ORDER.map((k) => ({ key: k, name: GZ.LIFTS[k], oneRM: P.oneRM[k], tm: GZ.fmtW(GZ.tm(P, k)) })),
-      steps: isGz && P.steps ? GZ.STEP_KEYS.map((s) => ({ key: s.key, label: s.label, note: s.note, v: P.steps[s.key] })) : []
+      lifts: GZ.LIFT_ORDER.map((k) => ({ key: k, name: GZ.LIFTS[k], oneRM: P.oneRM && P.oneRM[k] != null ? P.oneRM[k] : '', tm: GZ.fmtW(GZ.tm(P, k)) })),
+      steps: isGz && P.steps ? GZ.STEP_KEYS.map((s) => ({ key: s.key, label: s.label, note: s.note, v: P.steps[s.key] })) : [],
+      cloudStatus: cloud.statusSummary()
     });
   },
   mutate(fn, tip) { const db = store.load(); fn(db); store.save(db); this.refresh(); if (tip !== false) wx.showToast({ title: tip || '已更新，数据已重算', icon: 'none' }); },
+
+  goPlans() { wx.switchTab({ url: '/pages/plan/plan' }); },
+
+  onSyncNow() {
+    cloud.syncNow({ reason: 'manual' }).then((res) => {
+      this.refresh();
+      if (res && res.ok) {
+        wx.showToast({ title: res.dataChanged ? '已同步并更新最新数据' : '云端已是最新', icon: 'success' });
+      } else {
+        const msg = (res && res.error && res.error.text) || (res && res.status && res.status.detail) || '同步未完成';
+        wx.showToast({ title: msg, icon: 'none', duration: 2600 });
+      }
+    });
+  },
 
   onProfile(e) {
     const k = e.currentTarget.dataset.k;
@@ -135,17 +187,21 @@ Page({
     const di = this.data.dIdx;
     let target = null;
     this.mutate((db) => {
-      const day = db.days[di], s = day.slots[si];
+      const day = db.days[di];
+      if (!day || !day.slots[si]) return;
+      const s = day.slots[si];
       target = { dayId: day.id, slotId: s.id };
       fn(s, db);
     }, tip);
     if (target) syncOpenTargets([target]);
   },
   onEx(e) {
-    const si = Number(e.currentTarget.dataset.si), slot = this.data.days[this.data.dIdx].slots[si];
+    const di = this.data.dIdx;
+    if (!this.data.days[di]) return;
+    const si = Number(e.currentTarget.dataset.si), slot = this.data.days[di].slots[si];
     const name = slot.opts[Number(e.detail.value)];
     if (!name || name === slot.name) return;
-    const dayId = this.data.days[this.data.dIdx].id;
+    const dayId = this.data.days[di].id;
     const db = store.load(), r = GZ.swapSlot(db, dayId, slot.id, name, null);
     if (r && r.error) return wx.showToast({ title: r.error, icon: 'none' });
     store.save(db);
@@ -167,7 +223,9 @@ Page({
   onPct(e) { const v = parseFloat(e.detail.value); if (isNaN(v)) return; this.slotMut(Number(e.currentTarget.dataset.si), (s) => { s.init.pct = v / 100; }); },
   onFixed(e) { const v = parseFloat(e.detail.value); if (isNaN(v)) return; this.slotMut(Number(e.currentTarget.dataset.si), (s) => { s.init.value = v; }); },
   onApplyRec(e) {
-    const si = Number(e.currentTarget.dataset.si), di = this.data.dIdx, view = this.data.days[di].slots[si];
+    const di = this.data.dIdx;
+    if (!this.data.days[di]) return;
+    const si = Number(e.currentTarget.dataset.si), view = this.data.days[di].slots[si];
     const db = store.load(), day = db.days[di], s = day.slots[si], rec = GZ.recommendWeight(db, view.name, GZ.slotRole(s), { preferLast: false, slot: s });
     const wk = (GZ.replay(db).counts[day.id] || 0) + 1, ef = GZ.effectiveSlot(db, s, wk);
     let synced = [];
@@ -191,16 +249,25 @@ Page({
   onImportText(e) { this.importText = e.detail.value; },
   doImport() {
     try {
-      const db = GZ.normalize(JSON.parse(this.importText || ''));
-      store.save(db); this.setData({ showImport: false }); this.refresh(); wx.showToast({ title: '导入成功', icon: 'success' });
+      const parsed = JSON.parse(this.importText || '');
+      const next = store.replaceAll(parsed);
+      if (!next) throw new Error('save failed');
+      store.saveOpen(null);
+      this.setData({ showImport: false });
+      this.refresh();
+      wx.showToast({ title: '导入成功，正在同步云端', icon: 'success' });
     } catch (err) { wx.showToast({ title: 'JSON 格式不正确', icon: 'none' }); }
   },
   clearRecords() {
-    wx.showModal({ title: '清空全部训练记录？', content: '参数与动作配置保留，记录无法恢复。建议先导出备份。', confirmColor: '#C83E3B',
-      success: (r) => { if (r.confirm) this.mutate((db) => { GZ.clearRecords(db); }, '已清空'); } });
+    wx.showModal({
+      title: '清空全部训练记录？', content: '参数与动作配置保留，记录无法恢复。建议先导出备份。', confirmColor: '#C83E3B',
+      success: (r) => { if (r.confirm) this.mutate((db) => { GZ.clearRecords(db); }, '已清空'); }
+    });
   },
   restore() {
-    wx.showModal({ title: '恢复初始示例？', content: '参数、计划配置与记录将重置为初始示例状态（含第 1 周示例记录）。', confirmColor: '#C83E3B',
-      success: (r) => { if (r.confirm) { store.reset(true); this.refresh(); wx.showToast({ title: '已恢复', icon: 'none' }); } } });
+    wx.showModal({
+      title: '重置为空白档案？', content: '将清空本机及云端同步的训练计划与记录，回到未选计划状态。建议先导出备份。', confirmColor: '#C83E3B',
+      success: (r) => { if (r.confirm) { store.reset(false); this.refresh(); wx.showToast({ title: '已重置为空白档案', icon: 'none' }); } }
+    });
   }
 });

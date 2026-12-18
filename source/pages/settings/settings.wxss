@@ -32,3 +32,13 @@
 .slot-rot { display: flex; align-items: center; gap: 12rpx; font-size: 22rpx; color: var(--slate-blue); margin-top: 8rpx; }
 .rot-lock-btn { flex-shrink: 0; font-size: 23rpx; font-weight: 600; padding: 4rpx 14rpx; border-radius: 999rpx; color: var(--label2); background: var(--fill); }
 .rot-lock-btn.on { color: #fff; background: var(--ink-2); }
+
+.cloud-row { display: flex; align-items: center; gap: 12rpx; }
+.cloud-dot { width: 14rpx; height: 14rpx; border-radius: 50%; background: var(--label3); flex-shrink: 0; }
+.cloud-dot.synced { background: var(--mint-deep); }
+.cloud-dot.syncing { background: var(--slate-blue); }
+.cloud-dot.offline, .cloud-dot.setup { background: var(--amber); }
+.cloud-dot.error { background: var(--danger); }
+.cloud-t { font-size: 30rpx; font-weight: 600; color: var(--label); }
+.cloud-s { font-size: 22rpx; color: var(--label2); margin-top: 6rpx; line-height: 1.45; padding-right: 16rpx; }
+
