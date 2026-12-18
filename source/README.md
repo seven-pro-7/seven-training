@@ -1,14 +1,15 @@
-# 个人训练追踪 · 源码工程（微信小程序 + Web 单文件发布）
+# 个人训练追踪 · 微信小程序源码工程
 
-多计划力量与有氧训练追踪的共用源码工程，包含原生微信小程序页面与 H5 Web 静态打包脚本，两端共享同一套规则引擎与趋势统计底座。
+多计划力量与体能训练追踪的原生微信小程序工程（`source/`），采用微信云开发（WeChat CloudBase）提供离线优先云同步。历史网页打包目录 `source/preview/` 已进入**只读归档冻结状态**，后续不再维护或打包。
 
-## 运行与打包
-1. **微信小程序**：微信开发者工具 → 导入项目 → 选择本目录（`project.config.json` 中 appid 为 `touristappid`，正式发布前请换成自己的 AppID）。
-2. **网页版打包**：在仓库根目录运行 `python3 source/preview/build.py`，会同时生成 `source/preview/index.html`、`index.html` 与 `training-web/index.html`。数据存在浏览器 `localStorage`，格式和小程序一致，可通过导出/导入 JSON 或 GitHub 私有仓库同步迁移。
+## 运行与云函数部署
+1. **微信小程序**：微信开发者工具 → 导入项目 → 选择本目录 `source/`。
+2. **微信云开发**：云环境配置位于 `config/cloud.js`，在微信开发者工具中右键 `cloudfunctions/training-sync` 选择「上传并部署：云端安装依赖」，并在云开发控制台创建 `user_profiles`、`training_records`、`training_drafts` 集合。
+3. **数据迁移**：支持在小程序「设置」页导出/导入 JSON 备份（兼容历史网页版导出的备份文件）。
 
 ## 目录结构
 ```
-utils/engine.js          规则引擎（小程序与 H5 共用）：共享底座、计划实例、动作库、判定、回放、趋势统计、复盘
+utils/engine.js          规则引擎：共享底座、计划实例、动作库、判定、回放、趋势统计、复盘
 utils/plan-catalog.js    公开计划、整周内容、目标与器材匹配、计划库筛选
 utils/first-session.js   首练摘要、下次建议与本机观测口径
 utils/insight.js         动作详情三模态分析（负重 / 自重 / 有氧）与分段 Epley e1RM
@@ -19,7 +20,11 @@ utils/monthly.js         月度报告数据构建
 utils/goals.js           长期挑战与周期目标
 utils/share.js           训练战报卡片与成就徽章
 utils/companion-core.js  训练伙伴六态（idle/listen/comfort/sleep/happy/surprise）与静态 SVG
+utils/mini-companion.js  小程序训练伙伴适配器（教练文案、历史核对、多态 SVG 编码）
+utils/layout.js          小程序自定义导航栏灵动岛与微信胶囊安全区计算
+utils/cloud.js           微信云开发（CloudBase）离线优先同步客户端
 utils/store.js           本地存储适配器
+cloudfunctions/training-sync  微信云函数（按 OPENID 隔离同步档案、训练记录与草稿）
 pages/train              训练：推荐训练日、实时判定、逐组记录、休息计时、结算
 pages/plan               计划：计划库、周次矩阵、当前状态总览
 pages/stats              趋势：自适应 4 卡 KPI、e1RM 回归、重量走势、周容量/有氧时长、判定分布、全模态 PR、体重
@@ -30,7 +35,7 @@ pages/settings           设置：基础 1RM 底座、器材取整、计划专�
 ## 全局通用架构约定
 
 1. **通用槽位角色（`role`）**：
-   - 全产品动作库 `LIB`、内置模板、引擎回放与双端界面统一采用 4 类通用角色：`main`（主项）、`assist`（辅助）、`accessory`（孤立）、`cardio`（有氧）。
+   - 全产品动作库 `LIB`、内置模板、引擎回放与小程序界面统一采用 4 类通用角色：`main`（主项）、`assist`（辅助）、`accessory`（孤立）、`cardio`（有氧）。
    - 具体流派的专属展示名仅配置在 `ROLE_LABELS[progId]` 中（例如 5/3/1 辅助容量槽显示 `BBB`，GZCLP 计划内显示 `T1 / T2 / T3`），不外泄到全局契约或其他计划中。
    - 历史旧档案中遗留的槽位分层字段在 `normalize(db)` 中经 `normalizeRole()` 自动无损迁移为标准 `role`。
 2. **共享基础底座 + 计划独立快照**：
@@ -43,9 +48,9 @@ pages/settings           设置：基础 1RM 底座、器材取整、计划专�
 4. **多计划统一趋势与复盘底座**：
    - 详见 `../docs/trend-data-spec.md`。趋势与复盘共享 `classifyJudgment` / `isHitOk` 判定语义分类器、`derivePlanProfile` 能力画像与修正分段 Epley e1RM 公式（1 次取当前重量；2–10 次标准 Epley；11–15 次按 +1.5%/次衰减并在 15 次封顶）。
    - 任意历史记录修改或删除后，通过事件回放（event sourcing）自动重算后续全部阶段、重量与趋势曲线。
-5. **离线优先云同步与备份提醒**：
-   - 支持配置 GitHub 私有仓库（只需 Contents 读写权限）自动合并同步 `training-data.json`（兼容读取旧文件名 `gzclp-data.json`）；令牌只存在本机 `training_sync_v1`，不进入备份文件。
-   - 训练页顶部按周期提示本地导出备份或同步异常。
+5. **微信云开发离线优先云同步与备份**：
+   - 通过云函数 `cloudfunctions/training-sync` 基于微信 `OPENID` 隔离同步档案（`user_profiles`）、训练记录（`training_records`）与进行中草稿（`training_drafts`），支持弱网离线写入与增量合并。
+   - 同时保留「设置」页本地 JSON 备份导入/导出，方便老网页版数据无缝迁入。
 
 ## 专项计划规则备忘：GZCLP（内置模板之一）
 

@@ -1,0 +1,37 @@
+---
+description: 本仓库以原生微信小程序（source/ + 微信云开发）为唯一主线产品载体，历史 Web 预览版进入只读归档冻结状态。
+alwaysApply: true
+---
+
+# 微信小程序为主载体（Web 只读归档）
+
+本产品以 **原生微信小程序 + 微信云开发（WeChat CloudBase）** 作为唯一主线开发与发布载体。
+
+## 开发主线（必须维护）
+
+- 小程序工程根目录：`source/`
+  - 页面与组件：`source/pages/`、`source/components/`、`source/app.{js,json,wxss}`
+  - 共享核心逻辑：`source/utils/`（`engine.js`、`plan-catalog.js`、`set-log.js`、`companion-*.js`、`mini-companion.js`、`layout.js`、`cloud.js`、`store.js` 等）
+  - 微信云开发配置与云函数：`source/config/cloud.js`、`source/cloudfunctions/`
+- 所有新功能、视觉打磨、交互优化与安全区/原生能力适配（胶囊避让、原生 TabBar、`wx.*` API、微信云同步、Canvas 2D 海报导出）只针对微信小程序设计与实现，无需迁就 H5 浏览器或 Web 壳兼容。
+
+## 历史 Web 预览层（只读归档，已冻结）
+
+以下目录和文件仅作为历史只读归档保留（供对照历史设计或老用户从网页端导出 JSON 备份迁移），**后续迭代一律不修改、不构建、不兼顾兼容**：
+
+- `source/preview/`（含 `build.py`、`app-h5.js`、`muse-home.css`、`visual-system.css`、`tokens.css` 等）
+- `index.html`（仓库根目录单文件网页产物）
+- `training-web/`（历史网页发布目录）
+
+**明确禁止**：
+- 不再运行 `python3 source/preview/build.py` 重新生成或提交 `index.html`、`source/preview/index.html`、`training-web/index.html`。
+- 不再为了兼容 Web 预览壳而限制 `source/app.wxss` 或 `source/pages/*/*.wxss` 的样式写法。
+- 待微信小程序正式版发版稳定后，再统一清理上述归档目录。
+
+## 微信小程序开发与验收基准
+
+- **WXSS 编译规范**：严禁在任何 `.wxss` 中出现非 ASCII 字符类名（如中文 class 选择器）；自定义导航栏页面必须经 `source/utils/layout.js` 避让灵动岛与微信右上角胶囊；原生 `<button>` 显式声明 `width: 100%` 与居中布局。
+- **自动化验证**：以纯逻辑核心测试与小程序运行时测试为准，优先运行并扩充：
+  - `node scripts/verify-miniprogram-cloud.js`（编译静态检查、安全区、空白档案、18 套计划、训练伙伴全计划验收、云同步合并）
+  - `source/utils/` 纯逻辑验证脚本（如 `verify-companion*.js`、`verify-plan-catalog.js`、`verify-set-log.js`、`verify-training-*.js`、`verify-empty-profile.js`、`verify-first-load.js`、`verify-first-session.js`、`verify-plan-independence.js` 等）
+- 依赖浏览器 DOM 打开 `index.html` 的历史 Web 壳测试脚本随 Web 层一并冻结，不再因小程序独立演进而强行维护。
