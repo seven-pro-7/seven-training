@@ -1,9 +1,0 @@
-{
-  "name": "training-sync",
-  "version": "1.0.0",
-  "description": "个人训练追踪微信云开发同步云函数（按 OPENID 隔离多用户档案、记录与草稿）",
-  "main": "index.js",
-  "dependencies": {
-    "wx-server-sdk": "~2.6.3"
-  }
-}

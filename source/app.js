@@ -17,7 +17,7 @@ App({
   onLaunch() {
     store.load();
     cloud.init();
-    cloud.pullOnLaunch();
+    cloud.loginAndBootstrap();
   },
   onShow() {
     cloud.pullOnShow();

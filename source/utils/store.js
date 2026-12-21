@@ -1,14 +1,47 @@
-// 本地存储（wx.setStorageSync），离线优先；写盘后通知云同步层异步推送。
+// 按微信 OPENID 分区的本地离线缓存与增量操作队列；权威数据源为微信云开发 5 张规范化集合。
 const GZ = require('./engine.js');
-const KEY = 'training_db_v1';
-const KEY_OLD = 'gzclp_db_v1';
-const OPEN_KEY = 'training_open_v1';
-const OPEN_AT_KEY = 'training_open_at_v1';
-const CLOUD_META_KEY = 'training_cloud_meta_v1';
-// 读存储抛错时不要把内存里的空档案写回去，否则一次失败的读取会清掉已有训练记录
+
+const ACTIVE_OPENID_KEY = 'training_openid_v2';
+const SHARE_STYLE_KEY = 'training_share_style_v1';
+const SHARE_THEME_KEY = 'training_share_theme_v1';
+
+let activeOpenid = '';
 let readFailed = false;
 let saveHook = null;
 let writeSeq = 0;
+let lastKnownDb = null;
+
+try {
+  const cachedId = wx.getStorageSync(ACTIVE_OPENID_KEY);
+  if (typeof cachedId === 'string' && cachedId) activeOpenid = cachedId;
+} catch (e) {}
+
+function scope() {
+  return activeOpenid || 'anon';
+}
+function dbKey() { return 'training_db_v2_' + scope(); }
+function openKey() { return 'training_open_v2_' + scope(); }
+function openAtKey() { return 'training_open_at_v2_' + scope(); }
+function opsKey() { return 'training_ops_v2_' + scope(); }
+function userKey() { return 'training_user_v2_' + scope(); }
+function metaKey() { return 'training_cloud_meta_v2_' + scope(); }
+
+function bindAccount(openid) {
+  const next = typeof openid === 'string' ? openid.trim() : '';
+  const changed = next !== activeOpenid;
+  activeOpenid = next;
+  lastKnownDb = null;
+  readFailed = false;
+  try {
+    if (next) wx.setStorageSync(ACTIVE_OPENID_KEY, next);
+    else wx.removeStorageSync(ACTIVE_OPENID_KEY);
+  } catch (e) {}
+  return changed;
+}
+
+function getAccountId() {
+  return activeOpenid;
+}
 
 function setSaveHook(fn) {
   saveHook = typeof fn === 'function' ? fn : null;
@@ -22,26 +55,140 @@ function isReadFailed() {
   return readFailed;
 }
 
+function clone(v) {
+  return v == null ? v : JSON.parse(JSON.stringify(v));
+}
+
+function pickBaseParams(params) {
+  const out = {};
+  if (!params || typeof params !== 'object') return out;
+  const keys = (GZ.BASE_KEYS || ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile']).concat(['oneRMProfile']);
+  keys.forEach((k) => {
+    if (params[k] !== undefined) out[k] = params[k];
+  });
+  return out;
+}
+
+function pickPlanParams(params) {
+  const out = {};
+  if (!params || typeof params !== 'object') return out;
+  const baseSet = {};
+  (GZ.BASE_KEYS || ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile']).concat(['oneRMProfile']).forEach((k) => { baseSet[k] = 1; });
+  Object.keys(params).forEach((k) => {
+    if (!baseSet[k]) out[k] = params[k];
+  });
+  return out;
+}
+
+function diffDbToOps(prev, next, now) {
+  const ops = [];
+  const p = prev || GZ.emptyProfile();
+  const n = next || GZ.emptyProfile();
+
+  // 1. 记录级增量 diff
+  const prevRecs = Object.create(null);
+  (p.records || []).forEach((r) => { if (r && r.id) prevRecs[r.id] = r; });
+  const nextRecs = Object.create(null);
+  (n.records || []).forEach((r) => {
+    if (!r || !r.id) return;
+    nextRecs[r.id] = r;
+    const old = prevRecs[r.id];
+    if (!old || JSON.stringify(old) !== JSON.stringify(r)) {
+      ops.push({ action: 'record.save', payload: { record: clone(r) }, at: now });
+    }
+  });
+  Object.keys(prevRecs).forEach((id) => {
+    if (!nextRecs[id]) {
+      ops.push({ action: 'record.delete', payload: { recordId: id, deletedAt: (n.tomb && n.tomb[id]) || now }, at: now });
+    }
+  });
+
+  // 2. 计划级增量 diff
+  const prevProgs = Object.create(null);
+  (p.programs || []).forEach((pr) => { if (pr && pr.id) prevProgs[pr.id] = pr; });
+  const changedProgs = [];
+  (n.programs || []).forEach((pr) => {
+    if (!pr || !pr.id) return;
+    const old = prevProgs[pr.id];
+    const activeTouched = pr.id === n.activeProgramId && (
+      JSON.stringify(p.days || []) !== JSON.stringify(n.days || []) ||
+      JSON.stringify(pickPlanParams(p.params)) !== JSON.stringify(pickPlanParams(n.params))
+    );
+    if (!old || JSON.stringify(old) !== JSON.stringify(pr) || activeTouched) {
+      changedProgs.push(clone(pr));
+    }
+  });
+  if (changedProgs.length || p.activeProgramId !== n.activeProgramId) {
+    ops.push({
+      action: 'program.upsert',
+      payload: {
+        programs: changedProgs,
+        activeProgramId: n.activeProgramId || null,
+        days: clone(n.days || []),
+        activeParams: pickPlanParams(n.params),
+        cfgAt: Number(n.cfgAt) || now,
+        daysVersion: n.daysVersion || 1
+      },
+      at: now
+    });
+  }
+
+  // 3. 个人自定义动作与基线 diff
+  if (
+    JSON.stringify(p.customLib || []) !== JSON.stringify(n.customLib || []) ||
+    JSON.stringify(p.exerciseBaselines || {}) !== JSON.stringify(n.exerciseBaselines || {})
+  ) {
+    ops.push({
+      action: 'exercise.save',
+      payload: {
+        customLib: clone(n.customLib || []),
+        exerciseBaselines: clone(n.exerciseBaselines || {})
+      },
+      at: now
+    });
+  }
+
+  // 4. 用户基础底座、目标与墓碑 diff
+  const prevBase = pickBaseParams(p.params);
+  const nextBase = pickBaseParams(n.params);
+  if (
+    JSON.stringify(prevBase) !== JSON.stringify(nextBase) ||
+    JSON.stringify(p.goals || {}) !== JSON.stringify(n.goals || {}) ||
+    JSON.stringify(p.tomb || {}) !== JSON.stringify(n.tomb || {})
+  ) {
+    ops.push({
+      action: 'user.updateBaseParams',
+      payload: {
+        baseParams: clone(nextBase),
+        goals: clone(n.goals || { pinned: [], periodOverrides: { week: null, month: null } }),
+        activeProgramId: n.activeProgramId || null,
+        daysVersion: n.daysVersion || 1,
+        tomb: clone(n.tomb || {}),
+        cfgAt: Number(n.cfgAt) || now
+      },
+      at: now
+    });
+  }
+
+  return ops;
+}
+
 function load() {
   let db = null;
   readFailed = false;
-  try { db = wx.getStorageSync(KEY); } catch (e) { readFailed = true; db = null; }
-  if (!db && !readFailed) {
-    try { db = wx.getStorageSync(KEY_OLD); } catch (e) { db = null; }
-    if (db) save(db, { silent: true });
-  }
+  try { db = wx.getStorageSync(dbKey()); } catch (e) { readFailed = true; db = null; }
   if (!db) {
-    // 读失败时只用空档案撑住界面，不写入；新用户默认走空白档案（与最新版 H5 一致，不再灌入旧示例记录）
     db = GZ.emptyProfile();
     if (!readFailed) {
-      try { wx.setStorageSync(KEY, db); } catch (e) {}
+      try { wx.setStorageSync(dbKey(), db); } catch (e) {}
     }
   }
-  var prevDays = db.daysVersion;
+  const prevDays = db.daysVersion;
   db = GZ.normalize(db);
   if (!readFailed && prevDays !== db.daysVersion) {
-    try { wx.setStorageSync(KEY, db); } catch (e) {}
+    try { wx.setStorageSync(dbKey(), db); } catch (e) {}
   }
+  if (!readFailed) lastKnownDb = clone(db);
   return db;
 }
 
@@ -49,15 +196,23 @@ function save(db, opts) {
   opts = opts || {};
   if (readFailed) return false;
   const now = Date.now();
+  const prev = lastKnownDb || (() => {
+    try { return wx.getStorageSync(dbKey()) || GZ.emptyProfile(); } catch (e) { return GZ.emptyProfile(); }
+  })();
   if (!opts.fromCloud) {
     db.cfgAt = Math.max(Number(db.cfgAt) || 0, now);
   }
   try {
-    wx.setStorageSync(KEY, db);
+    wx.setStorageSync(dbKey(), db);
+    lastKnownDb = clone(db);
     if (!opts.fromCloud) {
       writeSeq += 1;
-      saveCloudMeta({ dirty: true, dirtyAt: now });
-      if (!opts.silent && saveHook) saveHook('db');
+      const ops = opts.ops ? opts.ops : diffDbToOps(prev, db, now);
+      if (ops.length) {
+        enqueueOps(ops);
+        saveCloudMeta({ dirty: true, dirtyAt: now });
+        if (!opts.silent && saveHook) saveHook('ops', ops);
+      }
     }
     return true;
   } catch (e) {
@@ -71,26 +226,26 @@ function replaceAll(newDb, opts) {
   return save(replaced, opts) ? replaced : null;
 }
 
-function reset(withSeed) {
+function reset(withSeed, opts) {
+  opts = opts || {};
   const cur = load();
   const fresh = withSeed ? GZ.defaults(true) : GZ.emptyProfile();
   const replaced = GZ.replaceDb(cur, fresh);
   readFailed = false;
-  save(replaced);
-  saveOpen(null);
+  save(replaced, Object.assign({ silent: true, ops: [] }, opts));
+  saveOpen(null, { silent: true, fromCloud: true });
   return replaced;
 }
 
-/** 还没点「完成训练」的填写。和训练记录分开存，不参与进阶回放 */
 function loadOpen() {
-  try { return wx.getStorageSync(OPEN_KEY) || null; } catch (e) { return null; }
+  try { return wx.getStorageSync(openKey()) || null; } catch (e) { return null; }
 }
 
 function loadOpenMeta() {
   let draft = null;
   let savedAt = 0;
-  try { draft = wx.getStorageSync(OPEN_KEY) || null; } catch (e) { draft = null; }
-  try { savedAt = Number(wx.getStorageSync(OPEN_AT_KEY)) || 0; } catch (e) { savedAt = 0; }
+  try { draft = wx.getStorageSync(openKey()) || null; } catch (e) { draft = null; }
+  try { savedAt = Number(wx.getStorageSync(openAtKey())) || 0; } catch (e) { savedAt = 0; }
   if (draft && draft.savedAt && Number(draft.savedAt) > savedAt) savedAt = Number(draft.savedAt);
   return { draft, savedAt };
 }
@@ -100,13 +255,17 @@ function saveOpen(snap, opts) {
   const now = Number(opts.savedAt) || (snap && Number(snap.savedAt)) || Date.now();
   try {
     const valid = !!(snap && GZ.sessionTouched(snap));
-    if (!valid) wx.removeStorageSync(OPEN_KEY);
-    else wx.setStorageSync(OPEN_KEY, snap);
-    wx.setStorageSync(OPEN_AT_KEY, now);
+    if (!valid) wx.removeStorageSync(openKey());
+    else wx.setStorageSync(openKey(), snap);
+    wx.setStorageSync(openAtKey(), now);
     if (!opts.fromCloud) {
       writeSeq += 1;
+      const op = valid
+        ? { action: 'draft.save', payload: { draft: clone(snap), savedAt: now }, at: now }
+        : { action: 'draft.clear', payload: { savedAt: now }, at: now };
+      enqueueOps([op]);
       saveCloudMeta({ dirty: true, dirtyAt: now });
-      if (!opts.silent && saveHook) saveHook('draft');
+      if (!opts.silent && saveHook) saveHook('draft', [op]);
     }
     return true;
   } catch (e) {
@@ -114,9 +273,69 @@ function saveOpen(snap, opts) {
   }
 }
 
+function loadOps() {
+  try {
+    const list = wx.getStorageSync(opsKey());
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function enqueueOps(newOps) {
+  if (!Array.isArray(newOps) || !newOps.length) return loadOps();
+  const queue = loadOps();
+  newOps.forEach((op) => {
+    if (!op || !op.action) return;
+    // 对同类单例状态动作做尾部去重合并，避免弱网离线时队列无意义膨胀
+    if (op.action === 'draft.save' || op.action === 'draft.clear') {
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if (queue[i].action === 'draft.save' || queue[i].action === 'draft.clear') queue.splice(i, 1);
+      }
+    } else if (op.action === 'user.updateBaseParams' || op.action === 'user.updateProfile' || op.action === 'exercise.save') {
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if (queue[i].action === op.action) queue.splice(i, 1);
+      }
+    }
+    queue.push(op);
+  });
+  try { wx.setStorageSync(opsKey(), queue); } catch (e) {}
+  return queue;
+}
+
+function replaceOps(ops) {
+  const next = Array.isArray(ops) ? ops : [];
+  try {
+    if (next.length) wx.setStorageSync(opsKey(), next);
+    else wx.removeStorageSync(opsKey());
+  } catch (e) {}
+  return next;
+}
+
+function clearOps() {
+  return replaceOps([]);
+}
+
+function loadUser() {
+  try {
+    const u = wx.getStorageSync(userKey());
+    return (u && typeof u === 'object') ? u : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveUser(user) {
+  try {
+    if (user && typeof user === 'object') wx.setStorageSync(userKey(), user);
+    else wx.removeStorageSync(userKey());
+  } catch (e) {}
+  return user || null;
+}
+
 function loadCloudMeta() {
   try {
-    const m = wx.getStorageSync(CLOUD_META_KEY);
+    const m = wx.getStorageSync(metaKey());
     return (m && typeof m === 'object') ? m : {};
   } catch (e) {
     return {};
@@ -125,22 +344,9 @@ function loadCloudMeta() {
 
 function saveCloudMeta(patch) {
   const next = Object.assign({}, loadCloudMeta(), patch || {});
-  try { wx.setStorageSync(CLOUD_META_KEY, next); } catch (e) {}
+  try { wx.setStorageSync(metaKey(), next); } catch (e) {}
   return next;
 }
-
-const BK = 'training_last_backup';
-const BK_OLD = 'gzclp_last_backup';
-const SHARE_STYLE_KEY = 'training_share_style_v1';
-const SHARE_THEME_KEY = 'training_share_theme_v1';
-function lastBackup() {
-  try {
-    var v = wx.getStorageSync(BK);
-    if (v) return v;
-    return wx.getStorageSync(BK_OLD) || 0;
-  } catch (e) { return 0; }
-}
-function markBackup() { wx.setStorageSync(BK, Date.now()); }
 
 function normShareStyle(s) {
   return (s === 'mosaic' || s === 'score' || s === 'monolith') ? s : 'monolith';
@@ -168,8 +374,30 @@ function saveShareTheme(theme) {
 }
 
 module.exports = {
-  load, save, replaceAll, reset, KEY, lastBackup, markBackup,
-  loadOpen, loadOpenMeta, saveOpen, OPEN_KEY,
-  loadCloudMeta, saveCloudMeta, setSaveHook, getWriteSeq, isReadFailed,
-  SHARE_STYLE_KEY, loadShareStyle, saveShareStyle, SHARE_THEME_KEY, loadShareTheme, saveShareTheme
+  bindAccount,
+  getAccountId,
+  load,
+  save,
+  replaceAll,
+  reset,
+  loadOpen,
+  loadOpenMeta,
+  saveOpen,
+  loadOps,
+  enqueueOps,
+  replaceOps,
+  clearOps,
+  loadUser,
+  saveUser,
+  loadCloudMeta,
+  saveCloudMeta,
+  setSaveHook,
+  getWriteSeq,
+  isReadFailed,
+  SHARE_STYLE_KEY,
+  loadShareStyle,
+  saveShareStyle,
+  SHARE_THEME_KEY,
+  loadShareTheme,
+  saveShareTheme
 };
