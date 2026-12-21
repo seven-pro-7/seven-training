@@ -17,7 +17,7 @@ function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 6
 Page({
   data: {
     vm: null, emptyState: null, qm: null, missSheet: null, todayRecId: '',
-    companionSrc: '', companionMood: 'idle', companionGrowth: 0,
+    companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
     topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
     date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false },
     share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' }
@@ -74,14 +74,26 @@ Page({
       this._companionTapTimer = null;
     }
   },
+  companionPrefs() {
+    try {
+      const raw = wx.getStorageSync('seven_companion_prefs');
+      if (raw && typeof raw === 'object') return { enabled: raw.enabled !== false, haptic: raw.haptic !== false };
+    } catch (e) {}
+    return { enabled: true, haptic: true };
+  },
+  haptic(type) {
+    if (!this.companionPrefs().haptic) return;
+    if (wx.vibrateShort) wx.vibrateShort({ type: type || 'light' });
+  },
   onCompanionTap() {
+    if (!this.companionPrefs().enabled) return;
     this.clearCompanionTap();
     const tier = this.data.companionGrowth || 0;
     const baseMood = this._baseCompanionMood || 'idle';
     const baseSrc = this._baseCompanionSrc || MiniCompanion.svgDataUri(baseMood, { size: 'M', growthTier: tier });
     const tapped = MiniCompanion.nextTapMood(this.data.companionMood || 'idle', tier);
     this.setData({ companionMood: tapped.mood, companionSrc: tapped.src });
-    if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+    this.haptic('light');
     this._companionTapTimer = setTimeout(() => {
       this._companionTapTimer = null;
       this.setData({ companionMood: baseMood, companionSrc: baseSrc });
@@ -309,6 +321,7 @@ Page({
       companionGrowth: homeCue.growthTier,
       companionMood: this._companionTapTimer ? this.data.companionMood : homeCue.mood,
       companionSrc: this._companionTapTimer ? this.data.companionSrc : homeCue.src,
+      companionEnabled: this.companionPrefs().enabled,
       saveFail: !!this.saveFail,
       profileName: (sp.name || '').trim() || 'Seven',
       profileAvatar: sp.avatar || '',
@@ -502,9 +515,9 @@ Page({
     const additions = [];
     for (let i = done; i < this._qmGate.index; i++) {
       const target = SL.targetOf(it, i);
-      additions.push({ reps: target.reps, weight: SL.setWeight(it, en, i) });
+      additions.push({ index: i, reps: target.reps, weight: SL.setWeight(it, en, i) });
     }
-    additions.push({ reps: Number(raw), weight: SL.setWeight(it, en, this._qmGate.index) });
+    additions.push({ index: this._qmGate.index, reps: Number(raw), weight: SL.setWeight(it, en, this._qmGate.index) });
     this._qmGate = null;
     this.applyHomeBatch(it, additions);
   },
@@ -529,7 +542,7 @@ Page({
     const additions = [];
     for (let i = done; i < it.sets; i++) {
       const target = SL.targetOf(it, i);
-      additions.push({ reps: target.reps, weight: SL.setWeight(it, en, i) });
+      additions.push({ index: i, reps: target.reps, weight: SL.setWeight(it, en, i) });
     }
     if (SL.iconWouldClose((this.data.vm && this.data.vm.items) || [], it, en, it.sets - 1)) {
       this.pendingClose = additions;

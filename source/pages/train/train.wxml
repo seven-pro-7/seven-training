@@ -219,7 +219,7 @@
     </view>
     <view class="home-scroll {{(home.started && home.mode !== 'edit' && home.mode !== 'ready') ? 'has-links' : ''}}" style="padding-top: {{topInset}}px;">
       <view class="session-guide">
-        <view class="pedestal" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
+        <view class="pedestal" wx:if="{{companionEnabled}}" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
           <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
           <view class="ground-shadow"></view>
         </view>

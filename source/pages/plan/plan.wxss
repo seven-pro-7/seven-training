@@ -128,3 +128,28 @@
 .wiz-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12rpx; }
 .wiz-adj { font-size: 26rpx; font-weight: 600; color: var(--mint-deep); padding: 8rpx 20rpx; border-radius: 999rpx; background: var(--mint-soft); }
 
+.phase-card { padding: 26rpx 30rpx; display: flex; flex-direction: column; gap: 8rpx; }
+.phase-tag { align-self: flex-start; padding: 6rpx 18rpx; border-radius: 999rpx; font-size: 22rpx; font-weight: 700; background: var(--mint-soft); color: var(--mint-deep); }
+.phase-tag.stage-recovery { background: var(--amber-soft); color: #9A5510; }
+.phase-tag.stage-rebuild { background: var(--rust-soft); color: var(--rust); }
+.phase-sum { font-size: 28rpx; font-weight: 600; color: var(--ink); line-height: 1.5; }
+.phase-adv { font-size: 24rpx; color: var(--label2); line-height: 1.5; }
+.cadence-tip { margin-top: 8rpx; padding: 14rpx 18rpx; border-radius: 16rpx; background: var(--amber-soft); color: #9A5510; font-size: 23rpx; line-height: 1.5; }
+
+.cat-flt-btn { font-size: 24rpx; font-weight: 600; color: var(--label2); padding: 10rpx 20rpx; border-radius: 999rpx; background: var(--fill); flex-shrink: 0; }
+.cat-flt-btn.on { background: var(--ink); color: #FFFFFF; }
+.flt-card { padding: 24rpx 28rpx; margin-bottom: 20rpx; display: flex; flex-direction: column; gap: 18rpx; }
+.flt-grp { display: flex; flex-direction: column; gap: 10rpx; }
+.flt-label { font-size: 24rpx; font-weight: 700; color: var(--label2); }
+.flt-clear { font-size: 24rpx; font-weight: 600; color: var(--rust); }
+
+.slot-trend-link { font-size: 26rpx; font-weight: 600; color: var(--mint-deep); }
+.slot-edit-box { margin-top: 22rpx; padding: 22rpx 24rpx; border-radius: 24rpx; background: var(--fill2); border: 2rpx solid var(--line); }
+.slot-ek { display: block; font-size: 24rpx; font-weight: 700; color: var(--label2); }
+.slot-wrow { display: flex; align-items: center; gap: 12rpx; margin-top: 14rpx; }
+.slot-step { width: 68rpx; height: 68rpx; border-radius: 50%; background: var(--card); border: 2rpx solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 36rpx; font-weight: 700; color: var(--ink); }
+.slot-win { flex: 1; height: 68rpx; background: var(--card); border: 2rpx solid var(--line); border-radius: 18rpx; text-align: center; font-size: 32rpx; font-weight: 700; color: var(--ink); }
+.slot-save { padding: 0 28rpx; height: 68rpx; line-height: 68rpx; border-radius: 999rpx; background: var(--ink); color: #FFFFFF; font-size: 26rpx; font-weight: 600; }
+.slot-swap-btn { font-size: 26rpx; font-weight: 600; color: var(--ink); }
+
+

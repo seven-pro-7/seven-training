@@ -57,6 +57,9 @@ Component({
       this._page = Recap.DEFAULT_PAGE;
       this._theme = store.loadShareTheme();
       this.rebuild();
+    },
+    programId: function () {
+      if (this.properties.show) this.rebuild();
     }
   },
   methods: {

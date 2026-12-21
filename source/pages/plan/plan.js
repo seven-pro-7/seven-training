@@ -1,5 +1,7 @@
 const GZ = require('../../utils/engine.js');
 const Catalog = require('../../utils/plan-catalog.js');
+const FirstSession = require('../../utils/first-session.js');
+const Guide = require('../../utils/mini-exercise-guide.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
 const app = getApp();
@@ -9,6 +11,9 @@ const PLACE_TABS = [
   { key: '健身房', label: '健身房' },
   { key: '在家', label: '在家' }
 ];
+
+const EXTRA_FILTER_KEYS = ['goal', 'experience', 'equipment', 'days', 'duration', 'focus'];
+const EXTRA_FILTERS = (Catalog.filters || []).filter((f) => EXTRA_FILTER_KEYS.indexOf(f.key) >= 0);
 
 const WIZARD_INTENTS = Object.keys(Catalog.intents || {}).map((key) => ({
   key,
@@ -24,6 +29,33 @@ const WIZARD_FREQS = [
 ];
 const WIZARD_EXPS = ['零基础', '初学者', '有经验'];
 
+function openDraftDay(db) {
+  const snap = store.loadOpen();
+  if (!snap || !snap.day) return '';
+  const pid = GZ.activePid(db);
+  if (snap.programId && pid && snap.programId !== pid) return '';
+  const draft = snap.draft || (snap.drafts && snap.drafts[snap.day]);
+  if (!draft || typeof draft !== 'object') return '';
+  const touched = Object.keys(draft).some((k) => {
+    const en = draft[k];
+    if (!en) return false;
+    if (en.skip || (en.groups && en.groups.length)) return true;
+    if (en.v !== null && en.v !== undefined && en.v !== '') return true;
+    if (Array.isArray(en.sets) && en.sets.some((n) => n !== null && n !== undefined && n !== '')) return true;
+    return false;
+  });
+  return touched ? snap.day : '';
+}
+
+function libRoleNames(db, role) {
+  const out = [];
+  GZ.libAll(db).forEach((x) => {
+    const rk = GZ.normalizeRole ? GZ.normalizeRole(x.role, x.equip) : (x.role || 'accessory');
+    if (rk === role && out.indexOf(x.name) < 0) out.push(x.name);
+  });
+  return out;
+}
+
 Page({
   data: {
     mode: 'current',
@@ -31,11 +63,17 @@ Page({
     activeProgram: null,
     programs: [],
     showMyPlans: false,
+    phase: null,
+    cadenceTip: '',
     vm: null,
     ovIdx: 0,
     placeTabs: PLACE_TABS,
     place: '',
     q: '',
+    extraFilterOpen: false,
+    extraFilters: EXTRA_FILTERS,
+    extraSelected: {},
+    extraCount: 0,
     catalog: [],
     catalogTotal: 0,
     wizardOpen: false,
@@ -51,6 +89,9 @@ Page({
     wizResult: null,
     preview: null,
     previewDayIdx: 0,
+    guideSheet: null,
+    slotSheet: null,
+    slotGuideOpen: false,
     share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' }
   },
   onLoad() {
@@ -74,9 +115,10 @@ Page({
       this.setData({ share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
     }
   },
-  buildCatalogRows(db, q, place) {
+  buildCatalogRows(db, q, place, extraSelected) {
     const all = GZ.templateCatalog();
-    const selected = place ? { place: place } : {};
+    const selected = Object.assign({}, extraSelected || {});
+    if (place) selected.place = place;
     const matched = Catalog && Catalog.search ? Catalog.search(all, q || '', selected) : all;
     const byTpl = {};
     (db.programs || []).forEach((p) => {
@@ -107,10 +149,26 @@ Page({
     const active = GZ.activeProgram(db);
     const programs = GZ.programList(db);
     const vm = hasPlan ? GZ.buildPlan(db, { cycle: this.cycle }) : null;
+    const doingDay = hasPlan ? openDraftDay(db) : '';
+    if (vm && vm.rows && doingDay) {
+      let marked = false;
+      vm.rows.forEach((row) => {
+        (row.cells || []).forEach((c) => {
+          if (!marked && c.day === doingDay && (c.status === 'next' || c.status === 'ready')) {
+            c.isDoing = true;
+            marked = true;
+          }
+        });
+      });
+    }
+    const phase = hasPlan && GZ.trainingPhase ? GZ.trainingPhase(db) : null;
+    const meta = active ? (GZ.templateCatalog().find((c) => c.id === GZ.templateKey(active.template)) || null) : null;
+    const minFreq = meta && meta.daysCount ? meta.daysCount : (db.days ? db.days.length : 0);
+    const cadenceTip = hasPlan && FirstSession.cadenceAdvice ? FirstSession.cadenceAdvice(db, minFreq, GZ.today()) : '';
     if (hasPlan) this.logs = (GZ.buildReview(db).logs) || [];
     else this.logs = [];
     const ovIdx = vm && vm.overview && vm.overview.length ? Math.min(this.data.ovIdx || 0, vm.overview.length - 1) : 0;
-    const cat = this.buildCatalogRows(db, this.data.q, this.data.place);
+    const cat = this.buildCatalogRows(db, this.data.q, this.data.place, this.data.extraSelected);
     const wizResult = this.buildWizardResult(this.data.wizIntent, this.data.wizPlace, this.data.wizFreq, this.data.wizExp);
     let mode = this.data.mode;
     let wizardOpen = this.data.wizardOpen;
@@ -126,6 +184,8 @@ Page({
       hasPlan,
       activeProgram: active,
       programs,
+      phase,
+      cadenceTip,
       vm,
       ovIdx,
       wizardOpen,
@@ -186,14 +246,131 @@ Page({
   },
   onPlace(e) {
     const place = e.currentTarget.dataset.v || '';
-    const cat = this.buildCatalogRows(store.load(), this.data.q, place);
+    const cat = this.buildCatalogRows(store.load(), this.data.q, place, this.data.extraSelected);
     this.setData({ place, catalog: cat.rows, catalogTotal: cat.total });
   },
   onQuery(e) {
     const q = e.detail.value || '';
-    const cat = this.buildCatalogRows(store.load(), q, this.data.place);
+    const cat = this.buildCatalogRows(store.load(), q, this.data.place, this.data.extraSelected);
     this.setData({ q, catalog: cat.rows, catalogTotal: cat.total });
   },
+  toggleExtraFilters() {
+    this.setData({ extraFilterOpen: !this.data.extraFilterOpen });
+  },
+  onExtraFilter(e) {
+    const k = e.currentTarget.dataset.k;
+    const v = e.currentTarget.dataset.v;
+    const extraSelected = Object.assign({}, this.data.extraSelected || {});
+    if (extraSelected[k] === v) delete extraSelected[k];
+    else extraSelected[k] = v;
+    const extraCount = Object.keys(extraSelected).length;
+    const cat = this.buildCatalogRows(store.load(), this.data.q, this.data.place, extraSelected);
+    this.setData({ extraSelected, extraCount, catalog: cat.rows, catalogTotal: cat.total });
+  },
+  clearExtraFilters() {
+    const cat = this.buildCatalogRows(store.load(), this.data.q, this.data.place, {});
+    this.setData({ extraSelected: {}, extraCount: 0, catalog: cat.rows, catalogTotal: cat.total });
+  },
+
+  // ---------- 计划内槽位调整面板 ----------
+  openSlotSheet(e) {
+    const si = Number(e.currentTarget.dataset.si);
+    const vm = this.data.vm;
+    const dayObj = vm && vm.overview && vm.overview[this.data.ovIdx];
+    const slot = dayObj && dayObj.slots && dayObj.slots[si];
+    if (!slot) return;
+    const db = store.load();
+    const opts = libRoleNames(db, slot.role || 'accessory');
+    if (opts.indexOf(slot.name) < 0) opts.unshift(slot.name);
+    const guide = Guide.detail(slot.name, GZ.libFindIn(db, slot.name));
+    const canAdjust = !slot.isCardio && !slot.isBW && !(this.data.activeProgram && this.data.activeProgram.status === 'ended');
+    this.setData({
+      slotGuideOpen: false,
+      slotSheet: {
+        dayId: dayObj.day,
+        slotId: slot.id,
+        name: slot.name,
+        role: slot.role,
+        badge: slot.badge || slot.role,
+        stage: slot.stage || '',
+        weight: slot.weight,
+        weightStr: slot.weight != null ? String(slot.weight) : '',
+        canAdjust,
+        opts,
+        optIdx: opts.indexOf(slot.name),
+        guide
+      }
+    });
+  },
+  closeSlotSheet() {
+    this.setData({ slotSheet: null, slotGuideOpen: false });
+  },
+  toggleSlotGuide() {
+    this.setData({ slotGuideOpen: !this.data.slotGuideOpen });
+  },
+  onSlotWeightStep(e) {
+    const sh = this.data.slotSheet;
+    if (!sh || !sh.canAdjust) return;
+    const d = Number(e.currentTarget.dataset.d);
+    const db = store.load();
+    const eq = GZ.equipOf(sh.name);
+    const nw = GZ.nudgeWeight(sh.name, eq, Number(sh.weightStr) || Number(sh.weight) || 0, d);
+    this.setData({ 'slotSheet.weight': nw, 'slotSheet.weightStr': String(nw) });
+  },
+  onSlotWeightInput(e) {
+    this.setData({ 'slotSheet.weightStr': e.detail.value });
+  },
+  saveSlotWeight() {
+    const sh = this.data.slotSheet;
+    if (!sh || !sh.canAdjust) return;
+    const w = parseFloat(sh.weightStr);
+    if (isNaN(w) || w < 0) {
+      wx.showToast({ title: '请输入有效重量', icon: 'none' });
+      return;
+    }
+    const db = store.load();
+    GZ.adjustSlot(db, sh.dayId, sh.slotId, w);
+    store.save(db);
+    this.setData({ slotSheet: null });
+    this.refresh();
+    wx.showToast({ title: '下次重量已改为 ' + GZ.fmtW(w) + ' kg', icon: 'none' });
+  },
+  onSlotSwap(e) {
+    const sh = this.data.slotSheet;
+    if (!sh) return;
+    const name = sh.opts[Number(e.detail.value)];
+    if (!name || name === sh.name) return;
+    const db = store.load();
+    const r = GZ.swapSlot(db, sh.dayId, sh.slotId, name, null);
+    if (r && r.error) {
+      wx.showToast({ title: r.error, icon: 'none' });
+      return;
+    }
+    store.save(db);
+    this.setData({ slotSheet: null });
+    this.refresh();
+    wx.showToast({ title: '已更换为 ' + name, icon: 'none' });
+  },
+  openSlotTrend() {
+    const sh = this.data.slotSheet;
+    if (!sh) return;
+    const name = sh.name;
+    this.setData({ slotSheet: null });
+    wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) });
+  },
+
+  // ---------- 预览动作图解 ----------
+  openPreviewGuide(e) {
+    const name = e.currentTarget.dataset.name;
+    if (!name) return;
+    const db = store.load();
+    const guide = Guide.detail(name, GZ.libFindIn(db, name));
+    this.setData({ guideSheet: { name, guide } });
+  },
+  closeGuideSheet() {
+    this.setData({ guideSheet: null });
+  },
+
   openPreview(e) {
     const id = e.currentTarget.dataset.id;
     const db = store.load();
@@ -206,7 +383,7 @@ Page({
     preview.reference = meta.reference || '';
     this.setData({ preview, previewDayIdx: 0 });
   },
-  closePreview() { this.setData({ preview: null }); },
+  closePreview() { this.setData({ preview: null, guideSheet: null }); },
   onPreviewDay(e) { this.setData({ previewDayIdx: Number(e.currentTarget.dataset.i) || 0 }); },
   goSetOneRM() {
     this.setData({ preview: null });
@@ -329,7 +506,7 @@ Page({
       }
       return;
     }
-    if (c.status === 'next' || c.status === 'ready') {
+    if (c.isDoing || c.status === 'next' || c.status === 'ready') {
       app.globalData.gotoDay = c.day;
       wx.switchTab({ url: '/pages/train/train' });
     } else {
