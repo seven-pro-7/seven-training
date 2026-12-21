@@ -498,6 +498,7 @@
     <text class="train-empty-t">{{emptyState.title}}</text>
     <text class="train-empty-s">{{emptyState.sub}}</text>
     <button class="btn-primary train-empty-cta" wx:if="{{emptyState.kind === 'paused'}}" bindtap="onResumePaused">{{emptyState.cta}}</button>
+    <button class="btn-primary train-empty-cta" wx:elif="{{emptyState.kind === 'none'}}" bindtap="goOnboarding">{{emptyState.cta}}</button>
     <button class="btn-primary train-empty-cta" wx:else bindtap="goChoosePlan">{{emptyState.cta}}</button>
     <view class="train-empty-sub" wx:if="{{emptyState.kind === 'paused'}}" bindtap="goChoosePlan">{{emptyState.subAction}}</view>
     <view class="train-empty-sub" wx:else bindtap="goImportBackup">{{emptyState.subAction}}</view>

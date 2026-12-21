@@ -210,7 +210,7 @@ Page({
   onPreviewDay(e) { this.setData({ previewDayIdx: Number(e.currentTarget.dataset.i) || 0 }); },
   goSetOneRM() {
     this.setData({ preview: null });
-    wx.switchTab({ url: '/pages/settings/settings' });
+    wx.navigateTo({ url: '/pages/settings/settings' });
   },
   startSelectedPlan() {
     const preview = this.data.preview;

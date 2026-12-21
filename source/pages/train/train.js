@@ -56,6 +56,12 @@ Page({
     if (g.editRecordId) { this.startEdit(g.editRecordId); g.editRecordId = null; return; }
     if (g.gotoDay) { this.switchDay(g.gotoDay); g.gotoDay = null; return; }
     this.refresh();
+    if (g.autoStartFirst) {
+      g.autoStartFirst = false;
+      if (this.data.home && this.data.home.slot && !this.logOn) {
+        this.openLog(this.data.home.slot);
+      }
+    }
   },
   onHide() { this.persistOpen(); },
   onUnload() { if (this._unsubCloud) this._unsubCloud(); this.clearCompanionTap(); this.persistOpen(); this.clearTimer(); },
@@ -210,11 +216,14 @@ Page({
         } : {
           kind: 'none',
           title: '先选一套训练计划',
-          sub: '内置 18 套公开力量与塑形计划，涵盖固定器械、哑铃、杠铃与经典方案；数据按微信账号云端自动同步。',
-          cta: '浏览 18 套训练计划',
-          subAction: '从网页版导入备份'
+          sub: '两步按目标、场地与每周频次匹配，或自由浏览 18 套公开训练计划；数据按微信账号云端自动同步。',
+          cta: '两步帮我选计划',
+          subAction: '恢复已有备份'
         }
       });
+      if (!paused && !ended && GZ.needsOnboarding && GZ.needsOnboarding(db) && app.globalData && !app.globalData.onboardingDismissed) {
+        this.goOnboarding();
+      }
       return;
     }
     if (this.data.emptyState) this.setData({ emptyState: null });
@@ -379,8 +388,16 @@ Page({
   onExpandOpen() { if (!this.expanded) { this.expanded = true; this.moreOpen = false; this.refresh(); } },
   onMore() { this.moreOpen = !this.moreOpen; this.setData({ moreOpen: this.moreOpen }); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
+  goOnboarding() {
+    if (this._navigatingOnboard) return;
+    this._navigatingOnboard = true;
+    wx.navigateTo({
+      url: '/pages/onboarding/onboarding',
+      complete: () => { this._navigatingOnboard = false; }
+    });
+  },
   goChoosePlan() { app.globalData.openPlanPicker = true; wx.switchTab({ url: '/pages/plan/plan' }); },
-  goImportBackup() { wx.switchTab({ url: '/pages/settings/settings' }); },
+  goImportBackup() { wx.navigateTo({ url: '/pages/settings/settings' }); },
   onResumePaused() {
     const st = this.data.emptyState;
     if (!st || !st.programId) return this.goChoosePlan();
@@ -394,7 +411,7 @@ Page({
       wx.showToast({ title: (err && err.message) || '恢复失败', icon: 'none' });
     }
   },
-  goMe() { this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
+  goMe() { this.moreOpen = false; this.persistOpen(); wx.navigateTo({ url: '/pages/settings/settings' }); },
   onEditLocked(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
@@ -789,10 +806,13 @@ Page({
   gotoGoals(e) {
     const gtab = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gtab) === 1 ? 1 : 0;
     const appInst = getApp();
-    if (appInst && appInst.globalData) appInst.globalData.reviewJump = { tab: 1, gtab };
+    if (appInst && appInst.globalData) {
+      appInst.globalData.statsSeg = 2;
+      appInst.globalData.statsGtab = gtab;
+    }
     this.setData({ result: null });
     if (wx.showTabBar) wx.showTabBar({ animation: false });
-    wx.switchTab({ url: '/pages/review/review' });
+    wx.switchTab({ url: '/pages/stats/stats' });
   },
   openShare(e) {
     const id = e.currentTarget.dataset.id;

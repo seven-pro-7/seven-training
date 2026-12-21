@@ -67,7 +67,7 @@ Component({
         wx.showTabBar({ animation: false, fail() {} });
       }
       this.triggerEvent('close');
-      wx.switchTab({ url: '/pages/settings/settings' });
+      wx.navigateTo({ url: '/pages/settings/settings' });
     },
     onKind(e) {
       const k = e.currentTarget.dataset.kind;

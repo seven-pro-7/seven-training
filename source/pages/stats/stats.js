@@ -49,7 +49,7 @@ Page({
     const i = Number(e.currentTarget.dataset.i);
     this.setData({ dayIdx: i, curWt: this.data.s.weightTrend[i] || null }, () => this.draw('c_w'));
   },
-  goMe() { wx.switchTab({ url: '/pages/settings/settings' }); },
+  goMe() { wx.navigateTo({ url: '/pages/settings/settings' }); },
   goPlan() { wx.switchTab({ url: '/pages/plan/plan' }); },
 
   drawAll() { ['c_e1', 'c_w', 'c_v', 'c_cardio', 'c_p', 'c_bw'].forEach((id) => this.draw(id)); },
