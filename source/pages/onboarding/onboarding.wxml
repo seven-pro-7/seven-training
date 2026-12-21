@@ -29,7 +29,7 @@
     <view class="ob-links">
       <text bindtap="onOpenList">直接选计划（{{catalogTotal}} 套）</text>
       <text class="ob-sep">·</text>
-      <text bindtap="onRestore">恢复已有数据</text>
+      <text bindtap="onRestore">从微信云端刷新</text>
     </view>
   </view>
 
