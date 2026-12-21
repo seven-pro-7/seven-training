@@ -1,7 +1,10 @@
 const GZ = require('../../utils/engine.js');
 const Home = require('../../utils/home-copy.js');
 const SL = require('../../utils/set-log.js');
+const FirstSession = require('../../utils/first-session.js');
 const Recap = require('../../utils/recap.js');
+const RecapCards = require('../../utils/recap-cards.js');
+const CompanionHistory = require('../../utils/companion-history.js');
 const Guide = require('../../utils/mini-exercise-guide');
 const Layout = require('../../utils/layout.js');
 const MiniCompanion = require('../../utils/mini-companion.js');
@@ -13,8 +16,8 @@ function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 6
 
 Page({
   data: {
-    vm: null, emptyState: null,
-    companionSrc: '', companionMood: 'idle', companionGrowth: 0,
+    vm: null, emptyState: null, qm: null, missSheet: null, todayRecId: '',
+    companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
     topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
     date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false },
     share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' }
@@ -56,6 +59,12 @@ Page({
     if (g.editRecordId) { this.startEdit(g.editRecordId); g.editRecordId = null; return; }
     if (g.gotoDay) { this.switchDay(g.gotoDay); g.gotoDay = null; return; }
     this.refresh();
+    if (g.autoStartFirst) {
+      g.autoStartFirst = false;
+      if (this.data.home && this.data.home.slot && !this.logOn) {
+        this.openLog(this.data.home.slot);
+      }
+    }
   },
   onHide() { this.persistOpen(); },
   onUnload() { if (this._unsubCloud) this._unsubCloud(); this.clearCompanionTap(); this.persistOpen(); this.clearTimer(); },
@@ -65,14 +74,26 @@ Page({
       this._companionTapTimer = null;
     }
   },
+  companionPrefs() {
+    try {
+      const raw = wx.getStorageSync('seven_companion_prefs');
+      if (raw && typeof raw === 'object') return { enabled: raw.enabled !== false, haptic: raw.haptic !== false };
+    } catch (e) {}
+    return { enabled: true, haptic: true };
+  },
+  haptic(type) {
+    if (!this.companionPrefs().haptic) return;
+    if (wx.vibrateShort) wx.vibrateShort({ type: type || 'light' });
+  },
   onCompanionTap() {
+    if (!this.companionPrefs().enabled) return;
     this.clearCompanionTap();
     const tier = this.data.companionGrowth || 0;
     const baseMood = this._baseCompanionMood || 'idle';
     const baseSrc = this._baseCompanionSrc || MiniCompanion.svgDataUri(baseMood, { size: 'M', growthTier: tier });
     const tapped = MiniCompanion.nextTapMood(this.data.companionMood || 'idle', tier);
     this.setData({ companionMood: tapped.mood, companionSrc: tapped.src });
-    if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+    this.haptic('light');
     this._companionTapTimer = setTimeout(() => {
       this._companionTapTimer = null;
       this.setData({ companionMood: baseMood, companionSrc: baseSrc });
@@ -210,11 +231,14 @@ Page({
         } : {
           kind: 'none',
           title: '先选一套训练计划',
-          sub: '内置 18 套公开力量与塑形计划，涵盖固定器械、哑铃、杠铃与经典方案；数据按微信账号云端自动同步。',
-          cta: '浏览 18 套训练计划',
-          subAction: '从网页版导入备份'
+          sub: '两步按目标、场地与每周频次匹配，或自由浏览 18 套公开训练计划；数据按微信账号云端自动同步。',
+          cta: '两步帮我选计划',
+          subAction: '恢复已有备份'
         }
       });
+      if (!paused && !ended && GZ.needsOnboarding && GZ.needsOnboarding(db) && app.globalData && !app.globalData.onboardingDismissed) {
+        this.goOnboarding();
+      }
       return;
     }
     if (this.data.emptyState) this.setData({ emptyState: null });
@@ -289,11 +313,15 @@ Page({
     else if (vm.day === vm.recommended) goalStatus = '待开练';
     const log = this.logOn ? this.viewLog(vm) : null;
     if (this.logOn && !log) this.logOn = false;
+    const histToday = CompanionHistory.build(db, this.date || GZ.today());
+    const todayRecId = !vm.editing && !vm.locked && histToday.trainedToday ? (histToday.todayRecId || '') : '';
+    const qm = !vm.locked && curItem ? this.buildQuickMenu(vm, curItem, restLeft) : null;
     const patch = {
-      vm, exBlocks, focus, goalStatus, home, log,
+      vm, exBlocks, focus, goalStatus, home, log, qm, todayRecId,
       companionGrowth: homeCue.growthTier,
       companionMood: this._companionTapTimer ? this.data.companionMood : homeCue.mood,
       companionSrc: this._companionTapTimer ? this.data.companionSrc : homeCue.src,
+      companionEnabled: this.companionPrefs().enabled,
       saveFail: !!this.saveFail,
       profileName: (sp.name || '').trim() || 'Seven',
       profileAvatar: sp.avatar || '',
@@ -365,7 +393,290 @@ Page({
   onRow(e) {
     const slot = e.currentTarget.dataset.slot;
     if (!slot) return;
+    if (slot !== this.focus) {
+      this.focus = slot;
+      this._qmGate = null;
+      this._qmEditW = false;
+      this.refresh();
+      return;
+    }
     this.openLog(slot);
+  },
+  onOpenDetail(e) {
+    const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
+    if (slot) this.openLog(slot);
+  },
+  buildQuickMenu(vm, it, restLeft) {
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const groups = en.groups || [];
+    const done = groups.length;
+    const sets = it.sets || 1;
+    const dots = [];
+    for (let i = 0; i < sets; i++) {
+      const isDone = i < done;
+      const isNow = !it.skip && i === done;
+      const isAmrap = SL.isAmrapIndex(it, i);
+      dots.push({
+        i,
+        done: isDone,
+        now: isNow,
+        amrap: isAmrap,
+        lab: (i + 1) + (isAmrap && !isDone ? '+' : '')
+      });
+    }
+    const gate = this._qmGate && this._qmGate.slot === it.slotId ? this._qmGate : null;
+    const cap = SL.repCap(it.inputType);
+    const repOptions = [];
+    for (let n = 0; n <= cap; n++) repOptions.push(String(n));
+    const gateTarget = gate ? SL.targetOf(it, gate.index) : SL.targetOf(it, Math.min(done, sets - 1));
+    const gateReps = gate ? String(gate.reps == null ? '' : gate.reps) : '';
+    const gateIdx = gateReps !== '' ? Math.max(0, Math.min(cap, Number(gateReps) || 0)) : Math.max(0, Math.min(cap, Number(gateTarget.reps) || 0));
+    const restActive = !!(restLeft > 0 && (!this.restSlot || this.restSlot === it.slotId));
+    const allDone = !it.skip && done >= sets;
+    const hasAutoRemaining = !it.skip && !allDone && !it.isCardio && !SL.isAmrapIndex(it, sets - 1);
+    return {
+      slot: it.slotId,
+      name: it.name,
+      skipped: !!it.skip,
+      allDone,
+      done,
+      sets,
+      dots,
+      isBW: !!it.isBW,
+      isCardio: !!it.isCardio,
+      canTapW: !it.isCardio && !!it.canAdjust,
+      editW: !!(this._qmEditW && this.focus === it.slotId),
+      weight: it.weightText,
+      unit: it.unitText || 'kg',
+      manual: !!it.manual,
+      autoText: it.baseText || it.autoText || '',
+      gateOpen: !!gate,
+      gateIndex: gate ? gate.index : -1,
+      gateTitle: gate ? ('第 ' + (gate.index + 1) + ' 组 · 目标 ' + gateTarget.text + (it.isCardio ? ' 分钟' : ' 次')) : '',
+      gateReps,
+      gateIdx,
+      repOptions,
+      repsUnit: it.isCardio ? '分钟' : '次',
+      restActive,
+      restUrgent: restLeft > 0 && restLeft <= 10,
+      restText: fmtSec(restLeft),
+      hasAutoRemaining,
+      effort: en.effort || '',
+      showEffort: allDone && !it.isCardio,
+      preview: it.preview || null
+    };
+  },
+  onQmDot(e) {
+    if (this._writing || this._saving) return;
+    const slot = e.currentTarget.dataset.slot || this.focus;
+    const index = Number(e.currentTarget.dataset.i);
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it || it.skip) return;
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const plan = SL.planIconTap(it, en, {
+      index,
+      stepperReps: '',
+      stepperDirty: false,
+      closesSession: SL.iconWouldClose((this.data.vm && this.data.vm.items) || [], it, en, index)
+    });
+    if (plan.kind === 'select' || plan.kind === 'noop') return;
+    if (plan.kind === 'gate') {
+      this._qmGate = { slot: it.slotId, index: plan.index, reps: '' };
+      this.refresh();
+      return;
+    }
+    if (plan.kind === 'confirm') {
+      this.pendingClose = plan.additions;
+      this.pendingCloseSlot = it.slotId;
+      this.setData({ closeConfirm: true });
+      return;
+    }
+    this.applyHomeBatch(it, plan.additions);
+  },
+  onQmGateReps(e) {
+    if (!this._qmGate) return;
+    this._qmGate.reps = String(e.detail.value == null ? '' : e.detail.value);
+    this.refresh();
+  },
+  onQmGateSave() {
+    if (!this._qmGate || this._writing || this._saving) return;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this._qmGate.slot);
+    if (!it) return;
+    const raw = String(this._qmGate.reps == null ? '' : this._qmGate.reps).trim();
+    if (raw === '') {
+      wx.showToast({ title: it.isCardio ? '请选择实际分钟' : '请选择末组实际次数', icon: 'none' });
+      return;
+    }
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const done = (en.groups || []).length;
+    const additions = [];
+    for (let i = done; i < this._qmGate.index; i++) {
+      const target = SL.targetOf(it, i);
+      additions.push({ index: i, reps: target.reps, weight: SL.setWeight(it, en, i) });
+    }
+    additions.push({ index: this._qmGate.index, reps: Number(raw), weight: SL.setWeight(it, en, this._qmGate.index) });
+    this._qmGate = null;
+    this.applyHomeBatch(it, additions);
+  },
+  onQmGateCancel() {
+    this._qmGate = null;
+    this.refresh();
+  },
+  onQmAll(e) {
+    if (this._writing || this._saving) return;
+    const slot = e.currentTarget.dataset.slot || this.focus;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it || it.skip) return;
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const done = (en.groups || []).length;
+    if (done >= it.sets) return;
+    if (SL.isAmrapIndex(it, it.sets - 1)) {
+      this._qmGate = { slot: it.slotId, index: it.sets - 1, reps: '' };
+      this.refresh();
+      return;
+    }
+    const additions = [];
+    for (let i = done; i < it.sets; i++) {
+      const target = SL.targetOf(it, i);
+      additions.push({ index: i, reps: target.reps, weight: SL.setWeight(it, en, i) });
+    }
+    if (SL.iconWouldClose((this.data.vm && this.data.vm.items) || [], it, en, it.sets - 1)) {
+      this.pendingClose = additions;
+      this.pendingCloseSlot = it.slotId;
+      this.setData({ closeConfirm: true });
+      return;
+    }
+    this.applyHomeBatch(it, additions);
+  },
+  applyHomeBatch(it, additions) {
+    if (this._writing || !it || !additions || !additions.length) return;
+    const en = this.entry(it.slotId);
+    const prev = JSON.parse(JSON.stringify(en));
+    this._writing = true;
+    const result = SL.commitBatch(en, it, additions, (next) => {
+      this.replaceEntry(it.slotId, next);
+      const ok = this.persistOpen();
+      if (!ok) this.replaceEntry(it.slotId, prev);
+      return ok;
+    });
+    this._writing = false;
+    if (!result.ok) {
+      wx.showToast({ title: result.reason === 'empty' ? '填写本次次数' : '这次没能记下', icon: 'none' });
+      this.refresh();
+      return;
+    }
+    if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+    this._qmGate = null;
+    if (result.last) {
+      this.restUntil = 0;
+      this.clearTimer();
+      this.refresh();
+      this.finishIfReady();
+      return;
+    }
+    this.restUntil = Date.now() + (it.rest || 60) * 1000;
+    this.restTotal = it.rest || 60;
+    this.restSlot = it.slotId;
+    this.armRest();
+    this.refresh();
+  },
+  onQmWeightToggle() {
+    this._qmEditW = !this._qmEditW;
+    this.refresh();
+  },
+  onQmEffort(e) {
+    const slot = e.currentTarget.dataset.slot || this.focus;
+    const val = e.currentTarget.dataset.v;
+    if (!slot || !val) return;
+    const en = this.entry(slot);
+    en.effort = en.effort === val ? '' : val;
+    if (!en.effort) delete en.effort;
+    this.persistOpen();
+    this.refresh();
+  },
+  openMissSheet(e) {
+    const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.logSlot || this.focus;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it) return;
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const groups = en.groups || [];
+    const rows = [];
+    for (let i = 0; i < (it.sets || 1); i++) {
+      const g = groups[i];
+      const target = SL.targetOf(it, i);
+      rows.push({
+        i,
+        label: '第 ' + (i + 1) + ' 组',
+        targetText: '目标 ' + target.text + (it.isCardio ? ' 分钟' : ' 次'),
+        reps: g ? String(g.reps) : String(Math.max(0, (Number(target.reps) || 1) - 1)),
+        weight: g ? String(g.weight) : String(SL.setWeight(it, en, i))
+      });
+    }
+    this.setData({
+      missSheet: {
+        slot: it.slotId,
+        name: it.name,
+        isBW: !!it.isBW,
+        isCardio: !!it.isCardio,
+        unit: it.unitText || 'kg',
+        repsUnit: it.isCardio ? '分钟' : '次',
+        rows
+      }
+    });
+  },
+  closeMissSheet() { this.setData({ missSheet: null }); },
+  onMissStep(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    const d = Number(e.currentTarget.dataset.d);
+    const ms = this.data.missSheet;
+    if (!ms || !ms.rows[i]) return;
+    const cur = Number(ms.rows[i].reps) || 0;
+    const next = Math.max(0, Math.min(ms.isCardio ? 300 : 60, cur + d));
+    const patch = {};
+    patch['missSheet.rows[' + i + '].reps'] = String(next);
+    this.setData(patch);
+  },
+  onMissInput(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    const k = e.currentTarget.dataset.k || 'reps';
+    const patch = {};
+    patch['missSheet.rows[' + i + '].' + k] = e.detail.value;
+    this.setData(patch);
+  },
+  onMissSave() {
+    const ms = this.data.missSheet;
+    if (!ms) return;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === ms.slot);
+    if (!it) return this.closeMissSheet();
+    const en = this.entry(it.slotId);
+    const prev = JSON.parse(JSON.stringify(en));
+    const nextGroups = ms.rows.map((r, i) => ({
+      reps: Math.max(0, Math.min(SL.repCap(it.inputType), Math.round(Number(r.reps) || 0))),
+      weight: ms.isBW || ms.isCardio ? SL.setWeight(it, en, i) : (isNaN(Number(r.weight)) ? SL.setWeight(it, en, i) : Number(r.weight))
+    }));
+    const next = Object.assign({}, en, { groups: nextGroups });
+    SL.syncEngine(next, it);
+    this.replaceEntry(it.slotId, next);
+    if (!this.persistOpen()) {
+      this.replaceEntry(it.slotId, prev);
+      wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+      return;
+    }
+    this.setData({ missSheet: null });
+    this.restUntil = 0;
+    this.clearTimer();
+    if (this.logOn && this.logSlot === it.slotId) this.logScreen = 'done';
+    this.refresh();
+    this.finishIfReady();
+  },
+  openTodayShare() {
+    if (!this.data.todayRecId) return;
+    this.setData({ share: { show: true, kind: 'day', recordId: this.data.todayRecId, week: 0, ym: '' } });
   },
   onStart() {
     if (this.data.home && this.data.home.slot) this.openLog(this.data.home.slot);
@@ -379,8 +690,16 @@ Page({
   onExpandOpen() { if (!this.expanded) { this.expanded = true; this.moreOpen = false; this.refresh(); } },
   onMore() { this.moreOpen = !this.moreOpen; this.setData({ moreOpen: this.moreOpen }); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
+  goOnboarding() {
+    if (this._navigatingOnboard) return;
+    this._navigatingOnboard = true;
+    wx.navigateTo({
+      url: '/pages/onboarding/onboarding',
+      complete: () => { this._navigatingOnboard = false; }
+    });
+  },
   goChoosePlan() { app.globalData.openPlanPicker = true; wx.switchTab({ url: '/pages/plan/plan' }); },
-  goImportBackup() { wx.switchTab({ url: '/pages/settings/settings' }); },
+  goImportBackup() { wx.navigateTo({ url: '/pages/settings/settings' }); },
   onResumePaused() {
     const st = this.data.emptyState;
     if (!st || !st.programId) return this.goChoosePlan();
@@ -394,7 +713,7 @@ Page({
       wx.showToast({ title: (err && err.message) || '恢复失败', icon: 'none' });
     }
   },
-  goMe() { this.moreOpen = false; this.persistOpen(); wx.switchTab({ url: '/pages/settings/settings' }); },
+  goMe() { this.moreOpen = false; this.persistOpen(); wx.navigateTo({ url: '/pages/settings/settings' }); },
   onEditLocked(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
@@ -727,12 +1046,17 @@ Page({
       cycle: doneCyc,
       adds: model.adds
     }, { recordId: rec.id }) : null;
+    const anatomySrc = rc && rc.muscles && RecapCards && RecapCards.anatomySvg
+      ? MiniCompanion.svgStringToDataUri(RecapCards.anatomySvg(rc.muscles, 'dark'))
+      : '';
     const result = model ? Object.assign(model, {
       context: Home.sessionStamp(s.rec.date, isCont ? s.week : cyc.wc, isCont ? 1 : cyc.cycle, s.rec.day),
       logId: rec.id,
       coachSrc: celCue ? celCue.src : '',
       coachMood: celCue ? celCue.mood : 'happy',
       coachHeadline: celCue ? celCue.headline : '',
+      anatomySrc,
+      adviceText: s ? FirstSession.advice(s) : '',
       volumeText: String(model.volume).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
       planTag: rc ? (rc.identity.name + ' · #' + rc.seq + ' 练') : '',
       weekTag: rc ? ('本周 ' + rc.matrix.weekDone + '/' + Math.max(1, rc.matrix.weekTotal)) : '',
@@ -778,6 +1102,7 @@ Page({
     if (this.recordId || this._saving || this.saveFail || (this.data && this.data.result)) return;
     const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     if (vm.locked || !(vm.total > 0 && vm.filled === vm.total)) return;
+    if (!FirstSession.summary({ entries: this.draft || {} }).valid) return;
     this.save();
   },
   closeResult() {
@@ -789,10 +1114,13 @@ Page({
   gotoGoals(e) {
     const gtab = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gtab) === 1 ? 1 : 0;
     const appInst = getApp();
-    if (appInst && appInst.globalData) appInst.globalData.reviewJump = { tab: 1, gtab };
+    if (appInst && appInst.globalData) {
+      appInst.globalData.statsSeg = 2;
+      appInst.globalData.statsGtab = gtab;
+    }
     this.setData({ result: null });
     if (wx.showTabBar) wx.showTabBar({ animation: false });
-    wx.switchTab({ url: '/pages/review/review' });
+    wx.switchTab({ url: '/pages/stats/stats' });
   },
   openShare(e) {
     const id = e.currentTarget.dataset.id;
@@ -968,6 +1296,12 @@ Page({
           }
         }
         this.setData(patch);
+      } else if (!this.logOn && this.data.qm && (!this.restSlot || this.restSlot === this.data.qm.slot)) {
+        this.setData({
+          'qm.restActive': true,
+          'qm.restUrgent': left <= 10,
+          'qm.restText': fmtSec(left)
+        });
       }
     }, 250);
   },
@@ -1090,13 +1424,17 @@ Page({
     }
     this.applyBatch(it, plan.additions);
   },
-  onCloseConfirmNo() { this.pendingClose = null; this.setData({ closeConfirm: false }); },
+  onCloseConfirmNo() { this.pendingClose = null; this.pendingCloseSlot = null; this.setData({ closeConfirm: false }); },
   onCloseConfirmYes() {
-    const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    const slot = this.pendingCloseSlot || this.logSlot || this.focus;
+    const it = (this.data.vm.items || []).find((x) => x.slotId === slot);
     const additions = this.pendingClose;
     this.pendingClose = null;
+    this.pendingCloseSlot = null;
     this.setData({ closeConfirm: false });
-    if (it && additions) this.applyBatch(it, additions);
+    if (!it || !additions) return;
+    if (this.logOn && this.logSlot === slot) this.applyBatch(it, additions);
+    else this.applyHomeBatch(it, additions);
   },
   applyBatch(it, additions) {
     if (this._writing || !it || !additions) return;

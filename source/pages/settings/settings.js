@@ -13,6 +13,28 @@ function libNames(db) {
   return m;
 }
 const LIFT_NAMES = GZ.LIFT_ORDER.map((k) => GZ.LIFTS[k]);
+const GENDER_OPTS = [
+  { key: '', label: '未设置' },
+  { key: 'male', label: '男' },
+  { key: 'female', label: '女' },
+  { key: 'undisclosed', label: '保密' }
+];
+const GENDER_LABELS = GENDER_OPTS.map((g) => g.label);
+const COMP_PREF_KEY = 'seven_companion_prefs';
+
+function loadCompanionPrefs() {
+  try {
+    const raw = wx.getStorageSync(COMP_PREF_KEY);
+    if (raw && typeof raw === 'object') {
+      return { enabled: raw.enabled !== false, haptic: raw.haptic !== false };
+    }
+  } catch (e) {}
+  return { enabled: true, haptic: true };
+}
+
+function saveCompanionPrefs(prefs) {
+  try { wx.setStorageSync(COMP_PREF_KEY, prefs); } catch (e) {}
+}
 
 function setPath(obj, path, val) {
   const ks = path.split('.'); let o = obj;
@@ -67,7 +89,11 @@ function syncOpenTargets(targets, opts) {
 Page({
   data: {
     p: null, hasPlan: false, planName: '', planCount: 0,
-    profile: { name: '', handle: '', signature: '', showWeight: false },
+    profile: { name: '', handle: '', signature: '', avatar: '', gender: '', showWeight: false },
+    genderLabels: GENDER_LABELS,
+    genderIdx: 0,
+    companionPrefs: { enabled: true, haptic: true },
+    advancedOpen: false,
     lifts: [], steps: [], days: [], dIdx: 0,
     libNames: { main: [], assist: [], accessory: [], cardio: [] },
     libCount: 0, customCount: 0, liftNames: LIFT_NAMES,
@@ -120,11 +146,15 @@ Page({
     const isWave = hasPlan && curProg === 'w531';
     const showTM = isGz || isWave;
     const pRules = hasPlan && GZ.progressionRules ? GZ.progressionRules(curProg, P.__rounds, active) : { name: curProg, summary: '' };
+    const profile = Share.profile(P.shareProfile);
+    const genderIdx = Math.max(0, GENDER_OPTS.findIndex((g) => g.key === (profile.gender || '')));
     this.setData({
       p: P, hasPlan, dIdx,
       planName: active ? active.name : '尚未选择计划',
       planCount: programs.length,
-      profile: Share.profile(P.shareProfile),
+      profile,
+      genderIdx,
+      companionPrefs: loadCompanionPrefs(),
       isGz, isWave, showTM,
       mainLabel: GZ.roleLabel(curProg, 'main'),
       progName: pRules.name, progSummary: pRules.summary,
@@ -171,6 +201,78 @@ Page({
       pp.showWeight = !!e.detail.value;
       db.params.shareProfile = Share.profile(pp);
     }, e.detail.value ? '卡片会显示已记录的当天体重' : '卡片不再公开体重');
+  },
+  onProfileGender(e) {
+    const idx = Number(e.detail.value) || 0;
+    const opt = GENDER_OPTS[idx] || GENDER_OPTS[0];
+    this.mutate((db) => {
+      const pp = Share.profile(db.params.shareProfile);
+      pp.gender = opt.key;
+      db.params.shareProfile = Share.profile(pp);
+    }, '分享名片已保存');
+  },
+  onChooseAvatar() {
+    if (!wx.chooseMedia) {
+      wx.showToast({ title: '当前基础库不支持选图', icon: 'none' });
+      return;
+    }
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        const f = res && res.tempFiles && res.tempFiles[0];
+        if (!f || !f.tempFilePath) return;
+        const readAsDataUri = (filePath) => {
+          const fs = wx.getFileSystemManager && wx.getFileSystemManager();
+          if (!fs) return;
+          fs.readFile({
+            filePath,
+            encoding: 'base64',
+            success: (r) => {
+              const uri = 'data:image/jpeg;base64,' + r.data;
+              if (uri.length >= 180000) {
+                wx.showToast({ title: '图片偏大，请换一张小一点的头像', icon: 'none' });
+                return;
+              }
+              this.mutate((db) => {
+                const pp = Share.profile(db.params.shareProfile);
+                pp.avatar = uri;
+                db.params.shareProfile = Share.profile(pp);
+              }, '头像已更新');
+            }
+          });
+        };
+        if (wx.compressImage) {
+          wx.compressImage({
+            src: f.tempFilePath,
+            quality: 55,
+            success: (c) => readAsDataUri(c.tempFilePath),
+            fail: () => readAsDataUri(f.tempFilePath)
+          });
+        } else {
+          readAsDataUri(f.tempFilePath);
+        }
+      }
+    });
+  },
+  onClearAvatar() {
+    this.mutate((db) => {
+      const pp = Share.profile(db.params.shareProfile);
+      pp.avatar = '';
+      db.params.shareProfile = Share.profile(pp);
+    }, '已清除头像');
+  },
+  onCompanionPref(e) {
+    const k = e.currentTarget.dataset.k;
+    const prefs = loadCompanionPrefs();
+    prefs[k] = !!e.detail.value;
+    saveCompanionPrefs(prefs);
+    this.setData({ companionPrefs: prefs });
+    wx.showToast({ title: '训练伙伴偏好已保存', icon: 'none' });
+  },
+  toggleAdvanced() {
+    this.setData({ advancedOpen: !this.data.advancedOpen });
   },
   onParam(e) {
     const k = e.currentTarget.dataset.k; let v = parseFloat(e.detail.value);

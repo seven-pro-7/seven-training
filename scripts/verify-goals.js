@@ -336,10 +336,10 @@ async function testCycleAndRecap() {
   assert.strictEqual(appJs.indexOf('完不成无损失'), -1, 'Web 已彻底清除 AI 味解释文案');
   assert.strictEqual(appJs.indexOf('长期标杆'), -1, 'Web 已移除手动长期标杆卡片');
 
-  var mpReview = fs.readFileSync(path.join(ROOT, 'source/pages/review/review.wxml'), 'utf8');
-  assert.strictEqual(mpReview.indexOf('{{bento.badges}}'), -1, '小程序成就卡已去除分母压迫感');
-  assert.ok(mpReview.indexOf('目标挑战') >= 0 && mpReview.indexOf('已点亮') >= 0 && mpReview.indexOf('gb-tick') >= 0, '小程序已同步双 Tab 与双节点主次目标');
-  assert.strictEqual(mpReview.indexOf('长期标杆'), -1, '小程序已移除手动长期标杆卡片');
+  var mpStats = fs.readFileSync(path.join(ROOT, 'source/pages/stats/stats.wxml'), 'utf8');
+  assert.strictEqual(mpStats.indexOf('{{bento.badges}}'), -1, '小程序成就卡已去除分母压迫感');
+  assert.ok(mpStats.indexOf('本周目标') >= 0 && mpStats.indexOf('已点亮荣誉') >= 0 && mpStats.indexOf('openBadgeCard') >= 0, '小程序已同步目标分段与成就纪念卡');
+  assert.strictEqual(mpStats.indexOf('长期标杆'), -1, '小程序已移除手动长期标杆卡片');
 
   var mpTrain = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
   assert.ok(mpTrain.indexOf('result.socialStamp') >= 0 && mpTrain.indexOf('gotoGoals') >= 0, '小程序完成页已接入单一焦点纪念/目标卡直达');

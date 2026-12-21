@@ -211,22 +211,75 @@ async function runRuntimeChecks() {
   assert.strictEqual(initDb.days.length, 0);
   assert.strictEqual(initDb.records.length, 0);
 
-  // 实例化 5 个主页面并在空白档案下执行 onLoad + onShow
+  // 校验 3 Tab 信息架构与页面注册表
+  const appJson = JSON.parse(fs.readFileSync(path.join(SOURCE, 'app.json'), 'utf8'));
+  const tabPages = (appJson.tabBar && appJson.tabBar.list || []).map((t) => t.pagePath);
+  assert.deepStrictEqual(tabPages, ['pages/train/train', 'pages/plan/plan', 'pages/stats/stats'], '底部 tabBar 应收敛为 3 Tab');
+  assert.ok(appJson.pages.includes('pages/onboarding/onboarding'), 'app.json 应注册 pages/onboarding');
+  assert.ok(appJson.pages.includes('pages/exercise-detail/exercise-detail'), 'app.json 应注册 pages/exercise-detail');
+  assert.ok(appJson.pages.includes('pages/settings/settings'), 'pages/settings 应保留为二级页');
+  assert.ok(!appJson.pages.includes('pages/review/review'), '冗余 pages/review 应已清理');
+
+  // 路由完整性静态检查：确保所有 /pages/... 跳转都注册在 app.json，且 switchTab/navigateTo 不错配
+  const registered = new Set(appJson.pages);
+  const tabSet = new Set(tabPages);
+  const scanDirs = [path.join(SOURCE, 'pages'), path.join(SOURCE, 'components')];
+  const routeFiles = [];
+  (function walk(dir) {
+    fs.readdirSync(dir).forEach((entry) => {
+      const full = path.join(dir, entry);
+      if (fs.statSync(full).isDirectory()) walk(full);
+      else if (entry.endsWith('.js')) routeFiles.push(full);
+    });
+  })(scanDirs[0]);
+  (function walk(dir) {
+    fs.readdirSync(dir).forEach((entry) => {
+      const full = path.join(dir, entry);
+      if (fs.statSync(full).isDirectory()) walk(full);
+      else if (entry.endsWith('.js')) routeFiles.push(full);
+    });
+  })(scanDirs[1]);
+  routeFiles.forEach((f) => {
+    const src = fs.readFileSync(f, 'utf8');
+    const re = /wx\.(navigateTo|redirectTo|reLaunch|switchTab)\(\s*\{\s*url:\s*['"]\/(pages\/[^'"?]+)/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const method = m[1], target = m[2];
+      assert.ok(registered.has(target), `${path.relative(ROOT, f)} 跳转到未注册页面: ${target}`);
+      if (method === 'switchTab') assert.ok(tabSet.has(target), `${path.relative(ROOT, f)} switchTab 目标不是 Tab: ${target}`);
+      if (method === 'navigateTo') assert.ok(!tabSet.has(target), `${path.relative(ROOT, f)} navigateTo 不能跳 Tab 页: ${target}`);
+    }
+  });
+
+  // 实例化主页面 + 二级页并在空白档案下执行 onLoad + onShow
   const pages = {
     train: instantiatePage('train', 'pages/train/train.js'),
     plan: instantiatePage('plan', 'pages/plan/plan.js'),
     stats: instantiatePage('stats', 'pages/stats/stats.js'),
-    review: instantiatePage('review', 'pages/review/review.js'),
-    settings: instantiatePage('settings', 'pages/settings/settings.js')
+    settings: instantiatePage('settings', 'pages/settings/settings.js'),
+    onboarding: instantiatePage('onboarding', 'pages/onboarding/onboarding.js')
   };
 
   Object.keys(pages).forEach((k) => {
-    if (pages[k].onLoad) pages[k].onLoad();
+    if (pages[k].onLoad) pages[k].onLoad({});
     if (pages[k].onShow) pages[k].onShow();
   });
 
   assert.strictEqual(pages.train.data.vm, null);
   assert.strictEqual(pages.train.data.emptyState.kind, 'none');
+  assert.ok(pages.onboarding.data.goals.length >= 5, '首练向导应提供目标选项');
+  pages.onboarding.onPickGoal({ currentTarget: { dataset: { v: 'muscle' } } });
+  pages.onboarding.onGoalNext();
+  pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'place', v: '健身房' } } });
+  pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'frequency', v: 3 } } });
+  pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'experience', v: '零基础' } } });
+  pages.onboarding.onMatch();
+  pages.onboarding.onSkipHello();
+  assert.strictEqual(pages.onboarding.data.screen, 'result', '首练向导应顺利进入推荐结果页');
+  assert.ok(pages.onboarding.data.plan && pages.onboarding.data.planDays.length > 0, '首练推荐结果应包含完整首日预览');
+  pages.onboarding.onOpenGuide({ currentTarget: { dataset: { name: pages.onboarding.data.planDays[0].slots[0].name } } });
+  assert.ok(pages.onboarding.data.guideSheet && pages.onboarding.data.guideSheet.src, '首练预览点击动作应弹出动作图解');
+  pages.onboarding.onCloseGuide();
   assert.ok(pages.train.data.companionSrc.startsWith('data:image/svg+xml;base64,'), '训练伙伴应编码为稳定 base64 SVG');
   assert.ok(pages.train.data.topInset >= 103, `自定义导航栏顶部安全区应避开灵动岛与微信胶囊(实际 ${pages.train.data.topInset})`);
   assert.strictEqual(pages.train.data.navTop, 61, '单动作页顶部返回栏应与微信胶囊顶边对齐');
@@ -308,11 +361,64 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.plan.data.hasPlan, true);
   assert.strictEqual(pages.plan.data.activeProgram.template, 'machine_two');
 
-  // 全部 5 个主页面切入有计划状态零报错
-  Object.keys(pages).forEach((k) => pages[k].onShow());
+  // 全部主页面切入有计划状态零报错
+  ['train', 'plan', 'stats', 'settings'].forEach((k) => pages[k].onShow());
   assert.ok(pages.train.data.vm && pages.train.data.vm.items.length > 0);
   assert.strictEqual(pages.stats.data.hasPlan, true);
   assert.strictEqual(pages.settings.data.hasPlan, true);
+  assert.strictEqual(pages.settings.data.advancedOpen, false, '设置页高级参数默认应折叠');
+  pages.settings.toggleAdvanced();
+  assert.strictEqual(pages.settings.data.advancedOpen, true);
+  pages.settings.onCompanionPref({ currentTarget: { dataset: { k: 'haptic' } }, detail: { value: false } });
+  assert.strictEqual(pages.settings.data.companionPrefs.haptic, false);
+  pages.settings.onCompanionPref({ currentTarget: { dataset: { k: 'haptic' } }, detail: { value: true } });
+
+  // 阶段二：验证首页 Quick Menu 直接点组、未完成多组补填、进度矩阵 is-doing 与结算热力图
+  assert.ok(pages.train.data.qm && pages.train.data.qm.dots.length > 0, '今天页应渲染首页 Quick Menu 圆点');
+  const firstSlotId = pages.train.data.qm.slot;
+  pages.train.onQmDot({ currentTarget: { dataset: { slot: firstSlotId, i: 0 } } });
+  assert.ok(pages.train.data.qm.done >= 1, '点击首页 Quick Menu 圆点应直接记组');
+  pages.train.openMissSheet({ currentTarget: { dataset: { slot: firstSlotId } } });
+  assert.ok(pages.train.data.missSheet && pages.train.data.missSheet.rows.length > 0, '应能打开未完成多组补填面板');
+  pages.train.onMissSave();
+  assert.strictEqual(pages.train.data.missSheet, null);
+
+  // 阶段四：存在进行中草稿时，计划页进度矩阵应点亮 is-doing，且支持阶段卡、槽位调重与多维筛选
+  pages.plan.onShow();
+  assert.ok(pages.plan.data.phase && pages.plan.data.phase.label, '计划页应展示训练阶段与意图卡');
+  const hasDoingCell = (pages.plan.data.vm.rows || []).some((r) => (r.cells || []).some((c) => c.isDoing));
+  assert.strictEqual(hasDoingCell, true, '存在未保存训练草稿时，计划页矩阵应点亮 is-doing');
+  pages.plan.openSlotSheet({ currentTarget: { dataset: { si: 0 } } });
+  assert.ok(pages.plan.data.slotSheet && pages.plan.data.slotSheet.guide, '计划页点击当前状态动作行应弹出槽位调整与图解面板');
+  pages.plan.closeSlotSheet();
+  pages.plan.onExtraFilter({ currentTarget: { dataset: { k: 'experience', v: '零基础' } } });
+  assert.ok(pages.plan.data.extraCount === 1 && pages.plan.data.catalog.length > 0, '计划库多维筛选应生效');
+  pages.plan.clearExtraFilters();
+
+  // 完成第一练（补齐全部动作），验证关闭确认 + 结算页 + 趋势三段（趋势/复盘/目标）+ 动作详情整页下钻 + 成就纪念卡
+  const allSlotIds = pages.train.data.vm.items.map((it) => it.slotId);
+  allSlotIds.forEach((sid) => {
+    pages.train.onQmAll({ currentTarget: { dataset: { slot: sid } } });
+  });
+  if (pages.train.data.closeConfirm) pages.train.onCloseConfirmYes();
+  assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc, '完成结算页应生成肌群解剖热力图 base64 SVG');
+
+  pages.stats.onShow();
+  assert.ok(pages.stats.data.recap && pages.stats.data.recap.status, '复盘分段应绑定 vm.recap 阶段状态');
+  assert.ok(pages.stats.data.weekGroups.length >= 1, '复盘分段应按周汇总训练日志');
+  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
+  assert.ok(pages.stats.data.periodGoals.length >= 1, '目标分段应展示本周/本月目标');
+  if (pages.stats.data.honors.length) {
+    pages.stats.openBadgeCard({ currentTarget: { dataset: { idx: 0 } } });
+    assert.strictEqual(pages.stats.data.badgeOpen, true, '点击已点亮荣誉应打开成就纪念卡弹层');
+    pages.stats.closeBadgeCard();
+  }
+
+  const firstExName = pages.train.data.vm.items[0].name;
+  const exDetailPage = instantiatePage('exercise-detail', 'pages/exercise-detail/exercise-detail.js');
+  exDetailPage.onLoad({ name: encodeURIComponent(firstExName) });
+  assert.ok(exDetailPage.data.detail && exDetailPage.data.kpis.length === 4, '动作详情页应正确渲染三模态 KPI 与历史');
+  assert.ok(exDetailPage.data.recent.length >= 1, '动作详情页应展示刚刚完成的训练记录');
 
   // 手动同步并检查云端已保存
   const syncRes = await cloud.syncNow({ reason: 'manual' });
@@ -320,11 +426,20 @@ async function runRuntimeChecks() {
   assert.ok(remoteState.db && remoteState.db.programs.length === 1);
   assert.strictEqual(cloud.statusSummary().state, 'synced');
 
-  // 模拟开启第 2 套计划并验证独立性
+  // 模拟开启第 2 套计划并验证多计划独立性 + 历史计划只读视图
+  const firstRecId = store.load().records[0].id;
+  const firstPid = store.load().programs[0].id;
   pages.plan.openPreview({ currentTarget: { dataset: { id: 'db_two' } } });
   pages.plan.startSelectedPlan();
   assert.strictEqual(store.load().programs.length, 2);
-  const firstPid = store.load().programs[0].id;
+
+  pages.stats.onShow();
+  pages.stats.onSwitchProgram({ currentTarget: { dataset: { id: firstPid } } });
+  assert.strictEqual(pages.stats.data.readOnly, true, '在趋势/复盘切换到非当前计划应自动进入只读模式');
+  const sessDetailPage = instantiatePage('session-detail', 'pages/session-detail/session-detail.js');
+  sessDetailPage.onLoad({ id: encodeURIComponent(firstRecId), pid: encodeURIComponent(firstPid) });
+  assert.strictEqual(sessDetailPage.data.readOnly, true, '查看非当前计划的单次详情应为只读态');
+
   pages.plan.onSwitchProgram({ currentTarget: { dataset: { id: firstPid } } });
   assert.strictEqual(store.load().activeProgramId, firstPid);
 

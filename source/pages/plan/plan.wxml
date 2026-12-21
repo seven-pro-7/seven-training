@@ -1,3 +1,4 @@
+<import src="../exercise-guide.wxml" />
 <view class="page">
   <view class="seg" wx:if="{{hasPlan}}">
     <view class="seg-i {{mode === 'current' ? 'on' : ''}}" data-m="current" bindtap="onMode">当前计划</view>
@@ -31,6 +32,17 @@
         </view>
         <view class="mp-add" data-m="catalog" bindtap="onMode">+ 从计划库开启一套新计划</view>
       </view>
+    </view>
+
+    <!-- 训练阶段与节奏意图卡 -->
+    <view class="card phase-card" wx:if="{{phase}}">
+      <view class="row between" style="margin-bottom: 10rpx">
+        <text class="phase-tag stage-{{phase.stage}}">{{phase.label}}</text>
+        <text class="cap">聚焦 {{phase.day}}</text>
+      </view>
+      <text class="phase-sum">{{phase.summary}}</text>
+      <text class="phase-adv" wx:if="{{phase.advice}}">{{phase.advice}}</text>
+      <view class="cadence-tip" wx:if="{{cadenceTip}}">{{cadenceTip}}</view>
     </view>
 
     <!-- 下一次 + 进度 -->
@@ -77,26 +89,28 @@
       </view>
       <view wx:for="{{vm.rows}}" wx:key="week" wx:for-item="row" class="grid-row">
         <view class="gw"><text class="num">W{{vm.continuous ? row.week : row.wc}}</text><text class="dltag" wx:if="{{row.deload}}">减载</text></view>
-        <view wx:for="{{row.cells}}" wx:key="day" wx:for-item="c" class="gcell {{c.status}}" data-c="{{c}}" bindtap="onCell">
+        <view wx:for="{{row.cells}}" wx:key="day" wx:for-item="c" class="gcell {{c.status}} {{c.isDoing ? 'is-doing' : ''}}" data-c="{{c}}" bindtap="onCell">
           <text class="cw num">{{c.w}}</text>
           <text class="cd num" wx:if="{{c.status === 'done' && c.dateShort}}">{{c.dateShort}}</text>
+          <text class="cd" wx:elif="{{c.isDoing}}">进行中</text>
           <view class="cdot" wx:if="{{c.status === 'done'}}" style="background: {{c.color}}"></view>
         </view>
       </view>
       <view class="legend">
-        <view class="lg"><view class="sw" style="background: #2D8A5B"></view>已完成 · 圆点为判定</view>
+        <view class="lg"><view class="sw" style="background: #2D8A5B"></view>已完成</view>
+        <view class="lg"><view class="sw" style="background: #FDECE4; box-shadow: inset 0 0 0 2px #E06A3C"></view>进行中</view>
         <view class="lg"><view class="sw" style="box-shadow: inset 0 0 0 2px #E06A3C"></view>下一次</view>
-        <view class="lg"><view class="sw" style="background: #CBD0D8"></view>每次加重的推演</view>
+        <view class="lg"><view class="sw" style="background: #CBD0D8"></view>推演</view>
       </view>
     </view>
 
-    <!-- 当前状态 -->
+    <!-- 当前状态（点击可调重、换动作、看图解或看趋势） -->
     <view class="card" wx:if="{{vm.overview && vm.overview.length}}">
-      <view class="card-title"><text class="t">当前状态</text><text class="s">自动更新</text></view>
+      <view class="card-title"><text class="t">当前状态</text><text class="s">点击动作可调重或看趋势</text></view>
       <view class="seg">
         <view wx:for="{{vm.overview}}" wx:key="day" class="seg-i {{ovIdx === index ? 'on' : ''}}" data-i="{{index}}" bindtap="onOv"><text class="num">{{item.day}}</text></view>
       </view>
-      <view class="ov-row" wx:for="{{vm.overview[ovIdx].slots}}" wx:key="id">
+      <view class="ov-row tap" wx:for="{{vm.overview[ovIdx].slots}}" wx:key="id" data-si="{{index}}" bindtap="openSlotSheet">
         <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
         <view class="ov-main">
           <text class="ovn">{{item.name}}</text>
@@ -106,6 +120,7 @@
           <text class="num ov-w">{{item.weight}}<text class="ov-u" wx:if="{{!item.isCardio && !item.isBW}}"> kg</text></text>
           <text class="ov-last"><text style="color: {{item.lastColor}}">{{item.last}}</text><text class="green" wx:if="{{item.gain}}"> {{item.gain}}</text></text>
         </view>
+        <text class="chev" style="margin-left: 10rpx">›</text>
       </view>
     </view>
   </block>
@@ -191,6 +206,27 @@
 
     <view class="cat-search">
       <input class="cat-search-in" value="{{q}}" placeholder="搜索计划名、目标、器材或动作" placeholder-class="ph" bindinput="onQuery" />
+      <text class="cat-flt-btn {{extraCount > 0 ? 'on' : ''}}" bindtap="toggleExtraFilters">筛选{{extraCount > 0 ? ' · ' + extraCount : ''}}</text>
+    </view>
+    <view class="card flt-card" wx:if="{{extraFilterOpen}}">
+      <view class="flt-grp" wx:for="{{extraFilters}}" wx:key="key" wx:for-item="fg">
+        <text class="flt-label">{{fg.label}}</text>
+        <view class="wiz-chips">
+          <view
+            wx:for="{{fg.options}}"
+            wx:key="value"
+            wx:for-item="opt"
+            class="wiz-chip {{extraSelected[fg.key] === opt.value ? 'on' : ''}}"
+            data-k="{{fg.key}}"
+            data-v="{{opt.value}}"
+            bindtap="onExtraFilter"
+          >{{opt.label}}</view>
+        </view>
+      </view>
+      <view class="row between" style="margin-top: 12rpx">
+        <text class="cap">已匹配 {{catalog.length}} / {{catalogTotal}} 套</text>
+        <text class="flt-clear" wx:if="{{extraCount > 0}}" bindtap="clearExtraFilters">清除筛选</text>
+      </view>
     </view>
     <view class="seg cat-seg">
       <view wx:for="{{placeTabs}}" wx:key="key" class="seg-i {{place === item.key ? 'on' : ''}}" data-v="{{item.key}}" bindtap="onPlace">{{item.label}}</view>
@@ -212,9 +248,56 @@
           <text class="cat-more">查看安排 ›</text>
         </view>
       </view>
-      <view class="empty-tip" wx:if="{{!catalog.length}}">没有匹配的训练计划，请调整关键词或场地筛选</view>
+      <view class="empty-tip" wx:if="{{!catalog.length}}">没有匹配的训练计划，请调整关键词或筛选条件</view>
     </view>
   </block>
+
+  <!-- 计划内槽位调整面板 -->
+  <view class="mask" wx:if="{{slotSheet}}" bindtap="closeSlotSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="grabber"></view>
+      <view class="row between">
+        <text class="sheet-cap">{{slotSheet.dayId}} · {{slotSheet.badge}}</text>
+        <text class="slot-trend-link" bindtap="openSlotTrend">查看动作趋势 ›</text>
+      </view>
+      <view class="sheet-title">{{slotSheet.name}}</view>
+      <text class="cap" wx:if="{{slotSheet.stage}}">{{slotSheet.stage}}</text>
+
+      <view class="slot-edit-box" wx:if="{{slotSheet.canAdjust}}">
+        <text class="slot-ek">下次建议重量（kg）</text>
+        <view class="slot-wrow">
+          <view class="slot-step" data-d="-1" bindtap="onSlotWeightStep">−</view>
+          <input class="slot-win num" type="digit" value="{{slotSheet.weightStr}}" bindinput="onSlotWeightInput" />
+          <view class="slot-step" data-d="1" bindtap="onSlotWeightStep">+</view>
+          <view class="slot-save" bindtap="saveSlotWeight">保存</view>
+        </view>
+      </view>
+
+      <view class="slot-edit-box">
+        <view class="row between">
+          <text class="slot-ek">永久更换动作</text>
+          <picker range="{{slotSheet.opts}}" value="{{slotSheet.optIdx}}" bindchange="onSlotSwap">
+            <text class="slot-swap-btn">从同角色动作库选择 ›</text>
+          </picker>
+        </view>
+      </view>
+
+      <view class="slot-edit-box" wx:if="{{slotSheet.guide}}">
+        <view class="row between" bindtap="toggleSlotGuide">
+          <text class="slot-ek">动作图解与要点</text>
+          <text class="slot-trend-link">{{slotGuideOpen ? '收起' : '展开'}}</text>
+        </view>
+        <view wx:if="{{slotGuideOpen}}" style="margin-top: 16rpx">
+          <image class="guide-figure" src="{{slotSheet.guide.src}}" mode="aspectFit" aria-label="{{slotSheet.name}}动作示意" />
+          <template is="exercise-tips" data="{{guide: slotSheet.guide}}" />
+        </view>
+      </view>
+
+      <view class="sheet-btns">
+        <view class="btn-ghost solid" bindtap="closeSlotSheet">完成</view>
+      </view>
+    </view>
+  </view>
 
   <!-- 计划详情预览与开始弹层 -->
   <view class="mask" wx:if="{{preview}}" bindtap="closePreview">
@@ -232,15 +315,17 @@
       </view>
       <view class="pv-day-head" wx:if="{{preview.days[previewDayIdx]}}">
         <text class="strong">{{preview.days[previewDayIdx].id}} · {{preview.days[previewDayIdx].name}}</text>
+        <text class="cap" style="margin-left: 12rpx">点击动作看图解</text>
       </view>
       <view class="list" wx:if="{{preview.days[previewDayIdx]}}">
-        <view class="cell pv-slot" wx:for="{{preview.days[previewDayIdx].slots}}" wx:key="name">
+        <view class="cell pv-slot tap" wx:for="{{preview.days[previewDayIdx].slots}}" wx:key="name" data-name="{{item.name}}" bindtap="openPreviewGuide">
           <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
           <view class="pv-slot-main">
             <text class="pv-slot-n">{{item.name}}</text>
             <text class="cap">{{item.text}}{{item.rest ? ' · 休 ' + item.rest + 's' : ''}}</text>
           </view>
           <text class="num pv-slot-w" wx:if="{{item.weight}}">{{item.weight}}</text>
+          <text class="chev">›</text>
         </view>
       </view>
       <text class="cap pv-ref" wx:if="{{preview.reference}}">{{preview.reference}}</text>
@@ -249,6 +334,20 @@
         <view class="btn-ghost" bindtap="closePreview">先看看</view>
         <view class="btn-ghost solid" wx:if="{{preview.needsMax}}" bindtap="goSetOneRM">去填 1RM</view>
         <view class="btn-ghost solid" wx:else bindtap="startSelectedPlan">{{preview.live ? '切换到这套计划' : '开始这套计划'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 预览动作图解弹层 -->
+  <view class="mask" style="z-index: 95" wx:if="{{guideSheet}}" bindtap="closeGuideSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="grabber"></view>
+      <view class="sheet-title">{{guideSheet.name}}</view>
+      <text class="cap">{{guideSheet.guide.equipLabel}}</text>
+      <image class="guide-figure" style="margin-top: 16rpx" src="{{guideSheet.guide.src}}" mode="aspectFit" aria-label="{{guideSheet.name}}动作示意" />
+      <template is="exercise-tips" data="{{guide: guideSheet.guide}}" />
+      <view class="sheet-btns">
+        <view class="btn-ghost solid" bindtap="closeGuideSheet">知道了</view>
       </view>
     </view>
   </view>

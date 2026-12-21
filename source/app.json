@@ -3,10 +3,11 @@
     "pages/train/train",
     "pages/plan/plan",
     "pages/stats/stats",
-    "pages/review/review",
+    "pages/onboarding/onboarding",
     "pages/settings/settings",
     "pages/library/library",
     "pages/exercise-swap/exercise-swap",
+    "pages/exercise-detail/exercise-detail",
     "pages/session-detail/session-detail",
     "pages/session-edit/session-edit"
   ],
@@ -40,18 +41,6 @@
         "text": "趋势",
         "iconPath": "assets/tab-stats.png",
         "selectedIconPath": "assets/tab-stats-on.png"
-      },
-      {
-        "pagePath": "pages/review/review",
-        "text": "回顾",
-        "iconPath": "assets/tab-review.png",
-        "selectedIconPath": "assets/tab-review-on.png"
-      },
-      {
-        "pagePath": "pages/settings/settings",
-        "text": "设置",
-        "iconPath": "assets/tab-me.png",
-        "selectedIconPath": "assets/tab-me-on.png"
       }
     ]
   },

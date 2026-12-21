@@ -244,14 +244,20 @@ function verifyMiniprogram() {
   stack[2].onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '-1' } } });
   stack[2].onNote({ detail: { value: origRec.note || '' } });
   stack[2].onSave();
-  // 验证 review 页点击修改也走 session-edit，不切换训练 Tab
-  wx.switchTab({ url: '/pages/review/review' });
-  stack[0].edit({ currentTarget: { dataset: { id: recId } } });
+  // 验证 stats 复盘分段点击日志进入 session-detail 再进入 session-edit，不切换训练 Tab
+  wx.switchTab({ url: '/pages/stats/stats' });
+  stack[0].onSeg({ currentTarget: { dataset: { s: 1 } } });
+  stack[0].openSession({ currentTarget: { dataset: { id: recId } } });
   assert.strictEqual(stack.length, 2);
-  assert.strictEqual(stack[1].route, 'pages/session-edit/session-edit');
-  stack[1].onCancel();
+  assert.strictEqual(stack[1].route, 'pages/session-detail/session-detail');
+  stack[1].editRecord();
+  assert.strictEqual(stack.length, 3);
+  assert.strictEqual(stack[2].route, 'pages/session-edit/session-edit');
+  stack[2].onCancel();
+  assert.strictEqual(stack.length, 2);
+  wx.navigateBack();
   assert.strictEqual(stack.length, 1);
-  assert.strictEqual(stack[0].route, 'pages/review/review');
+  assert.strictEqual(stack[0].route, 'pages/stats/stats');
 
   console.log('ok  小程序页面栈：调整今天已移除，更换动作 / 计划日详情 / 独立历史编辑页推入、数据回填、取消与保存均通过');
 }

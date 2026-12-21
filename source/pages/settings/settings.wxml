@@ -14,20 +14,41 @@
   </view>
   <view class="sec-f">训练数据默认优先保存在本机（离线可正常记录），联网后自动按当前微信账号安全隔离同步到云端。</view>
 
-  <view class="sec-h">训练计划</view>
+  <view class="sec-h">训练计划与伙伴</view>
   <view class="list">
     <view class="cell tap" bindtap="goPlans">
       <text class="flex1">当前计划</text>
       <text class="val">{{planName}}{{planCount > 1 ? '（共 ' + planCount + ' 套）' : ''}}</text>
       <text class="chev">›</text>
     </view>
+    <view class="cell">
+      <text class="flex1">训练伙伴陪伴与情绪反馈</text>
+      <switch checked="{{companionPrefs.enabled}}" color="#141414" data-k="enabled" bindchange="onCompanionPref" />
+    </view>
+    <view class="cell">
+      <text class="flex1">伙伴互动与记组触感反馈</text>
+      <switch checked="{{companionPrefs.haptic}}" color="#141414" data-k="haptic" bindchange="onCompanionPref" />
+    </view>
   </view>
 
   <view class="sec-h">分享名片</view>
   <view class="list">
+    <view class="cell tap" bindtap="onChooseAvatar">
+      <text class="flex1">头像</text>
+      <image wx:if="{{profile.avatar}}" class="av-preview" src="{{profile.avatar}}" mode="aspectFill" />
+      <text class="val" wx:else>选择图片</text>
+      <text class="av-clear" wx:if="{{profile.avatar}}" catchtap="onClearAvatar">清除</text>
+      <text class="chev">›</text>
+    </view>
     <view class="cell">
       <text class="flex1">昵称</text>
       <input class="f-in wide" maxlength="18" value="{{profile.name}}" data-k="name" bindblur="onProfile" placeholder="分享时显示的名字" placeholder-class="ph" />
+    </view>
+    <view class="cell">
+      <text class="flex1">性别</text>
+      <picker range="{{genderLabels}}" value="{{genderIdx}}" bindchange="onProfileGender">
+        <view class="val">{{genderLabels[genderIdx]}} <text class="chev">›</text></view>
+      </picker>
     </view>
     <view class="cell">
       <text class="flex1">社媒 ID</text>
@@ -39,7 +60,7 @@
     </view>
     <view class="cell"><text class="flex1">卡片公开当天体重</text><switch checked="{{profile.showWeight}}" color="#141414" bindchange="onProfileWeight" /></view>
   </view>
-  <view class="sec-f">昵称会出现在日战报、周报和月报海报上。体重默认隐藏。</view>
+  <view class="sec-f">头像、昵称与签名会出现在日战报、周报和月报海报上。体重默认隐藏。</view>
 
   <view class="sec-h">基础数据底座 · 全计划共用</view>
   <view class="list">
@@ -59,92 +80,102 @@
   <view class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人基础数据，独立于任何训练计划，切换计划保持不变。</view>
   <view class="list">
     <view class="cell tap" bindtap="openBaselines"><text class="flex1">我的基线</text><text class="val">{{baselineText}}</text><text class="chev">›</text></view>
-  </view>
-
-  <block wx:if="{{hasPlan}}">
-    <block wx:if="{{showTM || isGz}}">
-      <view class="sec-h">当前计划参数</view>
-      <view class="list">
-        <view class="cell" wx:if="{{showTM}}">
-          <text class="flex1">TM 比例</text>
-          <input class="f-in num" type="digit" value="{{tmPct}}" data-k="tmRatio" data-pct="1" placeholder-class="num-ph" bindblur="onParam" />
-          <text class="f-u">%</text>
-        </view>
-        <view class="cell" wx:if="{{isGz}}" wx:for="{{steps}}" wx:key="key">
-          <text class="flex1">{{item.label}}</text>
-          <input class="f-in num" type="digit" value="{{item.v}}" data-k="steps.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
-          <text class="f-u">kg</text>
-        </view>
-        <view class="cell" wx:if="{{isGz}}"><text class="flex1">T3 加重阈值</text><input class="f-in num" type="number" value="{{p.t3Threshold}}" data-k="t3Threshold" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">次</text></view>
-      </view>
-    </block>
-
-    <block wx:if="{{isGz}}">
-      <view class="sec-h">进阶规则</view>
-      <view class="list">
-        <view class="cell"><text class="flex1">按末组次数自适应多档加重</text><switch checked="{{!!p.adaptive}}" color="#141414" bindchange="onAdaptive" /></view>
-      </view>
-      <view class="sec-f">{{ruleNote}}</view>
-    </block>
-    <block wx:else>
-      <view class="sec-h">当前计划进阶</view>
-      <view class="list">
-        <view class="cell"><text class="flex1">策略</text><text class="val">{{progName}}</text></view>
-      </view>
-      <view class="sec-f">{{progSummary}}</view>
-    </block>
-
-    <view class="sec-h">{{isGz ? '减载设置' : '周期'}}</view>
-    <view class="list">
-      <view class="cell" wx:if="{{!isGz && isWave}}"><text class="flex1">计划总周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周</text></view>
-      <view class="cell" wx:if="{{!isGz && !isWave && p.totalWeeks}}"><text class="flex1">每轮周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周 / 轮</text></view>
-      <view class="cell" wx:if="{{isGz}}"><text class="flex1">减载周</text><switch checked="{{p.deloadEnabled}}" color="#141414" bindchange="onDeload" /></view>
-      <view class="cell" wx:if="{{isGz && p.deloadEnabled}}"><text class="flex1">每</text><input class="f-in num" type="number" value="{{p.deloadEvery}}" data-k="deloadEvery" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周减载</text></view>
-    </view>
-    <view class="sec-f" wx:if="{{isGz}}">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换{{p.deloadEnabled ? '；每 ' + p.deloadEvery + ' 周减载一次（T1 −50%、T2 −40%、T3 少 1 组，不影响进阶）' : '；当前不安排减载周'}}。</view>
-    <view class="sec-f" wx:elif="{{isWave}}">5/3/1 固定每 4 周一个波浪，第 4 周为减载恢复周。计划总长度 {{p.totalWeeks}} 周。</view>
-    <view class="sec-f" wx:else>按当前计划的训练日滚动推进，跨周自动续练。</view>
-  </block>
-
-  <view class="sec-h">动作</view>
-  <view class="list">
     <view class="cell tap" bindtap="openLib"><text class="flex1">动作库</text><text class="val">{{libCount}} 个</text><text class="chev">›</text></view>
   </view>
 
-  <block wx:if="{{hasPlan && days.length}}">
-    <view class="sec-h">训练日动作</view>
-    <view class="seg">
-      <view wx:for="{{days}}" wx:key="id" class="seg-i {{dIdx === index ? 'on' : ''}}" data-i="{{index}}" bindtap="onDayTab"><text class="num">{{item.id}}</text></view>
-    </view>
+  <!-- 高级设置（默认折叠，收纳低频当前计划参数与训练日编排） -->
+  <block wx:if="{{hasPlan}}">
+    <view class="sec-h">高级设置</view>
     <view class="list">
-      <view class="cell slot" wx:for="{{days[dIdx].slots}}" wx:key="id" wx:for-item="s" wx:for-index="si">
-        <view class="slot-top">
-          <text class="tier r-{{s.role}}">{{s.badge || s.role}}</text>
-          <picker class="flex1" range="{{s.opts}}" value="{{s.optIdx}}" data-si="{{si}}" bindchange="onEx">
-            <view class="ex-pick">{{s.name}}<text class="equip-tag">{{s.equipLabel}}</text><text class="chev">⌄</text></view>
-          </picker>
-          <text class="init-step">{{s.stepText}}</text>
-          <text class="init num">{{s.initW}}<text class="f-u"> kg</text></text>
+      <view class="cell tap" bindtap="toggleAdvanced">
+        <view class="flex1">
+          <text class="adv-t">当前计划参数与动作编排</text>
+          <text class="adv-s">{{progName}} · 修改步幅、减载与各训练日槽位</text>
         </view>
-        <view class="slot-chg" wx:if="{{s.changeText}}">{{s.changeText}}</view>
-        <view class="slot-rec"><text class="flex1">系统推荐 {{s.recText}} · {{s.recNote}}</text><text class="rec-apply" data-si="{{si}}" bindtap="onApplyRec">采用</text></view>
-        <view class="slot-cfg">
-          <text class="cfg-l">首周</text>
-          <view class="mini-seg">
-            <view class="ms {{s.init.type === 'pct' ? 'on' : ''}}" data-si="{{si}}" data-v="pct" bindtap="onInitType">TM%</view>
-            <view class="ms {{s.init.type === 'fixed' ? 'on' : ''}}" data-si="{{si}}" data-v="fixed" bindtap="onInitType">固定</view>
-          </view>
-          <block wx:if="{{s.init.type === 'pct'}}">
-            <picker range="{{liftNames}}" value="{{s.baseIdx}}" data-si="{{si}}" bindchange="onBase"><view class="base-pick">{{s.baseName}}<text class="chev">⌄</text></view></picker>
-            <text class="cap">×</text>
-            <input class="f-in sm num" type="digit" value="{{s.pctText}}" data-si="{{si}}" placeholder-class="num-ph" bindblur="onPct" /><text class="cap">%</text>
-          </block>
-          <block wx:else>
-            <input class="f-in sm num" type="digit" value="{{s.init.value}}" data-si="{{si}}" placeholder-class="num-ph" bindblur="onFixed" /><text class="cap">kg</text>
-          </block>
-        </view>
+        <text class="adv-btn">{{advancedOpen ? '收起' : '展开'}}</text>
       </view>
     </view>
+
+    <block wx:if="{{advancedOpen}}">
+      <block wx:if="{{showTM || isGz}}">
+        <view class="sec-h">当前计划参数</view>
+        <view class="list">
+          <view class="cell" wx:if="{{showTM}}">
+            <text class="flex1">TM 比例</text>
+            <input class="f-in num" type="digit" value="{{tmPct}}" data-k="tmRatio" data-pct="1" placeholder-class="num-ph" bindblur="onParam" />
+            <text class="f-u">%</text>
+          </view>
+          <view class="cell" wx:if="{{isGz}}" wx:for="{{steps}}" wx:key="key">
+            <text class="flex1">{{item.label}}</text>
+            <input class="f-in num" type="digit" value="{{item.v}}" data-k="steps.{{item.key}}" placeholder-class="num-ph" bindblur="onParam" />
+            <text class="f-u">kg</text>
+          </view>
+          <view class="cell" wx:if="{{isGz}}"><text class="flex1">T3 加重阈值</text><input class="f-in num" type="number" value="{{p.t3Threshold}}" data-k="t3Threshold" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">次</text></view>
+        </view>
+      </block>
+
+      <block wx:if="{{isGz}}">
+        <view class="sec-h">进阶规则</view>
+        <view class="list">
+          <view class="cell"><text class="flex1">按末组次数自适应多档加重</text><switch checked="{{!!p.adaptive}}" color="#141414" bindchange="onAdaptive" /></view>
+        </view>
+        <view class="sec-f">{{ruleNote}}</view>
+      </block>
+      <block wx:else>
+        <view class="sec-h">当前计划进阶</view>
+        <view class="list">
+          <view class="cell"><text class="flex1">策略</text><text class="val">{{progName}}</text></view>
+        </view>
+        <view class="sec-f">{{progSummary}}</view>
+      </block>
+
+      <view class="sec-h">{{isGz ? '减载设置' : '周期'}}</view>
+      <view class="list">
+        <view class="cell" wx:if="{{!isGz && isWave}}"><text class="flex1">计划总周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周</text></view>
+        <view class="cell" wx:if="{{!isGz && !isWave && p.totalWeeks}}"><text class="flex1">每轮周数</text><input class="f-in num" type="number" value="{{p.totalWeeks}}" data-k="totalWeeks" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周 / 轮</text></view>
+        <view class="cell" wx:if="{{isGz}}"><text class="flex1">减载周</text><switch checked="{{p.deloadEnabled}}" color="#141414" bindchange="onDeload" /></view>
+        <view class="cell" wx:if="{{isGz && p.deloadEnabled}}"><text class="flex1">每</text><input class="f-in num" type="number" value="{{p.deloadEvery}}" data-k="deloadEvery" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">周减载</text></view>
+      </view>
+      <view class="sec-f" wx:if="{{isGz}}">按 GZCLP 原版持续线性进阶，不设固定 8 周轮换{{p.deloadEnabled ? '；每 ' + p.deloadEvery + ' 周减载一次（T1 −50%、T2 −40%、T3 少 1 组，不影响进阶）' : '；当前不安排减载周'}}。</view>
+      <view class="sec-f" wx:elif="{{isWave}}">5/3/1 固定每 4 周一个波浪，第 4 周为减载恢复周。计划总长度 {{p.totalWeeks}} 周。</view>
+      <view class="sec-f" wx:else>按当前计划的训练日滚动推进，跨周自动续练。</view>
+
+      <block wx:if="{{days.length}}">
+        <view class="sec-h">训练日动作编排</view>
+        <view class="seg">
+          <view wx:for="{{days}}" wx:key="id" class="seg-i {{dIdx === index ? 'on' : ''}}" data-i="{{index}}" bindtap="onDayTab"><text class="num">{{item.id}}</text></view>
+        </view>
+        <view class="list">
+          <view class="cell slot" wx:for="{{days[dIdx].slots}}" wx:key="id" wx:for-item="s" wx:for-index="si">
+            <view class="slot-top">
+              <text class="tier r-{{s.role}}">{{s.badge || s.role}}</text>
+              <picker class="flex1" range="{{s.opts}}" value="{{s.optIdx}}" data-si="{{si}}" bindchange="onEx">
+                <view class="ex-pick">{{s.name}}<text class="equip-tag">{{s.equipLabel}}</text><text class="chev">⌄</text></view>
+              </picker>
+              <text class="init-step">{{s.stepText}}</text>
+              <text class="init num">{{s.initW}}<text class="f-u"> kg</text></text>
+            </view>
+            <view class="slot-chg" wx:if="{{s.changeText}}">{{s.changeText}}</view>
+            <view class="slot-rec"><text class="flex1">系统推荐 {{s.recText}} · {{s.recNote}}</text><text class="rec-apply" data-si="{{si}}" bindtap="onApplyRec">采用</text></view>
+            <view class="slot-cfg">
+              <text class="cfg-l">首周</text>
+              <view class="mini-seg">
+                <view class="ms {{s.init.type === 'pct' ? 'on' : ''}}" data-si="{{si}}" data-v="pct" bindtap="onInitType">TM%</view>
+                <view class="ms {{s.init.type === 'fixed' ? 'on' : ''}}" data-si="{{si}}" data-v="fixed" bindtap="onInitType">固定</view>
+              </view>
+              <block wx:if="{{s.init.type === 'pct'}}">
+                <picker range="{{liftNames}}" value="{{s.baseIdx}}" data-si="{{si}}" bindchange="onBase"><view class="base-pick">{{s.baseName}}<text class="chev">⌄</text></view></picker>
+                <text class="cap">×</text>
+                <input class="f-in sm num" type="digit" value="{{s.pctText}}" data-si="{{si}}" placeholder-class="num-ph" bindblur="onPct" /><text class="cap">%</text>
+              </block>
+              <block wx:else>
+                <input class="f-in sm num" type="digit" value="{{s.init.value}}" data-si="{{si}}" placeholder-class="num-ph" bindblur="onFixed" /><text class="cap">kg</text>
+              </block>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
   </block>
 
   <view class="sec-h">备份与迁移</view>

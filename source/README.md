@@ -25,11 +25,12 @@ utils/layout.js          小程序自定义导航栏灵动岛与微信胶囊安�
 utils/cloud.js           微信云开发（CloudBase）离线优先同步客户端
 utils/store.js           本地存储适配器
 cloudfunctions/training-sync  微信云函数（按 OPENID 隔离同步档案、训练记录与草稿）
-pages/train              训练：推荐训练日、实时判定、逐组记录、休息计时、结算
-pages/plan               计划：计划库、周次矩阵、当前状态总览
-pages/stats              趋势：自适应 4 卡 KPI、e1RM 回归、重量走势、周容量/有氧时长、判定分布、全模态 PR、体重
-pages/review             复盘：教练小结、周报/月报、训练日志（可改可删）
-pages/settings           设置：基础 1RM 底座、器材取整、计划专属参数、动作库与基线、导入导出
+pages/train              训练：推荐训练日、首页 Quick Menu 直接点组、未完成多组补填、休息计时与结算热力图
+pages/plan               计划：训练阶段卡、多计划管理、周次矩阵（含进行中）、槽位调重/换动作、18 套计划库与多维筛选
+pages/stats              趋势：趋势 / 复盘（vm.recap）/ 目标与成就纪念卡三段合一，支持多计划只读视图
+pages/onboarding         首练：全屏沉浸式两步推荐、伙伴欢迎、动作图解预览与开练直达第 1 组
+pages/exercise-detail    动作详情：负重/自重/有氧三模态 KPI、e1RM/重量/容量多图、近期记录与动作图解
+pages/settings           设置（二级页）：微信云同步、训练伙伴偏好、完整分享名片、基础底座与可折叠高级设置
 ```
 
 ## 全局通用架构约定

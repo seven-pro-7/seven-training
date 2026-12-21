@@ -10,7 +10,8 @@ Component({
     kind: { type: String, value: 'day' },
     recordId: { type: String, value: '' },
     week: { type: Number, value: 0 },
-    ym: { type: String, value: '' }
+    ym: { type: String, value: '' },
+    programId: { type: String, value: '' }
   },
   data: {
     title: '小红书训练战报',
@@ -56,6 +57,9 @@ Component({
       this._page = Recap.DEFAULT_PAGE;
       this._theme = store.loadShareTheme();
       this.rebuild();
+    },
+    programId: function () {
+      if (this.properties.show) this.rebuild();
     }
   },
   methods: {
@@ -67,7 +71,7 @@ Component({
         wx.showTabBar({ animation: false, fail() {} });
       }
       this.triggerEvent('close');
-      wx.switchTab({ url: '/pages/settings/settings' });
+      wx.navigateTo({ url: '/pages/settings/settings' });
     },
     onKind(e) {
       const k = e.currentTarget.dataset.kind;
@@ -123,7 +127,9 @@ Component({
     },
     rebuild() {
       if (!this.properties.show) return;
-      const db = store.load();
+      const rawDb = store.load();
+      const pid = this.properties.programId || '';
+      const db = pid && GZ.planView ? (GZ.planView(rawDb, pid) || rawDb) : rawDb;
       const kind = this._kind || 'day';
       const page = Recap.normPage(this._page);
       const theme = Recap.normTheme(this._theme || store.loadShareTheme());
