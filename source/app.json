@@ -8,6 +8,7 @@
     "pages/settings/settings",
     "pages/library/library",
     "pages/exercise-swap/exercise-swap",
+    "pages/exercise-detail/exercise-detail",
     "pages/session-detail/session-detail",
     "pages/session-edit/session-edit"
   ],

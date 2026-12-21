@@ -36,6 +36,13 @@ Page({
       wx.navigateBack();
       return;
     }
+    const activePid = GZ.activePid(db);
+    const activeProg = (db.programs || []).find((p) => p.id === activePid);
+    if (GZ.recPid(rec) !== activePid || (activeProg && activeProg.status === 'ended')) {
+      wx.showToast({ title: '非当前计划记录仅支持查看', icon: 'none' });
+      wx.navigateBack();
+      return;
+    }
     this.recordId = id;
     this.day = rec.day;
     this.deload = !!rec.deload;
@@ -229,6 +236,13 @@ Page({
 
   onSave() {
     const db = store.load();
+    const orig = GZ.getRecord(db, this.recordId);
+    const activePid = GZ.activePid(db);
+    const activeProg = (db.programs || []).find((p) => p.id === activePid);
+    if (!orig || GZ.recPid(orig) !== activePid || (activeProg && activeProg.status === 'ended')) {
+      wx.showToast({ title: '非当前计划记录无法修改', icon: 'none' });
+      return;
+    }
     const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload });
     if (vm.filled === 0) {
       wx.showToast({ title: '至少保留一项记录', icon: 'none' });

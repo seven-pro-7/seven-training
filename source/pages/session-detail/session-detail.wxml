@@ -1,10 +1,10 @@
 <view class="sub-page" wx:if="{{detail}}">
   <view class="sub-body">
     <view class="sub-title">{{detail.dateText}}</view>
-    <text class="sub-meta">{{detail.day}} {{detail.dayName}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>
+    <text class="sub-meta">{{detail.day}} {{detail.dayName}} · {{detail.weekText}} · 容量 {{detail.vol}} kg{{readOnly ? ' · 只读' : ''}}</text>
 
     <view class="sess-card">
-      <view class="sess-row" wx:for="{{detail.items}}" wx:key="name">
+      <view class="sess-row" wx:for="{{detail.items}}" wx:key="name" bindtap="openExDetail" data-name="{{item.name}}">
         <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
         <view class="sess-main">
           <text class="sess-name">{{item.name}}</text>
@@ -24,7 +24,16 @@
   <view class="sub-foot">
     <view class="sub-actions">
       <button class="sub-ghost" bindtap="openShare">分享这次</button>
-      <button class="sub-primary" bindtap="editRecord">修改这次</button>
+      <button class="sub-ghost" wx:if="{{!readOnly}}" bindtap="deleteRecord" style="color:#DC2626">删除</button>
+      <button class="sub-primary" wx:if="{{!readOnly}}" bindtap="editRecord">修改这次</button>
     </view>
   </view>
+
+  <share-sheet
+    show="{{shareOpen}}"
+    kind="day"
+    record-id="{{detail.id}}"
+    program-id="{{viewPid}}"
+    bind:close="closeShare"
+  />
 </view>
