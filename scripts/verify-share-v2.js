@@ -245,6 +245,8 @@ async function verifyNodeAndMiniProgram() {
   };
   delete require.cache[require.resolve(path.join(ROOT, 'source/utils/store.js'))];
   delete require.cache[require.resolve(path.join(ROOT, 'source/components/share-sheet/share-sheet.js'))];
+  var store = require(path.join(ROOT, 'source/utils/store.js'));
+  store.save(db, { fromCloud: true });
   require(path.join(ROOT, 'source/components/share-sheet/share-sheet.js'));
   assert.ok(compDef, 'share-sheet 组件应成功注册');
 

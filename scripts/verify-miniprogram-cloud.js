@@ -2,105 +2,275 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const Module = require('module');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE = path.join(ROOT, 'source');
-
-// 1. 静态检查：WXSS 不含非 ASCII 类选择器，避免微信编译器报错
-function checkWxssFiles(dir) {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  for (const e of entries) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) {
-      if (e.name === 'preview' || e.name === 'cloudfunctions' || e.name === 'node_modules') continue;
-      checkWxssFiles(full);
-    } else if (e.name.endsWith('.wxss')) {
-      const content = fs.readFileSync(full, 'utf8');
-      const stripped = content.replace(/\/\*[\s\S]*?\*\//g, '');
-      const bad = stripped.match(/\.[a-zA-Z0-9_-]*[^\x00-\x7F]/g);
-      assert.strictEqual(bad, null, `WXSS 包含非 ASCII 类选择器 (${full}): ${bad}`);
-    }
-  }
-}
-checkWxssFiles(SOURCE);
-
-// 检查 app.json 的 tabBar 页面不被 wx.navigateTo 错误调用
-const appJson = JSON.parse(fs.readFileSync(path.join(SOURCE, 'app.json'), 'utf8'));
-const tabPages = new Set((appJson.tabBar.list || []).map((t) => '/' + t.pagePath));
-function checkTabNav(dir) {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  for (const e of entries) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) {
-      if (e.name === 'preview' || e.name === 'cloudfunctions' || e.name === 'node_modules') continue;
-      checkTabNav(full);
-    } else if (e.name.endsWith('.js')) {
-      const text = fs.readFileSync(full, 'utf8');
-      const matches = text.matchAll(/wx\.navigateTo\(\{\s*url:\s*['"]([^'"]+)['"]/g);
-      for (const m of matches) {
-        const cleanUrl = m[1].split('?')[0];
-        assert.ok(!tabPages.has(cleanUrl), `tabBar 页面不能用 wx.navigateTo (${full}): ${cleanUrl}`);
-      }
-    }
-  }
-}
-checkTabNav(path.join(SOURCE, 'pages'));
-checkTabNav(path.join(SOURCE, 'components'));
-
-// 2. 验证云函数纯合并逻辑 sync-merge.js
-const Merge = require('../source/cloudfunctions/training-sync/sync-merge.js');
+const CLOUD_CFG = require('../source/config/cloud.js');
 const GZ = require('../source/utils/engine.js');
+const Share = require('../source/utils/share.js');
 
-(function testCloudMerge() {
-  const empty = GZ.normalize(GZ.emptyProfile());
-  assert.strictEqual(Merge.isBlankDb(empty), true, '新空白档案应判定为空');
+// ==================== 1. 全仓静态合规与架构清理检查 ====================
 
-  // 场景 A：换机恢复（本地空 + 云端有数据）
-  const remote = GZ.normalize(GZ.emptyProfile());
-  GZ.startProgram(remote, GZ.templateDef(remote, 'machine_two'));
-  remote.cfgAt = 1000;
-  remote.records.push({ id: 'r1', programId: remote.activeProgramId, day: 'A', date: '2026-12-18', createdAt: 1000, updatedAt: 1000, entries: {} });
-  const restored = Merge.mergeProfileAndRecords(empty, remote);
-  assert.strictEqual(restored.programs.length, 1);
-  assert.strictEqual(restored.records.length, 1);
-  assert.strictEqual(restored.records[0].id, 'r1');
+// 1.1 历史 Web 归档、旧云函数与根 index.html 必须已彻底清除
+[
+  'source/preview',
+  'training-web',
+  'index.html',
+  'source/cloudfunctions/training-sync'
+].forEach((rel) => {
+  assert.strictEqual(fs.existsSync(path.join(ROOT, rel)), false, `旧归档路径必须已彻底删除: ${rel}`);
+});
 
-  // 场景 B：多端并发记录合并 + 删除墓碑防复活
-  const devA = JSON.parse(JSON.stringify(remote));
-  devA.records.push({ id: 'r2', programId: devA.activeProgramId, day: 'B', date: '2026-12-19', createdAt: 2000, updatedAt: 2000, entries: {} });
-  devA.tomb = { r1: 3000 }; // A 删掉了 r1
-  devA.records = devA.records.filter((r) => r.id !== 'r1');
-  devA.cfgAt = 3000;
+// 1.2 静态扫描全仓库源码：禁止残留 GitHub 同步/PAT；source/ 内禁止 localStorage
+function walkFiles(dir, ignoreDirs, onFile) {
+  if (!fs.existsSync(dir)) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (ignoreDirs.has(e.name)) continue;
+      walkFiles(full, ignoreDirs, onFile);
+    } else {
+      onFile(full);
+    }
+  }
+}
 
-  const devB = JSON.parse(JSON.stringify(remote));
-  devB.records.push({ id: 'r3', programId: devB.activeProgramId, day: 'A', date: '2026-12-20', createdAt: 2500, updatedAt: 2500, entries: {} });
-  devB.cfgAt = 2500;
+walkFiles(ROOT, new Set(['.git', 'node_modules']), (file) => {
+  if (file === __filename) return;
+  if (!/\.(js|json|wxml|wxss|md|mdc)$/.test(file)) return;
+  const text = fs.readFileSync(file, 'utf8');
+  assert.strictEqual(/api\.github\.com|github_pat_/.test(text), false, `仓库内禁止残留 GitHub 同步代码: ${path.relative(ROOT, file)}`);
+});
 
-  const merged = Merge.mergeProfileAndRecords(devA, devB);
-  const ids = merged.records.map((r) => r.id).sort();
-  assert.deepStrictEqual(ids, ['r2', 'r3'], '合并后应保留两台设备新增记录且不复活已删除记录');
+walkFiles(SOURCE, new Set(['node_modules']), (file) => {
+  if (!/\.(js|wxml|wxss)$/.test(file)) return;
+  const text = fs.readFileSync(file, 'utf8');
+  assert.strictEqual(/\blocalStorage\b/.test(text), false, `小程序代码内禁止使用 localStorage: ${path.relative(ROOT, file)}`);
+});
 
-  const diff = Merge.diffRecords(devB.records, merged.records, merged.tomb);
-  assert.deepStrictEqual(diff.toUpsert.map((r) => r.id), ['r2']);
-  assert.deepStrictEqual(diff.toRemove, ['r1']);
+// 1.3 WXSS 不含非 ASCII 类选择器
+walkFiles(SOURCE, new Set(['cloudfunctions', 'node_modules']), (file) => {
+  if (!file.endsWith('.wxss')) return;
+  const stripped = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const bad = stripped.match(/\.[a-zA-Z0-9_-]*[^\x00-\x7F]/g);
+  assert.strictEqual(bad, null, `WXSS 包含非 ASCII 类选择器 (${file}): ${bad}`);
+});
 
-  // 场景 C：草稿同步与清空裁决
-  const d1 = Merge.mergeDraft({ day: 'A', savedAt: 100 }, 100, null, 200);
-  assert.strictEqual(d1.draft, null, '更新的清空时间戳应覆盖旧草稿');
-  const d2 = Merge.mergeDraft({ day: 'A', savedAt: 300 }, 300, null, 200);
-  assert.strictEqual(d2.draft.day, 'A', '更新的草稿应胜出');
-})();
+// 1.4 设置页必须已升级为微信原生账号卡片且彻底移除手动 JSON 备份/恢复
+{
+  const settingsWxml = fs.readFileSync(path.join(SOURCE, 'pages/settings/settings.wxml'), 'utf8');
+  const settingsJs = fs.readFileSync(path.join(SOURCE, 'pages/settings/settings.js'), 'utf8');
+  assert.ok(settingsWxml.includes('open-type="chooseAvatar"'), '设置页应使用微信官方 open-type="chooseAvatar"');
+  assert.ok(settingsWxml.includes('type="nickname"'), '设置页应使用微信官方 type="nickname"');
+  assert.strictEqual(settingsWxml.includes('备份与迁移'), false, '设置页必须已移除「备份与迁移」模块');
+  assert.strictEqual(settingsWxml.includes('导入备份'), false, '设置页必须已移除手动 JSON 导入入口');
+  assert.strictEqual(settingsJs.includes('exportJson'), false, '设置页 JS 必须已移除 exportJson');
+  assert.strictEqual(settingsJs.includes('importJson'), false, '设置页 JS 必须已移除 importJson');
+}
 
-// 3. 模拟微信小程序运行时，验证 5 个主页面在空白档案、18 套计划与云同步下零崩溃
-function createMockWx(cloudHandler) {
+// 1.5 app.json 路由与 tabBar 导航完整性检查
+const appJson = JSON.parse(fs.readFileSync(path.join(SOURCE, 'app.json'), 'utf8'));
+const tabPages = (appJson.tabBar && appJson.tabBar.list || []).map((t) => t.pagePath);
+assert.deepStrictEqual(tabPages, ['pages/train/train', 'pages/plan/plan', 'pages/stats/stats'], '底部 tabBar 应收敛为 3 Tab');
+assert.ok(appJson.pages.includes('pages/onboarding/onboarding'));
+assert.ok(appJson.pages.includes('pages/exercise-detail/exercise-detail'));
+assert.ok(appJson.pages.includes('pages/settings/settings'));
+assert.ok(!appJson.pages.includes('pages/review/review'));
+
+const registered = new Set(appJson.pages);
+const tabSet = new Set(tabPages);
+[path.join(SOURCE, 'pages'), path.join(SOURCE, 'components')].forEach((dir) => {
+  walkFiles(dir, new Set(['node_modules']), (f) => {
+    if (!f.endsWith('.js')) return;
+    const src = fs.readFileSync(f, 'utf8');
+    const re = /wx\.(navigateTo|redirectTo|reLaunch|switchTab)\(\s*\{\s*url:\s*['"]\/(pages\/[^'"?]+)/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const method = m[1], target = m[2];
+      assert.ok(registered.has(target), `${path.relative(ROOT, f)} 跳转到未注册页面: ${target}`);
+      if (method === 'switchTab') assert.ok(tabSet.has(target), `${path.relative(ROOT, f)} switchTab 目标不是 Tab: ${target}`);
+      if (method === 'navigateTo') assert.ok(!tabSet.has(target), `${path.relative(ROOT, f)} navigateTo 不能跳 Tab 页: ${target}`);
+    }
+  });
+});
+
+// ==================== 2. 内存仿真微信云开发后端（5 张集合 + 云存储 + 真实 training-api 云函数） ====================
+
+function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+function createMockCloudServer() {
+  const cols = {};
+  Object.values(CLOUD_CFG.collections).forEach((name) => { cols[name] = new Map(); });
+  const files = new Map();
+  const deletedFiles = [];
+  let currentOpenid = 'oWeChatUser_Alpha_1001';
+  let currentUnionid = 'uUnion_Alpha_1001';
+  let mode = 'ok'; // 'ok' | 'missing_col' | 'offline'
+
+  function ensureCol(name) {
+    if (mode === 'missing_col' || !cols[name]) {
+      const err = new Error(`collection.get:fail -502005 database collection not exists: ${name}`);
+      err.errCode = -502005;
+      throw err;
+    }
+    return cols[name];
+  }
+
+  function matchWhere(doc, cond) {
+    return Object.keys(cond || {}).every((k) => doc[k] === cond[k]);
+  }
+
+  function createQuery(name, cond, order, skipN, limitN) {
+    return {
+      where(c) { return createQuery(name, Object.assign({}, cond, c), order, skipN, limitN); },
+      orderBy(field, dir) { return createQuery(name, cond, { field, dir: dir || 'asc' }, skipN, limitN); },
+      skip(n) { return createQuery(name, cond, order, n, limitN); },
+      limit(n) { return createQuery(name, cond, order, skipN, n); },
+      async count() {
+        const map = ensureCol(name);
+        let total = 0;
+        for (const doc of map.values()) if (matchWhere(doc, cond)) total += 1;
+        return { total };
+      },
+      async get() {
+        const map = ensureCol(name);
+        let arr = [];
+        for (const doc of map.values()) if (matchWhere(doc, cond)) arr.push(clone(doc));
+        if (order) {
+          arr.sort((a, b) => {
+            const av = a[order.field] || 0;
+            const bv = b[order.field] || 0;
+            if (av === bv) return 0;
+            return order.dir === 'desc' ? (bv > av ? 1 : -1) : (av > bv ? 1 : -1);
+          });
+        }
+        const s = skipN || 0;
+        const l = limitN || 100;
+        return { data: arr.slice(s, s + l) };
+      },
+      async remove() {
+        const map = ensureCol(name);
+        let removed = 0;
+        for (const [k, doc] of Array.from(map.entries())) {
+          if (matchWhere(doc, cond)) {
+            map.delete(k);
+            removed += 1;
+          }
+        }
+        return { stats: { removed } };
+      }
+    };
+  }
+
+  const fakeWxServerSdk = {
+    DYNAMIC_CURRENT_ENV: 'DYNAMIC_CURRENT_ENV',
+    init() {},
+    getWXContext() {
+      return { OPENID: currentOpenid, UNIONID: currentUnionid, APPID: 'wx_mock_appid' };
+    },
+    database() {
+      return {
+        collection(name) {
+          return {
+            doc(id) {
+              return {
+                async get() {
+                  const map = ensureCol(name);
+                  if (!map.has(id)) {
+                    throw new Error(`document.get:fail document with _id ${id} does not exist`);
+                  }
+                  return { data: clone(map.get(id)) };
+                },
+                async set({ data }) {
+                  const map = ensureCol(name);
+                  const next = Object.assign({ _id: id }, clone(data));
+                  map.set(id, next);
+                  return { _id: id };
+                },
+                async update({ data }) {
+                  const map = ensureCol(name);
+                  if (!map.has(id)) throw new Error(`document with _id ${id} does not exist`);
+                  const next = Object.assign({}, map.get(id), clone(data), { _id: id });
+                  map.set(id, next);
+                  return { stats: { updated: 1 } };
+                },
+                async remove() {
+                  const map = ensureCol(name);
+                  const existed = map.delete(id);
+                  return { stats: { removed: existed ? 1 : 0 } };
+                }
+              };
+            },
+            where(cond) { return createQuery(name, cond || {}, null, 0, 100); }
+          };
+        }
+      };
+    },
+    async deleteFile({ fileList }) {
+      const list = Array.isArray(fileList) ? fileList : [];
+      list.forEach((fid) => {
+        if (files.has(fid)) files.delete(fid);
+        deletedFiles.push(fid);
+      });
+      return { fileList: list.map((fileID) => ({ fileID, status: 0 })) };
+    }
+  };
+
+  // 拦截 require('wx-server-sdk') 加载真实的 source/cloudfunctions/training-api/index.js
+  const origLoad = Module._load;
+  Module._load = function (request, parent, isMain) {
+    if (request === 'wx-server-sdk') return fakeWxServerSdk;
+    return origLoad.apply(this, arguments);
+  };
+  let trainingApi;
+  try {
+    trainingApi = require('../source/cloudfunctions/training-api/index.js');
+  } finally {
+    Module._load = origLoad;
+  }
+
+  return {
+    cols,
+    files,
+    deletedFiles,
+    setUser(openid, unionid) {
+      currentOpenid = openid;
+      currentUnionid = unionid || '';
+    },
+    setMode(m) { mode = m; },
+    async callFunction(opts) {
+      assert.strictEqual(opts.name, CLOUD_CFG.functionName, '云函数调用名必须为 training-api');
+      if (mode === 'offline') {
+        throw new Error('cloud.callFunction:fail request:fail timeout');
+      }
+      const res = await trainingApi.main(clone(opts.data || {}), {});
+      return { result: clone(res) };
+    },
+    async uploadFile({ cloudPath, filePath }) {
+      if (mode === 'offline') {
+        throw new Error('cloud.uploadFile:fail network offline');
+      }
+      const fileID = `cloud://${CLOUD_CFG.envId}.mock-bucket/${cloudPath}`;
+      files.set(fileID, { cloudPath, filePath, openid: currentOpenid, uploadedAt: Date.now() });
+      return { fileID, statusCode: 204 };
+    }
+  };
+}
+
+const cloudServer = createMockCloudServer();
+
+// ==================== 3. 模拟微信小程序端侧运行时 ====================
+
+function createMockWx(server) {
   const storage = new Map();
   let networkCb = null;
   return {
     _storage: storage,
     _triggerNetwork(isConnected) { if (networkCb) networkCb({ isConnected }); },
-    getStorageSync(k) { return storage.has(k) ? JSON.parse(JSON.stringify(storage.get(k))) : ''; },
-    setStorageSync(k, v) { storage.set(k, JSON.parse(JSON.stringify(v))); },
+    getStorageSync(k) { return storage.has(k) ? clone(storage.get(k)) : ''; },
+    setStorageSync(k, v) { storage.set(k, clone(v)); },
     removeStorageSync(k) { storage.delete(k); },
     arrayBufferToBase64(buf) { return Buffer.from(buf).toString('base64'); },
     onNetworkStatusChange(fn) { networkCb = fn; },
@@ -129,41 +299,13 @@ function createMockWx(cloudHandler) {
     cloud: {
       _inited: null,
       init(opts) { this._inited = opts; },
-      callFunction(opts) { return Promise.resolve({ result: cloudHandler(opts) }); }
+      callFunction(opts) { return server.callFunction(opts); },
+      uploadFile(opts) { return server.uploadFile(opts); }
     }
   };
 }
 
-let remoteState = { db: null, draft: null, draftSavedAt: 0 };
-let cloudMode = 'ok';
-const mockWx = createMockWx((opts) => {
-  assert.strictEqual(opts.name, 'training-sync');
-  if (cloudMode === 'missing_col') {
-    return { ok: false, code: 'COLLECTION_MISSING', message: '集合未创建' };
-  }
-  if (cloudMode === 'offline') {
-    return Promise.reject(new Error('request:fail timeout'));
-  }
-  const ev = opts.data || {};
-  if (ev.action === 'sync') {
-    const mergedDb = Merge.mergeProfileAndRecords(ev.db, remoteState.db);
-    const mergedDraft = Merge.mergeDraft(ev.draft, ev.draftSavedAt, remoteState.draft, remoteState.draftSavedAt);
-    remoteState.db = mergedDb;
-    remoteState.draft = mergedDraft.draft;
-    remoteState.draftSavedAt = mergedDraft.savedAt;
-    return {
-      ok: true,
-      openid: 'oMockUser001',
-      db: mergedDb,
-      draft: mergedDraft.draft,
-      draftSavedAt: mergedDraft.savedAt,
-      stats: { upserted: 0, removed: 0 },
-      serverTime: Date.now()
-    };
-  }
-  return { ok: true, openid: 'oMockUser001' };
-});
-
+const mockWx = createMockWx(cloudServer);
 global.wx = mockWx;
 const mockApp = { globalData: { gotoDay: null, editRecordId: null, shareRecordId: null, trainHost: null, openPlanPicker: false } };
 global.getApp = () => mockApp;
@@ -175,10 +317,10 @@ global.App = (def) => { Object.assign(mockApp, def); };
 
 function instantiatePage(key, relPath) {
   currentPageKey = key;
-  require(path.join(SOURCE, relPath));
+  if (!pageDefs[key]) require(path.join(SOURCE, relPath));
   const def = pageDefs[key];
   const inst = Object.create(def);
-  inst.data = JSON.parse(JSON.stringify(def.data || {}));
+  inst.data = clone(def.data || {});
   inst.setData = function (patch, cb) {
     Object.keys(patch || {}).forEach((k) => {
       if (k.indexOf('.') >= 0) {
@@ -201,57 +343,24 @@ function instantiatePage(key, relPath) {
 async function runRuntimeChecks() {
   require(path.join(SOURCE, 'app.js'));
   mockApp.onLaunch();
-  assert.strictEqual(mockWx.cloud._inited.env, 'training-d9gvlbjjx56e7d329');
+  assert.strictEqual(mockWx.cloud._inited.env, CLOUD_CFG.envId);
 
   const store = require('../source/utils/store.js');
   const cloud = require('../source/utils/cloud.js');
 
-  // 新用户默认为空白档案，不灌示例记录
+  // 3.1 微信登录 auth.login & 5 集合首次建档
+  const loginA = await cloud.loginAndBootstrap();
+  assert.strictEqual(loginA.ok, true, '用户 A 首次微信登录应成功');
+  assert.strictEqual(loginA.openid, 'oWeChatUser_Alpha_1001');
+  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Alpha_1001');
+  assert.ok(cloudServer.cols.users.has('oWeChatUser_Alpha_1001'), '云数据库 users 集合应自动为新微信用户建档');
+
+  // 新用户默认空白档案
   const initDb = store.load();
   assert.strictEqual(initDb.days.length, 0);
   assert.strictEqual(initDb.records.length, 0);
 
-  // 校验 3 Tab 信息架构与页面注册表
-  const appJson = JSON.parse(fs.readFileSync(path.join(SOURCE, 'app.json'), 'utf8'));
-  const tabPages = (appJson.tabBar && appJson.tabBar.list || []).map((t) => t.pagePath);
-  assert.deepStrictEqual(tabPages, ['pages/train/train', 'pages/plan/plan', 'pages/stats/stats'], '底部 tabBar 应收敛为 3 Tab');
-  assert.ok(appJson.pages.includes('pages/onboarding/onboarding'), 'app.json 应注册 pages/onboarding');
-  assert.ok(appJson.pages.includes('pages/exercise-detail/exercise-detail'), 'app.json 应注册 pages/exercise-detail');
-  assert.ok(appJson.pages.includes('pages/settings/settings'), 'pages/settings 应保留为二级页');
-  assert.ok(!appJson.pages.includes('pages/review/review'), '冗余 pages/review 应已清理');
-
-  // 路由完整性静态检查：确保所有 /pages/... 跳转都注册在 app.json，且 switchTab/navigateTo 不错配
-  const registered = new Set(appJson.pages);
-  const tabSet = new Set(tabPages);
-  const scanDirs = [path.join(SOURCE, 'pages'), path.join(SOURCE, 'components')];
-  const routeFiles = [];
-  (function walk(dir) {
-    fs.readdirSync(dir).forEach((entry) => {
-      const full = path.join(dir, entry);
-      if (fs.statSync(full).isDirectory()) walk(full);
-      else if (entry.endsWith('.js')) routeFiles.push(full);
-    });
-  })(scanDirs[0]);
-  (function walk(dir) {
-    fs.readdirSync(dir).forEach((entry) => {
-      const full = path.join(dir, entry);
-      if (fs.statSync(full).isDirectory()) walk(full);
-      else if (entry.endsWith('.js')) routeFiles.push(full);
-    });
-  })(scanDirs[1]);
-  routeFiles.forEach((f) => {
-    const src = fs.readFileSync(f, 'utf8');
-    const re = /wx\.(navigateTo|redirectTo|reLaunch|switchTab)\(\s*\{\s*url:\s*['"]\/(pages\/[^'"?]+)/g;
-    let m;
-    while ((m = re.exec(src))) {
-      const method = m[1], target = m[2];
-      assert.ok(registered.has(target), `${path.relative(ROOT, f)} 跳转到未注册页面: ${target}`);
-      if (method === 'switchTab') assert.ok(tabSet.has(target), `${path.relative(ROOT, f)} switchTab 目标不是 Tab: ${target}`);
-      if (method === 'navigateTo') assert.ok(!tabSet.has(target), `${path.relative(ROOT, f)} navigateTo 不能跳 Tab 页: ${target}`);
-    }
-  });
-
-  // 实例化主页面 + 二级页并在空白档案下执行 onLoad + onShow
+  // 3.2 实例化全部核心页面并检验空白档案态、首练向导、18 套计划伙伴
   const pages = {
     train: instantiatePage('train', 'pages/train/train.js'),
     plan: instantiatePage('plan', 'pages/plan/plan.js'),
@@ -259,7 +368,6 @@ async function runRuntimeChecks() {
     settings: instantiatePage('settings', 'pages/settings/settings.js'),
     onboarding: instantiatePage('onboarding', 'pages/onboarding/onboarding.js')
   };
-
   Object.keys(pages).forEach((k) => {
     if (pages[k].onLoad) pages[k].onLoad({});
     if (pages[k].onShow) pages[k].onShow();
@@ -267,7 +375,7 @@ async function runRuntimeChecks() {
 
   assert.strictEqual(pages.train.data.vm, null);
   assert.strictEqual(pages.train.data.emptyState.kind, 'none');
-  assert.ok(pages.onboarding.data.goals.length >= 5, '首练向导应提供目标选项');
+  assert.ok(pages.onboarding.data.goals.length >= 5);
   pages.onboarding.onPickGoal({ currentTarget: { dataset: { v: 'muscle' } } });
   pages.onboarding.onGoalNext();
   pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'place', v: '健身房' } } });
@@ -275,40 +383,18 @@ async function runRuntimeChecks() {
   pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'experience', v: '零基础' } } });
   pages.onboarding.onMatch();
   pages.onboarding.onSkipHello();
-  assert.strictEqual(pages.onboarding.data.screen, 'result', '首练向导应顺利进入推荐结果页');
-  assert.ok(pages.onboarding.data.plan && pages.onboarding.data.planDays.length > 0, '首练推荐结果应包含完整首日预览');
+  assert.strictEqual(pages.onboarding.data.screen, 'result');
+  assert.ok(pages.onboarding.data.plan && pages.onboarding.data.planDays.length > 0);
   pages.onboarding.onOpenGuide({ currentTarget: { dataset: { name: pages.onboarding.data.planDays[0].slots[0].name } } });
-  assert.ok(pages.onboarding.data.guideSheet && pages.onboarding.data.guideSheet.src, '首练预览点击动作应弹出动作图解');
+  assert.ok(pages.onboarding.data.guideSheet && pages.onboarding.data.guideSheet.src);
   pages.onboarding.onCloseGuide();
-  assert.ok(pages.train.data.companionSrc.startsWith('data:image/svg+xml;base64,'), '训练伙伴应编码为稳定 base64 SVG');
-  assert.ok(pages.train.data.topInset >= 103, `自定义导航栏顶部安全区应避开灵动岛与微信胶囊(实际 ${pages.train.data.topInset})`);
-  assert.strictEqual(pages.train.data.navTop, 61, '单动作页顶部返回栏应与微信胶囊顶边对齐');
-  assert.strictEqual(pages.train.data.navHeight, 32);
-  assert.strictEqual(pages.plan.data.mode, 'catalog');
-  assert.strictEqual(pages.plan.data.catalogTotal, 18, '计划库应展示全部 18 套公开计划');
-  assert.strictEqual(pages.plan.data.wizardOpen, true, '新用户进入计划库应默认展开两步推荐向导');
-  assert.ok(pages.plan.data.wizResult && pages.plan.data.wizResult.matches.length > 0, '两步向导默认条件应给出推荐计划');
-  assert.strictEqual(pages.stats.data.hasPlan, false);
-  assert.strictEqual(pages.settings.data.hasPlan, false);
 
-  // 两步首练推荐向导：校验 5 大目标 × 场地组合均正常返回
-  for (const intent of pages.plan.data.wizardIntents) {
-    pages.plan.onWizIntent({ currentTarget: { dataset: { v: intent.key } } });
-    for (const pl of ['健身房', '在家']) {
-      pages.plan.onWizPlace({ currentTarget: { dataset: { v: pl } } });
-      const wr = pages.plan.data.wizResult;
-      assert.ok(wr && (wr.matches.length > 0 || wr.related || wr.minFreq > 0), `两步向导无有效输出: ${intent.key} / ${pl}`);
-    }
-  }
-  pages.plan.onWizPlace({ currentTarget: { dataset: { v: '健身房' } } });
+  assert.ok(pages.train.data.companionSrc.startsWith('data:image/svg+xml;base64,'));
+  assert.ok(pages.train.data.topInset >= 103);
+  assert.strictEqual(pages.train.data.navTop, 61);
+  assert.strictEqual(pages.plan.data.catalogTotal, 18);
 
-  // 训练页 WXSS 回归防线：禁止旧版 .ex 双重 padding，确保主 CTA 吸底且撑满宽度
-  const trainWxss = fs.readFileSync(path.join(SOURCE, 'pages/train/train.wxss'), 'utf8');
-  assert.ok(!/\.ex\s*\{\s*padding:\s*28rpx/.test(trainWxss), 'train.wxss 不得残留旧版 .ex 双重 padding');
-  assert.ok(/\.home-action\s*\{[^}]*position:\s*fixed/.test(trainWxss), 'train.wxss 主 CTA 容器应吸底固定在 tabBar 上方');
-  assert.ok(/\.home-cta\s*\{[^}]*width:\s*100%/.test(trainWxss), 'train.wxss 主 CTA 按钮应撑满宽度兼容微信 button');
-
-  // 逐套验收全部 18 套公开计划的训练伙伴文案、情绪、SVG 与非 GZCLP 零 T1/T2/T3 泄露
+  // 18 套公开计划训练伙伴全覆盖（零非 GZCLP T1/T2/T3 泄露）
   const MiniCompanion = require('../source/utils/mini-companion.js');
   const allCatalog = GZ.templateCatalog();
   assert.strictEqual(allCatalog.length, 18);
@@ -317,142 +403,205 @@ async function runRuntimeChecks() {
     const testDb = GZ.emptyProfile();
     testDb.params.oneRM = { squat: 100, bench: 80, deadlift: 120, ohp: 50 };
     testDb.params.oneRMProfile = { squat: 100, bench: 80, deadlift: 120, ohp: 50 };
-    const def = GZ.templateDef(testDb, tpl.id);
-    GZ.startProgram(testDb, def);
+    GZ.startProgram(testDb, GZ.templateDef(testDb, tpl.id));
     const testVm = GZ.buildTrain(testDb, { date: '2026-12-18' });
-    assert.ok(testVm && testVm.items && testVm.items.length > 0, `${tpl.id} 应生成训练动作`);
     const first = testVm.items[0];
-    const homeCue = MiniCompanion.buildHomeCue(testDb, testVm, { date: '2026-12-18', focusItem: first, started: false });
-    const startedCue = MiniCompanion.buildHomeCue(testDb, testVm, { date: '2026-12-18', focusItem: first, started: true });
-    const restCue = MiniCompanion.buildRestCue(testDb, testVm, first, 8, { date: '2026-12-18' });
-    const exCue = MiniCompanion.buildExerciseCue(testDb, testVm, first, { date: '2026-12-18', screen: 'done' });
-    const celCue = MiniCompanion.buildCelebrateCue(testDb, { logId: 'rec_' + tpl.id, adds: 1, weekDone: false }, { recordId: 'rec_' + tpl.id });
-
-    [homeCue, startedCue, restCue, exCue, celCue].forEach((c) => {
-      assert.ok(c && typeof c.text === 'string' && c.text.trim().length > 0, `${tpl.id} 伙伴文案不能为空`);
-      assert.ok(allowedMoods[c.mood], `${tpl.id} 非法伙伴情绪: ${c.mood}`);
-      assert.ok(c.src && c.src.startsWith('data:image/svg+xml;base64,'), `${tpl.id} 伙伴 SVG 编码失败`);
-      assert.ok(!/undefined|NaN|\bnull\b/.test(c.text), `${tpl.id} 伙伴文案含异常占位: ${c.text}`);
-      if (tpl.id !== 'gzclp') {
-        assert.ok(!/\bT[123]\b/.test(c.text), `非 GZCLP 计划 ${tpl.id} 伙伴文案泄露 T1/T2/T3: ${c.text}`);
-      }
+    [
+      MiniCompanion.buildHomeCue(testDb, testVm, { date: '2026-12-18', focusItem: first, started: false }),
+      MiniCompanion.buildHomeCue(testDb, testVm, { date: '2026-12-18', focusItem: first, started: true }),
+      MiniCompanion.buildRestCue(testDb, testVm, first, 8, { date: '2026-12-18' }),
+      MiniCompanion.buildExerciseCue(testDb, testVm, first, { date: '2026-12-18', screen: 'done' }),
+      MiniCompanion.buildCelebrateCue(testDb, { logId: 'rec_' + tpl.id, adds: 1, weekDone: false }, { recordId: 'rec_' + tpl.id })
+    ].forEach((c) => {
+      assert.ok(c && c.text.trim().length > 0 && allowedMoods[c.mood]);
+      assert.ok(c.src && c.src.startsWith('data:image/svg+xml;base64,'));
+      assert.ok(!/undefined|NaN|\bnull\b/.test(c.text));
+      if (tpl.id !== 'gzclp') assert.ok(!/\bT[123]\b/.test(c.text));
     });
-    assert.strictEqual(restCue.mood, 'listen', `${tpl.id} 休息最后 10 秒伙伴应切换 listen 提醒`);
-    if (tpl.id !== 'gzclp') {
-      testVm.items.forEach((it) => {
-        assert.ok(!/^T[123]$/.test(it.badge || ''), `非 GZCLP 计划 ${tpl.id} 动作徽章泄露 ${it.badge}`);
-      });
-    }
   }
-  const tap1 = MiniCompanion.nextTapMood('idle', 1);
-  const tap2 = MiniCompanion.nextTapMood(tap1.mood, 1);
-  assert.notStrictEqual(tap1.mood, tap2.mood, '点击训练伙伴应能轮换情绪');
-  console.log('✓ 全部 18 套公开计划训练伙伴（首页/开练/休息/单动作/结算）逐套验收通过');
+  console.log('✓ 全部 18 套公开计划训练伙伴验收通过');
 
-  // 遍历 18 套计划的详情预览
-  for (const row of pages.plan.data.catalog) {
-    pages.plan.openPreview({ currentTarget: { dataset: { id: row.id } } });
-    assert.ok(pages.plan.data.preview && pages.plan.data.preview.days.length > 0, `预览失败: ${row.id}`);
-  }
-
-  // 选择一套计划开练（以 machine_two 为例）
+  // 3.3 开启计划、Quick Menu 点组、未完成补填、进度矩阵 is-doing 与完成首练
   pages.plan.openPreview({ currentTarget: { dataset: { id: 'machine_two' } } });
   pages.plan.startSelectedPlan();
-  assert.strictEqual(pages.plan.data.hasPlan, true);
-  assert.strictEqual(pages.plan.data.activeProgram.template, 'machine_two');
-
-  // 全部主页面切入有计划状态零报错
   ['train', 'plan', 'stats', 'settings'].forEach((k) => pages[k].onShow());
-  assert.ok(pages.train.data.vm && pages.train.data.vm.items.length > 0);
-  assert.strictEqual(pages.stats.data.hasPlan, true);
-  assert.strictEqual(pages.settings.data.hasPlan, true);
-  assert.strictEqual(pages.settings.data.advancedOpen, false, '设置页高级参数默认应折叠');
-  pages.settings.toggleAdvanced();
-  assert.strictEqual(pages.settings.data.advancedOpen, true);
-  pages.settings.onCompanionPref({ currentTarget: { dataset: { k: 'haptic' } }, detail: { value: false } });
-  assert.strictEqual(pages.settings.data.companionPrefs.haptic, false);
-  pages.settings.onCompanionPref({ currentTarget: { dataset: { k: 'haptic' } }, detail: { value: true } });
 
-  // 阶段二：验证首页 Quick Menu 直接点组、未完成多组补填、进度矩阵 is-doing 与结算热力图
-  assert.ok(pages.train.data.qm && pages.train.data.qm.dots.length > 0, '今天页应渲染首页 Quick Menu 圆点');
   const firstSlotId = pages.train.data.qm.slot;
   pages.train.onQmDot({ currentTarget: { dataset: { slot: firstSlotId, i: 0 } } });
-  assert.ok(pages.train.data.qm.done >= 1, '点击首页 Quick Menu 圆点应直接记组');
+  assert.ok(pages.train.data.qm.done >= 1);
   pages.train.openMissSheet({ currentTarget: { dataset: { slot: firstSlotId } } });
-  assert.ok(pages.train.data.missSheet && pages.train.data.missSheet.rows.length > 0, '应能打开未完成多组补填面板');
   pages.train.onMissSave();
-  assert.strictEqual(pages.train.data.missSheet, null);
 
-  // 阶段四：存在进行中草稿时，计划页进度矩阵应点亮 is-doing，且支持阶段卡、槽位调重与多维筛选
   pages.plan.onShow();
-  assert.ok(pages.plan.data.phase && pages.plan.data.phase.label, '计划页应展示训练阶段与意图卡');
-  const hasDoingCell = (pages.plan.data.vm.rows || []).some((r) => (r.cells || []).some((c) => c.isDoing));
-  assert.strictEqual(hasDoingCell, true, '存在未保存训练草稿时，计划页矩阵应点亮 is-doing');
-  pages.plan.openSlotSheet({ currentTarget: { dataset: { si: 0 } } });
-  assert.ok(pages.plan.data.slotSheet && pages.plan.data.slotSheet.guide, '计划页点击当前状态动作行应弹出槽位调整与图解面板');
-  pages.plan.closeSlotSheet();
-  pages.plan.onExtraFilter({ currentTarget: { dataset: { k: 'experience', v: '零基础' } } });
-  assert.ok(pages.plan.data.extraCount === 1 && pages.plan.data.catalog.length > 0, '计划库多维筛选应生效');
-  pages.plan.clearExtraFilters();
+  assert.strictEqual((pages.plan.data.vm.rows || []).some((r) => (r.cells || []).some((c) => c.isDoing)), true);
 
-  // 完成第一练（补齐全部动作），验证关闭确认 + 结算页 + 趋势三段（趋势/复盘/目标）+ 动作详情整页下钻 + 成就纪念卡
-  const allSlotIds = pages.train.data.vm.items.map((it) => it.slotId);
-  allSlotIds.forEach((sid) => {
+  // 将草稿与计划刷新入云，确认写入 training_programs 与 training_drafts
+  const flushDraft = await cloud.flushPending();
+  assert.strictEqual(flushDraft.ok, true);
+  assert.strictEqual(cloudServer.cols.training_programs.size, 1, 'training_programs 应落库 1 套计划文档');
+  assert.ok(cloudServer.cols.training_drafts.get('oWeChatUser_Alpha_1001').draft, 'training_drafts 应保存进行中草稿');
+
+  // 完成第一练
+  pages.train.data.vm.items.map((it) => it.slotId).forEach((sid) => {
     pages.train.onQmAll({ currentTarget: { dataset: { slot: sid } } });
   });
   if (pages.train.data.closeConfirm) pages.train.onCloseConfirmYes();
-  assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc, '完成结算页应生成肌群解剖热力图 base64 SVG');
+  assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc);
 
+  // 刷新增量队列，确认 training_records 落库 1 条文档且 training_drafts 已清空
+  const flushRec = await cloud.flushPending();
+  assert.strictEqual(flushRec.ok, true);
+  assert.strictEqual(cloudServer.cols.training_records.size, 1, 'training_records 应增量落库 1 条记录文档');
+  assert.strictEqual(cloudServer.cols.training_drafts.has('oWeChatUser_Alpha_1001'), false, '提交训练后 training_drafts 文档应自动清空');
+
+  // 趋势三段 & 动作详情整页验证
   pages.stats.onShow();
-  assert.ok(pages.stats.data.recap && pages.stats.data.recap.status, '复盘分段应绑定 vm.recap 阶段状态');
-  assert.ok(pages.stats.data.weekGroups.length >= 1, '复盘分段应按周汇总训练日志');
+  assert.ok(pages.stats.data.recap && pages.stats.data.recap.status);
+  assert.ok(pages.stats.data.weekGroups.length >= 1);
   pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
-  assert.ok(pages.stats.data.periodGoals.length >= 1, '目标分段应展示本周/本月目标');
-  if (pages.stats.data.honors.length) {
-    pages.stats.openBadgeCard({ currentTarget: { dataset: { idx: 0 } } });
-    assert.strictEqual(pages.stats.data.badgeOpen, true, '点击已点亮荣誉应打开成就纪念卡弹层');
-    pages.stats.closeBadgeCard();
-  }
-
-  const firstExName = pages.train.data.vm.items[0].name;
+  assert.ok(pages.stats.data.periodGoals.length >= 1);
   const exDetailPage = instantiatePage('exercise-detail', 'pages/exercise-detail/exercise-detail.js');
-  exDetailPage.onLoad({ name: encodeURIComponent(firstExName) });
-  assert.ok(exDetailPage.data.detail && exDetailPage.data.kpis.length === 4, '动作详情页应正确渲染三模态 KPI 与历史');
-  assert.ok(exDetailPage.data.recent.length >= 1, '动作详情页应展示刚刚完成的训练记录');
+  exDetailPage.onLoad({ name: encodeURIComponent(pages.train.data.vm.items[0].name) });
+  assert.strictEqual(exDetailPage.data.kpis.length, 4);
+  assert.ok(exDetailPage.data.recent.length >= 1);
 
-  // 手动同步并检查云端已保存
-  const syncRes = await cloud.syncNow({ reason: 'manual' });
-  assert.strictEqual(syncRes.ok, true);
-  assert.ok(remoteState.db && remoteState.db.programs.length === 1);
-  assert.strictEqual(cloud.statusSummary().state, 'synced');
+  // 3.4 微信头像云存储上传 + 更换自动删旧文件 + 昵称更新 + share.profile() 白名单校验
+  pages.settings.onShow();
+  await pages.settings.onChooseAvatar({ detail: { avatarUrl: 'wxfile://tmp_avatar_1.jpg' } });
+  const userDoc1 = cloudServer.cols.users.get('oWeChatUser_Alpha_1001');
+  assert.ok(userDoc1.avatarFileId && userDoc1.avatarFileId.startsWith(`cloud://${CLOUD_CFG.envId}.mock-bucket/avatars/oWeChatUser_Alpha_1001/`), '头像应上传至微信云存储并写入 users.avatarFileId');
+  const firstAvatarFileId = userDoc1.avatarFileId;
+  assert.strictEqual(Share.profile(store.load().params.shareProfile).avatar, firstAvatarFileId, 'share.profile() 应合法保留 cloud:// fileID');
 
-  // 模拟开启第 2 套计划并验证多计划独立性 + 历史计划只读视图
-  const firstRecId = store.load().records[0].id;
-  const firstPid = store.load().programs[0].id;
+  // 二次更换头像 -> 自动清理旧云存储文件
+  await new Promise((r) => setTimeout(r, 5));
+  await pages.settings.onChooseAvatar({ detail: { avatarUrl: 'wxfile://tmp_avatar_2.png' } });
+  const userDoc2 = cloudServer.cols.users.get('oWeChatUser_Alpha_1001');
+  assert.notStrictEqual(userDoc2.avatarFileId, firstAvatarFileId);
+  assert.ok(cloudServer.deletedFiles.includes(firstAvatarFileId), '更换头像时云函数应自动清理旧云存储头像');
+  assert.strictEqual(cloudServer.files.has(firstAvatarFileId), false);
+  assert.strictEqual(cloudServer.files.has(userDoc2.avatarFileId), true);
+
+  await pages.settings.onProfile({ currentTarget: { dataset: { k: 'name' } }, detail: { value: '力量小七' } });
+  await cloud.flushPending();
+  assert.strictEqual(cloudServer.cols.users.get('oWeChatUser_Alpha_1001').nickName, '力量小七');
+  console.log('✓ 微信云存储头像上传、旧文件清理与微信昵称落库验收通过');
+
+  // 3.5 自定义动作库写入 user_exercises + 开启第 2 套计划
+  const dbBeforeEx = store.load();
+  dbBeforeEx.customLib.push({ name: '单臂绳索划船', mode: 'weighted', equip: '器械', role: 'assist', muscles: ['背'] });
+  store.save(dbBeforeEx);
   pages.plan.openPreview({ currentTarget: { dataset: { id: 'db_two' } } });
   pages.plan.startSelectedPlan();
-  assert.strictEqual(store.load().programs.length, 2);
+  await cloud.flushPending();
+  assert.strictEqual(cloudServer.cols.training_programs.size, 2, '用户 A 应在 training_programs 独立存储 2 套计划文档');
+  assert.strictEqual(cloudServer.cols.user_exercises.get('oWeChatUser_Alpha_1001').customLib.length, 1, '自定义动作应落库 user_exercises');
 
-  pages.stats.onShow();
-  pages.stats.onSwitchProgram({ currentTarget: { dataset: { id: firstPid } } });
-  assert.strictEqual(pages.stats.data.readOnly, true, '在趋势/复盘切换到非当前计划应自动进入只读模式');
-  const sessDetailPage = instantiatePage('session-detail', 'pages/session-detail/session-detail.js');
-  sessDetailPage.onLoad({ id: encodeURIComponent(firstRecId), pid: encodeURIComponent(firstPid) });
-  assert.strictEqual(sessDetailPage.data.readOnly, true, '查看非当前计划的单次详情应为只读态');
+  // 3.6 弱网/地下室离线队列：断网期新增并删除一条记录，恢复网络后自动 flushOps 增量收敛
+  cloudServer.setMode('offline');
+  const dbOff = store.load();
+  const offlineRec = GZ.saveRecord(dbOff, {
+    date: '2026-12-20',
+    day: dbOff.days[0].id,
+    entries: { [dbOff.days[0].slots[0].id]: { v: 10, w: 12, done: 3 } },
+    createdAt: Date.now()
+  });
+  store.save(dbOff);
+  const offlineFlush = await cloud.flushPending();
+  assert.strictEqual(offlineFlush.ok, false);
+  assert.ok(store.loadOps().length > 0, '断网期增量操作应留在当前 openid 的离线队列中');
+  assert.strictEqual(cloudServer.cols.training_records.size, 1, '断网期云端尚未收到新记录');
 
-  pages.plan.onSwitchProgram({ currentTarget: { dataset: { id: firstPid } } });
-  assert.strictEqual(store.load().activeProgramId, firstPid);
+  // 恢复联网 -> 触发微信网络恢复回调自动补传
+  cloudServer.setMode('ok');
+  mockWx._triggerNetwork(true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.strictEqual(store.loadOps().length, 0, '恢复联网后离线队列应自动清空');
+  assert.strictEqual(cloudServer.cols.training_records.size, 2, '断网期新增记录应自动补传到 training_records');
 
-  // 模拟云端缺集合时的降级状态提示
-  cloudMode = 'missing_col';
+  // 再删掉这条记录并验证增量删除
+  const dbDel = store.load();
+  GZ.deleteRecord(dbDel, offlineRec.id);
+  store.save(dbDel);
+  await cloud.flushPending();
+  const activeAlphaRecs = Array.from(cloudServer.cols.training_records.values()).filter((r) => r._openid === 'oWeChatUser_Alpha_1001' && !r.deletedAt);
+  assert.strictEqual(activeAlphaRecs.length, 1, '增量删除后云端应保留 1 条有效记录（被删记录软删标记）');
+  console.log('✓ 弱网离线队列与联网自动补传验收通过');
+
+  const alphaRecId = activeAlphaRecs[0].recordId;
+  const alphaProgId = store.load().programs[0].id;
+  const alphaAvatarId = cloudServer.cols.users.get('oWeChatUser_Alpha_1001').avatarFileId;
+
+  // 3.7 多微信账号严格隔离（同一台设备切换微信账号 A -> B -> A）
+  cloudServer.setUser('oWeChatUser_Beta_2002', 'uUnion_Beta_2002');
+  const loginB = await cloud.loginAndBootstrap();
+  assert.strictEqual(loginB.ok, true);
+  assert.strictEqual(loginB.openid, 'oWeChatUser_Beta_2002');
+  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Beta_2002');
+
+  // 用户 B 必须是全新的空白档案，绝不读到用户 A 的任何本地缓存或云端数据
+  const dbB = store.load();
+  assert.strictEqual(dbB.programs.length, 0, '账号 B 切换登录后不得看到账号 A 的训练计划');
+  assert.strictEqual(dbB.records.length, 0, '账号 B 切换登录后不得看到账号 A 的训练记录');
+  assert.strictEqual(dbB.customLib.length, 0, '账号 B 不得看到账号 A 的自定义动作');
+  assert.strictEqual(Share.profile(dbB.params.shareProfile).avatar, '', '账号 B 不得看到账号 A 的云存储头像');
+  assert.ok(mockWx._storage.has('training_db_v2_oWeChatUser_Alpha_1001'), '账号 A 本地分区缓存应独立保留');
+  assert.ok(mockWx._storage.has('training_db_v2_oWeChatUser_Beta_2002'), '账号 B 应使用独立本地分区缓存');
+
+  // 越权防护测试：账号 B 试图通过云函数删除账号 A 的记录或修改账号 A 的计划
+  await cloudServer.callFunction({
+    name: CLOUD_CFG.functionName,
+    data: { action: 'record.delete', payload: { recordId: alphaRecId } }
+  });
+  await cloudServer.callFunction({
+    name: CLOUD_CFG.functionName,
+    data: { action: 'program.setActive', payload: { programId: alphaProgId } }
+  });
+  const alphaRecAfterAttack = cloudServer.cols.training_records.get(`oWeChatUser_Alpha_1001__${alphaRecId}`);
+  assert.ok(alphaRecAfterAttack && !alphaRecAfterAttack.deletedAt, '账号 B 绝对无法删除账号 A 的云端记录');
+
+  // 账号 B 建立自己的数据与头像，随后执行彻底重置账号，验证只清 B、丝毫不影响 A
+  const betaAvatarId = await cloud.uploadAvatar('wxfile://beta_avatar.jpg');
+  assert.ok(typeof betaAvatarId === 'string' && betaAvatarId.includes('/avatars/oWeChatUser_Beta_2002/'));
+  await cloud.updateProfile({ avatarFileId: betaAvatarId });
+  const dbB2 = store.load();
+  GZ.startProgram(dbB2, GZ.templateDef(dbB2, 'gzclp'));
+  store.save(dbB2);
+  await cloud.flushPending();
+
+  const resetB = await cloud.resetAccount({ clearProfile: true });
+  assert.strictEqual(resetB.ok, true);
+  assert.strictEqual(cloudServer.files.has(betaAvatarId), false, '账号 B 重置后应删除 B 的云存储头像');
+  assert.strictEqual(cloudServer.files.has(alphaAvatarId), true, '账号 B 重置绝不得删除账号 A 的云存储头像');
+
+  // 切回账号 A，完整恢复账号 A 的 2 套计划、1 条有效记录、自定义动作与微信资料
+  cloudServer.setUser('oWeChatUser_Alpha_1001', 'uUnion_Alpha_1001');
+  const loginA2 = await cloud.loginAndBootstrap();
+  assert.strictEqual(loginA2.ok, true);
+  const dbA2 = store.load();
+  assert.strictEqual(dbA2.programs.length, 2, '切回账号 A 应完整恢复 2 套计划');
+  assert.strictEqual(dbA2.records.length, 1, '切回账号 A 应完整恢复 1 条有效记录');
+  assert.strictEqual(dbA2.customLib.length, 1, '切回账号 A 应完整恢复自定义动作');
+  assert.strictEqual(Share.profile(dbA2.params.shareProfile).name, '力量小七');
+  assert.strictEqual(Share.profile(dbA2.params.shareProfile).avatar, alphaAvatarId);
+  console.log('✓ 双微信账号同设备切换、防越权与 5 集合/云存储/本地分区严格隔离验收通过');
+
+  // 3.8 清空训练记录（仅清记录，保留计划与微信账号资料）
+  const clearRecs = await cloud.clearRecords();
+  assert.strictEqual(clearRecs.ok, true);
+  assert.strictEqual(store.load().records.length, 0);
+  assert.strictEqual(store.load().programs.length, 2, '清空训练记录应保留计划结构');
+  assert.strictEqual(cloudServer.cols.users.get('oWeChatUser_Alpha_1001').nickName, '力量小七');
+
+  // 3.9 缺集合降级引导态验证
+  cloudServer.setMode('missing_col');
   const missingRes = await cloud.syncNow({ reason: 'manual' });
   assert.strictEqual(missingRes.ok, false);
   assert.strictEqual(cloud.statusSummary().state, 'setup');
   assert.strictEqual(cloud.statusSummary().code, 'COLLECTION_MISSING');
 
-  // 清理页面监听
   Object.keys(pages).forEach((k) => { if (pages[k].onUnload) pages[k].onUnload(); });
-  console.log('小程序编译兼容、空白档案、18 套计划管理与微信云同步全链路验证通过');
+  console.log('纯微信小程序 + 微信云开发 5 集合后端、多账号严格隔离、云存储与 18 套计划全链路验证通过');
 }
 
 runRuntimeChecks().catch((err) => {

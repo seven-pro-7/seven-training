@@ -172,7 +172,8 @@ function syncNow(opts) {
   }
   if (syncing) {
     pendingFlush = true;
-    if (opts.reason === 'manual' && inFlightPromise) {
+    const waitable = opts.reason === 'manual' || opts.reason === 'launch' || opts.reason === 'login' || opts.reason === 'flush' || opts.reason === 'profile';
+    if (waitable && inFlightPromise) {
       return inFlightPromise.then(() => {
         pendingFlush = false;
         if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
@@ -245,6 +246,10 @@ function syncNow(opts) {
 
 function loginAndBootstrap() {
   return syncNow({ reason: 'launch' });
+}
+
+function flushPending() {
+  return syncNow({ reason: 'flush' });
 }
 
 function pullOnLaunch() {
@@ -411,6 +416,7 @@ module.exports = {
   pullOnLaunch,
   pullOnShow,
   syncNow,
+  flushPending,
   scheduleFlush,
   uploadAvatar,
   updateProfile,

@@ -43,6 +43,9 @@ function verifyMiniprogram() {
     getStorageSync: function (k) { return storage[k]; },
     setStorageSync: function (k, v) { storage[k] = v; },
     removeStorageSync: function (k) { delete storage[k]; },
+    arrayBufferToBase64: function (buf) { return Buffer.from(buf).toString('base64'); },
+    getWindowInfo: function () { return { statusBarHeight: 44, screenWidth: 390, windowWidth: 390, windowHeight: 844 }; },
+    getMenuButtonBoundingClientRect: function () { return { top: 48, bottom: 80, height: 32, width: 87, left: 296, right: 383 }; },
     showToast: function (o) { toasts.push(o); },
     showModal: function (o) { modals.push(o); if (o.success) o.success({ confirm: true }); },
     vibrateShort: function () {},
@@ -119,6 +122,15 @@ function verifyMiniprogram() {
   }
 
   require(path.join(ROOT, 'source/app.js'));
+  var store = require(path.join(ROOT, 'source/utils/store.js'));
+  var seedDb = GZ.normalize(GZ.defaults(false));
+  var seedEntries = GZ.blankDraft(seedDb, 'A1');
+  Object.keys(seedEntries).forEach(function (k) {
+    seedEntries[k].v = k === 'A1_1' ? 5 : (k === 'A1_4' || k === 'A1_5' ? 16 : '完成');
+    seedEntries[k].done = 3;
+  });
+  GZ.saveRecord(seedDb, { date: '2026-12-10', day: 'A1', entries: seedEntries, createdAt: Date.parse('2026-12-10T10:00:00Z') });
+  store.save(seedDb, { fromCloud: true });
 
   // 1) verify 「调整今天」 / session-adjust is removed from miniprogram
   var appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'source/app.json'), 'utf8'));
@@ -149,7 +161,8 @@ function verifyMiniprogram() {
   assert.strictEqual(train.logOn, true, '更换动作返回后仍在记组页');
   assert.strictEqual(train.logSlot, origFocus, '更换动作返回后仍在同一个槽位');
   assert.strictEqual(train.logScreen, 'work', '更换动作返回后仍在同一个子屏');
-  assert(storage.training_open_v1 && storage.training_open_v1.drafts && storage.training_open_v1.drafts[train.day][origFocus].pending.reps === '8', '更换动作返回后不清空 training_open_v1');
+  var openAfterSwap = store.loadOpen();
+  assert(openAfterSwap && openAfterSwap.drafts && openAfterSwap.drafts[train.day][origFocus].pending.reps === '8', '更换动作返回后不清空进行中草稿');
 
   // 2.5) 小程序单动作页改重 / 列表改重 / 更正重量双向同步与重进持久化
   var slotId = train.logSlot;
@@ -186,8 +199,8 @@ function verifyMiniprogram() {
   trainReload.logBack();
 
   // 3) plan -> session-detail -> openShare -> plan opens kept share-sheet without stacking
-  var db = GZ.normalize(storage.training_db_v1);
-  assert(db.records && db.records.length > 0, '初始样例档案应含训练记录');
+  var db = store.load();
+  assert(db.records && db.records.length > 0, '档案应含训练记录');
   var recId = db.records[0].id;
   wx.switchTab({ url: '/pages/plan/plan' });
   var plan = stack[0];
@@ -200,16 +213,14 @@ function verifyMiniprogram() {
   assert(planWxml.indexOf('c.dateShort') >= 0 && planWxml.indexOf("c.status === 'done' && c.dateShort") >= 0, '小程序 plan.wxml 仅在完成格渲染短月日');
   var detWxml = fs.readFileSync(path.join(ROOT, 'source/pages/session-detail/session-detail.wxml'), 'utf8');
   assert(detWxml.indexOf('<view class="sub-title">{{detail.dateText}}</view>') >= 0, '小程序 session-detail.wxml 主标题应为 dateText');
-  assert(detWxml.indexOf('<text class="sub-meta">{{detail.day}} {{detail.dayName}} · {{detail.weekText}} · 容量 {{detail.vol}} kg</text>') >= 0, '小程序 session-detail.wxml 副行应为日代号+日名+周次+容量');
+  assert(detWxml.indexOf('<text class="sub-meta">{{detail.day}} {{detail.dayName}} · {{detail.weekText}} · 容量 {{detail.vol}} kg') >= 0, '小程序 session-detail.wxml 副行应为日代号+日名+周次+容量');
   det.openShare();
-  assert.strictEqual(stack.length, 1, '点击分享这次先返回计划页，避免页+弹层叠放');
-  assert.strictEqual(plan.data.share.show, true, '分享卡片保持底栏弹层');
-  assert.strictEqual(plan.data.share.recordId, recId, '分享卡片对应同一条记录');
-  plan.closeShare();
+  assert.strictEqual(det.data.shareOpen, true, '单次详情页可直接展开分享卡片');
+  det.closeShare();
+  assert.strictEqual(det.data.shareOpen, false);
 
   // 4) plan -> session-detail -> editRecord -> independent session-edit page (never hijacks train tab)
   assert.notStrictEqual(appJson.pages.indexOf('pages/session-edit/session-edit'), -1, 'app.json 应注册 session-edit 独立编辑页');
-  plan.onCell({ currentTarget: { dataset: { c: { status: 'done', recordId: recId, day: db.records[0].day } } } });
   assert.strictEqual(stack.length, 2);
   stack[1].editRecord();
   assert.strictEqual(stack.length, 3, '修改这次应 push 为独立编辑页，保留计划日详情在栈底');

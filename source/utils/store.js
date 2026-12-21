@@ -254,9 +254,11 @@ function saveOpen(snap, opts) {
   opts = opts || {};
   const now = Number(opts.savedAt) || (snap && Number(snap.savedAt)) || Date.now();
   try {
+    const hadValid = !!loadOpen();
     const valid = !!(snap && GZ.sessionTouched(snap));
     if (!valid) wx.removeStorageSync(openKey());
     else wx.setStorageSync(openKey(), snap);
+    if (!valid && !hadValid) return true;
     wx.setStorageSync(openAtKey(), now);
     if (!opts.fromCloud) {
       writeSeq += 1;

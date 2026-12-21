@@ -242,7 +242,7 @@ Page({
     const db = store.load();
     db.params.shareProfile = clean;
     store.save(db, { ops: [] });
-    cloud.updateProfile({
+    const req = cloud.updateProfile({
       nickName: clean.name,
       avatarFileId: clean.avatar,
       gender: clean.gender,
@@ -254,6 +254,7 @@ Page({
     });
     this.refresh();
     if (tip !== false) wx.showToast({ title: tip || '微信账号资料已保存', icon: 'none' });
+    return req;
   },
 
   onProfile(e) {
@@ -261,14 +262,14 @@ Page({
     const db = store.load();
     const pp = Share.profile(db.params.shareProfile);
     pp[k] = e.detail.value;
-    this.persistProfileToCloud(pp, '资料已保存到云端');
+    return this.persistProfileToCloud(pp, '资料已保存到云端');
   },
 
   onProfileWeight(e) {
     const db = store.load();
     const pp = Share.profile(db.params.shareProfile);
     pp.showWeight = !!e.detail.value;
-    this.persistProfileToCloud(pp, e.detail.value ? '卡片会显示已记录的当天体重' : '卡片不再公开体重');
+    return this.persistProfileToCloud(pp, e.detail.value ? '卡片会显示已记录的当天体重' : '卡片不再公开体重');
   },
 
   onProfileGender(e) {
@@ -277,20 +278,20 @@ Page({
     const db = store.load();
     const pp = Share.profile(db.params.shareProfile);
     pp.gender = opt.key;
-    this.persistProfileToCloud(pp, '资料已保存到云端');
+    return this.persistProfileToCloud(pp, '资料已保存到云端');
   },
 
   // 微信原生头像选择 + 上传至微信云存储（avatars/<openid>/...）
   onChooseAvatar(e) {
     const tempUrl = e && e.detail && e.detail.avatarUrl;
-    if (!tempUrl) return;
+    if (!tempUrl) return Promise.resolve();
     this.setData({ avatarUploading: true });
-    cloud.uploadAvatar(tempUrl).then((fileID) => {
+    return cloud.uploadAvatar(tempUrl).then((fileID) => {
       const db = store.load();
       const pp = Share.profile(db.params.shareProfile);
       pp.avatar = fileID;
       this.setData({ avatarUploading: false });
-      this.persistProfileToCloud(pp, '微信头像已上传至云存储');
+      return this.persistProfileToCloud(pp, '微信头像已上传至云存储');
     }).catch((err) => {
       this.setData({ avatarUploading: false });
       wx.showToast({ title: (err && err.message) || '头像上传失败，请检查云开发环境配置', icon: 'none' });
