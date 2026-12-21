@@ -215,8 +215,14 @@ function nextTapMood(currentMood, growthTier) {
   };
 }
 
+function svgStringToDataUri(svg) {
+  if (!svg) return '';
+  return 'data:image/svg+xml;base64,' + encodeBase64Utf8(svg);
+}
+
 module.exports = {
   svgDataUri: svgDataUri,
+  svgStringToDataUri: svgStringToDataUri,
   growthInfo: growthInfo,
   buildHomeCue: buildHomeCue,
   buildRestCue: buildRestCue,
