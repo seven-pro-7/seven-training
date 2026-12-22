@@ -39,6 +39,7 @@
 .cloud-dot.syncing { background: var(--slate-blue); }
 .cloud-dot.offline, .cloud-dot.setup { background: var(--amber); }
 .cloud-dot.error { background: var(--danger); }
+.cloud-dot.logged_out { background: var(--label3); }
 .cloud-t { font-size: 30rpx; font-weight: 600; color: var(--label); }
 .cloud-s { font-size: 22rpx; color: var(--label2); margin-top: 6rpx; line-height: 1.45; padding-right: 16rpx; }
 
@@ -54,11 +55,18 @@
 .wx-av-btn::after { border: none; }
 .wx-av-img { width: 104rpx; height: 104rpx; display: block; }
 .wx-av-ph { width: 104rpx; height: 104rpx; line-height: 104rpx; text-align: center; font-size: 40rpx; font-weight: 700; color: var(--ink); background: var(--mint-soft); }
+.wx-av-ph.guest { color: var(--label2); background: var(--fill); font-size: 34rpx; }
+.wx-av-guest { display: flex; align-items: center; justify-content: center; }
 .acct-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
 .acct-name { font-size: 32rpx; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-status { font-size: 24rpx; font-weight: 600; color: var(--label); }
+.acct-id { font-size: 22rpx; color: var(--label2); }
 .acct-sub { font-size: 21rpx; color: var(--label2); line-height: 1.4; }
 .acct-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx; padding-top: 18rpx; border-top: 2rpx solid var(--sep); }
+.btn-login { flex-shrink: 0; height: 64rpx; line-height: 64rpx; padding: 0 28rpx; border-radius: 999rpx; background: var(--ink); color: #ffffff; font-size: 25rpx; font-weight: 600; }
+.logout-list { margin-top: 18rpx; }
+.logout-cell { justify-content: center; }
+.logout-txt { font-size: 30rpx; font-weight: 600; color: var(--ink); text-align: center; }
 
 
 

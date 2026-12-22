@@ -1,16 +1,32 @@
 <view class="page">
   <view class="sec-h">微信账号 · 云开发数据</view>
-  <view class="card acct-card">
+  <view class="card acct-card acct-guest" wx:if="{{!signedIn}}">
+    <view class="acct-head">
+      <view class="wx-av-btn wx-av-guest">
+        <view class="wx-av-ph guest">未</view>
+      </view>
+      <view class="acct-info">
+        <text class="acct-name">未登录微信账号</text>
+        <text class="acct-sub">登录后自动同步云端训练计划、历史记录与战报名片</text>
+      </view>
+      <view class="btn-login" bindtap="onOpenLogin">微信登录</view>
+    </view>
+    <view class="acct-meta">
+      <text class="cap">当前为游客只读模式 · 开始训练或修改参数时将引导登录</text>
+    </view>
+  </view>
+  <view class="card acct-card" wx:else>
     <view class="acct-head">
       <button class="wx-av-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{avatarUploading}}">
         <image wx:if="{{profile.avatar}}" class="wx-av-img" src="{{profile.avatar}}" mode="aspectFill" />
         <view wx:else class="wx-av-ph">{{profile.name ? profile.name[0] : '微'}}</view>
       </button>
       <view class="acct-info">
-        <text class="acct-name">{{profile.name || '点击下方设置微信昵称'}}</text>
+        <text class="acct-name">{{profile.name || '微信用户 · 点击下方完善昵称'}}</text>
         <view class="cloud-row">
           <view class="cloud-dot {{cloudStatus.state}}"></view>
           <text class="acct-status">{{cloudStatus.label}}</text>
+          <text class="acct-id" wx:if="{{cloudStatus.accountLabel}}">· {{cloudStatus.accountLabel}}</text>
         </view>
         <text class="acct-sub" wx:if="{{cloudStatus.detail}}">{{cloudStatus.detail}}</text>
       </view>
@@ -179,10 +195,18 @@
     </block>
   </block>
 
-  <view class="sec-h">账号数据管理</view>
-  <view class="list">
-    <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空云端训练记录</text></view>
-    <view class="cell tap" bindtap="restore"><text class="flex1 red">重置当前账号为空白档案</text></view>
-  </view>
-  <view class="sec-f">修改参数后，所有历史判定与重量会按新参数重新推算并实时写入微信云端。</view>
+  <block wx:if="{{signedIn}}">
+    <view class="sec-h">账号数据管理</view>
+    <view class="list">
+      <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空云端训练记录</text></view>
+      <view class="cell tap" bindtap="restore"><text class="flex1 red">重置当前账号为空白档案</text></view>
+    </view>
+    <view class="list logout-list">
+      <view class="cell tap logout-cell" bindtap="onLogout"><text class="logout-txt">退出登录</text></view>
+    </view>
+    <view class="sec-f">退出登录仅退出本机当前会话，云端训练计划与历史记录完整保留，下次微信登录自动恢复。</view>
+  </block>
+  <view class="sec-f" wx:else>登录后即可同步个人资料、云端训练计划与历史记录，并随时管理当前账号数据。</view>
+
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>
