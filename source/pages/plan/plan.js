@@ -58,11 +58,12 @@ function libRoleNames(db, role) {
 }
 
 function decoratePlanRows(vm, phase, doingDay) {
-  if (!vm || !Array.isArray(vm.rows)) return;
+  if (!vm || !Array.isArray(vm.rows)) return false;
   let marked = false;
-  vm.rows.forEach((row) => {
+  const donePos = [];
+  vm.rows.forEach((row, rIdx) => {
     row.wkLabel = phase ? (row.week + '轮') : ('W' + (vm.continuous ? row.week : row.wc));
-    (row.cells || []).forEach((c) => {
+    (row.cells || []).forEach((c, cIdx) => {
       const isDone = c.status === 'done';
       let isDoing = false;
       if (!isDone && doingDay && !marked && c.day === doingDay && (c.status === 'next' || c.status === 'ready')) {
@@ -72,8 +73,21 @@ function decoratePlanRows(vm, phase, doingDay) {
       const isNext = !isDone && !isDoing && c.status === 'next';
       c.isDoing = isDoing;
       c.dotCls = isDone ? 'is-done' : (isDoing ? 'is-doing' : (isNext ? 'is-next' : 'is-todo'));
+      c.waveDelay = 0;
+      c.dotDelay = 0;
+      if (isDone) donePos.push({ c, diag: rIdx * 0.9 + cIdx });
     });
   });
+  if (donePos.length) {
+    let maxDiag = 1;
+    donePos.forEach((it) => { if (it.diag > maxDiag) maxDiag = it.diag; });
+    const step = Math.min(72, Math.max(42, Math.round(620 / Math.max(1, maxDiag))));
+    donePos.forEach((it) => {
+      it.c.waveDelay = Math.round(50 + it.diag * step);
+      it.c.dotDelay = it.c.waveDelay + 70;
+    });
+  }
+  return donePos.length > 0;
 }
 
 Page({
@@ -94,6 +108,7 @@ Page({
     vm: null,
     gridWide: false,
     gridLabel: '主项 重量 kg',
+    waveActive: false,
     ovIdx: 0,
     placeTabs: PLACE_TABS,
     place: '',
@@ -130,6 +145,32 @@ Page({
   },
   onUnload() {
     if (this._unsubCloud) this._unsubCloud();
+    if (this._waveTimer) {
+      clearTimeout(this._waveTimer);
+      this._waveTimer = null;
+    }
+  },
+  onHide() {
+    if (this._waveTimer) {
+      clearTimeout(this._waveTimer);
+      this._waveTimer = null;
+    }
+    if (this.data.waveActive) this.setData({ waveActive: false });
+  },
+  triggerMatrixWave(hasDone) {
+    if (this._waveTimer) {
+      clearTimeout(this._waveTimer);
+      this._waveTimer = null;
+    }
+    if (!hasDone) {
+      if (this.data.waveActive) this.setData({ waveActive: false });
+      return;
+    }
+    if (this.data.waveActive) this.setData({ waveActive: false });
+    this._waveTimer = setTimeout(() => {
+      this._waveTimer = null;
+      this.setData({ waveActive: true });
+    }, 30);
   },
   onShow() {
     const g = app.globalData;
@@ -137,6 +178,7 @@ Page({
       g.openPlanPicker = false;
       this._forceCatalog = true;
     }
+    this._replayWave = true;
     this.refresh();
     if (g && g.shareRecordId) {
       const id = g.shareRecordId;
@@ -184,7 +226,7 @@ Page({
     const vm = hasPlan ? GZ.buildPlan(db, { cycle: this.cycle }) : null;
     const doingDay = hasPlan ? openDraftDay(db) : '';
     const phase = hasPlan && GZ.trainingPhase ? GZ.trainingPhase(db) : null;
-    if (vm) decoratePlanRows(vm, phase, doingDay);
+    const hasDone = vm ? decoratePlanRows(vm, phase, doingDay) : false;
 
     const gridWide = !!(vm && Array.isArray(vm.days) && vm.days.length > 4);
     const mixed = hasPlan && (db.days || []).some((d) => d.slots && d.slots[0] && ['有氧', '自重'].indexOf(d.slots[0].equip) >= 0);
@@ -241,6 +283,10 @@ Page({
       catalog: cat.rows,
       catalogTotal: cat.total
     });
+    if (mode === 'current' && (this._replayWave || !this.data.waveActive)) {
+      this._replayWave = false;
+      this.triggerMatrixWave(hasDone);
+    }
   },
   buildWizardResult(intent, place, frequency, experience) {
     const all = GZ.templateCatalog();
@@ -294,7 +340,9 @@ Page({
   },
   closePlanLib() {
     if (!this.data.hasPlan) return;
+    this._replayWave = true;
     this.setData({ mode: 'current' });
+    this.refresh();
   },
   onToggleFixedDumbbells() {
     if (!authGate.requireLogin(this, () => this.onToggleFixedDumbbells(), {
@@ -597,8 +645,9 @@ Page({
     this.cycle = next;
     const db = store.load();
     const nextVm = GZ.buildPlan(db, { cycle: next });
-    decoratePlanRows(nextVm, this.data.phase, openDraftDay(db));
+    const hasDone = decoratePlanRows(nextVm, this.data.phase, openDraftDay(db));
     this.setData({ vm: nextVm });
+    this.triggerMatrixWave(hasDone);
   },
   goNext(e) {
     const day = e.currentTarget.dataset.day;

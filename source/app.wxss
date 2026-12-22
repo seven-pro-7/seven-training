@@ -321,9 +321,51 @@ page {
   from { opacity: 0.6; transform: translateY(24px); }
   to { opacity: 1; transform: translateY(0); }
 }
+@keyframes motion-next-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 1.5px #E06A3C; }
+  50% { box-shadow: inset 0 0 0 2px #E06A3C, 0 0 0 3px rgba(224, 106, 60, 0.16); }
+}
 @keyframes motion-doing-pulse {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 0 0 rgba(224, 106, 60, 0.45); }
   55% { transform: scale(1.16); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 0 5px rgba(224, 106, 60, 0); }
+}
+@keyframes motion-plan-cell-light {
+  0% {
+    background: #F3F3F4;
+    box-shadow: inset 0 0 0 1px rgba(45, 138, 91, 0);
+  }
+  48% {
+    background: #D8F0E4;
+    box-shadow: inset 0 0 0 1.5px rgba(45, 138, 91, 0.55), 0 4px 12px rgba(45, 138, 91, 0.16);
+  }
+  100% {
+    background: #E3F4EB;
+    box-shadow: inset 0 0 0 1px rgba(45, 138, 91, 0.28);
+  }
+}
+@keyframes motion-plan-dot-ignite {
+  0% {
+    background: #CBD0D8;
+    transform: scale(0.35);
+    opacity: 0.45;
+    box-shadow: 0 0 0 0 rgba(45, 138, 91, 0);
+  }
+  45% {
+    background: #5BB887;
+    transform: scale(1.65);
+    opacity: 1;
+    box-shadow: 0 0 0 5px rgba(45, 138, 91, 0.36);
+  }
+  100% {
+    background: #2D8A5B;
+    transform: scale(1);
+    opacity: 1;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.88);
+  }
+}
+@keyframes motion-plan-dot-ring {
+  0% { opacity: 0.85; transform: scale(0.7); }
+  100% { opacity: 0; transform: scale(2.8); }
 }
 @keyframes coach-wake {
   0%, 100% { transform: translateY(0) scale(1); }

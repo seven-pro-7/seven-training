@@ -168,7 +168,8 @@ Page({
       this.bw = ''; this.note = ''; this.setDate(GZ.today());
       this.log = null; this.swap = null; this.rest = null;
     } else this.editCreatedAt = this.createdAt;
-    this.expanded = !!this.open;
+    this.expanded = (snap && typeof snap.open === 'boolean') ? !!snap.open : true;
+    this._focusKey = this.day ? (this.day + '|' + (this.recordId || '')) : '';
     const log = this.log;
     if (log && log.slot) {
       this.logOn = true;
@@ -285,12 +286,17 @@ Page({
     if (this.deload === undefined && this.deloads && this.deloads[this.day]) this.deload = true;
     const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     const items = vm.items || [];
+    const fkey = vm.day + '|' + (this.recordId || '');
     let focus = this.focus;
-    if (!focus || !items.some((x) => x.slotId === focus)) {
+    if (this._focusKey !== fkey || !focus || !items.some((x) => x.slotId === focus)) {
       const open = items.find((x) => !x.skip && !x.logged);
       focus = open ? open.slotId : (items[0] && items[0].slotId);
-      this.expanded = false;
+      this._focusKey = fkey;
+      this.expanded = !!focus;
       this.moreOpen = false;
+      this._qmGate = null;
+      this._qmEditW = false;
+      this._qmEditR = false;
     }
     this.focus = focus;
     const started = Home.sessionStarted(vm);
@@ -410,7 +416,8 @@ Page({
       this.draft = this.drafts[day] || GZ.blankDraft(this.db(), day);
       this.drafts[day] = this.draft;
       this.deload = this.deloads && this.deloads[day] ? true : undefined;
-      this.focus = null; this.expanded = false; this.moreOpen = false;
+      this.focus = null; this._focusKey = ''; this.expanded = true; this.moreOpen = false;
+      this._qmGate = null; this._qmEditW = false; this._qmEditR = false;
       this._missBuffer = {};
     }
     this.refresh();
@@ -425,7 +432,8 @@ Page({
     this.bw = ''; this.note = '';
     this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false;
     this.swapState = null;
-    this.expanded = false;
+    this.focus = null; this._focusKey = ''; this.expanded = true;
+    this._qmGate = null; this._qmEditW = false; this._qmEditR = false;
     this.setDate(GZ.today()); this.setData({ bw: '', note: '' });
     this.refresh();
   },
@@ -435,23 +443,22 @@ Page({
   onRow(e) {
     const slot = e.currentTarget.dataset.slot;
     if (!slot) return;
-    if (slot !== this.focus || this._qmCollapsed) {
-      this.focus = slot;
-      this._qmCollapsed = false;
-      this._qmGate = null;
-      this._qmEditW = false;
-      this._qmEditR = false;
-      this.refresh();
-      return;
-    }
-    this.openLog(slot);
+    this.focus = slot;
+    this.expanded = true;
+    this._qmGate = null;
+    this._qmEditW = false;
+    this._qmEditR = false;
+    this.persistOpen();
+    this.refresh();
   },
   onQmCollapse(e) {
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
     if (slot === this.focus) {
-      this._qmCollapsed = !this._qmCollapsed;
+      this.expanded = !this.expanded;
+      this._qmGate = null;
       this._qmEditW = false;
       this._qmEditR = false;
+      this.persistOpen();
       this.refresh();
     }
   },
@@ -507,7 +514,8 @@ Page({
     return {
       slot: it.slotId,
       name: it.name,
-      collapsed: !!this._qmCollapsed,
+      headScheme: it.headScheme || it.schemeText || '',
+      collapsed: !this.expanded,
       skipped: !!it.skip,
       allDone,
       done,
@@ -517,6 +525,7 @@ Page({
       stageLabel: '第 ' + (idx + 1) + ' 组目标',
       goalNum,
       goalCustom: hasCustomReps,
+      goalPickerIdx: curRepsIdx,
       canTapReps: !it.skip && !allDone,
       curRepsVal,
       curRepsIdx,
@@ -673,6 +682,13 @@ Page({
     if (result.last) {
       this.restUntil = 0;
       this.clearTimer();
+      const db = this.db();
+      const nextVm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
+      const nextOpen = (nextVm.items || []).find((x) => !x.skip && !x.logged);
+      if (nextOpen) {
+        this.focus = nextOpen.slotId;
+        this.expanded = true;
+      }
       this.refresh();
       this.finishIfReady();
       return;
@@ -693,7 +709,7 @@ Page({
     const kind = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.k;
     if (!slot || !kind) return;
     if (slot !== this.focus) this.focus = slot;
-    this._qmCollapsed = false;
+    this.expanded = true;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it) return;
     if (kind === 'weight') {
@@ -909,7 +925,7 @@ Page({
   onFocus(e) {
     const slot = e.currentTarget.dataset.slot;
     if (!slot || slot === this.focus) return;
-    this.focus = slot; this.expanded = false; this.moreOpen = false; this.refresh();
+    this.focus = slot; this.expanded = true; this.moreOpen = false; this.refresh();
   },
   onExpand() { this.expanded = !this.expanded; this.moreOpen = false; this.refresh(); },
   onExpandOpen() { if (!this.expanded) { this.expanded = true; this.moreOpen = false; this.refresh(); } },
