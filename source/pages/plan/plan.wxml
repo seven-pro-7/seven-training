@@ -100,10 +100,14 @@
       </view>
       <view wx:for="{{vm.rows}}" wx:key="week" wx:for-item="row" class="grid-row {{gridWide ? 'wide' : ''}}">
         <view class="gw"><text class="num">{{row.wkLabel}}</text><text class="dltag" wx:if="{{row.deload}}">减载</text></view>
-        <view wx:for="{{row.cells}}" wx:key="day" wx:for-item="c" class="gcell {{c.status}} {{c.isDoing ? 'is-doing' : ''}}" data-c="{{c}}" bindtap="onCell">
+        <view wx:for="{{row.cells}}" wx:key="day" wx:for-item="c"
+          class="gcell {{c.status}} {{c.isDoing ? 'is-doing' : ''}} {{waveActive && c.status === 'done' ? 'is-wave-lit' : ''}}"
+          style="{{waveActive && c.status === 'done' ? '--wave-delay:' + c.waveDelay + 'ms;animation-delay:' + c.waveDelay + 'ms;' : ''}}"
+          data-c="{{c}}" bindtap="onCell">
           <text class="cw num">{{c.w}}</text>
           <text class="cd num" wx:if="{{c.status === 'done' && c.dateShort}}">{{c.dateShort}}</text>
-          <view class="cdot {{c.dotCls}}"></view>
+          <view class="cdot {{c.dotCls}}"
+            style="{{waveActive && c.status === 'done' ? '--dot-delay:' + c.dotDelay + 'ms;animation-delay:' + c.dotDelay + 'ms;' : ''}}"></view>
         </view>
       </view>
       <view class="legend plan-legend">

@@ -980,11 +980,52 @@ async function runRuntimeChecks() {
   pages.stats.onGtab({ currentTarget: { dataset: { t: 1 } } });
   assert.strictEqual(pages.stats.data.gtab, 1, 'M1: 切换至「已点亮」栏应展示荣誉列表');
 
-  // M3：计划模块结构、矩阵 1轮/wide/4态圆点、当前状态点击直达动作趋势详情
+  // M2+：今日训练默认展开动作列表 + Quick Menu 快速操作 + 顶部设置入口已删除
+  pages.train.day = null;
+  pages.train.draft = null;
+  pages.train.focus = null;
+  pages.train._focusKey = '';
+  pages.train.onShow();
+  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 今日训练默认应展开首个未完成动作的 Quick Menu');
+  assert.ok(pages.train.data.qm && pages.train.data.qm.slot === pages.train.focus, 'M2+: 展开态应同步生成 qm 快速操作面板数据');
+  assert.ok(pages.train.data.qm.headScheme, 'M2+: Quick Menu 头部副标题 headScheme 应正确填充');
+  assert.ok(typeof pages.train.data.qm.goalPickerIdx === 'number', 'M2+: Quick Menu 次数选择器应包含有效 goalPickerIdx');
+  const firstSlot = pages.train.focus;
+  const secondSlot = pages.train.data.vm.items[1] && pages.train.data.vm.items[1].slotId;
+  pages.train.onQmCollapse({ currentTarget: { dataset: { slot: firstSlot } } });
+  assert.strictEqual(pages.train.data.expanded, false, 'M2+: 点击展开卡左上角收起箭头应折叠 Quick Menu');
+  pages.train.onRow({ currentTarget: { dataset: { slot: secondSlot || firstSlot } } });
+  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 点击收起动作行应就地展开 Quick Menu');
+  assert.strictEqual(pages.train.data.log, null, 'M2+: 点击收起动作行只展开快速操作面板，不直接跳转详情页');
+  pages.train.onQmQuickEdit({ currentTarget: { dataset: { slot: pages.train.focus, k: 'weight' } } });
+  assert.strictEqual(pages.train.data.qm.editW, true, 'M2+: Quick Menu 点击重量应就地展开重量快调器');
+  pages.train.onQmQuickDone();
+  assert.strictEqual(pages.train.data.qm.editW, false, 'M2+: 点击完成应收起重量快调器');
+  const trainWxmlSrc = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
+  const trainWxssSrc = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxss'), 'utf8');
+  assert.strictEqual(trainWxmlSrc.includes('home-me-btn'), false, 'M2+: 今日训练左上角设置入口 home-me-btn 必须已删除');
+  assert.strictEqual(trainWxmlSrc.includes('bindtap="goMe"'), false, 'M2+: 今日训练 WXML 不应再保留 goMe 设置入口');
+  assert.strictEqual(trainWxssSrc.includes('.home-me-btn'), false, 'M2+: 今日训练 WXSS 不应残留 .home-me-btn 样式');
+
+  // M3：计划模块结构、矩阵 1轮/wide/4态圆点、每周训练动效、当前状态点击直达动作趋势详情
   pages.plan.onShow();
   assert.strictEqual(pages.plan.data.mode, 'current', 'M3: 有计划时默认展示当前计划总览');
   assert.ok(pages.plan.data.vm.rows.length > 0 && pages.plan.data.vm.rows[0].wkLabel, 'M3: 训练矩阵行首应生成 wkLabel（1轮 或 W1）');
   assert.ok(pages.plan.data.vm.rows[0].cells.every((c) => ['is-done', 'is-doing', 'is-next', 'is-todo'].includes(c.dotCls)), 'M3: 矩阵单元格应具备 4 态 dotCls');
+  const doneCells = [];
+  pages.plan.data.vm.rows.forEach((r) => (r.cells || []).forEach((c) => { if (c.status === 'done') doneCells.push(c); }));
+  assert.ok(doneCells.length > 0, 'M3: 34 条记录计划矩阵应存在已完成格子');
+  assert.ok(doneCells.every((c) => c.waveDelay >= 50 && c.dotDelay === c.waveDelay + 70), 'M3: 已完成格子应计算对角波浪 waveDelay 与圆点点亮 dotDelay');
+  await new Promise((r) => setTimeout(r, 45));
+  assert.strictEqual(pages.plan.data.waveActive, true, 'M3: 进入计划页后应激活每周训练矩阵对角波浪点亮动效 waveActive');
+  const appWxssSrc = fs.readFileSync(path.join(ROOT, 'source/app.wxss'), 'utf8');
+  const planWxssSrc = fs.readFileSync(path.join(ROOT, 'source/pages/plan/plan.wxss'), 'utf8');
+  ['motion-next-pulse', 'motion-doing-pulse', 'motion-plan-cell-light', 'motion-plan-dot-ignite', 'motion-plan-dot-ring'].forEach((kf) => {
+    assert.ok(appWxssSrc.includes(`@keyframes ${kf}`), `M3: source/app.wxss 必须定义 @keyframes ${kf}`);
+  });
+  ['motion-next-pulse', 'motion-plan-cell-light', 'motion-plan-dot-ignite', 'motion-plan-dot-ring'].forEach((kf) => {
+    assert.ok(planWxssSrc.includes(kf), `M3: source/pages/plan/plan.wxss 必须绑定动效 ${kf}`);
+  });
   pages.plan.openPlanLib();
   assert.strictEqual(pages.plan.data.mode, 'catalog', 'M3: 点击「计划库 ›」应进入计划库子视图');
   pages.plan.openPreview({ currentTarget: { dataset: { id: 'ppl' } } });

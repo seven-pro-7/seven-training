@@ -245,9 +245,6 @@
   </view>
   <view class="muse-home {{home.live ? 'session-live' : 'session-ready'}}" wx:elif="{{vm}}">
     <view class="home-wash"></view>
-    <view class="home-me-btn" style="top: {{navTop}}px; height: {{navHeight}}px;" bindtap="goMe" aria-role="button" aria-label="设置">
-      <view class="gear-dot"></view>
-    </view>
     <view class="home-scroll {{home.showFoot ? 'has-foot' : ''}}" style="padding-top: {{topInset}}px;">
       <view class="session-guide">
         <view class="pedestal" wx:if="{{companionEnabled}}" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
@@ -359,19 +356,19 @@
                 </view>
               </view>
 
-              <view class="qm-train" wx:if="{{!qm.isCardio}}">
-                <view class="qm-goal-box {{qm.editR ? 'is-editing' : ''}}" data-k="reps" bindtap="onQmQuickEdit" aria-role="button" aria-label="调整本组次数">
+              <view class="qm-train">
+                <view class="qm-goal-box {{qm.canTapReps ? 'is-tap' : ''}} {{qm.editR ? 'is-editing' : ''}}" data-slot="{{qm.slot}}" data-k="reps" bindtap="{{qm.canTapReps ? 'onQmQuickEdit' : 'noop'}}" aria-role="button" aria-label="调整本组{{qm.repsUnit}}">
                   <view class="qm-goal-val">
                     <text class="qm-goal-n num {{qm.goalCustom ? 'is-custom' : ''}}">{{qm.goalNum}}</text>
                     <text class="qm-goal-u">{{qm.repsUnit}}</text>
                   </view>
-                  <text class="qm-goal-sub">{{qm.stageLabel}} ✎</text>
+                  <text class="qm-goal-sub">{{qm.stageLabel}}<text wx:if="{{qm.canTapReps}}"> ✎</text></text>
                 </view>
                 <view class="qm-sets">
-                  <view class="qm-sets-track">
+                  <view class="qm-sets-track" wx:if="{{qm.sets > 1}}">
                     <view class="qm-sets-fill" style="width: {{qm.loggedPct}}%;"></view>
                   </view>
-                  <view class="qm-nodes">
+                  <view class="qm-nodes {{qm.sets === 1 ? 'is-single' : ''}}">
                     <view wx:for="{{qm.dots}}" wx:for-item="d" wx:key="i"
                       class="qm-node {{d.done ? 'is-done' : ''}} {{d.now ? 'is-now' : ''}} {{d.amrap && !d.done ? 'is-amrap' : ''}}"
                       data-slot="{{qm.slot}}" data-i="{{d.i}}" bindtap="onQmDot" aria-role="button" aria-label="第 {{d.lab}} 组">
@@ -402,7 +399,7 @@
                   <picker class="qm-gate-picker" mode="selector" range="{{qm.repOptions}}" value="{{qm.gateIdx}}" bindchange="onQmGateReps">
                     <view class="qm-gate-val num {{qm.gateReps === '' ? 'is-empty' : ''}}">{{qm.gateReps === '' ? '选择实际' + qm.repsUnit : qm.gateReps + ' ' + qm.repsUnit}} ▾</view>
                   </picker>
-                  <view class="qm-gate-ok" bindtap="onQmGateSave">记下</view>
+                  <view class="qm-gate-ok {{qm.gateReps === '' ? 'is-dis' : ''}}" bindtap="onQmGateSave">记下</view>
                   <view class="qm-gate-cancel" bindtap="onQmGateCancel">取消</view>
                 </view>
               </view>
@@ -416,13 +413,23 @@
                 </view>
               </view>
 
+              <view class="qm-effort" wx:if="{{qm.showEffort}}">
+                <text class="qm-eff-k">体感</text>
+                <view class="qm-eff-ops">
+                  <text class="qm-eff-chip {{qm.effort === '轻松' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="轻松" bindtap="onQmEffort">轻松</text>
+                  <text class="qm-eff-chip {{qm.effort === '刚好' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="刚好" bindtap="onQmEffort">刚好</text>
+                  <text class="qm-eff-chip {{qm.effort === '吃力' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="吃力" bindtap="onQmEffort">吃力</text>
+                </view>
+              </view>
+
               <view class="qm-verdict" wx:if="{{qm.preview}}">
                 <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
                 <text class="qm-vn" wx:if="{{qm.preview.nextStage}}">下次 {{qm.preview.nextWeight ? qm.preview.nextWeight + ' ' + qm.unit + ' · ' : ''}}{{qm.preview.nextStage}}</text>
               </view>
 
-              <view class="qm-result">
-                <text class="qm-act primary" wx:if="{{qm.hasAutoRemaining}}" data-slot="{{qm.slot}}" bindtap="onQmAll">{{qm.fillLabel || '按目标完成'}}</text>
+              <view class="qm-result" wx:if="{{!qm.allDone}}">
+                <text class="qm-act primary" wx:if="{{qm.hasAutoRemaining && !qm.gateOpen}}" data-slot="{{qm.slot}}" bindtap="onQmAll">{{qm.fillLabel || '按目标完成'}}</text>
+                <text class="qm-act primary" wx:elif="{{qm.isCardio && !qm.gateOpen}}" data-slot="{{qm.slot}}" bindtap="onQmAll">记录本次有氧</text>
                 <text class="qm-act" wx:if="{{!qm.isCardio}}" data-slot="{{qm.slot}}" bindtap="openMissSheet">未完成</text>
               </view>
             </block>
