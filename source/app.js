@@ -17,9 +17,13 @@ App({
   onLaunch() {
     store.load();
     cloud.init();
-    cloud.loginAndBootstrap();
+    if (cloud.isSignedIn()) {
+      cloud.pullOnLaunch();
+    }
   },
   onShow() {
-    cloud.pullOnShow();
+    if (cloud.isSignedIn()) {
+      cloud.pullOnShow();
+    }
   }
 });
