@@ -57,16 +57,43 @@ function libRoleNames(db, role) {
   return out;
 }
 
+function decoratePlanRows(vm, phase, doingDay) {
+  if (!vm || !Array.isArray(vm.rows)) return;
+  let marked = false;
+  vm.rows.forEach((row) => {
+    row.wkLabel = phase ? (row.week + '轮') : ('W' + (vm.continuous ? row.week : row.wc));
+    (row.cells || []).forEach((c) => {
+      const isDone = c.status === 'done';
+      let isDoing = false;
+      if (!isDone && doingDay && !marked && c.day === doingDay && (c.status === 'next' || c.status === 'ready')) {
+        isDoing = true;
+        marked = true;
+      }
+      const isNext = !isDone && !isDoing && c.status === 'next';
+      c.isDoing = isDoing;
+      c.dotCls = isDone ? 'is-done' : (isDoing ? 'is-doing' : (isNext ? 'is-next' : 'is-todo'));
+    });
+  });
+}
+
 Page({
   data: {
     mode: 'current',
     hasPlan: false,
     activeProgram: null,
+    activeName: '',
+    isLive: true,
+    isHolding: false,
     programs: [],
-    showMyPlans: false,
+    legacyPrograms: [],
     phase: null,
+    phaseIntentLabel: '',
+    phaseRecovery: '',
     cadenceTip: '',
+    fixedDumbbellMode: null,
     vm: null,
+    gridWide: false,
+    gridLabel: '主项 重量 kg',
     ovIdx: 0,
     placeTabs: PLACE_TABS,
     place: '',
@@ -150,23 +177,27 @@ Page({
     const hasPlan = !!(db.days && db.days.length);
     const active = GZ.activeProgram(db);
     const programs = GZ.programList(db);
+    const publishedIds = {};
+    GZ.templateCatalog().forEach((c) => { publishedIds[c.id] = true; });
+    const legacyPrograms = programs.filter((p) => p.status !== 'ended' && !publishedIds[GZ.templateKey(p.template)]);
+
     const vm = hasPlan ? GZ.buildPlan(db, { cycle: this.cycle }) : null;
     const doingDay = hasPlan ? openDraftDay(db) : '';
-    if (vm && vm.rows && doingDay) {
-      let marked = false;
-      vm.rows.forEach((row) => {
-        (row.cells || []).forEach((c) => {
-          if (!marked && c.day === doingDay && (c.status === 'next' || c.status === 'ready')) {
-            c.isDoing = true;
-            marked = true;
-          }
-        });
-      });
-    }
     const phase = hasPlan && GZ.trainingPhase ? GZ.trainingPhase(db) : null;
+    if (vm) decoratePlanRows(vm, phase, doingDay);
+
+    const gridWide = !!(vm && Array.isArray(vm.days) && vm.days.length > 4);
+    const mixed = hasPlan && (db.days || []).some((d) => d.slots && d.slots[0] && ['有氧', '自重'].indexOf(d.slots[0].equip) >= 0);
+    const gridLabel = mixed ? '首项安排' : (vm && vm.progression === 'w531' ? '顶组 kg' : ((vm && vm.mainLabel) || '主项') + ' 重量 kg');
+
     const meta = active ? (GZ.templateCatalog().find((c) => c.id === GZ.templateKey(active.template)) || null) : null;
-    const minFreq = meta && meta.daysCount ? meta.daysCount : (db.days ? db.days.length : 0);
+    const minFreq = meta && (meta.frequencyMin || meta.daysCount) ? (meta.frequencyMin || meta.daysCount) : (db.days ? db.days.length : 0);
     const cadenceTip = hasPlan && FirstSession.cadenceAdvice ? FirstSession.cadenceAdvice(db, minFreq, GZ.today()) : '';
+    const phaseIntentLabel = active && active.trainingIntent && Catalog.intents && Catalog.intents[active.trainingIntent]
+      ? Catalog.intents[active.trainingIntent].label : '';
+    const phaseRecovery = meta && meta.recovery ? meta.recovery : '';
+    const fixedDumbbellMode = hasPlan && GZ.fixedDumbbellMode ? GZ.fixedDumbbellMode(db) : null;
+
     if (hasPlan) this.logs = (GZ.buildReview(db).logs) || [];
     else this.logs = [];
     const ovIdx = vm && vm.overview && vm.overview.length ? Math.min(this.data.ovIdx || 0, vm.overview.length - 1) : 0;
@@ -178,17 +209,32 @@ Page({
       mode = 'catalog';
       if (!hasPlan && !this._wizardTouched) wizardOpen = true;
       this._forceCatalog = false;
-    } else if (mode !== 'catalog') {
+    } else if (!this._hadPlan || mode !== 'catalog') {
       mode = 'current';
     }
+    this._hadPlan = hasPlan;
+    const rawName = active ? (active.name || '当前计划') : '当前计划';
+    const activeName = rawName === 'GZCLP · 8 周' ? 'GZCLP' : rawName;
+    const isLive = !active || active.status === 'active';
+    const isHolding = !!(active && active.status === 'paused');
+
     this.setData({
       mode,
       hasPlan,
       activeProgram: active,
+      activeName,
+      isLive,
+      isHolding,
       programs,
+      legacyPrograms,
       phase,
+      phaseIntentLabel,
+      phaseRecovery,
       cadenceTip,
+      fixedDumbbellMode,
       vm,
+      gridWide,
+      gridLabel,
       ovIdx,
       wizardOpen,
       wizResult,
@@ -243,8 +289,28 @@ Page({
     if (m === 'current' && !this.data.hasPlan) return;
     this.setData({ mode: m });
   },
-  toggleMyPlans() {
-    this.setData({ showMyPlans: !this.data.showMyPlans });
+  openPlanLib() {
+    this.setData({ mode: 'catalog' });
+  },
+  closePlanLib() {
+    if (!this.data.hasPlan) return;
+    this.setData({ mode: 'current' });
+  },
+  onToggleFixedDumbbells() {
+    if (!authGate.requireLogin(this, () => this.onToggleFixedDumbbells(), {
+      title: '修改哑铃重量模式前，请先微信登录',
+      reason: '登录微信后即可同步保存这套计划的哑铃设置'
+    })) return;
+    const db = store.load();
+    const prev = GZ.fixedDumbbellMode ? GZ.fixedDumbbellMode(db) : null;
+    if (prev === null) return;
+    const next = !prev;
+    if (!GZ.setFixedDumbbells(db, next) || !store.save(db)) {
+      wx.showToast({ title: '未能保存哑铃设置，请重试', icon: 'none' });
+      return;
+    }
+    this.refresh();
+    wx.showToast({ title: next ? '保持单只重量，先练次数和控制' : '各组达标后再建议加重', icon: 'none' });
   },
   onPlace(e) {
     const place = e.currentTarget.dataset.v || '';
@@ -274,7 +340,13 @@ Page({
     this.setData({ extraSelected: {}, extraCount: 0, catalog: cat.rows, catalogTotal: cat.total });
   },
 
-  // ---------- 计划内槽位调整面板 ----------
+  // ---------- 当前状态：主路径点动作看趋势，右侧轻量入口调重/换动作 ----------
+  openExerciseTrend(e) {
+    const name = e.currentTarget.dataset.name;
+    if (!name) return;
+    wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) });
+  },
+
   openSlotSheet(e) {
     const si = Number(e.currentTarget.dataset.si);
     const vm = this.data.vm;
@@ -314,7 +386,6 @@ Page({
     const sh = this.data.slotSheet;
     if (!sh || !sh.canAdjust) return;
     const d = Number(e.currentTarget.dataset.d);
-    const db = store.load();
     const eq = GZ.equipOf(sh.name);
     const nw = GZ.nudgeWeight(sh.name, eq, Number(sh.weightStr) || Number(sh.weight) || 0, d);
     this.setData({ 'slotSheet.weight': nw, 'slotSheet.weightStr': String(nw) });
@@ -375,7 +446,7 @@ Page({
     wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) });
   },
 
-  // ---------- 预览动作图解 ----------
+  // ---------- 预览动作图解与计划详情 ----------
   openPreviewGuide(e) {
     const name = e.currentTarget.dataset.name;
     if (!name) return;
@@ -393,10 +464,16 @@ Page({
     const preview = GZ.templatePreview(db, id);
     if (!preview) return;
     const meta = GZ.templateCatalog().find((c) => c.id === preview.id) || {};
+    const inst = (GZ.programList(db) || []).find((p) => GZ.templateKey(p.template) === preview.id && p.status !== 'ended') || null;
     preview.gearNote = meta.gear || '';
     preview.restNote = meta.rest || '';
     preview.minutesText = meta.minutes ? (meta.minutes + ' 分钟/练') : '';
+    preview.easier = meta.easier || '';
+    preview.requirement = meta.requirement || '';
+    preview.recovery = meta.recovery || '';
+    preview.guidance = meta.guidance || '';
     preview.reference = meta.reference || '';
+    preview.inst = inst;
     this.setData({ preview, previewDayIdx: 0 });
   },
   closePreview() { this.setData({ preview: null, guideSheet: null }); },
@@ -422,7 +499,7 @@ Page({
           store.save(db);
           store.saveOpen(null);
           this.cycle = undefined;
-          this.setData({ preview: null, mode: 'current', showMyPlans: false });
+          this.setData({ preview: null, mode: 'current' });
           this.refresh();
           wx.showToast({ title: '已切换到 ' + target.name, icon: 'success' });
           wx.switchTab({ url: '/pages/train/train' });
@@ -439,7 +516,7 @@ Page({
       store.save(db);
       store.saveOpen(null);
       this.cycle = undefined;
-      this.setData({ preview: null, mode: 'current', showMyPlans: false });
+      this.setData({ preview: null, mode: 'current' });
       this.refresh();
       wx.showToast({ title: '已开始 ' + preview.name, icon: 'success' });
       wx.switchTab({ url: '/pages/train/train' });
@@ -459,7 +536,7 @@ Page({
       store.save(db);
       store.saveOpen(null);
       this.cycle = undefined;
-      this.setData({ showMyPlans: false, mode: 'current' });
+      this.setData({ preview: null, mode: 'current' });
       this.refresh();
       wx.showToast({ title: '已切换计划', icon: 'success' });
     } catch (err) {
@@ -478,6 +555,7 @@ Page({
       if (status === 'paused') GZ.resumeProgram(db, pid);
       else GZ.pauseProgram(db, pid);
       store.save(db);
+      this.setData({ preview: null });
       this.refresh();
       wx.showToast({ title: status === 'paused' ? '已恢复计划' : '已暂停计划', icon: 'none' });
     } catch (err) {
@@ -502,6 +580,7 @@ Page({
           GZ.endProgram(db, pid);
           store.save(db);
           store.saveOpen(null);
+          this.setData({ preview: null });
           this.refresh();
           wx.showToast({ title: '已结束计划', icon: 'none' });
         } catch (err) {
@@ -516,7 +595,10 @@ Page({
     const next = vm.cycle + d;
     if (next < 1 || next > vm.maxCycle) return;
     this.cycle = next;
-    this.setData({ vm: GZ.buildPlan(store.load(), { cycle: next }) });
+    const db = store.load();
+    const nextVm = GZ.buildPlan(db, { cycle: next });
+    decoratePlanRows(nextVm, this.data.phase, openDraftDay(db));
+    this.setData({ vm: nextVm });
   },
   goNext(e) {
     const day = e.currentTarget.dataset.day;
