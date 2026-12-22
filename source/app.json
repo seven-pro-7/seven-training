@@ -46,7 +46,8 @@
   },
   "style": "v2",
   "usingComponents": {
-    "auth-sheet": "/components/auth-sheet/auth-sheet"
+    "auth-sheet": "/components/auth-sheet/auth-sheet",
+    "exercise-stage": "/components/exercise-stage/exercise-stage"
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"

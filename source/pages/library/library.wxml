@@ -51,8 +51,7 @@
       <view class="grabber"></view>
       <view class="sheet-title">{{detail.row.name}}</view>
       <view class="guide-reference">{{detail.row.part}}</view>
-      <image class="guide-figure" mode="aspectFit" src="{{detail.guide.src}}" aria-label="{{detail.guide.reference || detail.row.name}}动作示意" />
-      <view class="guide-line"><text class="guide-label">器械</text><text class="flex1">{{detail.guide.equipLabel}}</text></view>
+      <exercise-stage guide="{{detail.guide}}" />
       <template is="exercise-tips" data="{{guide: detail.guide}}" />
       <view class="list lib-weight" wx:if="{{detail.row.equip !== '有氧' && !detail.row.isBW}}">
         <view class="cell">

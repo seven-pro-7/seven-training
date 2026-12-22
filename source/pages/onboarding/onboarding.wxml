@@ -225,9 +225,8 @@
   <view class="mask" wx:if="{{guideSheet}}" bindtap="onCloseGuide">
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
-      <text class="sheet-cap">{{guideSheet.equipLabel}}</text>
       <view class="sheet-title">{{guideSheet.name}}</view>
-      <image class="guide-figure" src="{{guideSheet.src}}" mode="aspectFit" aria-label="{{guideSheet.name}}动作示意" />
+      <exercise-stage guide="{{guideSheet}}" />
       <template is="exercise-tips" data="{{guide: guideSheet}}" />
       <view class="sheet-btns">
         <view class="btn-ghost solid" bindtap="onCloseGuide">知道了</view>

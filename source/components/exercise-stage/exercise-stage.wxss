@@ -1,0 +1,208 @@
+.ex-guide {
+  background: #FFFFFF;
+  border: 1px solid #E8E8EE;
+  border-radius: 20px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ex-stage {
+  position: relative;
+  height: 204px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ex-guide.is-compact .ex-stage {
+  height: 168px;
+}
+
+.ex-figure {
+  position: absolute;
+  top: 20px;
+  right: 0;
+  bottom: 28px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ex-guide.is-compact .ex-figure {
+  top: 14px;
+  bottom: 30px;
+}
+
+.ex-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.ex-canvas.is-ready {
+  opacity: 1;
+}
+
+.ex-fallback {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ex-equipment {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: #F3F3F4;
+  color: #4B5563;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  z-index: 2;
+}
+
+.ex-guide.is-compact .ex-equipment {
+  top: 6px;
+  left: 10px;
+  padding: 2px 7px;
+}
+
+.ex-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  z-index: 3;
+}
+
+.ex-ctrl-btn {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #141414;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+  transition: background-color 120ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.ex-ctrl-btn:active {
+  background: #EBEBEF;
+}
+
+.ex-ctrl-btn.is-on {
+  background: #E3F4EB;
+  color: #141414;
+}
+
+/* 与右侧播放控件共用底行，展开后正文自然向下延伸（对齐 Web 最新版） */
+.ex-tips {
+  margin-top: -36px;
+  position: relative;
+  z-index: 2;
+}
+
+.ex-tips-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #141414;
+  box-sizing: border-box;
+}
+
+.ex-tips-chev {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid #6B7280;
+  border-bottom: 1.5px solid #6B7280;
+  transform: rotate(45deg);
+  margin-top: -3px;
+  transition: transform 180ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.ex-tips-chev.is-open {
+  transform: rotate(225deg);
+  margin-top: 2px;
+}
+
+.ex-cues {
+  padding: 4px 16px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #141414;
+  animation: ex-cues-in 180ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
+@keyframes ex-cues-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ex-reference {
+  border-top: 1px solid #E8E8EE;
+  padding: 10px 0 6px;
+  color: #6B7280;
+  font-size: 12px;
+}
+
+.ex-cue-dl {
+  border-top: 1px solid #E8E8EE;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ex-cue-list {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #E8E8EE;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-cue-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ex-cue-k {
+  flex: 0 0 36px;
+  color: #6B7280;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.ex-cue-v {
+  flex: 1;
+  min-width: 0;
+  color: #141414;
+  font-size: 13px;
+}
