@@ -1,0 +1,59 @@
+<view class="ex-guide {{compact ? 'is-compact' : ''}}">
+  <view class="ex-stage">
+    <view class="ex-figure" bindtap="onTogglePlay" aria-role="button" aria-label="{{paused ? '继续播放动作示意' : '暂停动作示意'}}">
+      <canvas
+        type="2d"
+        id="stageCanvas"
+        class="ex-canvas {{canvasReady ? 'is-ready' : ''}}"
+      ></canvas>
+      <image
+        wx:if="{{!canvasReady && fallbackSrc}}"
+        class="ex-fallback"
+        src="{{fallbackSrc}}"
+        mode="aspectFit"
+        aria-label="{{guide.reference || guide.name || '动作示意'}}"
+      />
+    </view>
+    <text class="ex-equipment" wx:if="{{guide && guide.equipLabel}}">{{guide.equipLabel}}</text>
+    <view class="ex-controls">
+      <view
+        class="ex-ctrl-btn {{slow ? 'is-on' : ''}}"
+        catchtap="onToggleSlow"
+        aria-role="button"
+        aria-label="0.5倍慢放"
+      >0.5×</view>
+      <view
+        class="ex-ctrl-btn"
+        catchtap="onTogglePlay"
+        aria-role="button"
+        aria-label="{{paused ? '播放动作' : '暂停动作'}}"
+      >{{paused ? '播放' : '暂停'}}</view>
+    </view>
+  </view>
+
+  <view class="ex-tips" wx:if="{{showTips && guide}}">
+    <view class="ex-tips-summary" bindtap="onToggleTips" aria-role="button" aria-label="{{tipsOpen ? '收起动作要点' : '展开动作要点'}}">
+      <text>要点</text>
+      <view class="ex-tips-chev {{tipsOpen ? 'is-open' : ''}}"></view>
+    </view>
+    <view class="ex-cues" wx:if="{{tipsOpen}}">
+      <view class="ex-reference" wx:if="{{guide.reference}}">参考动作：{{guide.reference}}</view>
+      <view class="ex-cue-dl">
+        <view class="ex-cue-row" wx:if="{{guide.primary}}">
+          <text class="ex-cue-k">主练</text>
+          <text class="ex-cue-v">{{guide.primary}}</text>
+        </view>
+        <view class="ex-cue-row" wx:if="{{guide.secondary}}">
+          <text class="ex-cue-k">辅助</text>
+          <text class="ex-cue-v">{{guide.secondary}}</text>
+        </view>
+      </view>
+      <view class="ex-cue-list" wx:if="{{guide.cues && guide.cues.length}}">
+        <view class="ex-cue-row" wx:for="{{guide.cues}}" wx:key="*this">
+          <text class="ex-cue-k">{{index === 0 ? '准备' : index === 1 ? '动作' : '呼吸'}}</text>
+          <text class="ex-cue-v">{{item}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

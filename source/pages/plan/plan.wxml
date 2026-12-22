@@ -288,8 +288,7 @@
           <text class="slot-trend-link">{{slotGuideOpen ? '收起' : '展开'}}</text>
         </view>
         <view wx:if="{{slotGuideOpen}}" style="margin-top: 16rpx">
-          <image class="guide-figure" src="{{slotSheet.guide.src}}" mode="aspectFit" aria-label="{{slotSheet.name}}动作示意" />
-          <template is="exercise-tips" data="{{guide: slotSheet.guide}}" />
+          <exercise-stage guide="{{slotSheet.guide}}" compact="{{true}}" show-tips="{{true}}" />
         </view>
       </view>
 
@@ -343,8 +342,9 @@
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="sheet-title">{{guideSheet.name}}</view>
-      <text class="cap">{{guideSheet.guide.equipLabel}}</text>
-      <image class="guide-figure" style="margin-top: 16rpx" src="{{guideSheet.guide.src}}" mode="aspectFit" aria-label="{{guideSheet.name}}动作示意" />
+      <view style="margin-top: 8rpx">
+        <exercise-stage guide="{{guideSheet.guide}}" />
+      </view>
       <template is="exercise-tips" data="{{guide: guideSheet.guide}}" />
       <view class="sheet-btns">
         <view class="btn-ghost solid" bindtap="closeGuideSheet">知道了</view>

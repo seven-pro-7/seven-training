@@ -10,22 +10,24 @@
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   background: var(--fill);
-  border-radius: 22rpx;
+  border-radius: 999rpx;
   padding: 6rpx;
   gap: 6rpx;
 }
 .st-seg {
   text-align: center;
   padding: 14rpx 0;
-  border-radius: 16rpx;
-  font-size: 28rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--label2);
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 .st-seg.on {
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 2rpx 8rpx rgba(16, 20, 20, 0.08);
+  font-weight: 700;
+  box-shadow: 0 2rpx 8rpx rgba(20, 20, 20, 0.08);
 }
 .st-me-btn {
   padding: 14rpx 22rpx;
@@ -60,7 +62,7 @@
 
 .st-ro-bar {
   background: var(--amber-soft);
-  color: #9A5510;
+  color: var(--amber);
   font-size: 24rpx;
   padding: 14rpx 20rpx;
   border-radius: 18rpx;

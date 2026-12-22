@@ -9,14 +9,24 @@ function comma(n) {
   return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+function mdDate(x) {
+  if (!x || typeof x !== 'string') return '';
+  return x.slice(5).replace('-', '月') + '日';
+}
+
 Page({
   data: {
     name: '',
     detail: null,
+    roleTags: [],
+    subLine: '',
     kpis: [],
+    e1Stats: [],
     recent: [],
     guide: null,
-    guideOpen: false,
+    guideOpen: true,
+    methodOpen: false,
+    methodNote: '',
     hasE1Chart: false,
     hasPerfChart: false,
     hasVolChart: false
@@ -40,59 +50,113 @@ Page({
     const db = this.viewPid && GZ.planView ? (GZ.planView(rawDb, this.viewPid) || rawDb) : rawDb;
     const d = Insight.detail(db, this.exName);
     if (!d) {
-      this.setData({ name: this.exName, detail: null, kpis: [], recent: [] });
+      this.setData({ name: this.exName, detail: null, roleTags: [], subLine: '', kpis: [], e1Stats: [], recent: [] });
       return;
     }
     const unit = d.unit || 'kg';
+    const cleanUnit = unit.replace(' 单只', '').replace(' 外加', '');
+    const roleTags = (d.roles || []).map((rk) => ({
+      role: rk,
+      label: (d.roleLabel && d.roleLabel[rk]) || rk
+    }));
+    const subParts = [d.equip || ''];
+    if (d.days && d.days.length) subParts.push(d.days.join(' / '));
+    subParts.push((d.n || 0) + ' 次记录');
+    const subLine = subParts.filter(Boolean).join(' · ');
+
     let kpis = [];
     if (d.isCardio) {
       kpis = [
-        { label: '最长单次', value: d.bestMinutes ? String(d.bestMinutes.v) : '暂无', unit: d.bestMinutes ? '分钟' : '', sub: d.bestMinutes ? d.bestMinutes.date : '' },
-        { label: '累计时长', value: d.totalMinutes > 0 ? String(d.totalMinutes) : '暂无', unit: d.totalMinutes > 0 ? '分钟' : '', sub: '共 ' + d.n + ' 次' },
-        { label: '均次时长', value: d.avgMinutes > 0 ? String(d.avgMinutes) : '暂无', unit: d.avgMinutes > 0 ? '分钟' : '', sub: '' },
-        { label: '达标次数', value: String(d.okCount || 0), unit: '次', sub: '' }
+        { label: '最长时长', value: d.bestMinutes ? String(d.bestMinutes.v) : '—', unit: d.bestMinutes ? '分钟' : '', sub: d.bestMinutes ? mdDate(d.bestMinutes.date) : '尚未开始' },
+        { label: '累计时长', value: String(d.totalMinutes || 0), unit: '分钟', sub: d.n ? ('共 ' + d.n + ' 次') : '尚未开始' },
+        { label: '均次时长', value: d.avgMinutes > 0 ? String(d.avgMinutes) : '—', unit: d.avgMinutes > 0 ? '分钟' : '', sub: d.n ? '单次平均' : '尚未开始' },
+        { label: '记录次数', value: String(d.n || 0), unit: '次', sub: d.n ? ('达标 ' + (d.okCount || 0) + ' 次') : '尚未开始' }
+      ];
+    } else if (!d.n) {
+      kpis = [
+        { label: '最佳估算 1RM', value: '—', unit: '', sub: '尚未开始' },
+        { label: '最重训练重量', value: '—', unit: '', sub: '尚未开始' },
+        { label: '单次最高容量', value: '—', unit: '', sub: '尚未开始' },
+        { label: '已记录训练', value: '0', unit: '次', sub: '尚未开始' }
       ];
     } else if (d.bw) {
+      const lastPt = d.points && d.points.length ? d.points[d.points.length - 1] : null;
+      const lastVal = lastPt ? (lastPt.last != null ? lastPt.last : lastPt.reps) : '—';
       kpis = [
-        { label: '训练次数', value: String(d.n || 0), unit: '次', sub: d.lastDate || '' },
-        { label: '累计总次', value: d.reps > 0 ? comma(d.reps) : '暂无', unit: d.reps > 0 ? '次' : '', sub: '' },
-        { label: '达标次数', value: String(d.okCount || 0), unit: '次', sub: '' },
-        { label: '累计容量', value: d.volume > 0 ? comma(d.volume) : '暂无', unit: d.volume > 0 ? 'kg' : '', sub: d.volume > 0 ? '按体重折算' : '' }
+        { label: '最近次数', value: String(lastVal), unit: '次', sub: mdDate(d.lastDate) },
+        { label: '估算 1RM', value: '—', unit: '', sub: '自重不估算' },
+        { label: '累计容量', value: '—', unit: '', sub: '自重不计 kg' },
+        { label: '记录次数', value: String(d.n || 0), unit: '次', sub: d.adds ? ('加重 ' + d.adds + ' 次') : ('首次 ' + mdDate(d.firstDate)) }
       ];
     } else {
+      const volLarge = d.volume >= 1000;
       kpis = [
-        { label: '最佳 e1RM', value: d.bestE1 ? String(d.bestE1.v) : '暂无', unit: d.bestE1 ? unit : '', sub: d.bestE1 ? d.bestE1.date : '' },
-        { label: '最高重量', value: d.bestWeight ? GZ.fmtW(d.bestWeight.v) : '暂无', unit: d.bestWeight ? unit : '', sub: d.bestWeight ? d.bestWeight.date : '' },
-        { label: '单次均量', value: d.avgVolume > 0 ? comma(d.avgVolume) : '暂无', unit: d.avgVolume > 0 ? 'kg' : '', sub: '共 ' + d.n + ' 次' },
-        { label: '累计加重', value: String(d.adds || 0), unit: '次', sub: d.e1Delta != null ? ((d.e1Delta >= 0 ? '+' : '') + d.e1Delta + ' ' + unit) : '' }
+        { label: '最佳重量', value: d.bestWeight ? GZ.fmtW(d.bestWeight.v) : '—', unit: d.bestWeight ? cleanUnit : '', sub: d.bestWeight ? mdDate(d.bestWeight.date) : '暂无' },
+        { label: '估算 1RM', value: d.bestE1 ? GZ.fmtW(d.bestE1.v) : '—', unit: d.bestE1 ? cleanUnit : '', sub: d.bestE1 ? ('最佳 · ' + mdDate(d.bestE1.date)) : '暂无' },
+        { label: '累计容量', value: volLarge ? (d.volume / 1000).toFixed(2) : String(Math.round(d.volume || 0)), unit: volLarge ? 't' : 'kg', sub: '均 ' + comma(d.avgVolume) + ' kg / 次' },
+        { label: '记录次数', value: String(d.n || 0), unit: '次', sub: d.adds ? ('加重 ' + d.adds + ' 次') : ('首次 ' + mdDate(d.firstDate)) }
       ];
     }
+
+    const e1Stats = [];
+    if (!d.isCardio && !d.bw && d.n && d.e1Delta !== null && d.e1Delta !== undefined) {
+      e1Stats.push({
+        value: (d.e1Delta > 0 ? '+' : '') + d.e1Delta,
+        label: '首次至今 ' + unit,
+        accent: d.e1Delta > 0
+      });
+      if (d.slope !== null && d.slope !== undefined) {
+        e1Stats.push({ value: (d.slope >= 0 ? '+' : '') + d.slope, label: unit + ' / 周', accent: false });
+        e1Stats.push({ value: String(d.r2), label: 'R²', accent: false });
+      } else {
+        e1Stats.push({ value: '—', label: '趋势需 3 次', accent: false });
+      }
+      if (d.vsRef !== null && d.vsRef !== undefined) {
+        e1Stats.push({ value: (d.vsRef > 0 ? '+' : '') + d.vsRef + '%', label: '对比录入 1RM', accent: false });
+      }
+    }
+
     const recent = (d.recent || []).map((p, idx) => ({
       key: p.date + '_' + idx,
+      md: p.md || mdDate(p.date),
       date: p.date,
       day: p.day || '',
+      stage: p.stage || '',
+      sub: [p.day || '', p.stage || '', p.volume ? (comma(p.volume) + ' kg') : ''].filter(Boolean).join(' · '),
       badge: p.badge || p.role || '',
       role: p.role || 'main',
       text: d.isCardio
         ? ((p.minutes || 0) + ' 分钟')
         : d.bw
-          ? ((p.reps || 0) + ' 次')
-          : (GZ.fmtW(p.weight) + ' ' + unit + (p.reps ? ' · ' + p.reps + ' 次' : '')),
-      e1Text: !d.isCardio && !d.bw && p.e1rm ? ('e1RM ' + p.e1rm) : '',
+          ? (p.last != null ? ('末组 ' + p.last + ' 次') : ('共 ' + (p.reps || 0) + ' 次'))
+          : (GZ.fmtW(p.weight) + ' ' + unit + ' × ' + (p.reps || 0) + ' 次'),
+      e1Val: !d.isCardio && !d.bw && p.e1rm ? GZ.fmtW(p.e1rm) : '',
       judgment: p.judgment || '',
       color: p.color || '#6B7280'
     }));
+
+    const isGzEx = GZ.progressionOf(db).id === 'gzclp';
+    const capN = Insight.REP_CAP || 10;
+    const maxN = Insight.MAX_REPS || 15;
+    const methodNote = isGzEx
+      ? '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。T1 取当次所有有效工作组的最高估算值；T2 按实际完成次数 ÷ 组数；T3 按末组次数。自重动作不估算。'
+      : '1RM 采用修正分段 Epley 公式：1 次直接取当前重量；2–' + capN + ' 次按 重量 × (1 + 次数 ÷ 30)；超过 ' + capN + ' 次按每多 1 次 +1.5% 衰减并在 ' + maxN + ' 次封顶，避免轻重量高次数虚高。主项与双重进阶取当次所有有效工作组的最高估算值；固定组次按单组有效次数折算。自重与有氧动作不估算。';
+
     const guide = Guide.detail(this.exName, GZ.libFindIn(db, this.exName));
     const hasE1Chart = !d.isCardio && !d.bw && d.e1Count >= 2;
     const hasPerfChart = (d.points || []).length >= 2;
-    const hasVolChart = !d.isCardio && (d.volumes || []).some((v) => v > 0) && (d.labels || []).length >= 2;
+    const hasVolChart = !d.isCardio && !d.bw && (d.volumes || []).some((v) => v > 0) && (d.labels || []).length >= 2;
     this._detail = d;
     this.setData({
       name: this.exName,
       detail: d,
+      roleTags,
+      subLine,
       kpis,
+      e1Stats,
       recent,
       guide,
+      methodNote,
       hasE1Chart,
       hasPerfChart,
       hasVolChart
@@ -103,17 +167,13 @@ Page({
     this.setData({ guideOpen: !this.data.guideOpen });
   },
 
+  toggleMethod() {
+    this.setData({ methodOpen: !this.data.methodOpen });
+  },
+
   async drawAll() {
     const d = this._detail;
     if (!d || !d.series) return;
-    if (this.data.hasE1Chart) {
-      const c = await getCtx(this, 'c_ex_e1');
-      if (c) {
-        const series = [{ data: d.series.e1rm, color: Chart.COLORS.green, fill: true }];
-        if (d.series.reg) series.push({ data: d.series.reg, color: Chart.COLORS.rust, dash: [4, 4], dots: false });
-        Chart.line(c.ctx, c.w, c.h, { labels: d.series.labels, series, unit: d.unit || 'kg' });
-      }
-    }
     if (this.data.hasPerfChart) {
       const c = await getCtx(this, 'c_ex_w');
       if (c) {
@@ -124,6 +184,14 @@ Page({
           series: [{ data: arr, color: Chart.COLORS.ink, fill: false }],
           unit: d.isCardio ? '分' : (d.bw ? '次' : (d.unit || 'kg'))
         });
+      }
+    }
+    if (this.data.hasE1Chart) {
+      const c = await getCtx(this, 'c_ex_e1');
+      if (c) {
+        const series = [{ data: d.series.e1rm, color: Chart.COLORS.green, fill: true }];
+        if (d.series.reg) series.push({ data: d.series.reg, color: Chart.COLORS.rust, dash: [4, 4], dots: false });
+        Chart.line(c.ctx, c.w, c.h, { labels: d.series.labels, series, unit: d.unit || 'kg' });
       }
     }
     if (this.data.hasVolChart) {

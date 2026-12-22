@@ -1,8 +1,20 @@
-<import src="../exercise-guide.wxml" />
-<view class="page">
+<view class="page ed-page">
   <view class="ed-head" wx:if="{{detail}}">
     <text class="ed-title">{{name}}</text>
-    <text class="cap">{{detail.equip || ''}}{{detail.days && detail.days.length ? ' · 出现在 ' + detail.days.join(' / ') : ''}}</text>
+    <view class="ed-sub-row">
+      <text class="tier r-{{item.role}}" wx:for="{{roleTags}}" wx:key="role">{{item.label}}</text>
+      <text class="ed-sub-txt">{{subLine}}</text>
+    </view>
+  </view>
+
+  <view class="ed-guide-wrap" wx:if="{{guide}}">
+    <view class="ed-guide-fold" wx:if="{{!guideOpen}}" bindtap="toggleGuide" aria-role="button">
+      <text class="ed-sec-t">动作演示与要点</text>
+      <text class="ed-toggle">展开 ▾</text>
+    </view>
+    <view wx:else>
+      <exercise-stage guide="{{guide}}" show-tips="{{true}}" />
+    </view>
   </view>
 
   <view class="ed-kpis" wx:if="{{kpis.length}}">
@@ -16,52 +28,75 @@
     </view>
   </view>
 
-  <view class="tip" wx:if="{{detail && detail.tip}}">{{detail.tip}}</view>
-
-  <view class="card" wx:if="{{hasE1Chart}}">
-    <view class="card-title"><text class="t">估算 1RM（e1RM）走势</text><text class="s">{{detail.unit || 'kg'}}</text></view>
-    <canvas type="2d" id="c_ex_e1" class="cv"></canvas>
-  </view>
-
   <view class="card" wx:if="{{hasPerfChart}}">
     <view class="card-title">
-      <text class="t">{{detail.isCardio ? '时长走势' : detail.bw ? '次数走势' : '训练重量走势'}}</text>
+      <text class="t">{{detail.isCardio ? '时长走势' : detail.bw ? '次数走势' : '重量走势'}}</text>
       <text class="s">{{detail.isCardio ? '分钟' : detail.bw ? '次' : (detail.unit || 'kg')}}</text>
     </view>
     <canvas type="2d" id="c_ex_w" class="cv"></canvas>
   </view>
 
+  <view class="card" wx:if="{{hasE1Chart}}">
+    <view class="card-title">
+      <text class="t">估算 1RM 趋势</text>
+      <text class="s">{{detail.e1Kind || detail.unit || 'kg'}}</text>
+    </view>
+    <canvas type="2d" id="c_ex_e1" class="cv"></canvas>
+    <view class="legend">
+      <view class="lg"><view class="sw" style="background: #2D8A5B"></view><text>估算 1RM</text></view>
+      <view class="lg" wx:if="{{detail.slope !== null}}"><view class="sw dash" style="border-color: #E06A3C"></view><text>回归趋势</text></view>
+    </view>
+    <view class="mini" wx:if="{{e1Stats.length}}">
+      <view class="mi" wx:for="{{e1Stats}}" wx:key="label">
+        <text class="num mi-v {{item.accent ? 'green' : ''}}">{{item.value}}</text>
+        <text class="mi-l">{{item.label}}</text>
+      </view>
+    </view>
+    <view class="tip" wx:if="{{detail.tip}}">{{detail.tip}}</view>
+  </view>
+  <view class="tip" wx:elif="{{detail && detail.tip}}" style="margin-bottom: 24rpx">{{detail.tip}}</view>
+
   <view class="card" wx:if="{{hasVolChart}}">
-    <view class="card-title"><text class="t">单次容量</text><text class="s">kg</text></view>
+    <view class="card-title">
+      <text class="t">每次容量</text>
+      <text class="s" wx:if="{{detail.bestVolume}}">最高 {{detail.bestVolume.v}} kg</text>
+    </view>
     <canvas type="2d" id="c_ex_v" class="cv short"></canvas>
   </view>
 
-  <view class="card" wx:if="{{guide}}">
-    <view class="row between" bindtap="toggleGuide">
-      <view class="flex1">
-        <text class="ed-sec-t">动作图解与要点</text>
-        <text class="cap">{{guide.equipLabel}}</text>
+  <view class="card">
+    <view class="card-title">
+      <text class="t">最近记录</text>
+      <text class="s">共 {{detail ? detail.n : 0}} 次</text>
+    </view>
+    <view class="ed-rows" wx:if="{{recent.length}}">
+      <view class="ed-rec-row" wx:for="{{recent}}" wx:key="key">
+        <text class="ed-d num">{{item.md}}</text>
+        <view class="ed-rec-main">
+          <text class="ed-rec-t">{{item.text}}</text>
+          <text class="ed-rec-s">{{item.sub}}</text>
+        </view>
+        <view class="ed-e1" wx:if="{{!detail.isCardio}}">
+          <block wx:if="{{item.e1Val}}">
+            <text class="ed-e1-v num">{{item.e1Val}}</text>
+            <text class="ed-e1-l">1RM</text>
+          </block>
+          <text class="ed-e1-l" wx:else>—</text>
+        </view>
+        <text class="jtag ed-j" style="color: {{item.color}}">{{item.judgment}}</text>
       </view>
-      <text class="ed-toggle">{{guideOpen ? '收起' : '展开'}}</text>
     </view>
-    <view class="ed-guide-body" wx:if="{{guideOpen}}">
-      <image class="guide-figure" src="{{guide.src}}" mode="aspectFit" aria-label="{{name}}动作示意" />
-      <template is="exercise-tips" data="{{guide: guide}}" />
-    </view>
+    <view class="empty-tip" wx:else>还没有训练记录。完成第一次训练后，这里会列出全部记录。</view>
   </view>
 
-  <view class="sec-h">近期记录</view>
-  <view class="list" wx:if="{{recent.length}}">
-    <view class="cell ed-rec" wx:for="{{recent}}" wx:key="key">
-      <text class="tier r-{{item.role}}">{{item.badge}}</text>
-      <view class="ed-rec-main">
-        <text class="ed-rec-t">{{item.text}}</text>
-        <text class="cap">{{item.date}}{{item.day ? ' · ' + item.day : ''}}{{item.e1Text ? ' · ' + item.e1Text : ''}}</text>
-      </view>
-      <text class="jtag" style="color: {{item.color}}">{{item.judgment}}</text>
+  <view class="ed-method" wx:if="{{detail && !detail.isCardio && methodNote}}">
+    <view class="ed-method-h" bindtap="toggleMethod" aria-role="button">
+      <text>估算方法</text>
+      <text class="ed-method-ic">{{methodOpen ? '收起 ▴' : '展开 ▾'}}</text>
     </view>
-  </view>
-  <view class="card" wx:else>
-    <view class="empty-tip">完成至少一次含「{{name}}」的训练后，这里会自动绘制走势并汇总记录。</view>
+    <view class="ed-method-b" wx:if="{{methodOpen}}">
+      <text class="ed-method-p">{{methodNote}}</text>
+      <text class="ed-method-p">估算值只用于看趋势，不是真实 1RM，也不会改变训练计划里的重量。</text>
+    </view>
   </view>
 </view>

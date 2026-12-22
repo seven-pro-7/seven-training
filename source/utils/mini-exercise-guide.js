@@ -15,7 +15,7 @@ function picture(id, thumbnail) {
 function detail(name, meta) {
   const guide = Guide.get(name, meta);
   return {
-    name, src: picture(guide.motionId, false), equipLabel: guide.equipLabel,
+    name, motionId: guide.motionId, src: picture(guide.motionId, false), equipLabel: guide.equipLabel,
     primary: guide.primary.join('、'), secondary: guide.secondary.join('、'),
     cues: guide.cues, simpleCue: guide.simpleCue, reference: guide.fallback ? guide.refName : ''
   };

@@ -199,7 +199,19 @@ function syncNow(opts) {
   store.saveCloudMeta({ state: 'syncing' });
   notify({ type: 'start', reason: opts.reason || 'manual' });
 
-  const queuedOps = store.loadOps();
+  const rawQueuedOps = store.loadOps();
+  let needStamp = false;
+  const sentIdMap = Object.create(null);
+  const queuedOps = rawQueuedOps.map((op, idx) => {
+    if (!op) return op;
+    if (!op._opId) {
+      needStamp = true;
+      op = Object.assign({}, op, { _opId: 'legacy_' + Date.now() + '_' + idx });
+    }
+    sentIdMap[op._opId] = true;
+    return op;
+  });
+  if (needStamp && queuedOps.length) store.replaceOps(queuedOps);
   const sentCount = queuedOps.length;
   const startSeq = store.getWriteSeq();
 
@@ -208,17 +220,28 @@ function syncNow(opts) {
     : callApi('auth.login', {});
 
   const run = request.then((body) => {
-    // 仅移除已提交成功的那批队列头部，保留同步期间本地新产生的增量操作
+    // 按精确 _opId 移除已提交成功的那批操作，绝不用下标截断以免误删并发入队的 record.save / draft.save
     if (sentCount > 0) {
-      const latestQueue = store.loadOps();
-      store.replaceOps(latestQueue.slice(sentCount));
+      store.removeOpsByIds(sentIdMap, sentCount);
     }
     const stillDirty = store.loadOps().length > 0 || store.getWriteSeq() !== startSeq;
-    const applied = applyBootstrap(body);
+    let applied = { dataChanged: false, switchedAccount: false };
+    if (stillDirty) {
+      // 同步请求在途期间本地产生了新写入（例如刚记新一组或刚完成训练）：
+      // 严禁用请求发出前的旧云端快照回滚覆盖本地数据，仅更新账号信息，并在 finally 里立即续推新增量。
+      if (body && body.openid) {
+        const switched = store.setSignedIn(body.openid);
+        loggedIn = true;
+        if (body.user) store.saveUser(body.user);
+        applied.switchedAccount = switched;
+      }
+    } else {
+      applied = applyBootstrap(body);
+    }
     const now = Date.now();
     lastBootstrapAt = now;
     store.saveCloudMeta({
-      state: 'synced',
+      state: stillDirty ? 'syncing' : 'synced',
       dirty: stillDirty,
       lastSyncAt: now,
       lastError: '',
@@ -226,7 +249,7 @@ function syncNow(opts) {
       openid: body.openid || store.getAccountId() || ''
     });
     notify({ type: 'synced', dataChanged: applied.dataChanged, switchedAccount: applied.switchedAccount, reason: opts.reason || 'manual' });
-    return { ok: true, openid: body.openid, user: body.user || null, dataChanged: applied.dataChanged, status: statusSummary() };
+    return { ok: true, openid: body.openid, user: body.user || null, dataChanged: applied.dataChanged, stillDirty: stillDirty, status: statusSummary() };
   }).catch((err) => {
     const info = classifyError(err);
     store.saveCloudMeta({
@@ -241,7 +264,8 @@ function syncNow(opts) {
     inFlightPromise = null;
     if (pendingFlush || store.loadOps().length > 0) {
       pendingFlush = false;
-      if (store.loadCloudMeta().code !== 'OFFLINE' && store.loadCloudMeta().code !== 'COLLECTION_MISSING' && store.loadCloudMeta().code !== 'FUNCTION_MISSING') {
+      const code = store.loadCloudMeta().code;
+      if (code !== 'OFFLINE' && code !== 'COLLECTION_MISSING' && code !== 'FUNCTION_MISSING') {
         scheduleFlush();
       }
     }

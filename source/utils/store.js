@@ -11,6 +11,7 @@ let signedIn = false;
 let readFailed = false;
 let saveHook = null;
 let writeSeq = 0;
+let opSeq = 0;
 let lastKnownDb = null;
 
 try {
@@ -142,7 +143,7 @@ function diffDbToOps(prev, next, now) {
     nextRecs[r.id] = r;
     const old = prevRecs[r.id];
     if (!old || JSON.stringify(old) !== JSON.stringify(r)) {
-      ops.push({ action: 'record.save', payload: { record: clone(r) }, at: now });
+      ops.push({ action: 'record.save', payload: { record: clone(r), clearDraft: !old }, at: now });
     }
   });
   Object.keys(prevRecs).forEach((id) => {
@@ -332,25 +333,45 @@ function loadOps() {
   }
 }
 
-function enqueueOps(newOps) {
+function enqueueOps(newOps, opts) {
+  opts = opts || {};
+  const protectedIds = opts.protectedIds || null;
   if (!Array.isArray(newOps) || !newOps.length) return loadOps();
   const queue = loadOps();
   newOps.forEach((op) => {
     if (!op || !op.action) return;
-    // 对同类单例状态动作做尾部去重合并，避免弱网离线时队列无意义膨胀
-    if (op.action === 'draft.save' || op.action === 'draft.clear') {
+    const stamped = Object.assign({}, op, {
+      _opId: op._opId || (Date.now() + '_' + (++opSeq) + '_' + Math.random().toString(36).slice(2, 6))
+    });
+    // 对同类单例状态动作做尾部去重合并，但绝不删除正在同步发送中的在途操作
+    if (stamped.action === 'draft.save' || stamped.action === 'draft.clear') {
       for (let i = queue.length - 1; i >= 0; i--) {
+        if (protectedIds && queue[i]._opId && protectedIds[queue[i]._opId]) continue;
         if (queue[i].action === 'draft.save' || queue[i].action === 'draft.clear') queue.splice(i, 1);
       }
-    } else if (op.action === 'user.updateBaseParams' || op.action === 'user.updateProfile' || op.action === 'exercise.save') {
+    } else if (stamped.action === 'user.updateBaseParams' || stamped.action === 'user.updateProfile' || stamped.action === 'exercise.save') {
       for (let i = queue.length - 1; i >= 0; i--) {
-        if (queue[i].action === op.action) queue.splice(i, 1);
+        if (protectedIds && queue[i]._opId && protectedIds[queue[i]._opId]) continue;
+        if (queue[i].action === stamped.action) queue.splice(i, 1);
       }
     }
-    queue.push(op);
+    queue.push(stamped);
   });
   try { wx.setStorageSync(opsKey(), queue); } catch (e) {}
   return queue;
+}
+
+function removeOpsByIds(idMap, fallbackCount) {
+  const queue = loadOps();
+  if (!queue.length) return [];
+  const hasMap = idMap && typeof idMap === 'object' && Object.keys(idMap).length > 0;
+  let next;
+  if (hasMap) {
+    next = queue.filter((op) => !(op && op._opId && idMap[op._opId]));
+  } else {
+    next = queue.slice(Math.max(0, Number(fallbackCount) || 0));
+  }
+  return replaceOps(next);
 }
 
 function replaceOps(ops) {
@@ -439,6 +460,7 @@ module.exports = {
   saveOpen,
   loadOps,
   enqueueOps,
+  removeOpsByIds,
   replaceOps,
   clearOps,
   loadUser,
