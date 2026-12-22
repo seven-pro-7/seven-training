@@ -1,6 +1,7 @@
 const GZ = require('../../utils/engine.js');
 const SL = require('../../utils/set-log.js');
 const store = require('../../utils/store.js');
+const authGate = require('../../utils/auth-gate.js');
 
 function buildPreviewLine(it) {
   if (!it || !it.preview || it.skip) return '';
@@ -23,6 +24,7 @@ Page({
     bw: '',
     note: '',
     deload: false,
+    authSheet: authGate.defaultData(),
     showDeload: false,
     weekText: ''
   },
@@ -234,7 +236,15 @@ Page({
     wx.navigateBack();
   },
 
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose() { authGate.handleClose(this); },
+
   onSave() {
+    if (!authGate.requireLogin(this, () => this.onSave(), {
+      title: '保存历史记录修改前，请先微信登录',
+      reason: '需要验证微信账号身份后才能将修改同步至云端',
+      skipRefreshBeforeResume: true
+    })) return;
     const db = store.load();
     const orig = GZ.getRecord(db, this.recordId);
     const activePid = GZ.activePid(db);

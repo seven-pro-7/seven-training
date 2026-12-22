@@ -36,4 +36,5 @@
     program-id="{{viewPid}}"
     bind:close="closeShare"
   />
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

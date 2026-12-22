@@ -234,4 +234,6 @@
       </view>
     </view>
   </view>
+
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

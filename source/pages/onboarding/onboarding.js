@@ -5,6 +5,7 @@ const Layout = require('../../utils/layout.js');
 const MiniCompanion = require('../../utils/mini-companion.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
+const authGate = require('../../utils/auth-gate.js');
 const app = getApp();
 
 const GOAL_NOTES = {
@@ -90,6 +91,7 @@ Page({
     planDays: [],
     planNeedsMax: false,
     oneRM: { squat: '', bench: '', deadlift: '', ohp: '' },
+    authSheet: authGate.defaultData(),
     hasAnother: false,
     matchCount: 0,
     matchIndex: 0,
@@ -364,7 +366,14 @@ Page({
     this.setData(patch);
   },
 
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose() { authGate.handleClose(this); },
+
   onStartPlan() {
+    if (!authGate.requireLogin(this, () => this.onStartPlan(), {
+      title: '开启训练计划前，请先微信登录',
+      reason: '授权微信头像与昵称后，为你保存计划并在换机时自动恢复云端记录'
+    })) return;
     const c = this.currentCandidate();
     if (!c) return;
     const db = store.load();

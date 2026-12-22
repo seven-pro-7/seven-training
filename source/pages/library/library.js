@@ -1,5 +1,6 @@
 const GZ = require('../../utils/engine.js');
 const store = require('../../utils/store.js');
+const authGate = require('../../utils/auth-gate.js');
 const Guide = require('../../utils/mini-exercise-guide');
 
 function filter(key, label, choices, value) {
@@ -25,7 +26,8 @@ Page({
   data: {
     tab: 'lib', totalLib: 0, hasFilter: false,
     q: '', pattern: '', part: '', equip: '', filters: [], rows: [], thumbs: {}, detail: null,
-    baselines: []
+    baselines: [],
+    authSheet: authGate.defaultData()
   },
   onLoad(opts) {
     if (opts && opts.tab === 'base') this.setData({ tab: 'base' });
@@ -79,11 +81,18 @@ Page({
     this.setData({ detail: detail(db, row, this.data.baselines) });
   },
   closeDetail() { this.setData({ detail: null }); },
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose() { authGate.handleClose(this); },
   onBaseline(e) {
     const name = e.currentTarget.dataset.name;
+    const rawVal = e.detail.value;
     const old = baselineFor(this.data.baselines, name);
-    if (e.detail.value === (old ? old.weightText : '')) return;
-    const v = parseFloat(e.detail.value);
+    if (rawVal === (old ? old.weightText : '')) return;
+    if (!authGate.requireLogin(this, () => this.onBaseline({ currentTarget: { dataset: { name } }, detail: { value: rawVal } }), {
+      title: '保存个人基线前，请先微信登录',
+      reason: '个人动作基线将同步至你的微信云端档案，跨计划通用'
+    })) return;
+    const v = parseFloat(rawVal);
     if (!(v > 0)) {
       wx.showToast({ title: '重量需要大于 0', icon: 'none' });
       return this.refresh();
@@ -101,6 +110,10 @@ Page({
   onQ(e) { this.setData({ q: e.detail.value }, () => this.refresh()); },
   onDel(e) {
     const name = e.currentTarget.dataset.name;
+    if (!authGate.requireLogin(this, () => this.onDel({ currentTarget: { dataset: { name } } }), {
+      title: '管理自定义动作前，请先微信登录',
+      reason: '自定义动作库会随你的微信账号安全存储在云端'
+    })) return;
     wx.showModal({
       title: '删除「' + name + '」？', content: '已经练过的记录会保留；正在使用它的训练位置仍按原名显示。', confirmColor: '#C83E3B',
       success: (r) => {

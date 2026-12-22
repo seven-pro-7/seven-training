@@ -4,6 +4,7 @@ const FirstSession = require('../../utils/first-session.js');
 const Guide = require('../../utils/mini-exercise-guide.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
+const authGate = require('../../utils/auth-gate.js');
 const app = getApp();
 
 const PLACE_TABS = [
@@ -77,6 +78,7 @@ Page({
     catalog: [],
     catalogTotal: 0,
     wizardOpen: false,
+    authSheet: authGate.defaultData(),
     wizardIntents: WIZARD_INTENTS,
     wizardPlaces: WIZARD_PLACES,
     wizardFreqs: WIZARD_FREQS,
@@ -320,7 +322,15 @@ Page({
   onSlotWeightInput(e) {
     this.setData({ 'slotSheet.weightStr': e.detail.value });
   },
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose() { authGate.handleClose(this); },
+
   saveSlotWeight() {
+    if (!authGate.requireLogin(this, () => this.saveSlotWeight(), {
+      title: '调整训练重量前，请先微信登录',
+      reason: '登录微信后即可保存你的计划调整并实时同步至云端',
+      skipRefreshBeforeResume: true
+    })) return;
     const sh = this.data.slotSheet;
     if (!sh || !sh.canAdjust) return;
     const w = parseFloat(sh.weightStr);
@@ -338,8 +348,14 @@ Page({
   onSlotSwap(e) {
     const sh = this.data.slotSheet;
     if (!sh) return;
-    const name = sh.opts[Number(e.detail.value)];
+    const idx = Number(e.detail.value);
+    const name = sh.opts[idx];
     if (!name || name === sh.name) return;
+    if (!authGate.requireLogin(this, () => this.onSlotSwap({ detail: { value: idx } }), {
+      title: '更换训练动作前，请先微信登录',
+      reason: '登录微信后即可保存动作编排并实时同步至云端',
+      skipRefreshBeforeResume: true
+    })) return;
     const db = store.load();
     const r = GZ.swapSlot(db, sh.dayId, sh.slotId, name, null);
     if (r && r.error) {
@@ -390,6 +406,11 @@ Page({
     wx.navigateTo({ url: '/pages/settings/settings' });
   },
   startSelectedPlan() {
+    if (!authGate.requireLogin(this, () => this.startSelectedPlan(), {
+      title: '开启训练计划前，请先微信登录',
+      reason: '授权微信头像与昵称后，为你开启计划并同步至云端训练档案',
+      skipRefreshBeforeResume: true
+    })) return;
     const preview = this.data.preview;
     if (!preview) return;
     const db = store.load();
@@ -428,6 +449,10 @@ Page({
   },
   onSwitchProgram(e) {
     const pid = e.currentTarget.dataset.id;
+    if (!authGate.requireLogin(this, () => this.onSwitchProgram({ currentTarget: { dataset: { id: pid } } }), {
+      title: '切换训练计划前，请先微信登录',
+      reason: '登录微信后即可同步管理多套训练计划'
+    })) return;
     const db = store.load();
     try {
       GZ.switchProgram(db, pid);
@@ -444,6 +469,10 @@ Page({
   onTogglePause(e) {
     const pid = e.currentTarget.dataset.id;
     const status = e.currentTarget.dataset.status;
+    if (!authGate.requireLogin(this, () => this.onTogglePause({ currentTarget: { dataset: { id: pid, status } } }), {
+      title: '修改计划状态前，请先微信登录',
+      reason: '登录微信后即可同步暂停或恢复训练计划'
+    })) return;
     const db = store.load();
     try {
       if (status === 'paused') GZ.resumeProgram(db, pid);
@@ -458,6 +487,10 @@ Page({
   onEndProgram(e) {
     const pid = e.currentTarget.dataset.id;
     const name = e.currentTarget.dataset.name || '当前计划';
+    if (!authGate.requireLogin(this, () => this.onEndProgram({ currentTarget: { dataset: { id: pid, name } } }), {
+      title: '结束训练计划前，请先微信登录',
+      reason: '登录微信后才能安全归档当前计划状态'
+    })) return;
     wx.showModal({
       title: '结束「' + name + '」？',
       content: '历史训练记录会完整保留，结束后该计划变为只读，可随时开启新计划。',
@@ -486,13 +519,18 @@ Page({
     this.setData({ vm: GZ.buildPlan(store.load(), { cycle: next }) });
   },
   goNext(e) {
+    const day = e.currentTarget.dataset.day;
     const active = this.data.activeProgram;
     if (active && active.status === 'paused') {
+      if (!authGate.requireLogin(this, () => this.goNext({ currentTarget: { dataset: { day } } }), {
+        title: '恢复训练计划前，请先微信登录',
+        reason: '登录微信后即可恢复计划并同步本次训练进度'
+      })) return;
       const db = store.load();
       GZ.resumeProgram(db, active.id);
       store.save(db);
     }
-    app.globalData.gotoDay = e.currentTarget.dataset.day;
+    app.globalData.gotoDay = day;
     wx.switchTab({ url: '/pages/train/train' });
   },
   onOv(e) { this.setData({ ovIdx: Number(e.currentTarget.dataset.i) }); },
