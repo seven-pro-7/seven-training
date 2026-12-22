@@ -134,4 +134,5 @@
       <button class="sub-primary" bindtap="onSave">保存修改</button>
     </view>
   </view>
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

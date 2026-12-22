@@ -10,6 +10,7 @@ const Layout = require('../../utils/layout.js');
 const MiniCompanion = require('../../utils/mini-companion.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
+const authGate = require('../../utils/auth-gate.js');
 const app = getApp();
 
 function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
@@ -20,7 +21,8 @@ Page({
     companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
     topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
     date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false },
-    share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' }
+    share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' },
+    authSheet: authGate.defaultData()
   },
 
   onLoad() {
@@ -40,6 +42,15 @@ Page({
     this.restoreOpen();
     this._openReady = true;
     this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (evt && evt.type === 'logout') {
+        this.day = null; this.draft = null; this.drafts = {}; this.deloads = {};
+        this.recordId = null; this.deload = undefined;
+        this.logOn = false; this.logScreen = null; this.logHold = null; this.result = null;
+        this.focus = null; this._qmGate = null;
+        if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
+        this.refresh();
+        return;
+      }
       if (evt && evt.dataChanged && !this.logOn) this.refresh();
     });
   },
@@ -467,10 +478,17 @@ Page({
       preview: it.preview || null
     };
   },
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose() { authGate.handleClose(this); },
+
   onQmDot(e) {
     if (this._writing || this._saving) return;
     const slot = e.currentTarget.dataset.slot || this.focus;
     const index = Number(e.currentTarget.dataset.i);
+    if (!authGate.requireLogin(this, () => this.onQmDot({ currentTarget: { dataset: { slot, i: index } } }), {
+      title: '记录训练组前，请先微信登录',
+      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端'
+    })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it || it.skip) return;
     const en = this.entry(it.slotId);
@@ -502,6 +520,11 @@ Page({
   },
   onQmGateSave() {
     if (!this._qmGate || this._writing || this._saving) return;
+    if (!authGate.requireLogin(this, () => this.onQmGateSave(), {
+      title: '记录训练组前，请先微信登录',
+      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端',
+      skipRefreshBeforeResume: true
+    })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this._qmGate.slot);
     if (!it) return;
     const raw = String(this._qmGate.reps == null ? '' : this._qmGate.reps).trim();
@@ -528,6 +551,10 @@ Page({
   onQmAll(e) {
     if (this._writing || this._saving) return;
     const slot = e.currentTarget.dataset.slot || this.focus;
+    if (!authGate.requireLogin(this, () => this.onQmAll({ currentTarget: { dataset: { slot } } }), {
+      title: '记录训练组前，请先微信登录',
+      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端'
+    })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it || it.skip) return;
     const en = this.entry(it.slotId);
@@ -651,6 +678,11 @@ Page({
   onMissSave() {
     const ms = this.data.missSheet;
     if (!ms) return;
+    if (!authGate.requireLogin(this, () => this.onMissSave(), {
+      title: '保存实际完成前，请先微信登录',
+      reason: '登录微信后即可记录实际完成次数并同步至云端',
+      skipRefreshBeforeResume: true
+    })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === ms.slot);
     if (!it) return this.closeMissSheet();
     const en = this.entry(it.slotId);
@@ -703,6 +735,10 @@ Page({
   onResumePaused() {
     const st = this.data.emptyState;
     if (!st || !st.programId) return this.goChoosePlan();
+    if (!authGate.requireLogin(this, () => this.onResumePaused(), {
+      title: '恢复训练计划前，请先微信登录',
+      reason: '登录微信后即可同步恢复你的训练计划'
+    })) return;
     const db = this.db();
     try {
       GZ.resumeProgram(db, st.programId);
@@ -755,6 +791,10 @@ Page({
     if (this._navLock) return;
     this.moreOpen = false;
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.logSlot;
+    if (!authGate.requireLogin(this, () => this.openSwap({ currentTarget: { dataset: { slot } } }), {
+      title: '更换训练动作前，请先微信登录',
+      reason: '登录微信后即可调整训练动作并同步到云端计划'
+    })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it) return;
     const db = this.db(), ctx = GZ.swapContext(db, this.day, slot);
@@ -917,6 +957,10 @@ Page({
   },
   onSkip(e) {
     const slot = e.currentTarget.dataset.slot;
+    if (!authGate.requireLogin(this, () => this.onSkip({ currentTarget: { dataset: { slot } } }), {
+      title: '调整本次训练前，请先微信登录',
+      reason: '登录微信后即可记录跳过动作与本次训练状态'
+    })) return;
     const en = this.entry(slot);
     this.moreOpen = false;
     const vm = this.data.vm;
@@ -987,6 +1031,11 @@ Page({
   },
 
   save() {
+    if (!authGate.requireLogin(this, () => this.save(), {
+      title: '保存本次训练前，请先微信登录',
+      reason: '登录微信后将本次训练永久保存至你的云端训练档案',
+      skipRefreshBeforeResume: true
+    })) return;
     const db = this.db();
     const bwRaw = this.bw != null ? this.bw : this.data.bw;
     const bw = bwRaw ? Number(bwRaw) : null;
@@ -1392,6 +1441,11 @@ Page({
   onLogDot(e) {
     if (this._writing || this._saving) return;
     const index = Number(e.currentTarget.dataset.i);
+    if (!authGate.requireLogin(this, () => this.onLogDot({ currentTarget: { dataset: { i: index } } }), {
+      title: '记录训练组前，请先微信登录',
+      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端',
+      skipRefreshBeforeResume: true
+    })) return;
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     if (!it) return;
     const en = this.entry(it.slotId);
@@ -1524,6 +1578,11 @@ Page({
   },
   logSave() {
     if (this._writing) return;
+    if (!authGate.requireLogin(this, () => this.logSave(), {
+      title: '记录训练组前，请先微信登录',
+      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端',
+      skipRefreshBeforeResume: true
+    })) return;
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     const en = this.entry(this.logSlot);
     if (this.logHold != null) {

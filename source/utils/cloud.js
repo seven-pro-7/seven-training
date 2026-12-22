@@ -1,6 +1,7 @@
 // 微信云开发数据与登录服务层：微信 OPENID 鉴权、5 集合增量 CRUD、云存储头像与弱网离线补传队列。
 const cfg = require('../config/cloud.js');
 const GZ = require('./engine.js');
+const Share = require('./share.js');
 const store = require('./store.js');
 
 let initialized = false;
@@ -82,7 +83,7 @@ function callApi(action, payload) {
 
 function applyBootstrap(body) {
   if (!body || !body.openid) return { dataChanged: false, switchedAccount: false };
-  const switchedAccount = store.bindAccount(body.openid);
+  const switchedAccount = store.setSignedIn(body.openid);
   loggedIn = true;
 
   if (body.user) {
@@ -117,7 +118,9 @@ function applyBootstrap(body) {
 function init() {
   if (initialized) return cloudReady;
   initialized = true;
-  store.setSaveHook(() => scheduleFlush());
+  store.setSaveHook(() => {
+    if (isSignedIn()) scheduleFlush();
+  });
 
   if (!cfg.enabled || !cfg.envId) {
     cloudReady = false;
@@ -140,7 +143,7 @@ function init() {
 
   if (typeof wx.onNetworkStatusChange === 'function') {
     wx.onNetworkStatusChange((res) => {
-      if (res && res.isConnected) {
+      if (res && res.isConnected && isSignedIn()) {
         const ops = store.loadOps();
         const meta = store.loadCloudMeta();
         if (ops.length || meta.dirty || meta.code === 'OFFLINE') {
@@ -152,12 +155,16 @@ function init() {
   return true;
 }
 
+function isSignedIn() {
+  return store.isSignedIn();
+}
+
 function scheduleFlush() {
-  if (!cloudReady) return;
+  if (!cloudReady || !isSignedIn()) return;
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
-    syncNow({ reason: 'auto' });
+    if (isSignedIn()) syncNow({ reason: 'auto' });
   }, cfg.syncDebounceMs || 600);
 }
 
@@ -253,11 +260,12 @@ function flushPending() {
 }
 
 function pullOnLaunch() {
+  if (!isSignedIn()) return Promise.resolve({ ok: true, skipped: true, signedIn: false });
   return loginAndBootstrap();
 }
 
 function pullOnShow() {
-  if (!cloudReady) return Promise.resolve({ ok: false });
+  if (!cloudReady || !isSignedIn()) return Promise.resolve({ ok: true, skipped: true, signedIn: false });
   const ops = store.loadOps();
   const meta = store.loadCloudMeta();
   const elapsed = Date.now() - lastBootstrapAt;
@@ -265,6 +273,72 @@ function pullOnShow() {
     return syncNow({ reason: 'show' });
   }
   return Promise.resolve({ ok: true, skipped: true });
+}
+
+function signInWithWeChat(opts) {
+  opts = opts || {};
+  if (!initialized) init();
+  const nickName = typeof opts.nickName === 'string' ? opts.nickName.trim().slice(0, 18) : '';
+  const tempAvatarPath = typeof opts.tempAvatarPath === 'string' ? opts.tempAvatarPath.trim() : '';
+  const skipProfile = !!opts.skipProfile;
+
+  return syncNow({ reason: 'login' }).then((res) => {
+    if (!res || !res.ok) return res;
+    if (skipProfile || (!nickName && !tempAvatarPath)) {
+      return Object.assign({}, res, { signedIn: true, user: getUser(), status: statusSummary() });
+    }
+    const uploadTask = (tempAvatarPath && !/^cloud:\/\//i.test(tempAvatarPath))
+      ? uploadAvatar(tempAvatarPath)
+      : Promise.resolve(tempAvatarPath);
+
+    return uploadTask.then((fileID) => {
+      const db = store.load();
+      const curProfile = Share.profile(db.params && db.params.shareProfile);
+      if (nickName) curProfile.name = nickName;
+      if (fileID) curProfile.avatar = fileID;
+      const clean = Share.profile(curProfile);
+      db.params.shareProfile = clean;
+      db.cfgAt = Date.now();
+      store.save(db, { ops: [] });
+      const patch = { cfgAt: db.cfgAt };
+      if (nickName) patch.nickName = clean.name;
+      if (fileID) patch.avatarFileId = clean.avatar;
+      return updateProfile(patch).then((updRes) => {
+        return {
+          ok: true,
+          openid: res.openid,
+          signedIn: true,
+          profileSaved: !!(updRes && updRes.ok),
+          user: getUser(),
+          status: statusSummary()
+        };
+      });
+    }).catch((err) => {
+      // 即使头像上传失败，微信 OPENID 登录本身仍已成功；回传提示便于界面轻提示
+      const info = classifyError(err);
+      return {
+        ok: true,
+        openid: res.openid,
+        signedIn: true,
+        profileWarning: info.text,
+        user: getUser(),
+        status: statusSummary()
+      };
+    });
+  });
+}
+
+function logout() {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
+  pendingFlush = false;
+  loggedIn = false;
+  lastBootstrapAt = 0;
+  store.clearSignedIn();
+  notify({ type: 'logout', dataChanged: true, switchedAccount: true });
+  return { ok: true, signedIn: false, status: statusSummary() };
 }
 
 function uploadAvatar(tempFilePath) {
@@ -356,22 +430,37 @@ function maskOpenid(openid) {
 }
 
 function statusSummary() {
+  const signedInNow = isSignedIn();
   const meta = store.loadCloudMeta();
   const pendingCount = store.loadOps().length;
-  const openid = meta.openid || store.getAccountId() || '';
+  const openid = signedInNow ? (meta.openid || store.getAccountId() || '') : '';
   const envId = cfg.envId || '';
   if (!cfg.enabled || !envId) {
-    return { state: 'disabled', label: '未启用云开发', detail: '数据暂存在本机', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
+    return { state: 'disabled', signedIn: signedInNow, label: '未启用云开发', detail: '数据暂存在本机', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
   if (syncing || meta.state === 'syncing') {
-    return { state: 'syncing', label: '云端同步中…', detail: pendingCount ? ('正在写入 ' + pendingCount + ' 项变更') : '正在拉取微信账号云端数据', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
+    return { state: 'syncing', signedIn: signedInNow, label: '云端同步中…', detail: pendingCount ? ('正在写入 ' + pendingCount + ' 项变更') : '正在连接微信账号云端数据', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
+  }
+  if (!signedInNow) {
+    return {
+      state: 'logged_out',
+      signedIn: false,
+      label: '未登录微信账号',
+      detail: '登录后自动同步云端计划、训练记录与战报名片',
+      envId,
+      openid: '',
+      maskedOpenid: '',
+      pendingCount: 0,
+      dirty: false
+    };
   }
   if (meta.code === 'FUNCTION_MISSING' || meta.code === 'COLLECTION_MISSING' || meta.code === 'ENV_INVALID' || meta.code === 'NO_OPENID') {
-    return { state: 'setup', label: '待完成云开发配置', detail: meta.lastError || '', code: meta.code, envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
+    return { state: 'setup', signedIn: true, label: '待完成云开发配置', detail: meta.lastError || '', code: meta.code, envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
   if (meta.code === 'OFFLINE') {
     return {
       state: 'offline',
+      signedIn: true,
       label: pendingCount ? ('离线 · 待上传 ' + pendingCount + ' 项') : '离线模式',
       detail: meta.lastError || '改动已暂存当前账号队列，联网后自动写入云端',
       envId,
@@ -383,11 +472,12 @@ function statusSummary() {
     };
   }
   if (meta.lastError) {
-    return { state: 'error', label: '云端连接异常', detail: meta.lastError, code: meta.code || '', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0, lastSyncAt: meta.lastSyncAt || 0 };
+    return { state: 'error', signedIn: true, label: '云端连接异常', detail: meta.lastError, code: meta.code || '', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0, lastSyncAt: meta.lastSyncAt || 0 };
   }
   if (meta.lastSyncAt && openid) {
     return {
       state: 'synced',
+      signedIn: true,
       label: pendingCount ? ('待上传 ' + pendingCount + ' 项 · 上次 ' + formatAgo(meta.lastSyncAt)) : ('微信已登录 · ' + formatAgo(meta.lastSyncAt)),
       detail: '云开发环境 ' + envId + ' · 账号 ' + maskOpenid(openid),
       envId,
@@ -400,8 +490,9 @@ function statusSummary() {
   }
   return {
     state: 'idle',
+    signedIn: true,
     label: '正在连接微信云开发',
-    detail: '环境 ' + envId + ' · 点击立即登录并同步',
+    detail: '环境 ' + envId + ' · 点击立即同步',
     envId,
     openid,
     maskedOpenid: maskOpenid(openid),
@@ -412,7 +503,10 @@ function statusSummary() {
 
 module.exports = {
   init,
+  isSignedIn,
   loginAndBootstrap,
+  signInWithWeChat,
+  logout,
   pullOnLaunch,
   pullOnShow,
   syncNow,

@@ -2,22 +2,32 @@
 const GZ = require('./engine.js');
 
 const ACTIVE_OPENID_KEY = 'training_openid_v2';
+const AUTH_STATE_KEY = 'training_auth_state_v2';
 const SHARE_STYLE_KEY = 'training_share_style_v1';
 const SHARE_THEME_KEY = 'training_share_theme_v1';
 
 let activeOpenid = '';
+let signedIn = false;
 let readFailed = false;
 let saveHook = null;
 let writeSeq = 0;
 let lastKnownDb = null;
 
 try {
+  const authState = wx.getStorageSync(AUTH_STATE_KEY);
   const cachedId = wx.getStorageSync(ACTIVE_OPENID_KEY);
-  if (typeof cachedId === 'string' && cachedId) activeOpenid = cachedId;
+  if (authState && typeof authState === 'object' && typeof authState.signedIn === 'boolean') {
+    signedIn = !!authState.signedIn;
+    activeOpenid = signedIn ? String(authState.openid || cachedId || '').trim() : '';
+  } else if (typeof cachedId === 'string' && cachedId) {
+    // 兼容已升级前的老设备缓存：存在有效 openid 视为已登录
+    activeOpenid = cachedId;
+    signedIn = true;
+  }
 } catch (e) {}
 
 function scope() {
-  return activeOpenid || 'anon';
+  return (signedIn && activeOpenid) ? activeOpenid : 'anon';
 }
 function dbKey() { return 'training_db_v2_' + scope(); }
 function openKey() { return 'training_open_v2_' + scope(); }
@@ -39,8 +49,46 @@ function bindAccount(openid) {
   return changed;
 }
 
+function isSignedIn() {
+  return !!(signedIn && activeOpenid);
+}
+
+function getAuthState() {
+  try {
+    const raw = wx.getStorageSync(AUTH_STATE_KEY);
+    if (raw && typeof raw === 'object') return raw;
+  } catch (e) {}
+  return { signedIn: isSignedIn(), openid: activeOpenid || '', loggedOutAt: 0 };
+}
+
+function setSignedIn(openid) {
+  const next = typeof openid === 'string' ? openid.trim() : '';
+  const wasSignedIn = signedIn;
+  const idChanged = bindAccount(next);
+  signedIn = !!next;
+  try {
+    wx.setStorageSync(AUTH_STATE_KEY, { signedIn: signedIn, openid: next, loggedOutAt: 0 });
+  } catch (e) {}
+  return idChanged || (wasSignedIn !== signedIn);
+}
+
+function clearSignedIn() {
+  const changed = signedIn || !!activeOpenid;
+  signedIn = false;
+  bindAccount('');
+  try {
+    wx.setStorageSync(AUTH_STATE_KEY, { signedIn: false, openid: '', loggedOutAt: Date.now() });
+    ['training_db_v2_anon', 'training_open_v2_anon', 'training_open_at_v2_anon', 'training_ops_v2_anon', 'training_user_v2_anon', 'training_cloud_meta_v2_anon'].forEach((k) => {
+      try { wx.removeStorageSync(k); } catch (e) {}
+    });
+  } catch (e) {}
+  lastKnownDb = null;
+  readFailed = false;
+  return changed;
+}
+
 function getAccountId() {
-  return activeOpenid;
+  return signedIn ? activeOpenid : '';
 }
 
 function setSaveHook(fn) {
@@ -378,6 +426,10 @@ function saveShareTheme(theme) {
 module.exports = {
   bindAccount,
   getAccountId,
+  isSignedIn,
+  getAuthState,
+  setSignedIn,
+  clearSignedIn,
   load,
   save,
   replaceAll,
