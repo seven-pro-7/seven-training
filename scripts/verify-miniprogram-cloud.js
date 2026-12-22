@@ -209,12 +209,22 @@ function createMockCloudServer() {
                 },
                 async set({ data }) {
                   const map = ensureCol(name);
+                  if (data && Object.prototype.hasOwnProperty.call(data, '_id')) {
+                    const err = new Error('document.set:fail -501007 invalid parameters. 不能更新_id的值');
+                    err.errCode = -501007;
+                    throw err;
+                  }
                   const next = Object.assign({ _id: id }, clone(data));
                   map.set(id, next);
                   return { _id: id };
                 },
                 async update({ data }) {
                   const map = ensureCol(name);
+                  if (data && Object.prototype.hasOwnProperty.call(data, '_id')) {
+                    const err = new Error('document.update:fail -501007 invalid parameters. 不能更新_id的值');
+                    err.errCode = -501007;
+                    throw err;
+                  }
                   if (!map.has(id)) throw new Error(`document with _id ${id} does not exist`);
                   const next = Object.assign({}, map.get(id), clone(data), { _id: id });
                   map.set(id, next);
