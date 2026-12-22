@@ -106,12 +106,20 @@
     return { e: pick.e, tag: pick.tag, text: pick.text, basis: pick.basis, index: idx, total: n };
   }
   function clean(v, n) { return String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n); }
+  function validAvatar(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+    if (/^cloud:\/\/[^\s]+$/.test(s) && s.length < 512) return s;
+    if (/^https:\/\/[^\s]+$/.test(s) && s.length < 512) return s;
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length < 180000) return s;
+    return '';
+  }
   function profile(p) {
     p = p || {};
     var g = p.gender;
     if (g !== 'male' && g !== 'female' && g !== 'undisclosed') g = '';
     return { name: clean(p.name, 18), handle: clean(p.handle, 24), signature: clean(p.signature, 48),
-      avatar: /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar || '') && p.avatar.length < 180000 ? p.avatar : '',
+      avatar: validAvatar(p.avatar),
       gender: g, showWeight: p.showWeight === true };
   }
   function hasEntry(e, deload) {

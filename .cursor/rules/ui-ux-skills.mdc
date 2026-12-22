@@ -17,6 +17,6 @@ alwaysApply: false
 ## 约定
 
 - 提审只出报告（文件:行 + 严重度 + 改法），不在同一次任务里顺手改代码；要改另开任务并说明改哪几条。
-- 审查对象优先是源码 `source/preview/app-h5.js`、`source/preview/index.html`，不要直接改打包产物 `index.html` / `gzclp-web/`；改完跑 `source/preview/build.py`。
+- 审查对象是原生微信小程序源码（`source/pages/`、`source/components/`、`source/app.wxss`）。
 - 涉及计划文案时仍守 [plan-base.mdc](plan-base.mdc)：`T1/T2/T3` 只属于 GZCLP，其余计划用 `slotBadge` 的角色名，审查时发现串名按严重问题报。
 - 结论要落到本项目尺度：单手操作、训练中湿手/大字、底部拇指区优先于桌面端规范冲突项，冲突时在报告里注明取舍。

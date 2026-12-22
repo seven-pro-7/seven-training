@@ -155,28 +155,13 @@ check('哑铃仍走阶梯，20kg 之后不是每档加 2kg', function () {
   assert.notStrictEqual(up, 22);
 });
 
-check('首页样式保留锁定色、32px 间距、14/12 字号，并且随宽度伸缩', function () {
-  var css = fs.readFileSync(path.join(__dirname, '../source/preview/muse-home.css'), 'utf8');
-  var py = fs.readFileSync(path.join(__dirname, '../source/preview/build.py'), 'utf8');
-  ['#F8F8F8', '#141414', '#5BB887', '#E06A3C', 'margin-top: 32px'].forEach(function (token) {
-    assert.ok(css.indexOf(token) >= 0, token);
+check('小程序首页设计令牌与 3 Tab 导航配置完整', function () {
+  var wxss = fs.readFileSync(path.join(__dirname, '../source/app.wxss'), 'utf8');
+  var appJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../source/app.json'), 'utf8'));
+  ['#F8F8F8', '#141414', '#5BB887', '#E06A3C'].forEach(function (token) {
+    assert.ok(wxss.indexOf(token) >= 0, token);
   });
-  assert.ok(/\.guide-title \{[^}]*font-size: 14px/.test(css));
-  assert.ok(/\.when-line,\s*\n\.app\.on-train \.session-position \{[^}]*font-size: 12px/.test(css));
-  assert.ok(css.indexOf('max-width: 480px') >= 0);
-  assert.ok(css.indexOf('max-height: 680px') >= 0);
-  assert.ok(css.indexOf('min-height: 44px') >= 0);
-  assert.ok(css.indexOf('--home-reserve: calc(var(--home-action-h) + 16px + var(--tabh) + var(--tabbottom))') >= 0);
-  assert.ok(css.indexOf('padding-bottom: var(--home-reserve)') >= 0);
-  assert.ok(css.indexOf('scroll-padding-bottom: var(--home-reserve)') >= 0);
-  assert.ok(css.indexOf('env(safe-area-inset-bottom)') >= 0);
-  assert.ok(css.indexOf('pointer-events: none') >= 0);
-  assert.ok(css.indexOf('prefers-reduced-motion') >= 0);
-  assert.ok(py.indexOf("('train', '今天')") >= 0);
-  assert.ok(py.indexOf("('plan', '计划')") >= 0);
-  assert.ok(py.indexOf("('stats', '趋势')") >= 0);
-  assert.ok(py.indexOf('border-radius: 54px') < 0);
-  assert.ok(py.indexOf('home-copy.js') >= 0);
+  assert.deepStrictEqual(appJson.tabBar.list.map(function (t) { return t.text; }), ['今天', '计划', '趋势']);
 });
 
 check('完成页用引擎容量和下次重量，末组不留 3+', function () {
@@ -237,21 +222,14 @@ check('今日列表重量列：单只/外加挪入副行，单位槽只留 kg，
   assert.strictEqual(Home.listSchemeLine({ equip: '负重', unitText: 'kg 外加', badge: 'T2', sets: 3, reps: 8, repsText: '3×8' }), 'T2 · 3 组 × 8 · 外加');
   assert.strictEqual(Home.weightUnit({ isCardio: true, equip: '有氧', unitText: '分钟' }), '分钟');
 
-  var webJs = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
-  var webCss = fs.readFileSync(path.join(__dirname, '../source/preview/muse-home.css'), 'utf8');
   var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
   var mpWxml = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxml'), 'utf8');
   var mpWxss = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxss'), 'utf8');
-  assert.ok(webJs.indexOf('Home.listSchemeLine(it)') >= 0);
-  assert.ok(webJs.indexOf('Home.weightUnit(it)') >= 0);
-  assert.ok(webJs.indexOf('unit is-empty') >= 0);
-  assert.ok(webCss.indexOf('.qm-wt .unit') >= 0 && webCss.indexOf('tabular-nums') >= 0);
   assert.ok(mpJs.indexOf('Home.listSchemeLine(it)') >= 0);
   assert.ok(mpJs.indexOf('Home.weightUnit(it)') >= 0);
   assert.ok(mpWxml.indexOf('block.item.weightUnit') >= 0);
   assert.ok(mpWxml.indexOf('unit is-empty') >= 0);
   assert.ok(mpWxss.indexOf('.wt .unit') >= 0 && mpWxss.indexOf('tabular-nums') >= 0);
-  assert.ok(webJs.indexOf('qm-mini') < 0 && webJs.indexOf('miniPips') < 0, 'Web 今日列表不应渲染动作进度点 (.qm-mini)');
   assert.ok(mpWxml.indexOf('set-pips') < 0, '小程序今日列表不应渲染动作进度点 (.set-pips)');
 });
 
@@ -301,9 +279,7 @@ check('详情页推荐下一动作：按列表顺序向后推荐，不误跳前�
   var cardioAfter = vmC2.items.filter(function (x) { return x.slotId === cardioIt.slotId; })[0];
   assert.strictEqual(cardioAfter.logged, false, '有氧撤回后不应仍标记为 logged');
 
-  var webJs = fs.readFileSync(path.join(__dirname, '../source/preview/app-h5.js'), 'utf8');
   var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
-  assert.ok(webJs.indexOf('Home.nextExercise(vm, it.slotId)') >= 0);
   assert.ok(mpJs.indexOf('Home.nextExercise(vm, it.slotId)') >= 0);
 });
 

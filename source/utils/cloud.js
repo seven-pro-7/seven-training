@@ -1,15 +1,16 @@
-// 微信云开发离线优先同步适配器：本地永远先落盘，云端静默双向合并。
+// 微信云开发数据与登录服务层：微信 OPENID 鉴权、5 集合增量 CRUD、云存储头像与弱网离线补传队列。
 const cfg = require('../config/cloud.js');
 const GZ = require('./engine.js');
 const store = require('./store.js');
 
 let initialized = false;
 let cloudReady = false;
+let loggedIn = false;
 let syncing = false;
 let inFlightPromise = null;
-let pendingResync = false;
+let pendingFlush = false;
 let debounceTimer = null;
-let lastPullAt = 0;
+let lastBootstrapAt = 0;
 const listeners = [];
 
 function notify(evt) {
@@ -31,19 +32,25 @@ function subscribe(fn) {
 function classifyError(err) {
   const msg = String((err && (err.message || err.errMsg)) || err || '');
   const code = err && (err.code || err.errCode);
+  if (code === 'NO_OPENID') {
+    return { code: 'NO_OPENID', text: '未获取到微信身份，请在开发者工具配置真实小程序 AppID 后重试' };
+  }
   if (code === 'COLLECTION_MISSING' || /collection.*not exist|COLLECTION_MISSING/i.test(msg)) {
-    return { code: 'COLLECTION_MISSING', text: '云数据库集合待创建（user_profiles / training_records / training_drafts）' };
+    return {
+      code: 'COLLECTION_MISSING',
+      text: '云数据库集合待创建（users / training_programs / training_records / training_drafts / user_exercises）'
+    };
   }
   if (/FunctionName.*not found|not found.*function|-501000|FUNCTION_NOT_FOUND|ResourceNotFound/i.test(msg)) {
-    return { code: 'FUNCTION_MISSING', text: '云函数 training-sync 尚未部署，请在微信开发者工具上传并部署' };
+    return { code: 'FUNCTION_MISSING', text: '云函数 ' + cfg.functionName + ' 尚未部署，请在微信开发者工具右键上传并部署' };
   }
   if (/env.*invalid|非法.*env|not associated|未关联/i.test(msg)) {
     return { code: 'ENV_INVALID', text: '当前 AppID 尚未绑定云开发环境 ' + cfg.envId };
   }
   if (/timeout|network|offline|fail.*request|ERR_CONNECTION|net::/i.test(msg)) {
-    return { code: 'OFFLINE', text: '当前离线，训练数据已保存在本机，联网后自动同步' };
+    return { code: 'OFFLINE', text: '当前弱网或离线，改动已暂存本机队列，联网后自动写入云端' };
   }
-  return { code: String(code || 'SYNC_ERROR'), text: msg || '云同步暂时不可用，已保存到本机' };
+  return { code: String(code || 'CLOUD_ERROR'), text: msg || '云端请求暂时不可用，已暂存本机队列' };
 }
 
 function formatAgo(ts) {
@@ -56,10 +63,61 @@ function formatAgo(ts) {
   return (d.getMonth() + 1) + '月' + d.getDate() + '日';
 }
 
+function callApi(action, payload) {
+  if (!initialized) init();
+  if (!cloudReady) {
+    return Promise.reject({ code: 'CLOUD_UNAVAILABLE', message: '微信云开发未就绪' });
+  }
+  return wx.cloud.callFunction({
+    name: cfg.functionName,
+    data: { action: action, payload: payload || {} }
+  }).then((res) => {
+    const body = res && res.result;
+    if (!body || !body.ok) {
+      throw body || { code: 'EMPTY_RESULT', message: '云函数未返回有效响应' };
+    }
+    return body;
+  });
+}
+
+function applyBootstrap(body) {
+  if (!body || !body.openid) return { dataChanged: false, switchedAccount: false };
+  const switchedAccount = store.bindAccount(body.openid);
+  loggedIn = true;
+
+  if (body.user) {
+    store.saveUser(body.user);
+    if (body.user.companionPrefs) {
+      try { wx.setStorageSync('seven_companion_prefs', body.user.companionPrefs); } catch (e) {}
+    }
+  }
+
+  let dataChanged = switchedAccount;
+  if (body.db && typeof body.db === 'object') {
+    const localBefore = store.load();
+    const remoteNorm = GZ.normalize(body.db);
+    if (JSON.stringify(remoteNorm) !== JSON.stringify(localBefore)) {
+      store.save(remoteNorm, { fromCloud: true });
+      dataChanged = true;
+    }
+  }
+
+  const localOpen = store.loadOpenMeta();
+  const remoteDraftAt = Number(body.draftSavedAt) || 0;
+  if (remoteDraftAt > localOpen.savedAt || (switchedAccount && body.draft)) {
+    store.saveOpen(body.draft || null, { fromCloud: true, savedAt: remoteDraftAt });
+    dataChanged = true;
+  } else if (switchedAccount && !body.draft) {
+    store.saveOpen(null, { fromCloud: true, savedAt: remoteDraftAt });
+  }
+
+  return { dataChanged, switchedAccount };
+}
+
 function init() {
   if (initialized) return cloudReady;
   initialized = true;
-  store.setSaveHook(() => scheduleSync());
+  store.setSaveHook(() => scheduleFlush());
 
   if (!cfg.enabled || !cfg.envId) {
     cloudReady = false;
@@ -83,21 +141,24 @@ function init() {
   if (typeof wx.onNetworkStatusChange === 'function') {
     wx.onNetworkStatusChange((res) => {
       if (res && res.isConnected) {
+        const ops = store.loadOps();
         const meta = store.loadCloudMeta();
-        if (meta.dirty || meta.code === 'OFFLINE') syncNow({ reason: 'network' });
+        if (ops.length || meta.dirty || meta.code === 'OFFLINE') {
+          syncNow({ reason: 'network' });
+        }
       }
     });
   }
   return true;
 }
 
-function scheduleSync() {
+function scheduleFlush() {
   if (!cloudReady) return;
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
     syncNow({ reason: 'auto' });
-  }, cfg.syncDebounceMs || 1200);
+  }, cfg.syncDebounceMs || 600);
 }
 
 function syncNow(opts) {
@@ -110,10 +171,11 @@ function syncNow(opts) {
     return Promise.resolve({ ok: false, reason: 'local_read_failed', status: statusSummary() });
   }
   if (syncing) {
-    pendingResync = true;
-    if (opts.reason === 'manual' && inFlightPromise) {
+    pendingFlush = true;
+    const waitable = opts.reason === 'manual' || opts.reason === 'launch' || opts.reason === 'login' || opts.reason === 'flush' || opts.reason === 'profile';
+    if (waitable && inFlightPromise) {
       return inFlightPromise.then(() => {
-        pendingResync = false;
+        pendingFlush = false;
         if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
         return syncNow(opts);
       });
@@ -125,63 +187,43 @@ function syncNow(opts) {
     clearTimeout(debounceTimer);
     debounceTimer = null;
   }
+
   syncing = true;
   store.saveCloudMeta({ state: 'syncing' });
   notify({ type: 'start', reason: opts.reason || 'manual' });
 
+  const queuedOps = store.loadOps();
+  const sentCount = queuedOps.length;
   const startSeq = store.getWriteSeq();
-  const localDb = store.load();
-  const openMeta = store.loadOpenMeta();
 
-  const run = wx.cloud.callFunction({
-    name: cfg.functionName,
-    data: {
-      action: 'sync',
-      db: localDb,
-      draft: openMeta.draft,
-      draftSavedAt: openMeta.savedAt
-    }
-  }).then((res) => {
-    const body = res && res.result;
-    if (!body || !body.ok) {
-      throw body || { code: 'EMPTY_RESULT', message: '云函数未返回有效结果' };
-    }
+  const request = sentCount > 0
+    ? callApi('sync.flushOps', { ops: queuedOps })
+    : callApi('auth.login', {});
 
-    let dataChanged = false;
-    if (body.db && typeof body.db === 'object') {
-      // 同步期间本地可能又有新写入，再次 merge 确保不丢最后几秒的输入
-      const latestLocal = store.load();
-      const merged = GZ.normalize(GZ.mergeDb(latestLocal, body.db));
-      if (JSON.stringify(merged) !== JSON.stringify(latestLocal)) {
-        store.save(merged, { fromCloud: true });
-        dataChanged = true;
-      }
+  const run = request.then((body) => {
+    // 仅移除已提交成功的那批队列头部，保留同步期间本地新产生的增量操作
+    if (sentCount > 0) {
+      const latestQueue = store.loadOps();
+      store.replaceOps(latestQueue.slice(sentCount));
     }
-
-    const latestOpen = store.loadOpenMeta();
-    const remoteDraftAt = Number(body.draftSavedAt) || 0;
-    if (remoteDraftAt > latestOpen.savedAt) {
-      store.saveOpen(body.draft || null, { fromCloud: true, savedAt: remoteDraftAt });
-      dataChanged = true;
-    }
-
-    const stillDirty = store.getWriteSeq() !== startSeq;
+    const stillDirty = store.loadOps().length > 0 || store.getWriteSeq() !== startSeq;
+    const applied = applyBootstrap(body);
     const now = Date.now();
-    lastPullAt = now;
+    lastBootstrapAt = now;
     store.saveCloudMeta({
       state: 'synced',
       dirty: stillDirty,
       lastSyncAt: now,
       lastError: '',
       code: '',
-      openid: body.openid || store.loadCloudMeta().openid || ''
+      openid: body.openid || store.getAccountId() || ''
     });
-    notify({ type: 'synced', dataChanged, reason: opts.reason || 'manual' });
-    return { ok: true, dataChanged, stats: body.stats || {}, status: statusSummary() };
+    notify({ type: 'synced', dataChanged: applied.dataChanged, switchedAccount: applied.switchedAccount, reason: opts.reason || 'manual' });
+    return { ok: true, openid: body.openid, user: body.user || null, dataChanged: applied.dataChanged, status: statusSummary() };
   }).catch((err) => {
     const info = classifyError(err);
     store.saveCloudMeta({
-      state: 'error',
+      state: info.code === 'OFFLINE' ? 'offline' : 'error',
       code: info.code,
       lastError: info.text
     });
@@ -190,80 +232,197 @@ function syncNow(opts) {
   }).finally(() => {
     syncing = false;
     inFlightPromise = null;
-    if (pendingResync) {
-      pendingResync = false;
-      scheduleSync();
+    if (pendingFlush || store.loadOps().length > 0) {
+      pendingFlush = false;
+      if (store.loadCloudMeta().code !== 'OFFLINE' && store.loadCloudMeta().code !== 'COLLECTION_MISSING' && store.loadCloudMeta().code !== 'FUNCTION_MISSING') {
+        scheduleFlush();
+      }
     }
   });
+
   inFlightPromise = run;
   return run;
 }
 
-function pullOnLaunch() {
+function loginAndBootstrap() {
   return syncNow({ reason: 'launch' });
+}
+
+function flushPending() {
+  return syncNow({ reason: 'flush' });
+}
+
+function pullOnLaunch() {
+  return loginAndBootstrap();
 }
 
 function pullOnShow() {
   if (!cloudReady) return Promise.resolve({ ok: false });
+  const ops = store.loadOps();
   const meta = store.loadCloudMeta();
-  const elapsed = Date.now() - lastPullAt;
-  if (meta.dirty || elapsed >= (cfg.pullCooldownMs || 8000)) {
+  const elapsed = Date.now() - lastBootstrapAt;
+  if (ops.length || meta.dirty || !loggedIn || elapsed >= (cfg.pullCooldownMs || 10000)) {
     return syncNow({ reason: 'show' });
   }
   return Promise.resolve({ ok: true, skipped: true });
 }
 
+function uploadAvatar(tempFilePath) {
+  if (!initialized) init();
+  if (!cloudReady || typeof wx === 'undefined' || !wx.cloud || typeof wx.cloud.uploadFile !== 'function') {
+    return Promise.reject({ code: 'CLOUD_UNAVAILABLE', message: '微信云存储未就绪' });
+  }
+  const openid = store.getAccountId() || 'user';
+  const extMatch = String(tempFilePath || '').match(/\.(png|jpg|jpeg|webp)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+  const cloudPath = (cfg.avatarDir || 'avatars') + '/' + openid + '/avatar_' + Date.now() + '.' + ext;
+  return wx.cloud.uploadFile({
+    cloudPath: cloudPath,
+    filePath: tempFilePath
+  }).then((res) => {
+    if (!res || !res.fileID) throw { code: 'UPLOAD_FAILED', message: '头像上传云存储失败' };
+    return res.fileID;
+  });
+}
+
+function updateProfile(patch) {
+  const curUser = store.loadUser() || {};
+  const nextUser = Object.assign({}, curUser, patch || {});
+  store.saveUser(nextUser);
+  store.enqueueOps([{ action: 'user.updateProfile', payload: patch || {}, at: Date.now() }]);
+  store.saveCloudMeta({ dirty: true, dirtyAt: Date.now() });
+  return syncNow({ reason: 'profile' });
+}
+
+function clearRecords() {
+  store.clearOps();
+  return callApi('account.clearRecords', {}).then((res) => {
+    const db = store.load();
+    GZ.clearRecords(db);
+    store.save(db, { fromCloud: true });
+    store.saveOpen(null, { fromCloud: true, savedAt: Date.now() });
+    store.saveCloudMeta({ state: 'synced', dirty: false, lastSyncAt: Date.now(), lastError: '', code: '' });
+    notify({ type: 'synced', dataChanged: true, reason: 'clearRecords' });
+    return { ok: true, clearedRecords: res.clearedRecords || 0 };
+  }).catch((err) => {
+    const info = classifyError(err);
+    return { ok: false, error: info };
+  });
+}
+
+function resetAccount(opts) {
+  opts = opts || {};
+  store.clearOps();
+  return callApi('account.resetAll', { clearProfile: !!opts.clearProfile }).then((res) => {
+    store.reset(false, { fromCloud: true });
+    if (opts.clearProfile) {
+      const u = store.loadUser();
+      if (u) {
+        u.nickName = '';
+        u.avatarFileId = '';
+        u.gender = '';
+        u.handle = '';
+        u.signature = '';
+        u.showWeight = false;
+        store.saveUser(u);
+      }
+    }
+    store.saveCloudMeta({ state: 'synced', dirty: false, lastSyncAt: Date.now(), lastError: '', code: '' });
+    notify({ type: 'synced', dataChanged: true, reason: 'resetAccount' });
+    return { ok: true, clearedRecords: res.clearedRecords || 0, clearedPrograms: res.clearedPrograms || 0 };
+  }).catch((err) => {
+    const info = classifyError(err);
+    return { ok: false, error: info };
+  });
+}
+
+function getUser() {
+  return store.loadUser() || {
+    openid: store.getAccountId() || '',
+    nickName: '',
+    avatarFileId: '',
+    gender: '',
+    handle: '',
+    signature: '',
+    showWeight: false,
+    companionPrefs: { enabled: true, haptic: true }
+  };
+}
+
+function maskOpenid(openid) {
+  if (!openid) return '';
+  if (openid.length <= 10) return openid;
+  return openid.slice(0, 4) + '…' + openid.slice(-6);
+}
+
 function statusSummary() {
   const meta = store.loadCloudMeta();
+  const pendingCount = store.loadOps().length;
+  const openid = meta.openid || store.getAccountId() || '';
   const envId = cfg.envId || '';
   if (!cfg.enabled || !envId) {
-    return { state: 'disabled', label: '未启用云同步', detail: '数据保存在本机', envId, dirty: false };
+    return { state: 'disabled', label: '未启用云开发', detail: '数据暂存在本机', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
   if (syncing || meta.state === 'syncing') {
-    return { state: 'syncing', label: '同步中…', detail: '正在与微信云端合并档案', envId, dirty: !!meta.dirty, openid: meta.openid || '' };
+    return { state: 'syncing', label: '云端同步中…', detail: pendingCount ? ('正在写入 ' + pendingCount + ' 项变更') : '正在拉取微信账号云端数据', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
-  if (meta.code === 'FUNCTION_MISSING' || meta.code === 'COLLECTION_MISSING' || meta.code === 'ENV_INVALID') {
-    return { state: 'setup', label: '待完成云端部署', detail: meta.lastError || '', code: meta.code, envId, dirty: !!meta.dirty };
+  if (meta.code === 'FUNCTION_MISSING' || meta.code === 'COLLECTION_MISSING' || meta.code === 'ENV_INVALID' || meta.code === 'NO_OPENID') {
+    return { state: 'setup', label: '待完成云开发配置', detail: meta.lastError || '', code: meta.code, envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
   if (meta.code === 'OFFLINE') {
     return {
       state: 'offline',
-      label: meta.dirty ? '离线 · 待补传' : '离线模式',
-      detail: meta.lastError || '数据已保存在本机，联网后自动同步',
+      label: pendingCount ? ('离线 · 待上传 ' + pendingCount + ' 项') : '离线模式',
+      detail: meta.lastError || '改动已暂存当前账号队列，联网后自动写入云端',
       envId,
-      dirty: !!meta.dirty,
+      openid,
+      maskedOpenid: maskOpenid(openid),
+      pendingCount,
+      dirty: pendingCount > 0,
       lastSyncAt: meta.lastSyncAt || 0
     };
   }
   if (meta.lastError) {
-    return { state: 'error', label: '同步异常', detail: meta.lastError, code: meta.code || '', envId, dirty: !!meta.dirty, lastSyncAt: meta.lastSyncAt || 0 };
+    return { state: 'error', label: '云端连接异常', detail: meta.lastError, code: meta.code || '', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0, lastSyncAt: meta.lastSyncAt || 0 };
   }
-  if (meta.lastSyncAt) {
+  if (meta.lastSyncAt && openid) {
     return {
       state: 'synced',
-      label: (meta.dirty ? '待同步 · 上次 ' : '已同步 · ') + formatAgo(meta.lastSyncAt),
-      detail: '环境 ' + envId + ' · 自动按微信账号隔离保存',
+      label: pendingCount ? ('待上传 ' + pendingCount + ' 项 · 上次 ' + formatAgo(meta.lastSyncAt)) : ('微信已登录 · ' + formatAgo(meta.lastSyncAt)),
+      detail: '云开发环境 ' + envId + ' · 账号 ' + maskOpenid(openid),
       envId,
-      dirty: !!meta.dirty,
-      lastSyncAt: meta.lastSyncAt,
-      openid: meta.openid || ''
+      openid,
+      maskedOpenid: maskOpenid(openid),
+      pendingCount,
+      dirty: pendingCount > 0,
+      lastSyncAt: meta.lastSyncAt
     };
   }
   return {
     state: 'idle',
-    label: '等待首次同步',
-    detail: '环境 ' + envId + ' · 点击可立即与云端同步',
+    label: '正在连接微信云开发',
+    detail: '环境 ' + envId + ' · 点击立即登录并同步',
     envId,
-    dirty: !!meta.dirty
+    openid,
+    maskedOpenid: maskOpenid(openid),
+    pendingCount,
+    dirty: pendingCount > 0
   };
 }
 
 module.exports = {
   init,
-  syncNow,
-  scheduleSync,
+  loginAndBootstrap,
   pullOnLaunch,
   pullOnShow,
+  syncNow,
+  flushPending,
+  scheduleFlush,
+  uploadAvatar,
+  updateProfile,
+  clearRecords,
+  resetAccount,
+  getUser,
   subscribe,
   statusSummary,
   config: cfg

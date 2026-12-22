@@ -1,0 +1,9 @@
+{
+  "name": "training-api",
+  "version": "2.0.0",
+  "description": "微信小程序云开发后端 API（微信登录、OPENID 账号隔离、5 张规范化集合增量 CRUD 与云存储管理）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

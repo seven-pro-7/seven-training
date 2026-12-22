@@ -43,9 +43,22 @@
 .cloud-s { font-size: 22rpx; color: var(--label2); margin-top: 6rpx; line-height: 1.45; padding-right: 16rpx; }
 
 .av-preview { width: 64rpx; height: 64rpx; border-radius: 50%; margin-right: 14rpx; background: var(--fill); }
-.av-clear { font-size: 22rpx; color: var(--rust); padding: 4rpx 14rpx; border-radius: 999rpx; background: var(--rust-soft); margin-right: 10rpx; }
+.av-clear { font-size: 22rpx; color: var(--rust); padding: 4rpx 14rpx; border-radius: 999rpx; background: var(--rust-soft); }
 .adv-t { display: block; font-size: 30rpx; font-weight: 600; color: var(--label); }
 .adv-s { display: block; font-size: 22rpx; color: var(--label2); margin-top: 4rpx; }
 .adv-btn { font-size: 26rpx; font-weight: 600; color: var(--mint-deep); }
+
+.acct-card { padding: 28rpx; margin-bottom: 16rpx; }
+.acct-head { display: flex; align-items: center; gap: 20rpx; }
+.wx-av-btn { width: 104rpx; height: 104rpx; border-radius: 50%; padding: 0; margin: 0; overflow: hidden; background: var(--fill); flex-shrink: 0; border: 2rpx solid var(--line); }
+.wx-av-btn::after { border: none; }
+.wx-av-img { width: 104rpx; height: 104rpx; display: block; }
+.wx-av-ph { width: 104rpx; height: 104rpx; line-height: 104rpx; text-align: center; font-size: 40rpx; font-weight: 700; color: var(--ink); background: var(--mint-soft); }
+.acct-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.acct-name { font-size: 32rpx; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-status { font-size: 24rpx; font-weight: 600; color: var(--label); }
+.acct-sub { font-size: 21rpx; color: var(--label2); line-height: 1.4; }
+.acct-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx; padding-top: 18rpx; border-top: 2rpx solid var(--sep); }
+
 
 

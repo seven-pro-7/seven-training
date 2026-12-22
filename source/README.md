@@ -1,64 +1,46 @@
-# 个人训练追踪 · 微信小程序源码工程
+# 个人训练追踪 · 微信小程序工程说明
 
-多计划力量与体能训练追踪的原生微信小程序工程（`source/`），采用微信云开发（WeChat CloudBase）提供离线优先云同步。历史网页打包目录 `source/preview/` 已进入**只读归档冻结状态**，后续不再维护或打包。
+本目录（`source/`）是微信开发者工具打开的完整小程序工程根目录，严格遵循 [微信小程序云开发文档](https://developers.weixin.qq.com/miniprogram/dev/wxcloudservice/wxcloud/) 构建。
 
-## 运行与云函数部署
-1. **微信小程序**：微信开发者工具 → 导入项目 → 选择本目录 `source/`。
-2. **微信云开发**：云环境配置位于 `config/cloud.js`，在微信开发者工具中右键 `cloudfunctions/training-sync` 选择「上传并部署：云端安装依赖」，并在云开发控制台创建 `user_profiles`、`training_records`、`training_drafts` 集合。
-3. **数据迁移**：支持在小程序「设置」页导出/导入 JSON 备份（兼容历史网页版导出的备份文件）。
+## 云开发控制台初始化清单（首次部署必做）
+
+### 1. 绑定真实 AppID 与云开发环境
+- 在微信开发者工具中填入你的真实小程序 AppID（不要使用 `touristappid` 游客模式）。
+- 确认 `source/config/cloud.js` 中的 `envId` 与你在云开发控制台开通的环境 ID 一致（默认 `training-d9gvlbjjx56e7d329`）。
+
+### 2. 创建 5 张云数据库集合与索引
+在微信云开发控制台 → **数据库 → 数据管理** 依次新建以下 5 个集合，并将**全部集合的数据权限设为「所有用户不可读写（仅管理端与云函数可读写）」**（小程序所有读写统一经云函数 `training-api` 校验 `cloud.getWXContext().OPENID` 后执行，严禁客户端直写跨账号数据）：
+
+- `users`：主键 `_id = openid`。存微信账号资料（昵称、云存储头像 `avatarFileId`、性别、社媒 ID、签名、伙伴偏好）、全计划共用基础底座（1RM、体重、杆重、取整档位）、周期目标与登录时间。
+- `training_programs`：主键 `_id = openid + '__' + programId`。建议建立复合索引：`_openid (升序) + status (升序)`、`_openid (升序) + updatedAt (降序)`。每套训练计划独立一行，便于在云开发数据管理端按用户/状态检索。
+- `training_records`：主键 `_id = openid + '__' + recordId`。建议建立复合索引：`_openid (升序) + programId (升序) + date (降序)`、`_openid (升序) + updatedAt (降序)`。每次训练独立一行，支持单条增量读写与删除。
+- `training_drafts`：主键 `_id = openid`。存当前账号未完成的训练草稿。
+- `user_exercises`：主键 `_id = openid`。存当前账号自定义动作库与个人动作基线。
+
+### 3. 云存储（Cloud Storage）
+- 用户在设置页通过 `<button open-type="chooseAvatar">` 选择微信头像后，小程序自动通过 `wx.cloud.uploadFile` 上传至云存储路径 `avatars/<openid>/avatar_<ts>.jpg`，并将 `fileID` 存入 `users.avatarFileId`。更换头像或重置账号时，云函数自动调用 `cloud.deleteFile` 清理旧头像文件。
+- 建议将云存储权限设置为「所有用户可读，仅创建者可读写」。
+
+### 4. 部署云函数 `training-api`
+- 在微信开发者工具中右键 `cloudfunctions/training-api` → 选择 **上传并部署：云端安装依赖**。
 
 ## 目录结构
+
+```text
+app.js / app.json / app.wxss     全局入口、3 Tab 架构与样式令牌
+config/cloud.js                  云开发环境与 5 张集合配置
+cloudfunctions/training-api/     微信云函数（auth.login / 5 集合增量 CRUD / 离线队列重放 / 账号清理）
+utils/engine.js                  训练进阶计算引擎（多计划独立快照 + 通用角色 + 18 套公开模板）
+utils/cloud.js                   微信云开发服务层（微信登录、增量 API、云存储头像、弱网队列）
+utils/store.js                   按 openid 分区的离线缓存与变更 diff 生成器
+utils/set-log.js                 单组记组与状态流转
+utils/plan-catalog.js            18 套公开计划目录与推荐匹配
+utils/mini-companion.js          小程序训练伙伴适配器（全 18 套计划支持）
+utils/layout.js                  自定义导航栏灵动岛与微信胶囊安全区计算
+pages/train                      今天：Quick Menu 直接点组、未完成多组补填、休息计时、结算热力图
+pages/plan                       计划：阶段与节奏卡、多计划管理、矩阵（含进行中）、槽位调整、18 套计划库
+pages/stats                      趋势：趋势 / 复盘（vm.recap） / 目标与成就纪念卡三段合一、多计划只读视图
+pages/onboarding                 首练：全屏沉浸式推荐、伙伴欢迎、动作图解预览、云端刷新与开练直达第 1 组
+pages/exercise-detail            动作详情：负重/自重/有氧三模态 KPI、Canvas 2D 多图、近期记录与图解
+pages/settings                   设置（二级页）：微信账号卡（云存储头像/微信昵称）、伙伴偏好、底座与折叠高级设置
 ```
-utils/engine.js          规则引擎：共享底座、计划实例、动作库、判定、回放、趋势统计、复盘
-utils/plan-catalog.js    公开计划、整周内容、目标与器材匹配、计划库筛选
-utils/first-session.js   首练摘要、下次建议与本机观测口径
-utils/insight.js         动作详情三模态分析（负重 / 自重 / 有氧）与分段 Epley e1RM
-utils/chart.js           Canvas2D 图表预设（折线 / 堆叠柱 / 有氧时长柱 / 环形）
-utils/recap.js           复盘总览与周分组汇总
-utils/weekly.js          周报数据构建
-utils/monthly.js         月度报告数据构建
-utils/goals.js           长期挑战与周期目标
-utils/share.js           训练战报卡片与成就徽章
-utils/companion-core.js  训练伙伴六态（idle/listen/comfort/sleep/happy/surprise）与静态 SVG
-utils/mini-companion.js  小程序训练伙伴适配器（教练文案、历史核对、多态 SVG 编码）
-utils/layout.js          小程序自定义导航栏灵动岛与微信胶囊安全区计算
-utils/cloud.js           微信云开发（CloudBase）离线优先同步客户端
-utils/store.js           本地存储适配器
-cloudfunctions/training-sync  微信云函数（按 OPENID 隔离同步档案、训练记录与草稿）
-pages/train              训练：推荐训练日、首页 Quick Menu 直接点组、未完成多组补填、休息计时与结算热力图
-pages/plan               计划：训练阶段卡、多计划管理、周次矩阵（含进行中）、槽位调重/换动作、18 套计划库与多维筛选
-pages/stats              趋势：趋势 / 复盘（vm.recap）/ 目标与成就纪念卡三段合一，支持多计划只读视图
-pages/onboarding         首练：全屏沉浸式两步推荐、伙伴欢迎、动作图解预览与开练直达第 1 组
-pages/exercise-detail    动作详情：负重/自重/有氧三模态 KPI、e1RM/重量/容量多图、近期记录与动作图解
-pages/settings           设置（二级页）：微信云同步、训练伙伴偏好、完整分享名片、基础底座与可折叠高级设置
-```
-
-## 全局通用架构约定
-
-1. **通用槽位角色（`role`）**：
-   - 全产品动作库 `LIB`、内置模板、引擎回放与小程序界面统一采用 4 类通用角色：`main`（主项）、`assist`（辅助）、`accessory`（孤立）、`cardio`（有氧）。
-   - 具体流派的专属展示名仅配置在 `ROLE_LABELS[progId]` 中（例如 5/3/1 辅助容量槽显示 `BBB`，GZCLP 计划内显示 `T1 / T2 / T3`），不外泄到全局契约或其他计划中。
-   - 历史旧档案中遗留的槽位分层字段在 `normalize(db)` 中经 `normalizeRole()` 自动无损迁移为标准 `role`。
-2. **共享基础底座 + 计划独立快照**：
-   - 基础 1RM（四大项）、体重、杠铃杆重、配重片、取整档位与名片为档案级共享底座；每套计划独立冻结其编排、起始重量、进阶状态与记录。
-   - 非 GZCLP 计划的起始重量通过 `weightFromBase` / `seedByScheme` 按计划目标强度直接从基础 1RM 换算，不读取其他计划的历史峰值。
-   - 个人动作基线 `exerciseBaselines` 与 `customLib` 为档案级数据；手动录入的基线可在辅助槽位播种和更换动作时优先沿用。
-3. **动作库与器械感知换算**：
-   - 所有动作统一标记为「杠铃 / 哑铃 / 自重 / 负重 / 器械 / 有氧」之一；哑铃重量表示**单只**（双手与双侧轮换动作容量按单只 × 2 × 次数，高脚杯单只不翻倍），负重表示**外加重量**（不含体重），自重记录次数（填体重时可折算吨位），有氧记录时长（分钟）。
-   - 器械物理档位：杠铃 2.5kg、哑铃细档 1–2kg（20kg 起 2.5kg）、负重外加 1.25–2.5kg、固定器械 2.5–5kg。自重动作达到上限自动触发「建议负重」，避免 0kg 误算加重。
-4. **多计划统一趋势与复盘底座**：
-   - 详见 `../docs/trend-data-spec.md`。趋势与复盘共享 `classifyJudgment` / `isHitOk` 判定语义分类器、`derivePlanProfile` 能力画像与修正分段 Epley e1RM 公式（1 次取当前重量；2–10 次标准 Epley；11–15 次按 +1.5%/次衰减并在 15 次封顶）。
-   - 任意历史记录修改或删除后，通过事件回放（event sourcing）自动重算后续全部阶段、重量与趋势曲线。
-5. **微信云开发离线优先云同步与备份**：
-   - 通过云函数 `cloudfunctions/training-sync` 基于微信 `OPENID` 隔离同步档案（`user_profiles`）、训练记录（`training_records`）与进行中草稿（`training_drafts`），支持弱网离线写入与增量合并。
-   - 同时保留「设置」页本地 JSON 备份导入/导出，方便老网页版数据无缝迁入。
-
-## 专项计划规则备忘：GZCLP（内置模板之一）
-
-GZCLP 作为内置模板之一，**仅在 GZCLP 计划内部**使用其原版三阶展示名（`T1 / T2 / T3` 对应全局 `main / assist / accessory`），不写回全局角色定义。引擎按原版 GZCLP 持续连续计周（无 8 周自动轮换）：
-- **`T1`（主项）**：`5×3+ → 6×2+ → 10×1+` 按原版**基础总次数（Base Volume：5×3+ 满 15、6×2+ 满 12、10×1+ 满 10）**判定；有逐组记录时累加各组实际次数（未记逐组时按前序组目标 + 末组 AMRAP 计）。达标且未标记失败时固定加 1 档并留在本阶（杠铃下肢 +5 kg / 上肢 +2.5 kg），未达标立刻进入下一阶、重量不变；`10×1+` 失败按新 `5RM × 85%` 重置回 `5×3+`（未测按当前重量 × 85%）。
-- **`T2`（辅助）**：`3×10 → 3×8 → 3×6` 完成留在当前组次并加重；未完成依次退阶、重量不变；仅 `3×6` 失败重置回 `3×10`，重量取上次完成的 `3×10` 加 1–2 档且严格低于失败重量（填了 `new10RM` 时直接采用，均无时回退至 85%）。
-- **`T3`（孤立）**：`3×15+` 末组 AMRAP 达到阈值（默认 25 次）加重 1 个最小器械档位，不足阈值则保持原重量不变，不自动减轻。
-- **固定步幅与可选自适应**：新档案默认关闭自适应多档加重（`adaptive: false`），严格按原版每次固定加 1 档；用户可在 GZCLP 设置内按需手动开启「按末组次数自适应多档加重」。
-- **减载周（可选，默认每 6 周）**：`T1 −50%`、`T2 −40%`、`T3 少 1 组`，不改变后续进阶链。
-- **四天交错编排（A1 / B1 / A2 / B2）**：每天 1 个主项 + 2 个辅助 + 2 个孤立，主项与辅助不叠同动作模式，每天均含一条背部复合拉。

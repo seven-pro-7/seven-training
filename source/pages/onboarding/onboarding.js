@@ -4,6 +4,7 @@ const Guide = require('../../utils/mini-exercise-guide.js');
 const Layout = require('../../utils/layout.js');
 const MiniCompanion = require('../../utils/mini-companion.js');
 const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
 const app = getApp();
 
 const GOAL_NOTES = {
@@ -458,8 +459,20 @@ Page({
   },
 
   onRestore() {
-    if (app.globalData) app.globalData.onboardingDismissed = true;
-    wx.navigateTo({ url: '/pages/settings/settings' });
+    wx.showToast({ title: '正在拉取微信云端数据…', icon: 'none' });
+    cloud.syncNow({ reason: 'manual' }).then((res) => {
+      const db = store.load();
+      if (db && db.days && db.days.length) {
+        if (app.globalData) app.globalData.onboardingDismissed = true;
+        wx.showToast({ title: '已恢复云端训练计划', icon: 'success' });
+        wx.switchTab({ url: '/pages/train/train' });
+      } else if (res && res.ok) {
+        wx.showToast({ title: '当前微信账号暂无历史计划，请新建一套', icon: 'none' });
+      } else {
+        const msg = (res && res.error && res.error.text) || '云端连接未就绪';
+        wx.showToast({ title: msg, icon: 'none', duration: 2400 });
+      }
+    });
   },
 
   noop() {}

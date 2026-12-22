@@ -3,7 +3,6 @@
   "cloudfunctionRoot": "cloudfunctions/",
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": "preview" },
       { "type": "folder", "value": "cloudfunctions" },
       { "type": "file", "value": "README.md" }
     ],

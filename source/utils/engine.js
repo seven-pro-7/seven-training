@@ -4852,7 +4852,7 @@
    * 启动时能不能写一份初始空档案。
    * localStatus: 'ok' | 'missing' | 'corrupt' | 'error'
    * 键不存在、并且备份里也没有档案，才允许写入默认值。
-   * 读抛错或 JSON 损坏时不写，避免把已有 localStorage 盖成空数据。
+   * 读抛错或 JSON 损坏时不写，避免把已有本地缓存盖成空数据。
    */
   function storageDecision(localStatus, localValue, backup) {
     var local = localStatus === 'ok' ? localValue : null;

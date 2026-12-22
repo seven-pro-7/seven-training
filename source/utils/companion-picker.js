@@ -6,9 +6,21 @@
   'use strict';
   var STORAGE_KEY = 'training_companion_coach_v1';
   var WINDOW = 26;
+  var memCache = null;
   var store = {
-    get: function () { return JSON.parse(localStorage.getItem(STORAGE_KEY)); },
-    set: function (value) { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); }
+    get: function () {
+      if (typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function') {
+        var v = wx.getStorageSync(STORAGE_KEY);
+        return v && typeof v === 'object' ? v : (typeof v === 'string' && v ? JSON.parse(v) : null);
+      }
+      return memCache;
+    },
+    set: function (value) {
+      memCache = value;
+      if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') {
+        wx.setStorageSync(STORAGE_KEY, value);
+      }
+    }
   };
 
   function fill(text, vars) {

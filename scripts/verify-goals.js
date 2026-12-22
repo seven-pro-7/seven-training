@@ -321,21 +321,8 @@ async function testCycleAndRecap() {
   ok('全部公开计划模板推荐与评估通过，非 GZCLP 零 T1/T2/T3 泄露');
 })();
 
-// 7. 构建产物与 Web / 小程序契约检查
+// 7. 小程序目标与成就界面契约检查
 (function () {
-  var html = fs.readFileSync(path.join(ROOT, 'training-web/index.html'), 'utf8');
-  var idxBadges = html.indexOf('GZBadges');
-  var idxGoals = html.indexOf('GZGoals');
-  var idxRecap = html.indexOf('GZRecap');
-  assert.ok(idxBadges > 0 && idxGoals > idxBadges && idxRecap > idxGoals, 'Web 打包顺序：badges.js -> goals.js -> recap.js');
-
-  var appJs = fs.readFileSync(path.join(ROOT, 'source/preview/app-h5.js'), 'utf8');
-  assert.ok(appJs.indexOf('renderGoalsHub') >= 0 && appJs.indexOf('目标挑战') >= 0 && appJs.indexOf('已点亮') >= 0, 'Web 已升级为目标挑战优先的双 Tab 目标页');
-  assert.ok(appJs.indexOf("html: '目标'") >= 0 && appJs.indexOf('gotoGoals') >= 0, 'Web 已前置为数据一级分段且练后完成页直达');
-  assert.ok(appJs.indexOf('pc-track is-dual') >= 0 && appJs.indexOf('pc-tiers') >= 0, 'Web 已升级为周/月双节点主次目标进度条');
-  assert.strictEqual(appJs.indexOf('完不成无损失'), -1, 'Web 已彻底清除 AI 味解释文案');
-  assert.strictEqual(appJs.indexOf('长期标杆'), -1, 'Web 已移除手动长期标杆卡片');
-
   var mpStats = fs.readFileSync(path.join(ROOT, 'source/pages/stats/stats.wxml'), 'utf8');
   assert.strictEqual(mpStats.indexOf('{{bento.badges}}'), -1, '小程序成就卡已去除分母压迫感');
   assert.ok(mpStats.indexOf('本周目标') >= 0 && mpStats.indexOf('已点亮荣誉') >= 0 && mpStats.indexOf('openBadgeCard') >= 0, '小程序已同步目标分段与成就纪念卡');
@@ -344,7 +331,7 @@ async function testCycleAndRecap() {
   var mpTrain = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
   assert.ok(mpTrain.indexOf('result.socialStamp') >= 0 && mpTrain.indexOf('gotoGoals') >= 0, '小程序完成页已接入单一焦点纪念/目标卡直达');
 
-  ok('Web 构建产物与小程序一期界面契约检查通过');
+  ok('小程序目标与成就界面契约检查通过');
 })();
 
 // 8. 二期：成就陈列馆重构（兼容既有 54 ID + 相对体重/三项总和/周期/有氧/自重 + 分阶揭示 + 单卡海报）

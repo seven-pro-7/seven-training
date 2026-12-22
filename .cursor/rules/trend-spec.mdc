@@ -5,7 +5,7 @@ alwaysApply: true
 
 # 统一数据趋势规范
 
-完整规范见 `docs/trend-data-spec.md`。修改趋势计算（`source/utils/engine.js` 的 `buildStats` / `liftSlots` / `buildReview`、`source/utils/insight.js`、`source/utils/chart.js`）或双端趋势页（`source/preview/app-h5.js`、`source/pages/stats/`）时，必须遵守以下硬性约束：
+完整规范见 `docs/trend-data-spec.md`。修改趋势计算（`source/utils/engine.js` 的 `buildStats` / `liftSlots` / `buildReview`、`source/utils/insight.js`、`source/utils/chart.js`）或小程序趋势页（`source/pages/stats/`）时，必须遵守以下硬性约束：
 
 ## 1. 全局统一角色 `role`，禁止模板/流派特判
 
@@ -30,4 +30,4 @@ alwaysApply: true
 
 ## 4. 切换安全
 
-- 切换计划时必须重置趋势子状态，且 H5 与小程序渲染前均须对 `lift` / `day` 索引做边界裁剪，防止多练日计划切到少练日计划越界崩溃。
+- 切换计划时必须重置趋势子状态，且小程序渲染前须对 `lift` / `day` 索引做边界裁剪，防止多练日计划切到少练日计划越界崩溃。

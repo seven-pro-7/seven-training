@@ -1,18 +1,26 @@
 <view class="page">
-  <view class="sec-h">云端同步 · 微信云开发</view>
-  <view class="list">
-    <view class="cell tap" bindtap="onSyncNow">
-      <view class="flex1">
+  <view class="sec-h">微信账号 · 云开发数据</view>
+  <view class="card acct-card">
+    <view class="acct-head">
+      <button class="wx-av-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{avatarUploading}}">
+        <image wx:if="{{profile.avatar}}" class="wx-av-img" src="{{profile.avatar}}" mode="aspectFill" />
+        <view wx:else class="wx-av-ph">{{profile.name ? profile.name[0] : '微'}}</view>
+      </button>
+      <view class="acct-info">
+        <text class="acct-name">{{profile.name || '点击下方设置微信昵称'}}</text>
         <view class="cloud-row">
           <view class="cloud-dot {{cloudStatus.state}}"></view>
-          <text class="cloud-t">{{cloudStatus.label}}</text>
+          <text class="acct-status">{{cloudStatus.label}}</text>
         </view>
-        <view class="cloud-s" wx:if="{{cloudStatus.detail}}">{{cloudStatus.detail}}</view>
+        <text class="acct-sub" wx:if="{{cloudStatus.detail}}">{{cloudStatus.detail}}</text>
       </view>
-      <text class="btn-small">立即同步</text>
+      <view class="btn-small" bindtap="onSyncNow">同步</view>
+    </view>
+    <view class="acct-meta">
+      <text class="cap">共 {{recordCount}} 条云端训练记录 · 按微信账号严格隔离存储</text>
+      <text class="av-clear" wx:if="{{profile.avatar}}" bindtap="onClearAvatar">清除头像</text>
     </view>
   </view>
-  <view class="sec-f">训练数据默认优先保存在本机（离线可正常记录），联网后自动按当前微信账号安全隔离同步到云端。</view>
 
   <view class="sec-h">训练计划与伙伴</view>
   <view class="list">
@@ -31,18 +39,11 @@
     </view>
   </view>
 
-  <view class="sec-h">分享名片</view>
+  <view class="sec-h">微信资料与分享名片</view>
   <view class="list">
-    <view class="cell tap" bindtap="onChooseAvatar">
-      <text class="flex1">头像</text>
-      <image wx:if="{{profile.avatar}}" class="av-preview" src="{{profile.avatar}}" mode="aspectFill" />
-      <text class="val" wx:else>选择图片</text>
-      <text class="av-clear" wx:if="{{profile.avatar}}" catchtap="onClearAvatar">清除</text>
-      <text class="chev">›</text>
-    </view>
     <view class="cell">
-      <text class="flex1">昵称</text>
-      <input class="f-in wide" maxlength="18" value="{{profile.name}}" data-k="name" bindblur="onProfile" placeholder="分享时显示的名字" placeholder-class="ph" />
+      <text class="flex1">微信昵称</text>
+      <input class="f-in wide" type="nickname" maxlength="18" value="{{profile.name}}" data-k="name" bindblur="onProfile" placeholder="点击可使用微信昵称" placeholder-class="ph" />
     </view>
     <view class="cell">
       <text class="flex1">性别</text>
@@ -60,7 +61,7 @@
     </view>
     <view class="cell"><text class="flex1">卡片公开当天体重</text><switch checked="{{profile.showWeight}}" color="#141414" bindchange="onProfileWeight" /></view>
   </view>
-  <view class="sec-f">头像、昵称与签名会出现在日战报、周报和月报海报上。体重默认隐藏。</view>
+  <view class="sec-f">点击顶部头像可直接使用微信头像并存入云存储；昵称与签名会同步保存在云端并用于战报海报。</view>
 
   <view class="sec-h">基础数据底座 · 全计划共用</view>
   <view class="list">
@@ -77,7 +78,7 @@
     <view class="cell"><text class="flex1">取整档位</text><input class="f-in num" type="digit" value="{{p.rounding}}" data-k="rounding" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
     <view class="cell"><text class="flex1">杠铃杆重</text><input class="f-in num" type="digit" value="{{p.barWeight}}" data-k="barWeight" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
   </view>
-  <view class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人基础数据，独立于任何训练计划，切换计划保持不变。</view>
+  <view class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人云端基础数据，切换计划保持不变。</view>
   <view class="list">
     <view class="cell tap" bindtap="openBaselines"><text class="flex1">我的基线</text><text class="val">{{baselineText}}</text><text class="chev">›</text></view>
     <view class="cell tap" bindtap="openLib"><text class="flex1">动作库</text><text class="val">{{libCount}} 个</text><text class="chev">›</text></view>
@@ -178,22 +179,10 @@
     </block>
   </block>
 
-  <view class="sec-h">备份与迁移</view>
+  <view class="sec-h">账号数据管理</view>
   <view class="list">
-    <view class="cell tap" bindtap="exportData"><text class="flex1 accent">导出备份 JSON</text><text class="val">{{backupText}}</text></view>
-    <view class="cell tap" bindtap="toggleImport"><text class="flex1 accent">导入备份（支持网页版数据迁移）</text><text class="chev">›</text></view>
-    <view class="cell" wx:if="{{showImport}}">
-      <view class="flex1">
-        <textarea class="imp" maxlength="-1" placeholder="粘贴导出的 JSON（网页版或小程序导出格式完全通用）" placeholder-class="ph" bindinput="onImportText" />
-        <view class="btn-small rust" style="margin-top: 16rpx" bindtap="doImport">确认导入（覆盖当前数据）</view>
-      </view>
-    </view>
+    <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空云端训练记录</text></view>
+    <view class="cell tap" bindtap="restore"><text class="flex1 red">重置当前账号为空白档案</text></view>
   </view>
-  <view class="sec-f">共 {{recordCount}} 条训练记录。可随时导出本地备份，或直接粘贴网页版导出的 JSON 无损迁入。</view>
-
-  <view class="list" style="margin-top: 40rpx">
-    <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空训练记录</text></view>
-    <view class="cell tap" bindtap="restore"><text class="flex1 red">重置为空白档案</text></view>
-  </view>
-  <view class="sec-f">修改参数后，所有历史判定与重量会按新参数重新推算</view>
+  <view class="sec-f">修改参数后，所有历史判定与重量会按新参数重新推算并实时写入微信云端。</view>
 </view>
