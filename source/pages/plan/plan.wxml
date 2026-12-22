@@ -1,59 +1,61 @@
 <import src="../exercise-guide.wxml" />
 <view class="page">
-  <view class="seg" wx:if="{{hasPlan}}">
-    <view class="seg-i {{mode === 'current' ? 'on' : ''}}" data-m="current" bindtap="onMode">当前计划</view>
-    <view class="seg-i {{mode === 'catalog' ? 'on' : ''}}" data-m="catalog" bindtap="onMode">计划库 · {{catalogTotal}} 套</view>
-  </view>
-
+  <!-- ==================== 当前计划主视图（对齐 Web renderPlan） ==================== -->
   <block wx:if="{{mode === 'current' && hasPlan && vm && vm.next}}">
-    <!-- 当前计划条与多计划管理 -->
+    <!-- 顶部精简状态卡 -->
     <view class="card prog-bar-card">
       <view class="row between">
+        <text class="prog-name">{{activeName}}</text>
+        <text class="prog-pill {{isHolding ? 'is-paused' : (!isLive ? 'is-ended' : '')}}">{{isHolding ? '已暂停' : (!isLive ? '已结束' : '进行中')}}</text>
+      </view>
+    </view>
+
+    <!-- 原生列表入口：计划库 › -->
+    <view class="list plan-lib-entry">
+      <view class="cell tap" bindtap="openPlanLib" role="button">
+        <text class="flex1 plan-lib-t">计划库</text>
+        <text class="cap" style="margin-right: 10rpx">{{catalogTotal}} 套</text>
+        <text class="chev">›</text>
+      </view>
+    </view>
+
+    <!-- 合并的阶段与下一练卡（live && phase） -->
+    <view class="card next-card phase-card" wx:if="{{isLive && phase}}">
+      <view class="row">
         <view class="flex1">
-          <view class="prog-name-row">
-            <text class="prog-name">{{activeProgram ? activeProgram.name : '当前计划'}}</text>
-            <text class="prog-pill {{activeProgram && activeProgram.status === 'paused' ? 'is-paused' : activeProgram && activeProgram.status === 'ended' ? 'is-ended' : ''}}">{{activeProgram && activeProgram.status === 'paused' ? '已暂停' : activeProgram && activeProgram.status === 'ended' ? '已结束' : '进行中'}}</text>
-          </view>
-          <text class="cap">共 {{programs.length || 1}} 套计划 · 计划之间进度与记录完全独立</text>
+          <text class="cap">{{phaseIntentLabel ? (phaseIntentLabel + ' · ') : ''}}{{phase.label}}</text>
+          <view class="next-t">下一练 · {{vm.next.name}}</view>
         </view>
-        <view class="btn-small" bindtap="toggleMyPlans">{{showMyPlans ? '收起' : '管理'}}</view>
+        <view class="go-btn" data-day="{{vm.next.day}}" bindtap="goNext">去训练</view>
       </view>
-      <view class="my-plans" wx:if="{{showMyPlans}}">
-        <view class="mp-row" wx:for="{{programs}}" wx:key="id">
-          <view class="flex1">
-            <view class="mp-t">{{item.name}} <text class="mp-st">{{item.statusText}}</text></view>
-            <text class="cap">{{item.progressionName}} · 已练 {{item.sessions}} 次</text>
-          </view>
-          <view class="mp-ops">
-            <text class="mp-btn" wx:if="{{!item.active && item.status !== 'ended'}}" data-id="{{item.id}}" bindtap="onSwitchProgram">切换</text>
-            <text class="mp-btn" wx:if="{{item.active && item.status !== 'ended'}}" data-id="{{item.id}}" data-status="{{item.status}}" bindtap="onTogglePause">{{item.status === 'paused' ? '继续' : '暂停'}}</text>
-            <text class="mp-btn danger" wx:if="{{item.status !== 'ended'}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onEndProgram">结束</text>
-          </view>
+      <view class="prog">
+        <view class="row between">
+          <text class="cap">第 {{phase.round}} 轮{{phase.weekInCycle ? (' · 周期内 ' + phase.weekInCycle + '/' + vm.weeksPerCycle) : ''}}</text>
+          <text class="cap"><text class="num strong">{{vm.weekDone}}</text> / {{vm.weekPlanned}} 练</text>
         </view>
-        <view class="mp-add" data-m="catalog" bindtap="onMode">+ 从计划库开启一套新计划</view>
+        <view class="bar"><view class="bar-in" style="width: {{vm.weekProgress}}%"></view></view>
+      </view>
+      <text class="hold-s">{{phase.summary}}</text>
+      <text class="hold-s" wx:if="{{phase.advice}}">{{phase.advice}}</text>
+      <text class="hold-s" wx:if="{{phaseRecovery}}">{{phaseRecovery}}</text>
+      <block wx:if="{{cadenceTip}}">
+        <view class="cadence-tip">{{cadenceTip}}</view>
+        <view class="load-choice" bindtap="openPlanLib">查看其他计划</view>
+      </block>
+      <view class="load-choice" wx:if="{{fixedDumbbellMode !== null}}" bindtap="onToggleFixedDumbbells">
+        {{fixedDumbbellMode ? '已固定哑铃重量 · 改为可加重' : '只有一对哑铃？固定这套计划的重量'}}
       </view>
     </view>
 
-    <!-- 训练阶段与节奏意图卡 -->
-    <view class="card phase-card" wx:if="{{phase}}">
-      <view class="row between" style="margin-bottom: 10rpx">
-        <text class="phase-tag stage-{{phase.stage}}">{{phase.label}}</text>
-        <text class="cap">聚焦 {{phase.day}}</text>
-      </view>
-      <text class="phase-sum">{{phase.summary}}</text>
-      <text class="phase-adv" wx:if="{{phase.advice}}">{{phase.advice}}</text>
-      <view class="cadence-tip" wx:if="{{cadenceTip}}">{{cadenceTip}}</view>
-    </view>
-
-    <!-- 下一次 + 进度 -->
-    <view class="card next-card">
+    <!-- 经典固定周期计划的下一练卡（live && !phase） -->
+    <view class="card next-card" wx:elif="{{isLive}}">
       <view class="row">
         <view class="flex1">
           <text class="cap">{{vm.next.isNextWeek ? '下周训练 · 本周已完成' : '下一次训练'}}</text>
           <view class="next-t"><text class="num accent">{{vm.next.day}}</text> {{vm.next.name}}</view>
           <text class="cap">{{vm.next.weekText}}{{vm.next.deload ? ' · 减载周' : ''}}</text>
         </view>
-        <view class="go-btn" wx:if="{{!activeProgram || activeProgram.status !== 'ended'}}" data-day="{{vm.next.day}}" bindtap="goNext">{{activeProgram && activeProgram.status === 'paused' ? '继续' : '开始'}}</view>
+        <view class="go-btn" data-day="{{vm.next.day}}" bindtap="goNext">去训练</view>
       </view>
       <view class="prog" wx:if="{{vm.continuous}}">
         <view class="row between"><text class="cap">第 {{vm.next.week}} 周进度</text><text class="cap"><text class="num strong">{{vm.weekDone}}</text> / {{vm.weekPlanned}} 次 · {{vm.weekProgress}}%</text></view>
@@ -65,10 +67,19 @@
         <view class="bar"><view class="bar-in" style="width: {{vm.cycleProgress}}%"></view></view>
         <text class="cap total-cap">累计已完成 {{vm.done}} 次训练</text>
       </view>
+      <view class="load-choice" wx:if="{{fixedDumbbellMode !== null}}" bindtap="onToggleFixedDumbbells">
+        {{fixedDumbbellMode ? '已固定哑铃重量 · 改为可加重' : '只有一对哑铃？固定这套计划的重量'}}
+      </view>
     </view>
 
-    <!-- 矩阵 -->
-    <view class="card">
+    <!-- 已暂停 / 已结束状态卡 -->
+    <view class="card hold-card" wx:else>
+      <text class="hold-t">{{isHolding ? '已暂停' : '已结束'}}</text>
+      <text class="hold-s">{{isHolding ? '训练进度停在这里。要继续或结束，请到计划库打开这套计划。' : '这套计划已结束，下面是当时的记录。'}}</text>
+    </view>
+
+    <!-- 训练矩阵（对齐 Web .plan-matrix：1轮 / .wide / 4态圆点 / 3项图例） -->
+    <view class="card plan-matrix">
       <view class="card-title">
         <text class="t" wx:if="{{vm.continuous && vm.maxCycle <= 1}}">训练进度 · {{vm.cycleText}}</text>
         <view class="cyc-nav" wx:elif="{{vm.continuous}}">
@@ -81,56 +92,90 @@
           <text class="t cyc-label">{{vm.cycleText}}{{vm.isFuture ? ' · 预览' : vm.isCurCycle ? ' · 进行中' : ''}}</text>
           <text class="cyc-btn {{vm.canNext ? '' : 'off'}}" data-d="1" bindtap="onCycle">›</text>
         </view>
-        <text class="s">{{vm.progression === 'w531' ? '顶组 kg' : vm.mainLabel + ' 重量 kg'}}</text>
+        <text class="s">{{gridLabel}}</text>
       </view>
-      <view class="grid-head">
+      <view class="grid-head {{gridWide ? 'wide' : ''}}">
         <text class="gw"></text>
         <text wx:for="{{vm.days}}" wx:key="id" class="gh num">{{item.id}}</text>
       </view>
-      <view wx:for="{{vm.rows}}" wx:key="week" wx:for-item="row" class="grid-row">
-        <view class="gw"><text class="num">W{{vm.continuous ? row.week : row.wc}}</text><text class="dltag" wx:if="{{row.deload}}">减载</text></view>
+      <view wx:for="{{vm.rows}}" wx:key="week" wx:for-item="row" class="grid-row {{gridWide ? 'wide' : ''}}">
+        <view class="gw"><text class="num">{{row.wkLabel}}</text><text class="dltag" wx:if="{{row.deload}}">减载</text></view>
         <view wx:for="{{row.cells}}" wx:key="day" wx:for-item="c" class="gcell {{c.status}} {{c.isDoing ? 'is-doing' : ''}}" data-c="{{c}}" bindtap="onCell">
           <text class="cw num">{{c.w}}</text>
           <text class="cd num" wx:if="{{c.status === 'done' && c.dateShort}}">{{c.dateShort}}</text>
-          <text class="cd" wx:elif="{{c.isDoing}}">进行中</text>
-          <view class="cdot" wx:if="{{c.status === 'done'}}" style="background: {{c.color}}"></view>
+          <view class="cdot {{c.dotCls}}"></view>
         </view>
       </view>
-      <view class="legend">
-        <view class="lg"><view class="sw" style="background: #2D8A5B"></view>已完成</view>
-        <view class="lg"><view class="sw" style="background: #FDECE4; box-shadow: inset 0 0 0 2px #E06A3C"></view>进行中</view>
-        <view class="lg"><view class="sw" style="box-shadow: inset 0 0 0 2px #E06A3C"></view>下一次</view>
-        <view class="lg"><view class="sw" style="background: #CBD0D8"></view>推演</view>
+      <view class="legend plan-legend">
+        <view class="lg"><view class="lg-dot is-done"></view>已完成</view>
+        <view class="lg"><view class="lg-dot is-doing"></view>进行中</view>
+        <view class="lg"><view class="lg-dot is-todo"></view>未开始</view>
       </view>
     </view>
 
-    <!-- 当前状态（点击可调重、换动作、看图解或看趋势） -->
+    <!-- 当前状态（主路径点动作直达趋势，右侧轻量入口调重/换动作） -->
     <view class="card" wx:if="{{vm.overview && vm.overview.length}}">
-      <view class="card-title"><text class="t">当前状态</text><text class="s">点击动作可调重或看趋势</text></view>
+      <view class="card-title"><text class="t">当前状态</text><text class="s">点动作看趋势</text></view>
       <view class="seg">
         <view wx:for="{{vm.overview}}" wx:key="day" class="seg-i {{ovIdx === index ? 'on' : ''}}" data-i="{{index}}" bindtap="onOv"><text class="num">{{item.day}}</text></view>
       </view>
-      <view class="ov-row tap" wx:for="{{vm.overview[ovIdx].slots}}" wx:key="id" data-si="{{index}}" bindtap="openSlotSheet">
+      <view class="ov-row tap" wx:for="{{vm.overview[ovIdx].slots}}" wx:key="id" data-name="{{item.name}}" bindtap="openExerciseTrend">
         <text class="tier r-{{item.role}}">{{item.badge || item.role}}</text>
         <view class="ov-main">
           <text class="ovn">{{item.name}}</text>
           <text class="ov-sub">{{item.stage}}<text class="amber" wx:if="{{item.fail > 0}}"> · 预警 {{item.fail}}</text></text>
         </view>
         <view class="ov-right">
-          <text class="num ov-w">{{item.weight}}<text class="ov-u" wx:if="{{!item.isCardio && !item.isBW}}"> kg</text></text>
+          <text class="num ov-w">{{item.isBW ? '自重' : item.weight}}<text class="ov-u" wx:if="{{!item.isCardio && !item.isBW}}"> kg</text></text>
           <text class="ov-last"><text style="color: {{item.lastColor}}">{{item.last}}</text><text class="green" wx:if="{{item.gain}}"> {{item.gain}}</text></text>
         </view>
-        <text class="chev" style="margin-left: 10rpx">›</text>
+        <text class="ov-adj-btn" data-si="{{index}}" catchtap="openSlotSheet" aria-label="调整 {{item.name}} 重量或动作">调重</text>
+        <text class="chev" style="margin-left: 8rpx">›</text>
       </view>
     </view>
   </block>
 
-  <!-- 18 套公开计划库 -->
+  <!-- ==================== 计划库子视图（对齐 Web renderPlanLib） ==================== -->
   <block wx:else>
-    <view class="cat-head" wx:if="{{!hasPlan}}">
+    <view class="lib-top" wx:if="{{hasPlan}}">
+      <view class="lib-back" bindtap="closePlanLib">‹ 计划</view>
+      <text class="pg-title">计划库</text>
+    </view>
+    <view class="cat-head" wx:else>
       <text class="large-title">选择一套训练计划</text>
       <text class="cat-sub">共 {{catalogTotal}} 套公开计划，涵盖固定器械、哑铃、杠铃与经典力量方案，按训练日滚动推进。</text>
     </view>
+
+    <!-- 我的计划管理（多计划切换 / 暂停 / 继续 / 结束，含我的旧计划） -->
+    <block wx:if="{{programs.length}}">
+      <view class="sec-h">我的计划</view>
+      <view class="card my-plans-card">
+        <view class="mp-row" wx:for="{{programs}}" wx:key="id">
+          <view class="flex1">
+            <view class="mp-t">{{item.name}} <text class="mp-st">{{item.statusText}}</text></view>
+            <text class="cap">{{item.progressionName}} · 已练 {{item.sessions}} 次</text>
+          </view>
+          <view class="mp-ops">
+            <text class="mp-btn" wx:if="{{!item.active && item.status !== 'ended'}}" data-id="{{item.id}}" bindtap="onSwitchProgram">切换</text>
+            <text class="mp-btn" wx:if="{{item.active && item.status !== 'ended'}}" data-id="{{item.id}}" data-status="{{item.status}}" bindtap="onTogglePause">{{item.status === 'paused' ? '继续' : '暂停'}}</text>
+            <text class="mp-btn danger" wx:if="{{item.status !== 'ended'}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onEndProgram">结束</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <block wx:if="{{legacyPrograms.length}}">
+      <view class="sec-h">我的旧计划</view>
+      <view class="list">
+        <view class="cell tap" wx:for="{{legacyPrograms}}" wx:key="id" data-id="{{item.template}}" bindtap="openPreview">
+          <text class="flex1">{{item.name}}</text>
+          <text class="prog-pill {{item.status === 'paused' ? 'is-paused' : ''}}">{{item.statusText}}</text>
+          <text class="chev" style="margin-left: 10rpx">›</text>
+        </view>
+      </view>
+    </block>
+
+    <view class="sec-h" wx:if="{{programs.length}}">公开计划</view>
 
     <!-- 两步帮我选计划向导 -->
     <view class="card wiz-card">
@@ -298,16 +343,19 @@
     </view>
   </view>
 
-  <!-- 计划详情预览与开始弹层 -->
+  <!-- 计划详情预览与开始弹层（补齐全部元信息 + 实例操作 + needsMax 直跳设置） -->
   <view class="mask" wx:if="{{preview}}" bindtap="closePreview">
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
-      <text class="sheet-cap">{{preview.daysLabel}}{{preview.minutesText ? ' · ' + preview.minutesText : ''}}</text>
+      <text class="sheet-cap">{{preview.daysLabel}}{{preview.minutesText ? ' · ' + preview.minutesText : ''}}{{preview.easier ? ' · ' + preview.easier : ''}}</text>
       <view class="sheet-title">{{preview.name}}</view>
       <text class="pv-blurb">{{preview.blurb}}</text>
-      <view class="pv-notes" wx:if="{{preview.gearNote || preview.restNote}}">
+      <view class="pv-notes" wx:if="{{preview.gearNote || preview.restNote || preview.requirement || preview.recovery || preview.guidance}}">
+        <view class="pv-note" wx:if="{{preview.requirement}}"><text class="pv-k">门槛说明</text><text class="pv-v">{{preview.requirement}}</text></view>
         <view class="pv-note" wx:if="{{preview.gearNote}}"><text class="pv-k">器材前提</text><text class="pv-v">{{preview.gearNote}}</text></view>
+        <view class="pv-note" wx:if="{{preview.recovery}}"><text class="pv-k">恢复建议</text><text class="pv-v">{{preview.recovery}}</text></view>
         <view class="pv-note" wx:if="{{preview.restNote}}"><text class="pv-k">休息安排</text><text class="pv-v">{{preview.restNote}}</text></view>
+        <view class="pv-note" wx:if="{{preview.guidance}}"><text class="pv-k">执行指导</text><text class="pv-v">{{preview.guidance}}</text></view>
       </view>
       <view class="seg" wx:if="{{preview.days.length > 1}}">
         <view wx:for="{{preview.days}}" wx:key="id" class="seg-i {{previewDayIdx === index ? 'on' : ''}}" data-i="{{index}}" bindtap="onPreviewDay"><text class="num">{{item.id}}</text></view>
@@ -331,7 +379,7 @@
       <view class="tip" wx:if="{{preview.needsMax}}">该计划按深蹲、卧推、硬拉、实力推最大重量（1RM）换算起始负荷，请先在设置中填写四项 1RM。</view>
       <view class="sheet-btns">
         <view class="btn-ghost" bindtap="closePreview">先看看</view>
-        <view class="btn-ghost solid" wx:if="{{preview.needsMax}}" bindtap="goSetOneRM">去填 1RM</view>
+        <view class="btn-ghost solid" wx:if="{{preview.needsMax}}" bindtap="goSetOneRM">需先设置四项最大重量 ›</view>
         <view class="btn-ghost solid" wx:else bindtap="startSelectedPlan">{{preview.live ? '切换到这套计划' : '开始这套计划'}}</view>
       </view>
     </view>

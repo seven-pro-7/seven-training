@@ -868,11 +868,152 @@ async function runRuntimeChecks() {
   assert.strictEqual(Share.profile(dbA2.params.shareProfile).avatar, alphaAvatarId);
   console.log('✓ 双微信账号同设备退出/切换、防越权与 5 集合/云存储/本地分区严格隔离验收通过');
 
+  // 3.75 Web 100% 对齐页面级契约验收（M1 34 条趋势/复盘/目标 + M2 今天收口 + M3 计划对齐 + DESIGN.md 色板审计）
+  // M2：今天模块收口（无日常底部常驻按钮、missBuffer 草稿暂存恢复、celebrate -> finish 流转、下次预告）
+  pages.train.onShow();
+  assert.strictEqual(pages.train.data.home.showFoot, false, 'M2: 日常记组态首页不得显示多余常驻底部按钮 home-cta');
+  const m2SlotId = pages.train.data.vm.items[0].slotId;
+  pages.train.openMissSheet({ currentTarget: { dataset: { slot: m2SlotId } } });
+  assert.ok(pages.train.data.missSheet && pages.train.data.missSheet.rows.length > 0, 'M2: 打开未完成弹窗应生成组行');
+  pages.train.onMissPick({ currentTarget: { dataset: { i: 0 } }, detail: { value: '2' } });
+  pages.train.closeMissSheet();
+  assert.strictEqual(pages.train.data.missSheet, null, 'M2: 关闭未完成弹窗后 sheet 应隐藏');
+  pages.train.openMissSheet({ currentTarget: { dataset: { slot: m2SlotId } } });
+  assert.strictEqual(String(pages.train.data.missSheet.rows[0].reps), '2', 'M2: 重新打开未完成弹窗应自动恢复 missBuffer 草稿');
+  pages.train.onMissSave();
+  assert.strictEqual(pages.train.data.missSheet, null, 'M2: 提交未完成保存后应关闭弹窗');
+  assert.strictEqual(pages.train._missBuffer[m2SlotId], undefined, 'M2: 保存后该槽位 missBuffer 应清空');
+  // 跑完剩余动作以验证 celebrate -> finish 流转
+  (pages.train.data.vm.items || []).slice(1).forEach((item) => {
+    pages.train.onQmAll({ currentTarget: { dataset: { slot: item.slotId } } });
+    if (pages.train.data.qm && pages.train.data.qm.gateOpen) {
+      pages.train.onQmGateReps({ detail: { value: '5' } });
+      pages.train.onQmGateSave();
+    }
+  });
+  if (pages.train.data.closeConfirm) pages.train.onCloseConfirmYes();
+  assert.ok(pages.train.data.celebrate && pages.train.data.celebrate.particles.length > 0, 'M2: 完成训练应先展示 celebrate 庆祝过渡层');
+  assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc, 'M2: 庆祝层下方战报数据应就绪');
+  pages.train.onCelebrateSkip();
+  assert.strictEqual(pages.train.data.celebrate, null, 'M2: 轻点跳过庆祝屏应平滑进入战报页');
+  pages.train.closeResult();
+  await cloud.flushPending();
+  // 完成当天训练后切往下一推荐训练日（或重新打开默认推荐日），应呈现「下次预告」上下文
+  if (pages.train.data.vm && pages.train.data.vm.recommended && pages.train.data.vm.recommended !== pages.train.day) {
+    pages.train.switchDay(pages.train.data.vm.recommended);
+  }
+  assert.strictEqual(pages.train.data.home.nextDayPreview, true, 'M2: 今日已练回到首页未开新练应进入下次预告态');
+  assert.ok(String(pages.train.data.home.stamp || '').startsWith('下次预告 · '), 'M2: 下次预告上下文文案应以「下次预告 · 」开头');
+
+  // M1：在经典 GZCLP 计划上导入 34 条跨多周历史记录（复现真实迁移场景），全面验收趋势 6 图 + KPI + PR + 复盘手风琴/规则矩阵 + 目标两栏与自定义周期挑战
+  const db34 = store.load();
+  GZ.startProgram(db34, GZ.templateDef(db34, 'gzclp'));
+  const gzPid = GZ.activePid(db34);
+  const baseStart = new Date('2025-11-01T08:00:00+08:00').getTime();
+  const dayIds34 = (db34.days || []).map((d) => d.id);
+  const seededRecs = [];
+  for (let i = 0; i < 34; i++) {
+    const dayId = dayIds34[i % dayIds34.length];
+    const dayObj = db34.days.find((d) => d.id === dayId);
+    const dStr = new Date(baseStart + i * 2 * 86400000).toISOString().slice(0, 10);
+    const entries = {};
+    (dayObj.slots || []).forEach((s, si) => {
+      const baseW = 40 + si * 10 + Math.floor(i / dayIds34.length) * 2.5;
+      const sets = s.sets || 3;
+      const reps = s.reps || 5;
+      const groups = [];
+      for (let g = 0; g < sets; g++) groups.push({ reps: g === sets - 1 ? reps + 2 : reps, weight: baseW });
+      entries[s.id] = { v: reps + 2, done: sets, groups, manualW: baseW };
+    });
+    seededRecs.push({
+      id: 'rec_34_' + i,
+      programId: gzPid,
+      date: dStr,
+      day: dayId,
+      bw: Number((70 + (i % 5) * 0.3).toFixed(1)),
+      note: i === 33 ? '第 34 次训练冲刺' : '',
+      entries,
+      createdAt: baseStart + i * 2 * 86400000
+    });
+  }
+  db34.records = seededRecs;
+  store.save(db34);
+  pages.stats.viewPid = gzPid;
+  pages.stats.onShow();
+  pages.stats.onSeg({ currentTarget: { dataset: { s: 0 } } });
+  assert.strictEqual(pages.stats.data.kpiCards.length, 4, 'M1: 趋势页应渲染 4 张自适应 KPI 卡片');
+  assert.strictEqual(pages.stats.data.hasE1Chart, true, 'M1: 34 条记录应完整点亮主项 e1RM 走势图');
+  assert.strictEqual(pages.stats.data.hasWeightChart, true, 'M1: 34 条记录应完整点亮重量走势图');
+  assert.strictEqual(pages.stats.data.hasVolChart, true, 'M1: 34 条记录应完整点亮每周/每轮容量图');
+  assert.strictEqual(pages.stats.data.hasPieChart, true, 'M1: 34 条记录应完整点亮判定分布图');
+  assert.strictEqual(pages.stats.data.hasBwChart, true, 'M1: 34 条含体重记录应完整点亮体重变化图');
+  assert.ok(pages.stats.data.vm.prs.length > 0 && pages.stats.data.vm.prs.every((p) => p.w && p.unit), 'M1: 个人最佳 PR 行必须绑定 p.w 与 p.unit');
+  // 复盘 seg=1：Bento 双卡、周日历 dflags、手风琴就地展开、规则矩阵
+  pages.stats.onSeg({ currentTarget: { dataset: { s: 1 } } });
+  assert.ok(pages.stats.data.weekGroups.length >= 2, 'M1: 复盘页应按周/轮分组展示 34 条记录');
+  assert.ok(Array.isArray(pages.stats.data.weekGroups[0].dflags) && pages.stats.data.weekGroups[0].dflags.length > 0, 'M1: 周卡片应包含训练日完成标记 dflags');
+  const firstLogId = pages.stats.data.weekGroups[0].filteredLogs[0].id;
+  pages.stats.onToggleLog({ currentTarget: { dataset: { id: firstLogId } } });
+  assert.strictEqual(pages.stats.data.expandedLogId, firstLogId, 'M1: 点击单次日志应就地手风琴展开明细');
+  pages.stats.toggleRules();
+  assert.strictEqual(pages.stats.data.rulesOpen, true);
+  assert.ok(Array.isArray(pages.stats.data.rev.rules) && pages.stats.data.rev.rules.some((r) => Array.isArray(r.rows) && r.rows.length > 0), 'M1: 进阶规则速查应渲染三列矩阵 rows');
+  // 目标 seg=2：目标挑战/已点亮两栏 + 自定义切换周期挑战并同步云端
+  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
+  assert.strictEqual(pages.stats.data.gtab, 0, 'M1: 目标页默认进入「目标挑战」栏');
+  assert.strictEqual(pages.stats.data.periodCards.length, 2, 'M1: 目标挑战栏应同屏呈现本周与本月双阶段挑战卡');
+  pages.stats.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
+  assert.strictEqual(pages.stats.data.periodSheetOpen, true, 'M1: 点击「换一个」应弹出周期挑战候选面板');
+  const altIdx = pages.stats.data.periodSheetOptions.findIndex((o) => !o.active);
+  if (altIdx >= 0) {
+    pages.stats.pickPeriodChallenge({ currentTarget: { dataset: { idx: altIdx } } });
+    await cloud.flushPending();
+    const savedGoals = store.load().goals;
+    assert.ok(savedGoals && savedGoals.periodOverrides && savedGoals.periodOverrides.week, 'M1: 切换本周挑战应持久化至 db.goals.periodOverrides.week');
+    const cloudUserGoals = cloudServer.cols.users.get('oWeChatUser_Alpha_1001').goals;
+    assert.ok(cloudUserGoals && cloudUserGoals.periodOverrides && cloudUserGoals.periodOverrides.week, 'M1: 自定义周期挑战应通过云队列落盘至云端 users.goals');
+    pages.stats.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
+    pages.stats.resetPeriodChallenge();
+    await cloud.flushPending();
+    assert.strictEqual(store.load().goals.periodOverrides.week, null, 'M1: 恢复系统推荐应清空 week override');
+  }
+  pages.stats.onGtab({ currentTarget: { dataset: { t: 1 } } });
+  assert.strictEqual(pages.stats.data.gtab, 1, 'M1: 切换至「已点亮」栏应展示荣誉列表');
+
+  // M3：计划模块结构、矩阵 1轮/wide/4态圆点、当前状态点击直达动作趋势详情
+  pages.plan.onShow();
+  assert.strictEqual(pages.plan.data.mode, 'current', 'M3: 有计划时默认展示当前计划总览');
+  assert.ok(pages.plan.data.vm.rows.length > 0 && pages.plan.data.vm.rows[0].wkLabel, 'M3: 训练矩阵行首应生成 wkLabel（1轮 或 W1）');
+  assert.ok(pages.plan.data.vm.rows[0].cells.every((c) => ['is-done', 'is-doing', 'is-next', 'is-todo'].includes(c.dotCls)), 'M3: 矩阵单元格应具备 4 态 dotCls');
+  pages.plan.openPlanLib();
+  assert.strictEqual(pages.plan.data.mode, 'catalog', 'M3: 点击「计划库 ›」应进入计划库子视图');
+  pages.plan.openPreview({ currentTarget: { dataset: { id: 'ppl' } } });
+  assert.ok(pages.plan.data.preview && pages.plan.data.preview.reference, 'M3: 计划预览应补齐模板元信息');
+  pages.plan.closePreview();
+  pages.plan.closePlanLib();
+  assert.strictEqual(pages.plan.data.mode, 'current', 'M3: 点击「‹ 计划」应返回当前计划总览');
+  let navigatedUrl = '';
+  const origNavTo = mockWx.navigateTo;
+  mockWx.navigateTo = (opts) => { navigatedUrl = (opts && opts.url) || ''; if (origNavTo) return origNavTo(opts); };
+  const sampleExName = pages.plan.data.vm.overview[0].slots[0].name;
+  pages.plan.openExerciseTrend({ currentTarget: { dataset: { name: sampleExName } } });
+  mockWx.navigateTo = origNavTo;
+  assert.ok(navigatedUrl.startsWith('/pages/exercise-detail/exercise-detail?name='), 'M3: 点击「当前状态」动作行应直达 exercise-detail 趋势详情页');
+
+  // DESIGN.md 离群色值静态审计
+  ['pages/stats/stats.wxss', 'pages/plan/plan.wxss', 'pages/onboarding/onboarding.wxss', 'pages/session-edit/session-edit.wxss'].forEach((rel) => {
+    const css = fs.readFileSync(path.join(ROOT, 'source', rel), 'utf8');
+    ['#9A5510', '#101414', '#C25329', '#F2F2F5', '#F1F1F4'].forEach((bad) => {
+      assert.strictEqual(css.includes(bad), false, `DESIGN.md 审计失败：${rel} 不应包含非标硬编码色 ${bad}`);
+    });
+  });
+  console.log('✓ M1(34条趋势/复盘/目标) + M2(今天收口/预告/庆祝/missBuffer) + M3(计划结构/矩阵/直达趋势) + DESIGN.md 全项契约验收通过');
+
   // 3.8 清空训练记录（仅清记录，保留计划与微信账号资料）
   const clearRecs = await cloud.clearRecords();
   assert.strictEqual(clearRecs.ok, true);
   assert.strictEqual(store.load().records.length, 0);
-  assert.strictEqual(store.load().programs.length, 2, '清空训练记录应保留计划结构');
+  assert.strictEqual(store.load().programs.length, 3, '清空训练记录应保留计划结构');
   assert.strictEqual(cloudServer.cols.users.get('oWeChatUser_Alpha_1001').nickName, '力量小七');
 
   // 3.9 缺集合降级引导态验证

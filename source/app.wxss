@@ -44,6 +44,32 @@ page {
   --danger-soft: #FCECEB;
   --red: #C83E3B;
 
+  /* 高光暗面例外令牌（仅限完成结算 Hero 与曜黑战报卡，对齐 DESIGN.md §2.5） */
+  --dark-surface: #121619;
+  --dark-surface-2: #1D2429;
+  --dark-ink: #F5F7F8;
+  --dark-muted: #9AA6B2;
+  --dark-mint: #6EE7A8;
+  --dark-rust: #FF7A45;
+
+  /* 8 档语义字阶（对齐 DESIGN.md §4） */
+  --fs-display: 96rpx;
+  --fs-page: 56rpx;
+  --fs-subpage: 52rpx;
+  --fs-metric: 44rpx;
+  --fs-title: 34rpx;
+  --fs-body: 30rpx;
+  --fs-sub: 26rpx;
+  --fs-meta: 24rpx;
+
+  /* 4 档圆角与轻浮层阴影（对齐 DESIGN.md §5） */
+  --r-xl: 48rpx;
+  --r-lg: 32rpx;
+  --r-md: 24rpx;
+  --r-pill: 999rpx;
+  --shadow-card: 0 2rpx 4rpx rgba(20, 20, 20, 0.04), 0 16rpx 40rpx rgba(20, 20, 20, 0.05);
+  --shadow-float: 0 16rpx 56rpx rgba(20, 20, 20, 0.08);
+
   /* 动效曲线与时长令牌（与 Web 最新版对齐） */
   --duration-press: 90ms;
   --duration-fast: 120ms;
@@ -302,5 +328,14 @@ page {
 @keyframes coach-wake {
   0%, 100% { transform: translateY(0) scale(1); }
   50% { transform: translateY(-3px) scale(1.04); }
+}
+@keyframes motion-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes celebrate-burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  20% { opacity: 1; transform: translate(calc(var(--dx) * 0.45), calc(var(--dy) * 0.45)) scale(1.1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.5); }
 }
 

@@ -325,7 +325,7 @@ async function testCycleAndRecap() {
 (function () {
   var mpStats = fs.readFileSync(path.join(ROOT, 'source/pages/stats/stats.wxml'), 'utf8');
   assert.strictEqual(mpStats.indexOf('{{bento.badges}}'), -1, '小程序成就卡已去除分母压迫感');
-  assert.ok(mpStats.indexOf('本周目标') >= 0 && mpStats.indexOf('已点亮荣誉') >= 0 && mpStats.indexOf('openBadgeCard') >= 0, '小程序已同步目标分段与成就纪念卡');
+  assert.ok(mpStats.indexOf('目标挑战') >= 0 && mpStats.indexOf('已点亮') >= 0 && mpStats.indexOf('openPeriodSheet') >= 0 && mpStats.indexOf('openBadgeCard') >= 0, '小程序已同步 Web 目标两栏、周期挑战切换与成就纪念卡');
   assert.strictEqual(mpStats.indexOf('长期标杆'), -1, '小程序已移除手动长期标杆卡片');
 
   var mpTrain = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');

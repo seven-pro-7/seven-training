@@ -20,13 +20,15 @@ Page({
     vm: null, emptyState: null, qm: null, missSheet: null, logMoreOpen: false, todayRecId: '',
     companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
     topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
-    date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false },
+    date: '', dateText: '', bw: '', note: '', rest: { show: false }, celebrate: null, result: null, swap: { show: false },
     share: { show: false, kind: 'day', recordId: '', week: 0, ym: '' },
     authSheet: authGate.defaultData()
   },
 
   onLoad() {
     this.day = null; this.draft = null; this.drafts = {}; this.deloads = {}; this.recordId = null; this.deload = undefined;
+    this._missBuffer = {};
+    this._celTimer = null;
     const nav = Layout.getCustomNavMetrics();
     const g = MiniCompanion.growthInfo(this.db());
     this.setData({
@@ -46,7 +48,9 @@ Page({
         this.day = null; this.draft = null; this.drafts = {}; this.deloads = {};
         this.recordId = null; this.deload = undefined;
         this.logOn = false; this.logScreen = null; this.logHold = null; this.result = null;
-        this.focus = null; this._qmGate = null;
+        this.focus = null; this._qmGate = null; this._missBuffer = {};
+        this.clearCelTimer();
+        this.setData({ result: null, celebrate: null, missSheet: null, closeConfirm: false, logMoreOpen: false });
         if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
         this.refresh();
         return;
@@ -84,7 +88,17 @@ Page({
     }
   },
   onHide() { this.persistOpen(); },
-  onUnload() { if (this._unsubCloud) this._unsubCloud(); this.clearCompanionTap(); this.persistOpen(); this.clearTimer(); },
+  onUnload() { if (this._unsubCloud) this._unsubCloud(); this.clearCompanionTap(); this.clearCelTimer(); this.persistOpen(); this.clearTimer(); },
+  clearCelTimer() {
+    if (this._celTimer) {
+      clearTimeout(this._celTimer);
+      this._celTimer = null;
+    }
+  },
+  onCelebrateSkip() {
+    this.clearCelTimer();
+    if (this.data && this.data.celebrate) this.setData({ celebrate: null });
+  },
   clearCompanionTap() {
     if (this._companionTapTimer) {
       clearTimeout(this._companionTapTimer);
@@ -312,12 +326,23 @@ Page({
     });
     this._baseCompanionMood = homeCue.mood;
     this._baseCompanionSrc = homeCue.src;
+    const histToday = CompanionHistory.build(db, this.date || GZ.today());
+    const todayRecId = !vm.editing && !vm.locked && histToday.trainedToday ? (histToday.todayRecId || '') : '';
+    const nextDayPreview = !!(todayRecId && !vm.isNextWeek && !vm.locked && !vm.editing && !started);
+    let stampText = Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek });
+    if (nextDayPreview) {
+      const parts = stampText.split(' · ');
+      stampText = '下次预告 · ' + (parts.length > 1 ? parts.slice(1).join(' · ') : stampText);
+    }
+    if (vm.dayName && GZ.activePid(db) !== GZ.LEGACY_PID) stampText += ' · ' + vm.dayName;
     const home = {
       prompt: homeCue.text || fallbackPrompt,
-      stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
+      stamp: stampText,
       isNextWeek: !!vm.isNextWeek,
+      nextDayPreview,
       index: pos.index, total: pos.total, started: started, ready: ready,
       mode: mode,
+      showFoot: mode === 'retry' || mode === 'edit',
       cta: Home.ctaLabel({ ready: false, editing: vm.editing, started: started, name: curItem && curItem.name }),
       live: started && !vm.locked,
       skipLabel: curItem && curItem.skip ? '恢复' : '跳过',
@@ -331,8 +356,6 @@ Page({
     else if (vm.day === vm.recommended) goalStatus = '待开练';
     const log = this.logOn ? this.viewLog(vm) : null;
     if (this.logOn && !log) this.logOn = false;
-    const histToday = CompanionHistory.build(db, this.date || GZ.today());
-    const todayRecId = !vm.editing && !vm.locked && histToday.trainedToday ? (histToday.todayRecId || '') : '';
     const qm = !vm.locked && curItem ? this.buildQuickMenu(vm, curItem, restLeft) : null;
     const patch = {
       vm, exBlocks, focus, goalStatus, home, log, qm, todayRecId,
@@ -388,6 +411,7 @@ Page({
       this.drafts[day] = this.draft;
       this.deload = this.deloads && this.deloads[day] ? true : undefined;
       this.focus = null; this.expanded = false; this.moreOpen = false;
+      this._missBuffer = {};
     }
     this.refresh();
   },
@@ -755,27 +779,36 @@ Page({
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.logSlot || this.focus;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it) return;
+    if (!this._missBuffer) this._missBuffer = {};
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
     const groups = en.groups || [];
+    const sets = it.sets || 1;
+    const buffered = this._missBuffer[it.slotId];
+    const useBuf = !!(buffered && Array.isArray(buffered) && buffered.length === sets);
     const cap = SL.repCap(it.inputType);
     const repOptions = [];
     for (let n = 0; n <= cap; n++) repOptions.push(String(n));
     const rows = [];
-    for (let i = 0; i < (it.sets || 1); i++) {
+    for (let i = 0; i < sets; i++) {
       const g = groups[i];
+      const b = useBuf ? buffered[i] : null;
       const target = SL.targetOf(it, i);
-      const repsStr = g ? String(g.reps) : '';
-      const defIdx = g ? Math.max(0, Math.min(cap, Number(g.reps) || 0)) : Math.max(0, Math.min(cap, (Number(target.reps) || 1) - 1));
+      const repsStr = b ? String(b.reps == null ? '' : b.reps) : (g ? String(g.reps) : '');
+      const defIdx = repsStr !== '' ? Math.max(0, Math.min(cap, Number(repsStr) || 0)) : Math.max(0, Math.min(cap, (Number(target.reps) || 1) - 1));
+      const wStr = b && b.weight != null ? String(b.weight) : (g ? String(g.weight) : String(SL.setWeight(it, en, i)));
       rows.push({
         i,
         label: '第 ' + (i + 1) + ' 组',
         targetText: '目标 ' + target.text,
+        recorded: !!g,
         reps: repsStr,
         repIdx: defIdx,
-        weight: g ? String(g.weight) : String(SL.setWeight(it, en, i))
+        pickerIdx: defIdx,
+        weight: wStr
       });
     }
+    this._missBuffer[it.slotId] = rows.map((r) => ({ reps: r.reps, weight: r.weight }));
     const ready = rows.every((r) => String(r.reps).trim() !== '');
     this.setData({
       logMoreOpen: false,
@@ -792,13 +825,23 @@ Page({
       }
     });
   },
-  closeMissSheet() { this.setData({ missSheet: null }); },
+  closeMissSheet() {
+    // 保留 _missBuffer 草稿，重新打开时自动恢复，直到保存或切换训练日
+    this.setData({ missSheet: null });
+  },
+  syncMissBuffer(slot, rows) {
+    if (!slot || !Array.isArray(rows)) return;
+    if (!this._missBuffer) this._missBuffer = {};
+    this._missBuffer[slot] = rows.map((r) => ({ reps: r.reps, weight: r.weight }));
+  },
   onMissPick(e) {
     const i = Number(e.currentTarget.dataset.i);
     const ms = this.data.missSheet;
     if (!ms || !ms.rows[i]) return;
     const val = String(e.detail.value == null ? '' : e.detail.value);
-    const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: val, repIdx: Math.max(0, Number(val) || 0) }) : r);
+    const idxVal = Math.max(0, Number(val) || 0);
+    const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: val, repIdx: idxVal, pickerIdx: idxVal }) : r);
+    this.syncMissBuffer(ms.slot, rows);
     const ready = rows.every((r) => String(r.reps).trim() !== '');
     this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
@@ -809,7 +852,8 @@ Page({
     if (!ms || !ms.rows[i]) return;
     const cur = ms.rows[i].reps === '' ? Math.max(0, Number(ms.rows[i].repIdx) || 0) : (Number(ms.rows[i].reps) || 0);
     const next = Math.max(0, Math.min(ms.isCardio ? 300 : 60, cur + d));
-    const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: String(next), repIdx: next }) : r);
+    const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: String(next), repIdx: next, pickerIdx: next }) : r);
+    this.syncMissBuffer(ms.slot, rows);
     const ready = rows.every((r) => String(r.reps).trim() !== '');
     this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
@@ -819,6 +863,7 @@ Page({
     const ms = this.data.missSheet;
     if (!ms || !ms.rows[i]) return;
     const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { [k]: e.detail.value }) : r);
+    this.syncMissBuffer(ms.slot, rows);
     const ready = rows.every((r) => String(r.reps).trim() !== '');
     this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
@@ -846,6 +891,7 @@ Page({
       wx.showToast({ title: '保存失败，请重试', icon: 'none' });
       return;
     }
+    if (this._missBuffer) delete this._missBuffer[it.slotId];
     this.setData({ missSheet: null });
     this.restUntil = 0;
     this.clearTimer();
@@ -1288,12 +1334,31 @@ Page({
     this.recordId = null; this.deload = undefined; this.editCreatedAt = null;
     this.day = doneDay; this.draft = null;
     this.bw = ''; this.note = '';
+    this._missBuffer = {};
     this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false;
     this.swapState = null;
     // 新增记录的 record.save 已附带 clearDraft: true 在服务端原子清草稿；这里静默清本地草稿，避免并发 draft.clear 队列竞态
     store.saveOpen(null, { fromCloud: true, savedAt: Date.now() });
     if (wx.hideTabBar) wx.hideTabBar({ animation: false });
-    this.setDate(GZ.today()); this.setData({ result, bw: '', note: '', closeConfirm: false, logMoreOpen: false, 'swap.show': false });
+    const celParticles = [
+      { dx: -72, dy: -88, d: 0 }, { dx: -42, dy: -118, d: 60 }, { dx: -12, dy: -96, d: 110 },
+      { dx: 22, dy: -124, d: 40 }, { dx: 58, dy: -92, d: 90 }, { dx: 84, dy: -62, d: 130 },
+      { dx: -88, dy: -44, d: 80 }, { dx: 38, dy: -70, d: 150 }, { dx: -58, dy: -66, d: 170 }, { dx: 8, dy: -140, d: 120 }
+    ];
+    const celebrate = result ? {
+      headline: (celCue && celCue.headline) || '这一练稳稳拿下！',
+      subline: (hl && hl.headline) || ('已记入 · 本次容量 ' + result.volumeText + ' kg'),
+      coachSrc: (celCue && celCue.src) || MiniCompanion.svgDataUri('happy', { size: 'L', growthTier: MiniCompanion.growthInfo(db).tier }),
+      particles: celParticles
+    } : null;
+    this.clearCelTimer();
+    this.setDate(GZ.today()); this.setData({ result, celebrate, bw: '', note: '', closeConfirm: false, logMoreOpen: false, 'swap.show': false });
+    if (celebrate) {
+      this._celTimer = setTimeout(() => {
+        this._celTimer = null;
+        if (this.data && this.data.celebrate) this.setData({ celebrate: null });
+      }, 1600);
+    }
     this.refresh();
     // 完成整节训练后立刻刷入云端，不等待 600ms 防抖
     cloud.flushPending();
@@ -1306,11 +1371,12 @@ Page({
     this.save();
   },
   closeResult() {
-    this.setData({ result: null });
+    this.clearCelTimer();
+    this.setData({ result: null, celebrate: null });
     if (wx.showTabBar) wx.showTabBar({ animation: false });
     this.refresh();
   },
-  gotoStats() { this.setData({ result: null }); wx.switchTab({ url: '/pages/stats/stats' }); },
+  gotoStats() { this.clearCelTimer(); this.setData({ result: null, celebrate: null }); wx.switchTab({ url: '/pages/stats/stats' }); },
   gotoGoals(e) {
     const gtab = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gtab) === 1 ? 1 : 0;
     const appInst = getApp();
@@ -1318,13 +1384,15 @@ Page({
       appInst.globalData.statsSeg = 2;
       appInst.globalData.statsGtab = gtab;
     }
-    this.setData({ result: null });
+    this.clearCelTimer();
+    this.setData({ result: null, celebrate: null });
     if (wx.showTabBar) wx.showTabBar({ animation: false });
     wx.switchTab({ url: '/pages/stats/stats' });
   },
   openShare(e) {
     const id = e.currentTarget.dataset.id;
-    this.setData({ result: null, share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
+    this.clearCelTimer();
+    this.setData({ result: null, celebrate: null, share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
   },
   closeShare() { this.setData({ 'share.show': false }); },
 
