@@ -45,6 +45,9 @@
     ]
   },
   "style": "v2",
+  "usingComponents": {
+    "auth-sheet": "/components/auth-sheet/auth-sheet"
+  },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"
 }
