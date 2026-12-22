@@ -6,7 +6,7 @@ const Goals = require('../../utils/goals.js');
 const Monthly = require('../../utils/monthly.js');
 const RecapCards = require('../../utils/recap-cards.js');
 const store = require('../../utils/store.js');
-const { getCtx } = require('../../utils/canvas.js');
+const { getCtx, animateCanvas, cancelAllCanvasAnims } = require('../../utils/canvas.js');
 
 const THEME_OPT = [
   { id: 'dark', label: '深黑' },
@@ -17,29 +17,32 @@ function comma(n) {
   return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-function buildPeriodRows(p) {
-  if (!p) return [];
-  const pct = p.target ? Math.min(100, Math.round((p.current / p.target) * 100)) : 0;
-  const rows = [{
-    id: 'main',
-    title: p.label || '训练次数',
-    valueText: p.current + ' / ' + p.target + ' 次',
-    pct,
-    done: !!p.achieved,
-    sub: p.achieved ? '已达成目标' : (p.secondaryAchieved ? '已达基础线，冲满勤' : ('还差 ' + Math.max(0, p.target - p.current) + ' 次'))
-  }];
-  if (p.secondaryTarget && p.secondaryTarget < p.target) {
-    const spct = Math.min(100, Math.round((p.current / p.secondaryTarget) * 100));
-    rows.push({
-      id: 'sec',
-      title: '基础达标线',
-      valueText: p.current + ' / ' + p.secondaryTarget + ' 次',
-      pct: spct,
-      done: !!p.secondaryAchieved,
-      sub: p.secondaryAchieved ? '基础线已稳住' : ('再练 ' + Math.max(0, p.secondaryTarget - p.current) + ' 次达标')
-    });
-  }
-  return rows;
+function buildPeriodCard(p, scope) {
+  if (!p) return null;
+  const primary = p.primary || {};
+  const secondary = p.secondary || null;
+  const secPos = secondary && secondary.pctPos != null ? secondary.pctPos : null;
+  const secLabel = secondary ? secondary.targetText : '';
+  const priLabel = primary.targetText || (p.target != null ? (p.target + ' 次') : '');
+  return {
+    scope,
+    key: p.key || '',
+    e: p.e || (scope === 'week' ? '🎯' : '🗓️'),
+    label: p.label || (scope === 'week' ? '本周挑战' : '本月挑战'),
+    title: p.title || (scope === 'week' ? '本周训练目标' : '本月训练目标'),
+    periodText: p.periodText || '',
+    valueText: p.valueText || '',
+    pct: Math.max(0, Math.min(100, Math.round((p.pct || 0) * 100))),
+    achieved: !!p.achieved,
+    secondaryAchieved: !!p.secondaryAchieved,
+    hasSecondary: !!(secondary && secPos != null && secPos < 100),
+    secPos: secPos || 0,
+    secLabel,
+    priLabel,
+    statusText: p.statusText || (p.achieved ? '主目标已达成' : (p.secondaryAchieved ? '已过基础线，冲主目标' : '进行中')),
+    isCustom: !!p.isCustom,
+    alternatives: Array.isArray(p.alternatives) ? p.alternatives : []
+  };
 }
 
 function buildGoalsHub(db) {
@@ -110,16 +113,48 @@ function buildGoalsHub(db) {
     return { id: d.id, e: d.e, title: d.title, sub, pct };
   });
 
+  const weekCard = buildPeriodCard(periods.week, 'week');
+  const monthCard = buildPeriodCard(periods.month, 'month');
+
   return {
     week: periods.week,
     month: periods.month,
+    weekCard,
+    monthCard,
+    periodCards: [weekCard, monthCard].filter(Boolean),
     monthYm: monthRecap ? monthRecap.ym : '',
+    monthTitle: monthRecap ? monthRecap.title : '',
     monthSessions: monthRecap ? monthRecap.days : 0,
-    weekRows: buildPeriodRows(periods.week),
-    monthRows: buildPeriodRows(periods.month),
     nextTargets,
     trivia: curated.volumeTrivia ? { text: curated.volumeTrivia } : null,
-    honors: honors.map((h, i) => Object.assign({}, h, { _idx: i }))
+    honors: honors.map((h, i) => Object.assign({}, h, { _idx: i })),
+    litCount: honors.length
+  };
+}
+
+function buildE1Summary(cur, isRounds, totalWeeks) {
+  if (!cur) return null;
+  const pts = (cur.series || []).filter((v) => v != null && !isNaN(Number(v)));
+  const last = pts.length ? pts[pts.length - 1] : null;
+  const unit = cur.unit || 'kg';
+  const hasReg = !!(cur.hasReg && cur.slope && cur.slope !== '—');
+  const vs1RM = typeof cur.vs1RM === 'number' && cur.vs1RM > 0
+    ? ('最佳估算已高于录入 1RM +' + cur.vs1RM + '%')
+    : '';
+  return {
+    last: last != null ? String(last) : '',
+    best: cur.best != null && cur.best !== '—' ? String(cur.best) : '',
+    bestDate: cur.bestDate || '',
+    slope: hasReg ? String(cur.slope) : '',
+    r2: hasReg && cur.r2 != null && cur.r2 !== '—' ? String(cur.r2) : '',
+    predict: hasReg && cur.predict != null && cur.predict !== '—' ? String(cur.predict) : '',
+    oneRM: cur.oneRM || '',
+    vs1RM,
+    sampleTip: cur.sampleTip || '',
+    emptyHint: cur.emptyHint || '',
+    unit,
+    weeksN: cur.weeksN || pts.length,
+    predLabel: '第 ' + (totalWeeks || 12) + (isRounds ? ' 轮预测' : ' 周预测')
   };
 }
 
@@ -127,7 +162,7 @@ Page({
   data: {
     hasPlan: false,
     seg: 0,
-    gtab: 'week',
+    gtab: 0, // 0 = 目标挑战, 1 = 已点亮荣誉
     programs: [],
     viewPid: '',
     viewPlanName: '',
@@ -135,15 +170,21 @@ Page({
     isRounds: false,
     // seg 0: trends
     vm: null,
+    kpiCards: [],
     liftIdx: 0,
     e1Summary: null,
     e1Name: '',
     hasE1Chart: false,
+    wtIdx: 0,
+    hasWeightChart: false,
+    wtLegends: [],
     hasVolChart: false,
+    volStacks: [],
+    hasCardioChart: false,
+    hasPieChart: false,
     hasBwChart: false,
     volTitle: '每周容量',
-    predTitle: '第 12 周预测',
-    bwKpiText: '暂无',
+    cardioTitle: '每周有氧时长',
     // seg 1: recap
     rev: null,
     recap: null,
@@ -151,12 +192,19 @@ Page({
     dayChips: ['全部'],
     warnOnly: false,
     weekGroups: [],
+    expandedLogId: '',
     rulesOpen: false,
-    // seg 2: goals & badge card
+    // seg 2: goals & badge card & period sheet
     goals: null,
+    periodCards: [],
     periodGoals: [],
     nextTargets: [],
     honors: [],
+    periodSheetOpen: false,
+    periodSheetScope: 'week',
+    periodSheetTitle: '',
+    periodSheetIsCustom: false,
+    periodSheetOptions: [],
     badgeOpen: false,
     badgeItem: null,
     badgeTheme: 'dark',
@@ -177,12 +225,22 @@ Page({
         this.setData({ seg: Number(app.globalData.statsSeg) || 0 });
         app.globalData.statsSeg = null;
       }
-      if (app.globalData.statsGtab) {
-        this.setData({ gtab: app.globalData.statsGtab });
+      if (app.globalData.statsGtab != null) {
+        const g = app.globalData.statsGtab;
+        const gtab = (g === 1 || g === 'honors' || g === 'lit') ? 1 : 0;
+        this.setData({ gtab });
         app.globalData.statsGtab = null;
       }
     }
     this.refresh();
+  },
+
+  onHide() {
+    cancelAllCanvasAnims('stats_');
+  },
+
+  onUnload() {
+    cancelAllCanvasAnims('stats_');
   },
 
   goMe() {
@@ -196,9 +254,15 @@ Page({
   onSeg(e) {
     const seg = Number(e.currentTarget.dataset.s);
     if (seg === this.data.seg) return;
+    if (seg !== 0) cancelAllCanvasAnims('stats_');
     this.setData({ seg }, () => {
       if (seg === 0) this.drawAll();
     });
+  },
+
+  goGoalsFromRecap() {
+    cancelAllCanvasAnims('stats_');
+    this.setData({ seg: 2, gtab: 0 });
   },
 
   onSwitchProgram(e) {
@@ -206,7 +270,7 @@ Page({
     if (!pid || pid === this.data.viewPid) return;
     this.viewPid = pid;
     this.expandedWeeks = {};
-    this.setData({ viewPid: pid, liftIdx: 0, dayFilter: '全部', warnOnly: false });
+    this.setData({ viewPid: pid, liftIdx: 0, wtIdx: 0, dayFilter: '全部', warnOnly: false, expandedLogId: '' });
     this.refresh();
   },
 
@@ -218,7 +282,12 @@ Page({
       this._viewDb = null;
       this._recap = null;
       this._goals = null;
-      this.setData({ hasPlan: false, programs: [], vm: null, rev: null, recap: null, goals: null, weekGroups: [] });
+      this.setData({
+        hasPlan: false, programs: [], vm: null, kpiCards: [],
+        rev: null, recap: null, goals: null, weekGroups: [],
+        hasE1Chart: false, hasWeightChart: false, hasVolChart: false,
+        hasCardioChart: false, hasPieChart: false, hasBwChart: false
+      });
       return;
     }
     const activePid = GZ.activePid(rawDb);
@@ -240,15 +309,32 @@ Page({
     const viewDb = pid && GZ.planView ? (GZ.planView(rawDb, pid) || rawDb) : rawDb;
     const isRounds = !!(viewDb.params && viewDb.params.__rounds);
 
-    // Seg 0: Trends
+    // Seg 0: Trends (100% aligned with GZ.buildStats & Chart.presets)
     const vm = GZ.buildStats(viewDb);
+    const kpiCards = (vm.kpi && Array.isArray(vm.kpi.cards)) ? vm.kpi.cards : [];
+
     const liftIdx = Math.min(this.data.liftIdx || 0, Math.max(0, (vm.e1rm || []).length - 1));
     const curE1 = (vm.e1rm || [])[liftIdx] || null;
-    const e1ValidCount = curE1 ? (curE1.values || []).filter((v) => v != null).length : 0;
+    const e1ValidCount = curE1 ? (curE1.series || []).filter((v) => v != null && !isNaN(Number(v))).length : 0;
     const hasE1Chart = e1ValidCount >= 2;
-    const hasVolChart = !!(vm.volChart && vm.volChart.labels && vm.volChart.labels.length);
-    const hasBwChart = !!(vm.bwChart && vm.bwChart.values && vm.bwChart.values.filter((v) => v != null).length >= 2);
-    const bwKpiText = vm.kpi && vm.kpi.bw != null ? String(vm.kpi.bw) : '暂无';
+    const e1Summary = buildE1Summary(curE1, isRounds, vm.totalWeeks);
+
+    const wtList = Array.isArray(vm.weightTrend) ? vm.weightTrend : [];
+    const wtIdx = Math.min(this.data.wtIdx || 0, Math.max(0, wtList.length - 1));
+    const curWt = wtList[wtIdx] || null;
+    const hasWeightChart = !!(curWt && Array.isArray(curWt.cols) && curWt.cols.some((col) => (col.data || []).some((v) => v != null && !isNaN(Number(v)))));
+    const wtLegends = curWt ? (curWt.cols || []).map((c, idx) => ({
+      name: c.name,
+      badge: c.badge,
+      unit: c.unit || 'kg',
+      color: (Chart.PAL && Chart.PAL[idx % Chart.PAL.length]) || '#141414'
+    })) : [];
+
+    const hasVolChart = !!(vm.volume && Array.isArray(vm.volume.labels) && vm.volume.labels.length > 0 && Array.isArray(vm.volume.stacks) && vm.volume.stacks.length > 0);
+    const volStacks = hasVolChart ? vm.volume.stacks.map((s) => ({ key: s.key, name: s.name, color: s.color })) : [];
+    const hasCardioChart = !!(vm.cardio && Array.isArray(vm.cardio.labels) && vm.cardio.labels.length > 0);
+    const hasPieChart = !!(vm.pieTotal > 0 && Array.isArray(vm.pie) && vm.pie.length > 0);
+    const hasBwChart = !!(Array.isArray(vm.bw) && vm.bw.filter((p) => p && p.v != null).length >= 2);
 
     // Seg 1: Recap
     const rev = GZ.buildReview(viewDb);
@@ -258,11 +344,7 @@ Page({
     const weekGroups = this.buildWeekGroups(recap.weekGroups || [], this.data.dayFilter, this.data.warnOnly, isRounds);
 
     // Seg 2: Goals
-    const goals = buildGoalsHub(viewDb);
-    const gtab = this.data.gtab || 'week';
-    const periodGoals = gtab === 'week' ? goals.weekRows : goals.monthRows;
-    const nextTargets = goals.nextTargets;
-    const honors = goals.honors;
+    const goals = buildGoalsHub(rawDb);
 
     this._vm = vm;
     this._viewDb = viewDb;
@@ -277,29 +359,30 @@ Page({
       readOnly,
       isRounds,
       vm,
+      kpiCards,
       liftIdx,
-      e1Summary: curE1 ? {
-        last: curE1.last,
-        slope: curE1.slope != null ? (curE1.slope >= 0 ? '+' : '') + curE1.slope : '',
-        r2: typeof curE1.r2 === 'number' ? curE1.r2.toFixed(2) : String(curE1.r2 || ''),
-        pred: curE1.pred,
-        weeks: curE1.weeks
-      } : null,
+      e1Summary,
       e1Name: curE1 ? curE1.name : '',
       hasE1Chart,
+      wtIdx,
+      hasWeightChart,
+      wtLegends,
       hasVolChart,
+      volStacks,
+      hasCardioChart,
+      hasPieChart,
       hasBwChart,
       volTitle: isRounds ? '每轮容量' : '每周容量',
-      predTitle: isRounds ? ('第 ' + ((viewDb.params && viewDb.params.cycleWeeks) || 12) + ' 轮预测') : ('第 ' + ((viewDb.params && viewDb.params.cycleWeeks) || 12) + ' 周预测'),
-      bwKpiText,
+      cardioTitle: isRounds ? '每轮有氧时长' : '每周有氧时长',
       rev,
       recap,
       dayChips,
       weekGroups,
       goals,
-      periodGoals,
-      nextTargets,
-      honors
+      periodCards: goals.periodCards,
+      periodGoals: goals.periodCards,
+      nextTargets: goals.nextTargets,
+      honors: goals.honors
     }, () => {
       if (this.data.seg === 0) this.drawAll();
     });
@@ -312,14 +395,19 @@ Page({
         if (dayFilter && dayFilter !== '全部' && l.day !== dayFilter) return false;
         if (warnOnly && !(l.warns > 0)) return false;
         return true;
-      }).map((l) => Object.assign({}, l, {
-        volComma: comma(l.vol),
-        summary: (l.adds ? '+' + l.adds + '加重' : l.ups ? '+' + l.ups + '推进' : '') + (l.warns ? (l.adds || l.ups ? ' · ' : '') + l.warns + '预警' : '')
-      }));
+      }).map((l) => {
+        const sumObj = l.summary && typeof l.summary === 'object' ? l.summary : null;
+        return Object.assign({}, l, {
+          volComma: comma(l.vol),
+          summaryLabel: sumObj ? sumObj.label : (l.adds ? '+' + l.adds + '加重' : l.ups ? '+' + l.ups + '推进' : '稳步完成'),
+          summaryType: sumObj ? sumObj.type : (l.warns ? 'warn' : (l.adds || l.ups ? 'up' : 'info'))
+        });
+      });
       const open = this.expandedWeeks[g.week] != null ? !!this.expandedWeeks[g.week] : (gi === 0 || !!warnOnly || dayFilter !== '全部');
       return Object.assign({}, g, {
         title: '第 ' + g.week + ' ' + unit,
         volComma: g.vol ? comma(g.vol) + ' kg' : (g.volText || ''),
+        dflags: Array.isArray(g.days) ? g.days : [],
         filteredLogs: logs,
         open
       });
@@ -330,19 +418,27 @@ Page({
     const i = Number(e.currentTarget.dataset.i);
     const vm = this._vm;
     const curE1 = vm && vm.e1rm ? vm.e1rm[i] : null;
-    const e1ValidCount = curE1 ? (curE1.values || []).filter((v) => v != null).length : 0;
+    const e1ValidCount = curE1 ? (curE1.series || []).filter((v) => v != null && !isNaN(Number(v))).length : 0;
     this.setData({
       liftIdx: i,
       e1Name: curE1 ? curE1.name : '',
       hasE1Chart: e1ValidCount >= 2,
-      e1Summary: curE1 ? {
-        last: curE1.last,
-        slope: curE1.slope != null ? (curE1.slope >= 0 ? '+' : '') + curE1.slope : '',
-        r2: typeof curE1.r2 === 'number' ? curE1.r2.toFixed(2) : String(curE1.r2 || ''),
-        pred: curE1.pred,
-        weeks: curE1.weeks
-      } : null
+      e1Summary: buildE1Summary(curE1, this.data.isRounds, vm ? vm.totalWeeks : 12)
     }, () => this.drawE1());
+  },
+
+  onWeightDay(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    const vm = this._vm;
+    const curWt = vm && vm.weightTrend ? vm.weightTrend[i] : null;
+    const hasWeightChart = !!(curWt && Array.isArray(curWt.cols) && curWt.cols.some((col) => (col.data || []).some((v) => v != null && !isNaN(Number(v)))));
+    const wtLegends = curWt ? (curWt.cols || []).map((c, idx) => ({
+      name: c.name,
+      badge: c.badge,
+      unit: c.unit || 'kg',
+      color: (Chart.PAL && Chart.PAL[idx % Chart.PAL.length]) || '#141414'
+    })) : [];
+    this.setData({ wtIdx: i, hasWeightChart, wtLegends }, () => this.drawWeight());
   },
 
   openExDetail(e) {
@@ -373,6 +469,12 @@ Page({
     this.setData({ weekGroups });
   },
 
+  onToggleLog(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    this.setData({ expandedLogId: this.data.expandedLogId === id ? '' : id });
+  },
+
   toggleRules() {
     this.setData({ rulesOpen: !this.data.rulesOpen });
   },
@@ -382,6 +484,42 @@ Page({
     if (!id) return;
     const pid = this.data.viewPid ? ('&pid=' + encodeURIComponent(this.data.viewPid)) : '';
     wx.navigateTo({ url: '/pages/session-detail/session-detail?id=' + encodeURIComponent(id) + pid });
+  },
+
+  editSession(e) {
+    if (this.data.readOnly) return;
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(id) });
+  },
+
+  shareSession(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    this.setData({ shareOpen: true, shareKind: 'session', shareRecordId: id, shareWeek: 0, shareYm: '' });
+  },
+
+  deleteSession(e) {
+    if (this.data.readOnly) return;
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.showModal({
+      title: '删除这次训练？',
+      content: '删除后该训练日的后续重量推演会按剩余记录重新计算。',
+      confirmText: '删除',
+      confirmColor: '#C83E3B',
+      success: (res) => {
+        if (!res.confirm) return;
+        const db = store.load();
+        const before = (db.records || []).length;
+        db.records = (db.records || []).filter((r) => r.id !== id);
+        if (db.records.length === before) return;
+        store.save(db);
+        if (this.data.expandedLogId === id) this.setData({ expandedLogId: '' });
+        this.refresh();
+        wx.showToast({ title: '已删除该次记录', icon: 'none' });
+      }
+    });
   },
 
   copyRecapText() {
@@ -408,6 +546,10 @@ Page({
 
   shareMonth() {
     const ym = (this.data.goals && this.data.goals.monthYm) || '';
+    if (!ym) {
+      wx.showToast({ title: '完成一次训练后生成月报', icon: 'none' });
+      return;
+    }
     this.setData({ shareOpen: true, shareKind: 'month', shareYm: ym, shareRecordId: '', shareWeek: 0 });
   },
 
@@ -415,11 +557,55 @@ Page({
     this.setData({ shareOpen: false });
   },
 
+  // ---------- 目标页两栏与自定义周期挑战 ----------
   onGtab(e) {
-    const gtab = e.currentTarget.dataset.t;
-    const goals = this._goals;
-    const periodGoals = goals ? (gtab === 'week' ? goals.weekRows : goals.monthRows) : [];
-    this.setData({ gtab, periodGoals });
+    const raw = e.currentTarget.dataset.t;
+    const gtab = (Number(raw) === 1 || raw === 'honors' || raw === 'lit') ? 1 : 0;
+    this.setData({ gtab });
+  },
+
+  openPeriodSheet(e) {
+    const scope = e.currentTarget.dataset.scope === 'month' ? 'month' : 'week';
+    const card = scope === 'month' ? (this._goals && this._goals.monthCard) : (this._goals && this._goals.weekCard);
+    if (!card || !card.alternatives || !card.alternatives.length) return;
+    this.setData({
+      periodSheetOpen: true,
+      periodSheetScope: scope,
+      periodSheetTitle: scope === 'month' ? '换一个本月挑战' : '换一个本周挑战',
+      periodSheetIsCustom: !!card.isCustom,
+      periodSheetOptions: card.alternatives
+    });
+  },
+
+  closePeriodSheet() {
+    this.setData({ periodSheetOpen: false });
+  },
+
+  pickPeriodChallenge(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    const opt = (this.data.periodSheetOptions || [])[idx];
+    if (!opt) return;
+    const scope = this.data.periodSheetScope === 'month' ? 'month' : 'week';
+    const db = store.load();
+    db.goals = GZ.normalizeGoals ? GZ.normalizeGoals(db.goals) : Object.assign({ pinned: [], periodOverrides: { week: null, month: null } }, db.goals || {});
+    db.goals.periodOverrides = Object.assign({ week: null, month: null }, db.goals.periodOverrides || {});
+    db.goals.periodOverrides[scope] = { key: opt.key, kind: opt.kind, target: opt.target };
+    store.save(db);
+    this.setData({ periodSheetOpen: false });
+    this.refresh();
+    wx.showToast({ title: '已切换为：' + opt.title, icon: 'none' });
+  },
+
+  resetPeriodChallenge() {
+    const scope = this.data.periodSheetScope === 'month' ? 'month' : 'week';
+    const db = store.load();
+    db.goals = GZ.normalizeGoals ? GZ.normalizeGoals(db.goals) : Object.assign({ pinned: [], periodOverrides: { week: null, month: null } }, db.goals || {});
+    db.goals.periodOverrides = Object.assign({ week: null, month: null }, db.goals.periodOverrides || {});
+    db.goals.periodOverrides[scope] = null;
+    store.save(db);
+    this.setData({ periodSheetOpen: false });
+    this.refresh();
+    wx.showToast({ title: '已恢复系统推荐目标', icon: 'none' });
   },
 
   // ---------- 成就纪念卡 ----------
@@ -477,18 +663,27 @@ Page({
     });
   },
 
-  // ---------- 趋势图表 ----------
+  // ---------- 趋势图表（全 6 张图表 + 950ms 缓动入场动效） ----------
   async drawAll() {
     const vm = this._vm;
     if (!vm) return;
     await this.drawE1();
+    await this.drawWeight();
     if (this.data.hasVolChart) {
       const c = await getCtx(this, 'c_vol');
-      if (c) Chart.presets.volume(c.ctx, c.w, c.h, vm.volChart);
+      if (c) animateCanvas(c.node, (p) => Chart.presets.volume(c.ctx, c.w, c.h, vm.volume, p), { key: 'stats_vol', duration: 950 });
+    }
+    if (this.data.hasCardioChart) {
+      const c = await getCtx(this, 'c_cardio');
+      if (c) animateCanvas(c.node, (p) => Chart.presets.cardio(c.ctx, c.w, c.h, vm.cardio, p), { key: 'stats_cardio', duration: 950 });
+    }
+    if (this.data.hasPieChart) {
+      const c = await getCtx(this, 'c_pie');
+      if (c) animateCanvas(c.node, (p) => Chart.presets.pie(c.ctx, c.w, c.h, vm, p), { key: 'stats_pie', duration: 950 });
     }
     if (this.data.hasBwChart) {
       const c = await getCtx(this, 'c_bw');
-      if (c) Chart.presets.bodyWeight(c.ctx, c.w, c.h, vm.bwChart);
+      if (c) animateCanvas(c.node, (p) => Chart.presets.bw(c.ctx, c.w, c.h, vm.bw, p), { key: 'stats_bw', duration: 950 });
     }
   },
 
@@ -498,6 +693,15 @@ Page({
     const item = (vm.e1rm || [])[this.data.liftIdx];
     if (!item) return;
     const c = await getCtx(this, 'c_e1');
-    if (c) Chart.presets.e1rm(c.ctx, c.w, c.h, item);
+    if (c) animateCanvas(c.node, (p) => Chart.presets.e1rm(c.ctx, c.w, c.h, item, vm.totalWeeks, p), { key: 'stats_e1', duration: 950 });
+  },
+
+  async drawWeight() {
+    const vm = this._vm;
+    if (!vm || !this.data.hasWeightChart) return;
+    const curWt = (vm.weightTrend || [])[this.data.wtIdx];
+    if (!curWt) return;
+    const c = await getCtx(this, 'c_wt');
+    if (c) animateCanvas(c.node, (p) => Chart.presets.weight(c.ctx, c.w, c.h, curWt, vm.totalWeeks, p), { key: 'stats_wt', duration: 950 });
   }
 });
