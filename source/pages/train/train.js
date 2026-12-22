@@ -17,7 +17,7 @@ function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 6
 
 Page({
   data: {
-    vm: null, emptyState: null, qm: null, missSheet: null, todayRecId: '',
+    vm: null, emptyState: null, qm: null, missSheet: null, logMoreOpen: false, todayRecId: '',
     companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
     topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
     date: '', dateText: '', bw: '', note: '', rest: { show: false }, result: null, swap: { show: false },
@@ -51,7 +51,13 @@ Page({
         this.refresh();
         return;
       }
-      if (evt && evt.dataChanged && !this.logOn) this.refresh();
+      if (evt && evt.dataChanged && !this.logOn && !(this.data && this.data.result) && store.loadOps().length === 0) {
+        const remoteOpen = store.loadOpen();
+        if (remoteOpen && GZ.sessionTouched(remoteOpen)) {
+          this.restoreOpen();
+        }
+        this.refresh();
+      }
     });
   },
   setDate(d) { this.date = d; this.setData({ date: d, dateText: GZ.dateLabel(d) }); },
@@ -283,6 +289,7 @@ Page({
     else if (ready) mode = 'ready';
     items.forEach((it, i) => {
       it.schemeText = Home.listSchemeLine(it);
+      it.headScheme = it.skip ? '已跳过' : (it.isCardio ? Home.schemeLine(it) : ((it.badge ? (it.badge + ' · ') : '') + (it.sets != null ? it.sets : '') + ' 组' + (Home.weightQualifier && Home.weightQualifier(it) ? (' · ' + Home.weightQualifier(it)) : '')));
       it.weightUnit = Home.weightUnit(it);
       it.ord = (i < 9 ? '0' : '') + (i + 1);
       it.current = it.slotId === focus;
@@ -404,14 +411,25 @@ Page({
   onRow(e) {
     const slot = e.currentTarget.dataset.slot;
     if (!slot) return;
-    if (slot !== this.focus) {
+    if (slot !== this.focus || this._qmCollapsed) {
       this.focus = slot;
+      this._qmCollapsed = false;
       this._qmGate = null;
       this._qmEditW = false;
+      this._qmEditR = false;
       this.refresh();
       return;
     }
     this.openLog(slot);
+  },
+  onQmCollapse(e) {
+    const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
+    if (slot === this.focus) {
+      this._qmCollapsed = !this._qmCollapsed;
+      this._qmEditW = false;
+      this._qmEditR = false;
+      this.refresh();
+    }
   },
   onOpenDetail(e) {
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
@@ -423,41 +441,66 @@ Page({
     const groups = en.groups || [];
     const done = groups.length;
     const sets = it.sets || 1;
+    const gate = this._qmGate && this._qmGate.slot === it.slotId ? this._qmGate : null;
+    const currentIdx = done >= sets ? -1 : (gate ? gate.index : done);
     const dots = [];
     for (let i = 0; i < sets; i++) {
       const isDone = i < done;
-      const isNow = !it.skip && i === done;
+      const isNow = !it.skip && i === currentIdx;
       const isAmrap = SL.isAmrapIndex(it, i);
       dots.push({
         i,
         done: isDone,
         now: isNow,
         amrap: isAmrap,
-        lab: (i + 1) + (isAmrap && !isDone ? '+' : '')
+        lab: (i + 1) + (isAmrap ? '+' : '')
       });
     }
-    const gate = this._qmGate && this._qmGate.slot === it.slotId ? this._qmGate : null;
     const cap = SL.repCap(it.inputType);
     const repOptions = [];
     for (let n = 0; n <= cap; n++) repOptions.push(String(n));
-    const gateTarget = gate ? SL.targetOf(it, gate.index) : SL.targetOf(it, Math.min(done, sets - 1));
+    const idx = gate ? gate.index : Math.min(done, Math.max(0, sets - 1));
+    const isCurAmrap = SL.isAmrapIndex(it, idx);
+    const prescribed = SL.prescribedReps(it, idx);
+    const targetObj = SL.targetOf(it, idx);
+    const goalBase = prescribed != null ? (isCurAmrap ? (prescribed + '+') : String(prescribed)) : targetObj.text;
+    const hasCustomReps = !it.skip && done < sets && !gate && !isCurAmrap && !!(en.pending && en.pending.touched && en.pending.reps !== '' && en.pending.reps != null && String(en.pending.reps) !== String(prescribed));
+    const goalNum = hasCustomReps ? String(en.pending.reps) : goalBase;
+    const curRepsVal = hasCustomReps ? String(en.pending.reps) : (prescribed != null ? String(prescribed) : String(targetObj.reps || ''));
+    const curRepsIdx = curRepsVal !== '' ? Math.max(0, Math.min(cap, Number(curRepsVal) || 0)) : 0;
+    const gateTarget = gate ? SL.targetOf(it, gate.index) : targetObj;
     const gateReps = gate ? String(gate.reps == null ? '' : gate.reps) : '';
     const gateIdx = gateReps !== '' ? Math.max(0, Math.min(cap, Number(gateReps) || 0)) : Math.max(0, Math.min(cap, Number(gateTarget.reps) || 0));
     const restActive = !!(restLeft > 0 && (!this.restSlot || this.restSlot === it.slotId));
     const allDone = !it.skip && done >= sets;
-    const hasAutoRemaining = !it.skip && !allDone && !it.isCardio && !SL.isAmrapIndex(it, sets - 1);
+    let amrapPending = false;
+    for (let i = done; i < sets; i++) {
+      if (SL.isAmrapIndex(it, i)) { amrapPending = true; break; }
+    }
+    const hasAutoRemaining = !it.skip && !allDone && !it.isCardio && !amrapPending;
+    const fillLabel = it.inputType === 'sets' ? ('按 ' + (prescribed != null ? prescribed : targetObj.reps) + ' 次补齐') : '全部完成';
+    const loggedPct = sets <= 1 ? (done >= 1 ? 100 : 0) : Math.max(0, Math.min(100, Math.round((Math.min(done, sets - 1) / (sets - 1)) * 100)));
     return {
       slot: it.slotId,
       name: it.name,
+      collapsed: !!this._qmCollapsed,
       skipped: !!it.skip,
       allDone,
       done,
       sets,
       dots,
+      loggedPct,
+      stageLabel: '第 ' + (idx + 1) + ' 组目标',
+      goalNum,
+      goalCustom: hasCustomReps,
+      canTapReps: !it.skip && !allDone,
+      curRepsVal,
+      curRepsIdx,
       isBW: !!it.isBW,
       isCardio: !!it.isCardio,
-      canTapW: !it.isCardio && !!it.canAdjust,
-      editW: !!(this._qmEditW && this.focus === it.slotId),
+      canTapW: !it.skip && !allDone && !it.isCardio && !!it.canAdjust,
+      editW: !!(this._qmEditW && this.focus === it.slotId && !allDone),
+      editR: !!(this._qmEditR && this.focus === it.slotId && !allDone && !isCurAmrap),
       weight: it.weightText,
       unit: it.unitText || 'kg',
       manual: !!it.manual,
@@ -472,7 +515,9 @@ Page({
       restActive,
       restUrgent: restLeft > 0 && restLeft <= 10,
       restText: fmtSec(restLeft),
+      amrapPending,
       hasAutoRemaining,
+      fillLabel,
       effort: en.effort || '',
       showEffort: allDone && !it.isCardio,
       preview: it.preview || null
@@ -493,10 +538,13 @@ Page({
     if (!it || it.skip) return;
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
+    const doneNow = (en.groups || []).length;
+    const goalNow = SL.prescribedReps(it, doneNow);
+    const hasCustomR = !!(en.pending && en.pending.touched && en.pending.reps !== '' && en.pending.reps != null && String(en.pending.reps) !== String(goalNow));
     const plan = SL.planIconTap(it, en, {
       index,
-      stepperReps: '',
-      stepperDirty: false,
+      stepperReps: hasCustomR ? en.pending.reps : '',
+      stepperDirty: hasCustomR,
       closesSession: SL.iconWouldClose((this.data.vm && this.data.vm.items) || [], it, en, index)
     });
     if (plan.kind === 'select' || plan.kind === 'noop') return;
@@ -613,6 +661,84 @@ Page({
   },
   onQmWeightToggle() {
     this._qmEditW = !this._qmEditW;
+    if (this._qmEditW) this._qmEditR = false;
+    this.refresh();
+  },
+  onQmQuickEdit(e) {
+    const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
+    const kind = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.k;
+    if (!slot || !kind) return;
+    if (slot !== this.focus) this.focus = slot;
+    this._qmCollapsed = false;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it) return;
+    if (kind === 'weight') {
+      if (!it.canAdjust || it.isCardio) return;
+      this._qmEditW = !this._qmEditW;
+      this._qmEditR = false;
+      this.refresh();
+      return;
+    }
+    if (kind === 'reps') {
+      const en = this.entry(slot);
+      SL.migrate(en, it);
+      const done = (en.groups || []).length;
+      if (done >= (it.sets || 1)) return;
+      if (SL.isAmrapIndex(it, done)) {
+        this._qmGate = (this._qmGate && this._qmGate.slot === slot) ? null : { slot, index: done, reps: '' };
+        this._qmEditW = false;
+        this._qmEditR = false;
+        this.refresh();
+        return;
+      }
+      this._qmEditR = !this._qmEditR;
+      this._qmEditW = false;
+      this.refresh();
+    }
+  },
+  onQmQuickDone() {
+    this._qmEditW = false;
+    this._qmEditR = false;
+    this.refresh();
+  },
+  onQmRepsStep(e) {
+    const slot = (e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
+    const d = Number(e.currentTarget.dataset && e.currentTarget.dataset.d) || 0;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it) return;
+    const en = this.entry(slot);
+    SL.migrate(en, it);
+    const bag = en.pending || (en.pending = SL.defaultPending(en, it));
+    const goal = SL.prescribedReps(it, (en.groups || []).length);
+    const base = (bag.touched && bag.reps !== '' && bag.reps != null) ? Number(bag.reps) : (goal != null ? Number(goal) : 0);
+    bag.reps = SL.clampReps(base + d, it.inputType);
+    bag.touched = true;
+    this.persistOpen();
+    this.refresh();
+  },
+  onQmRepsPick(e) {
+    const slot = (e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it) return;
+    const en = this.entry(slot);
+    SL.migrate(en, it);
+    const bag = en.pending || (en.pending = SL.defaultPending(en, it));
+    bag.reps = String(e.detail.value == null ? '' : e.detail.value);
+    bag.touched = true;
+    this.persistOpen();
+    this.refresh();
+  },
+  onQmRepsReset(e) {
+    const slot = (e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it) return;
+    const en = this.entry(slot);
+    if (en.pending) {
+      const goal = SL.prescribedReps(it, Math.min((en.groups || []).length, Math.max(0, (it.sets || 1) - 1)));
+      en.pending.reps = goal != null ? goal : '';
+      en.pending.touched = false;
+    }
+    this.persistOpen();
     this.refresh();
   },
   onQmEffort(e) {
@@ -632,19 +758,27 @@ Page({
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
     const groups = en.groups || [];
+    const cap = SL.repCap(it.inputType);
+    const repOptions = [];
+    for (let n = 0; n <= cap; n++) repOptions.push(String(n));
     const rows = [];
     for (let i = 0; i < (it.sets || 1); i++) {
       const g = groups[i];
       const target = SL.targetOf(it, i);
+      const repsStr = g ? String(g.reps) : '';
+      const defIdx = g ? Math.max(0, Math.min(cap, Number(g.reps) || 0)) : Math.max(0, Math.min(cap, (Number(target.reps) || 1) - 1));
       rows.push({
         i,
         label: '第 ' + (i + 1) + ' 组',
-        targetText: '目标 ' + target.text + (it.isCardio ? ' 分钟' : ' 次'),
-        reps: g ? String(g.reps) : String(Math.max(0, (Number(target.reps) || 1) - 1)),
+        targetText: '目标 ' + target.text,
+        reps: repsStr,
+        repIdx: defIdx,
         weight: g ? String(g.weight) : String(SL.setWeight(it, en, i))
       });
     }
+    const ready = rows.every((r) => String(r.reps).trim() !== '');
     this.setData({
+      logMoreOpen: false,
       missSheet: {
         slot: it.slotId,
         name: it.name,
@@ -652,28 +786,41 @@ Page({
         isCardio: !!it.isCardio,
         unit: it.unitText || 'kg',
         repsUnit: it.isCardio ? '分钟' : '次',
+        repOptions,
+        ready,
         rows
       }
     });
   },
   closeMissSheet() { this.setData({ missSheet: null }); },
+  onMissPick(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    const ms = this.data.missSheet;
+    if (!ms || !ms.rows[i]) return;
+    const val = String(e.detail.value == null ? '' : e.detail.value);
+    const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: val, repIdx: Math.max(0, Number(val) || 0) }) : r);
+    const ready = rows.every((r) => String(r.reps).trim() !== '');
+    this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
+  },
   onMissStep(e) {
     const i = Number(e.currentTarget.dataset.i);
     const d = Number(e.currentTarget.dataset.d);
     const ms = this.data.missSheet;
     if (!ms || !ms.rows[i]) return;
-    const cur = Number(ms.rows[i].reps) || 0;
+    const cur = ms.rows[i].reps === '' ? Math.max(0, Number(ms.rows[i].repIdx) || 0) : (Number(ms.rows[i].reps) || 0);
     const next = Math.max(0, Math.min(ms.isCardio ? 300 : 60, cur + d));
-    const patch = {};
-    patch['missSheet.rows[' + i + '].reps'] = String(next);
-    this.setData(patch);
+    const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: String(next), repIdx: next }) : r);
+    const ready = rows.every((r) => String(r.reps).trim() !== '');
+    this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
   onMissInput(e) {
     const i = Number(e.currentTarget.dataset.i);
     const k = e.currentTarget.dataset.k || 'reps';
-    const patch = {};
-    patch['missSheet.rows[' + i + '].' + k] = e.detail.value;
-    this.setData(patch);
+    const ms = this.data.missSheet;
+    if (!ms || !ms.rows[i]) return;
+    const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { [k]: e.detail.value }) : r);
+    const ready = rows.every((r) => String(r.reps).trim() !== '');
+    this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
   onMissSave() {
     const ms = this.data.missSheet;
@@ -688,7 +835,7 @@ Page({
     const en = this.entry(it.slotId);
     const prev = JSON.parse(JSON.stringify(en));
     const nextGroups = ms.rows.map((r, i) => ({
-      reps: Math.max(0, Math.min(SL.repCap(it.inputType), Math.round(Number(r.reps) || 0))),
+      reps: Math.max(0, Math.min(SL.repCap(it.inputType), Math.round(Number(r.reps === '' ? r.repIdx : r.reps) || 0))),
       weight: ms.isBW || ms.isCardio ? SL.setWeight(it, en, i) : (isNaN(Number(r.weight)) ? SL.setWeight(it, en, i) : Number(r.weight))
     }));
     const next = Object.assign({}, en, { groups: nextGroups });
@@ -1143,9 +1290,13 @@ Page({
     this.bw = ''; this.note = '';
     this.logOn = false; this.logScreen = null; this.logHold = null; this.logHoldReps = ''; this.logIconHint = false;
     this.swapState = null;
+    // 新增记录的 record.save 已附带 clearDraft: true 在服务端原子清草稿；这里静默清本地草稿，避免并发 draft.clear 队列竞态
+    store.saveOpen(null, { fromCloud: true, savedAt: Date.now() });
     if (wx.hideTabBar) wx.hideTabBar({ animation: false });
-    this.setDate(GZ.today()); this.setData({ result, bw: '', note: '', closeConfirm: false, 'swap.show': false });
+    this.setDate(GZ.today()); this.setData({ result, bw: '', note: '', closeConfirm: false, logMoreOpen: false, 'swap.show': false });
     this.refresh();
+    // 完成整节训练后立刻刷入云端，不等待 600ms 防抖
+    cloud.flushPending();
   },
   finishIfReady() {
     if (this.recordId || this._saving || this.saveFail || (this.data && this.data.result)) return;
@@ -1187,14 +1338,18 @@ Page({
     this.logOn = true;
     this.logSlot = slot;
     this.logScreen = null;
+    this.logGateReps = '';
     this.focus = slot;
     this.moreOpen = false;
+    this.setData({ logMoreOpen: false });
     if (wx.hideTabBar) wx.hideTabBar({ animation: false });
     this.refresh();
   },
   closeLog() {
     this.logOn = false;
     this.logScreen = null;
+    this.logGateReps = '';
+    this.setData({ logMoreOpen: false });
     if (wx.showTabBar) wx.showTabBar({ animation: false });
     this.refresh();
   },
@@ -1260,15 +1415,36 @@ Page({
     const restCue = restActive
       ? MiniCompanion.buildRestCue(db, vm, it, left, { date: this.date || GZ.today() })
       : null;
+    let amrapPendingIdx = -1;
+    for (let i = index; i < (it.sets || 0); i++) {
+      if (SL.isAmrapIndex(it, i)) { amrapPendingIdx = i; break; }
+    }
+    const targetSub = amrapPendingIdx >= 0
+      ? ('未记组按目标补齐，末组 ' + SL.targetOf(it, (it.sets || 1) - 1).text + ' 须填实际')
+      : (it.inputType === 'sets' ? ('未记组按每组 ' + SL.prescribedReps(it, cur) + ' 次补齐') : '未记组按目标补齐');
+    const gateIdxPos = amrapPendingIdx >= 0 ? amrapPendingIdx : Math.max(0, (it.sets || 1) - 1);
+    const gateTargetObj = SL.targetOf(it, gateIdxPos);
+    const gateRepsVal = this.logGateReps != null ? String(this.logGateReps) : '';
+    const gatePickerIdx = gateRepsVal !== '' ? Math.max(0, Math.min(cap, Number(gateRepsVal) || 0)) : Math.max(0, Math.min(cap, Number(gateTargetObj.reps) || 0));
     return {
       screen, slot: it.slotId, name: it.name, scheme: Home.schemeLine(it), badge: it.badge || '',
       stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
+      isNextWeek: !!vm.isNextWeek,
       showWeight: !it.isBW && !it.isCardio,
       canTapW: canTapW,
       manual: !!it.manual,
       isBW: !!it.isBW,
       isCardio: !!it.isCardio,
       amrap: amrap,
+      amrapPending: amrapPendingIdx >= 0,
+      targetSub: targetSub,
+      skipLabel: it.skip ? '恢复本动作' : '跳过本动作',
+      skipSub: it.skip ? '恢复后可以继续记这一项' : '本节不做此动作，不计入完成；可再恢复',
+      canUndo: groups.length > 0,
+      gateLabel: '第 ' + (gateIdxPos + 1) + ' 组目标 ' + gateTargetObj.text + (it.isCardio ? ' 分钟' : ' 次'),
+      gateReps: gateRepsVal,
+      gatePickerIdx: gatePickerIdx,
+      gateCanSave: gateRepsVal.trim() !== '',
       quickEdit: quickEdit,
       repsCustom: repsCustom,
       isMiss: isMiss,
@@ -1280,11 +1456,12 @@ Page({
       restCoachMood: restCue ? restCue.mood : 'idle',
       restCoachSrc: restCue ? restCue.src : '',
       targetVal: displayReps,
+      targetEm: amrap ? target.text : String(target.reps),
       weight: pending.weight, unit: it.unitText || 'kg',
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
       collapsedIndex: index > 0 ? index - 1 : 0,
-      backLabel: screen === 'correct' ? '取消更正，回到这一组' : listBackText,
+      backLabel: screen === 'correct' ? '取消更正，回到这一组' : (screen === 'gate' ? '取消，回到记组' : listBackText),
       listBackText: listBackText,
       target: iconHint ? '末组请填实际次数' : ('目标 ' + (amrap ? target.text : target.reps) + (it.isCardio ? ' 分钟' : ' 次')),
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
@@ -1400,7 +1577,12 @@ Page({
       en.correctPending = null;
       return this.logWork();
     }
+    if (this.logScreen === 'gate') {
+      this.logGateReps = '';
+      return this.logWork();
+    }
     this._logQuickEdit = '';
+    this.setData({ logMoreOpen: false });
     this.foldLogInputs();
     this.persistOpen();
     this.closeLog();
@@ -1686,6 +1868,107 @@ Page({
     this.clearTimer();
     this.logScreen = 'work';
     this.refresh();
+  },
+  openLogMore() {
+    this.setData({ logMoreOpen: true });
+  },
+  closeLogMore() {
+    this.setData({ logMoreOpen: false });
+  },
+  onLogTargetComplete() {
+    this.setData({ logMoreOpen: false });
+    if (this._writing || this._saving) return;
+    if (!authGate.requireLogin(this, () => this.onLogTargetComplete(), {
+      title: '记录训练组前，请先微信登录',
+      reason: '登录微信后，每次训练组与加重进度都会自动保存',
+      skipRefreshBeforeResume: true
+    })) return;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    if (!it || it.skip) return;
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const done = (en.groups || []).length;
+    if (done >= (it.sets || 1)) return;
+    let amrapIdx = -1;
+    for (let i = done; i < it.sets; i++) {
+      if (SL.isAmrapIndex(it, i)) { amrapIdx = i; break; }
+    }
+    if (amrapIdx >= 0) {
+      this.logGateReps = '';
+      this.logScreen = 'gate';
+      this.refresh();
+      return;
+    }
+    const additions = [];
+    for (let i = done; i < it.sets; i++) {
+      const target = SL.targetOf(it, i);
+      additions.push({ index: i, reps: target.reps, weight: SL.setWeight(it, en, i) });
+    }
+    if (SL.iconWouldClose((this.data.vm && this.data.vm.items) || [], it, en, it.sets - 1)) {
+      this.pendingClose = additions;
+      this.pendingCloseSlot = it.slotId;
+      this.setData({ closeConfirm: true });
+      return;
+    }
+    this.applyBatch(it, additions);
+  },
+  onLogGateReps(e) {
+    const val = String(e.detail.value == null ? '' : e.detail.value);
+    this.logGateReps = val;
+    const idx = val.trim() !== '' && !isNaN(Number(val)) ? Math.max(0, Math.round(Number(val))) : 0;
+    this.setData({ 'log.gateReps': val, 'log.gatePickerIdx': idx, 'log.gateCanSave': val.trim() !== '' });
+  },
+  onLogGateConfirm() {
+    if (this._writing || this._saving) return;
+    if (!authGate.requireLogin(this, () => this.onLogGateConfirm(), {
+      title: '记录训练组前，请先微信登录',
+      reason: '登录微信后，每次训练组与加重进度都会自动保存',
+      skipRefreshBeforeResume: true
+    })) return;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    if (!it) return;
+    const raw = String(this.logGateReps == null ? '' : this.logGateReps).trim();
+    if (raw === '') {
+      wx.showToast({ title: it.isCardio ? '请选择实际分钟' : '请选择末组实际次数', icon: 'none' });
+      return;
+    }
+    const en = this.entry(it.slotId);
+    SL.migrate(en, it);
+    const done = (en.groups || []).length;
+    const additions = [];
+    for (let i = done; i < it.sets - 1; i++) {
+      const target = SL.targetOf(it, i);
+      additions.push({ index: i, reps: target.reps, weight: SL.setWeight(it, en, i) });
+    }
+    additions.push({ index: it.sets - 1, reps: SL.clampReps(raw, it.inputType), weight: SL.setWeight(it, en, it.sets - 1) });
+    this.logGateReps = '';
+    if (SL.iconWouldClose((this.data.vm && this.data.vm.items) || [], it, en, it.sets - 1)) {
+      this.pendingClose = additions;
+      this.pendingCloseSlot = it.slotId;
+      this.setData({ closeConfirm: true });
+      return;
+    }
+    this.applyBatch(it, additions);
+  },
+  onLogGateCancel() {
+    this.logGateReps = '';
+    this.logWork();
+  },
+  onLogMoreIncomplete() {
+    this.setData({ logMoreOpen: false });
+    this.openMissSheet({ currentTarget: { dataset: { slot: this.logSlot } } });
+  },
+  onLogMoreSwap() {
+    this.setData({ logMoreOpen: false });
+    this.openSwap({ currentTarget: { dataset: { slot: this.logSlot } } });
+  },
+  onLogMoreSkip() {
+    this.setData({ logMoreOpen: false });
+    this.onSkip({ currentTarget: { dataset: { slot: this.logSlot } } });
+  },
+  onLogMoreUndo() {
+    this.setData({ logMoreOpen: false });
+    this.logUndo();
   },
 
   noop() {}

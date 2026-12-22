@@ -107,6 +107,49 @@ walkFiles(SOURCE, new Set(['cloudfunctions', 'node_modules']), (file) => {
 // 1.5 app.json 路由与 tabBar 导航完整性检查
 const appJson = JSON.parse(fs.readFileSync(path.join(SOURCE, 'app.json'), 'utf8'));
 assert.strictEqual(appJson.usingComponents && appJson.usingComponents['auth-sheet'], '/components/auth-sheet/auth-sheet', 'app.json 应全局注册 auth-sheet 组件');
+assert.strictEqual(appJson.usingComponents && appJson.usingComponents['exercise-stage'], '/components/exercise-stage/exercise-stage', 'app.json 应全局注册动态 exercise-stage 组件');
+
+// 1.5.5 动态动作图解组件与全 113 动作 Canvas 渲染回归校验
+{
+  [
+    'pages/train/train.wxml',
+    'pages/exercise-detail/exercise-detail.wxml',
+    'pages/library/library.wxml',
+    'pages/plan/plan.wxml',
+    'pages/onboarding/onboarding.wxml'
+  ].forEach((rel) => {
+    const wxml = fs.readFileSync(path.join(SOURCE, rel), 'utf8');
+    assert.ok(wxml.includes('<exercise-stage'), `页面应使用动态 <exercise-stage> 渲染动作图解: ${rel}`);
+  });
+  const Motion = require('../source/utils/exercise-motion.js');
+  const SvgCanvas = require('../source/utils/svg-canvas.js');
+  const noopCtx = () => {
+    let calls = 0;
+    const check = (...args) => {
+      for (const a of args) {
+        if (typeof a === 'number') assert.ok(Number.isFinite(a), 'Canvas 坐标不得为 NaN/Infinity');
+      }
+      calls++;
+    };
+    return {
+      getCalls: () => calls,
+      save: check, restore: check, translate: check, rotate: check, scale: check,
+      beginPath: check, moveTo: check, lineTo: check, quadraticCurveTo: check, bezierCurveTo: check,
+      closePath: check, arc: check, ellipse: check, fill: check, stroke: check, setLineDash: () => {},
+      clearRect: check
+    };
+  };
+  const ids = typeof Motion.ids === 'function' ? Motion.ids() : [];
+  assert.ok(ids.length >= 100, '动作库应包含完整动态动作集合');
+  let totalDrawCalls = 0;
+  for (const id of ids) {
+    const ctx = noopCtx();
+    SvgCanvas.renderMotionToCanvas(ctx, Motion.frameInner(id, 0.7), 240, 170);
+    assert.ok(ctx.getCalls() > 0, `动作 ${id} 动态帧应产出 Canvas 绘制指令`);
+    totalDrawCalls += ctx.getCalls();
+  }
+  assert.ok(totalDrawCalls > 10000, '全部动作应产生充足矢量绘制调用');
+}
 const tabPages = (appJson.tabBar && appJson.tabBar.list || []).map((t) => t.pagePath);
 assert.deepStrictEqual(tabPages, ['pages/train/train', 'pages/plan/plan', 'pages/stats/stats'], '底部 tabBar 应收敛为 3 Tab');
 assert.ok(appJson.pages.includes('pages/onboarding/onboarding'));
@@ -276,6 +319,7 @@ function createMockCloudServer() {
     Module._load = origLoad;
   }
 
+  let holdNextGate = null;
   return {
     cols,
     files,
@@ -285,12 +329,28 @@ function createMockCloudServer() {
       currentUnionid = unionid || '';
     },
     setMode(m) { mode = m; },
+    holdNextCall() {
+      let releaseFn;
+      const promise = new Promise((resolve) => { releaseFn = resolve; });
+      holdNextGate = { promise, entered: null };
+      const enteredPromise = new Promise((resolve) => { holdNextGate.entered = resolve; });
+      return {
+        waitUntilEntered: () => enteredPromise,
+        release: () => releaseFn()
+      };
+    },
     async callFunction(opts) {
       assert.strictEqual(opts.name, CLOUD_CFG.functionName, '云函数调用名必须为 training-api');
       if (mode === 'offline') {
         throw new Error('cloud.callFunction:fail request:fail timeout');
       }
       const res = await trainingApi.main(clone(opts.data || {}), {});
+      if (holdNextGate) {
+        const g = holdNextGate;
+        holdNextGate = null;
+        if (g.entered) g.entered();
+        await g.promise;
+      }
       return { result: clone(res) };
     },
     async uploadFile({ cloudPath, filePath }) {
@@ -657,6 +717,79 @@ async function runRuntimeChecks() {
   const activeAlphaRecs = Array.from(cloudServer.cols.training_records.values()).filter((r) => r._openid === 'oWeChatUser_Alpha_1001' && !r.deletedAt);
   assert.strictEqual(activeAlphaRecs.length, 1, '增量删除后云端应保留 1 条有效记录（被删记录软删标记）');
   console.log('✓ 弱网离线队列与联网自动补传验收通过');
+
+  // 3.6.5 在途同步竞态回归测试：模拟记组草稿 syncNow 仍在途中时完成整节训练出战报，旧云端快照绝不得回滚覆盖新记录或错删 record.save
+  {
+    const progIdRace = store.load().programs[0].id;
+    const raceDraft1 = {
+      day: 'B1',
+      date: '2026-12-22',
+      programId: progIdRace,
+      entries: {
+        T1_OHP: { w: 40, v: 5, groups: [{ reps: 5, weight: 40 }] }
+      }
+    };
+    store.saveOpen(raceDraft1);
+    const gate = cloudServer.holdNextCall();
+    const inFlightPromise = cloud.syncNow({ reason: 'draft_race' });
+    await gate.waitUntilEntered();
+
+    // 在途请求尚未返回时，用户继续记完动作（覆盖 draft.save）并完成整节训练写入 record.save（clearDraft: true）
+    const raceDraft2 = {
+      day: 'B1',
+      date: '2026-12-22',
+      programId: progIdRace,
+      entries: {
+        T1_OHP: { w: 40, v: 5, groups: [{ reps: 5, weight: 40 }, { reps: 5, weight: 40 }, { reps: 5, weight: 40 }] }
+      }
+    };
+    store.saveOpen(raceDraft2);
+    const dbRace = store.load();
+    const raceDayId = dbRace.days[0].id;
+    const raceSlotId = dbRace.days[0].slots[0].id;
+    const raceRec = GZ.saveRecord(dbRace, {
+      date: '2026-12-22',
+      day: raceDayId,
+      entries: {
+        [raceSlotId]: {
+          v: 5,
+          w: 40,
+          done: 3,
+          groups: [{ reps: 5, weight: 40 }, { reps: 5, weight: 40 }, { reps: 5, weight: 40 }]
+        }
+      },
+      createdAt: Date.now()
+    });
+    store.save(dbRace);
+    store.saveOpen(null, { fromCloud: true, savedAt: Date.now() });
+
+    // 放行第一条返回旧快照的在途请求（旧快照里没有 race_b1_20261222，且仍有旧草稿）
+    gate.release();
+    await inFlightPromise;
+    // 等待 finally 自动补发把新入队的 record.save 同步完
+    await new Promise((r) => setTimeout(r, 40));
+    await cloud.flushPending();
+
+    const dbAfterRace = store.load();
+    assert.ok(
+      dbAfterRace.records.some((r) => r.id === raceRec.id),
+      '旧在途草稿响应绝不得回滚冲掉刚刚完成的训练记录'
+    );
+    assert.strictEqual(store.loadOpen(), null, '完成训练后本地草稿不得被旧响应复活');
+    assert.ok(
+      cloudServer.cols.training_records.has(`oWeChatUser_Alpha_1001__${raceRec.id}`),
+      '新入队的 record.save 不得被旧队头切片误删，必须完整落盘云端 training_records'
+    );
+    const draftDocAfterRace = cloudServer.cols.training_drafts.get('oWeChatUser_Alpha_1001');
+    assert.ok(!draftDocAfterRace || !draftDocAfterRace.draft, 'record.save(clearDraft:true) 应原子清掉云端草稿');
+
+    // 清理测试记录以保持后续账号切换断言基准一致
+    const dbCleanRace = store.load();
+    GZ.deleteRecord(dbCleanRace, raceRec.id);
+    store.save(dbCleanRace);
+    await cloud.flushPending();
+    console.log('✓ 在途同步竞态回归验收通过（旧快照不覆盖新战报、record.save 不丢）');
+  }
 
   const alphaRecId = activeAlphaRecs[0].recordId;
   const alphaProgId = store.load().programs[0].id;
