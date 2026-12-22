@@ -4,7 +4,7 @@ Component({
   properties: {
     show: { type: Boolean, value: false },
     title: { type: String, value: '微信登录以保存训练数据' },
-    reason: { type: String, value: '授权微信头像与昵称后，自动同步云端训练计划、历史记录与战报名片' }
+    reason: { type: String, value: '授权微信头像与昵称后，自动保存你的训练计划、历史记录与战报名片' }
   },
   data: {
     nickName: '',
@@ -81,7 +81,7 @@ Component({
           this.triggerEvent('success', res);
           return res;
         }
-        const msg = (res && res.error && res.error.text) || '微信登录暂时不可用，请检查网络或小程序配置后重试';
+        const msg = (res && res.error && res.error.text) || '登录暂时不可用，请检查网络后重试';
         this.setData({ errorText: msg });
         return res;
       }).catch((err) => {

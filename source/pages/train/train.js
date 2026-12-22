@@ -242,7 +242,7 @@ Page({
         } : {
           kind: 'none',
           title: '先选一套训练计划',
-          sub: '两步按目标、场地与每周频次匹配，或自由浏览 18 套公开训练计划；数据按微信账号云端自动同步。',
+          sub: '两步按目标、场地与每周频次匹配，或自由浏览 18 套训练计划；登录微信后数据自动保存。',
           cta: '两步帮我选计划',
           subAction: '恢复已有备份'
         }
@@ -487,7 +487,7 @@ Page({
     const index = Number(e.currentTarget.dataset.i);
     if (!authGate.requireLogin(this, () => this.onQmDot({ currentTarget: { dataset: { slot, i: index } } }), {
       title: '记录训练组前，请先微信登录',
-      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端'
+      reason: '登录微信后，每次训练组与加重进度都会自动保存'
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it || it.skip) return;
@@ -522,7 +522,7 @@ Page({
     if (!this._qmGate || this._writing || this._saving) return;
     if (!authGate.requireLogin(this, () => this.onQmGateSave(), {
       title: '记录训练组前，请先微信登录',
-      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端',
+      reason: '登录微信后，每次训练组与加重进度都会自动保存',
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this._qmGate.slot);
@@ -553,7 +553,7 @@ Page({
     const slot = e.currentTarget.dataset.slot || this.focus;
     if (!authGate.requireLogin(this, () => this.onQmAll({ currentTarget: { dataset: { slot } } }), {
       title: '记录训练组前，请先微信登录',
-      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端'
+      reason: '登录微信后，每次训练组与加重进度都会自动保存'
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it || it.skip) return;
@@ -680,7 +680,7 @@ Page({
     if (!ms) return;
     if (!authGate.requireLogin(this, () => this.onMissSave(), {
       title: '保存实际完成前，请先微信登录',
-      reason: '登录微信后即可记录实际完成次数并同步至云端',
+      reason: '登录微信后即可保存实际完成次数',
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === ms.slot);
@@ -793,7 +793,7 @@ Page({
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.logSlot;
     if (!authGate.requireLogin(this, () => this.openSwap({ currentTarget: { dataset: { slot } } }), {
       title: '更换训练动作前，请先微信登录',
-      reason: '登录微信后即可调整训练动作并同步到云端计划'
+      reason: '登录微信后即可调整并保存你的训练动作'
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
     if (!it) return;
@@ -1033,7 +1033,7 @@ Page({
   save() {
     if (!authGate.requireLogin(this, () => this.save(), {
       title: '保存本次训练前，请先微信登录',
-      reason: '登录微信后将本次训练永久保存至你的云端训练档案',
+      reason: '登录微信后将本次训练永久保存至你的历史记录',
       skipRefreshBeforeResume: true
     })) return;
     const db = this.db();
@@ -1443,7 +1443,7 @@ Page({
     const index = Number(e.currentTarget.dataset.i);
     if (!authGate.requireLogin(this, () => this.onLogDot({ currentTarget: { dataset: { i: index } } }), {
       title: '记录训练组前，请先微信登录',
-      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端',
+      reason: '登录微信后，每次训练组与加重进度都会自动保存',
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
@@ -1580,7 +1580,7 @@ Page({
     if (this._writing) return;
     if (!authGate.requireLogin(this, () => this.logSave(), {
       title: '记录训练组前，请先微信登录',
-      reason: '登录微信后，每次训练组与加重进度都会自动同步到云端',
+      reason: '登录微信后，每次训练组与加重进度都会自动保存',
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);

@@ -5,7 +5,7 @@ function defaultData() {
   return {
     show: false,
     title: '微信登录以保存训练数据',
-    reason: '授权微信头像与昵称后，自动同步云端训练计划、历史记录与战报名片'
+    reason: '授权微信头像与昵称后，自动保存你的训练计划、历史记录与战报名片'
   };
 }
 
@@ -16,7 +16,7 @@ function openSheet(pageInst, opts) {
     authSheet: {
       show: true,
       title: opts.title || '微信登录以保存训练数据',
-      reason: opts.reason || '授权微信头像与昵称后，自动同步云端训练计划、历史记录与战报名片'
+      reason: opts.reason || '授权微信头像与昵称后，自动保存你的训练计划、历史记录与战报名片'
     }
   });
 }

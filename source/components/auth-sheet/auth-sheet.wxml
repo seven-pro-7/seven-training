@@ -4,7 +4,7 @@
     <view class="as-head">
       <view class="as-head-text">
         <text class="as-title">{{title || '微信登录以保存训练数据'}}</text>
-        <text class="as-sub">{{reason || '授权微信头像与昵称后，自动同步云端训练计划、历史记录与战报名片'}}</text>
+        <text class="as-sub">{{reason || '授权微信头像与昵称后，自动保存你的训练计划、历史记录与战报名片'}}</text>
       </view>
       <view class="as-close" bindtap="onCancel">×</view>
     </view>
@@ -17,7 +17,7 @@
         </button>
         <view class="as-av-meta">
           <text class="as-av-label">微信头像（推荐）</text>
-          <text class="as-av-hint">{{tempAvatarPath ? '已选好头像，登录后存入微信云存储' : '点击左侧圆形按钮选择微信头像'}}</text>
+          <text class="as-av-hint">{{tempAvatarPath ? '已选好头像，登录后自动保存' : '点击左侧圆形按钮选择微信头像'}}</text>
         </view>
       </view>
 
@@ -41,7 +41,7 @@
 
     <view class="as-actions">
       <button class="as-primary" bindtap="onConfirmFull" disabled="{{busy}}">
-        {{busy ? '正在登录微信云端…' : '微信授权并登录'}}
+        {{busy ? '正在登录…' : '微信授权并登录'}}
       </button>
       <button class="as-secondary" bindtap="onConfirmLite" disabled="{{busy}}">
         暂不完善资料，仅微信登录

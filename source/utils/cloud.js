@@ -34,24 +34,24 @@ function classifyError(err) {
   const msg = String((err && (err.message || err.errMsg)) || err || '');
   const code = err && (err.code || err.errCode);
   if (code === 'NO_OPENID') {
-    return { code: 'NO_OPENID', text: '未获取到微信身份，请在开发者工具配置真实小程序 AppID 后重试' };
+    return { code: 'NO_OPENID', text: '暂无法获取微信身份，请重新进入小程序再试' };
   }
   if (code === 'COLLECTION_MISSING' || /collection.*not exist|COLLECTION_MISSING/i.test(msg)) {
-    return {
-      code: 'COLLECTION_MISSING',
-      text: '云数据库集合待创建（users / training_programs / training_records / training_drafts / user_exercises）'
-    };
+    return { code: 'COLLECTION_MISSING', text: '服务正在准备中，请稍后再试' };
   }
-  if (/FunctionName.*not found|not found.*function|-501000|FUNCTION_NOT_FOUND|ResourceNotFound/i.test(msg)) {
-    return { code: 'FUNCTION_MISSING', text: '云函数 ' + cfg.functionName + ' 尚未部署，请在微信开发者工具右键上传并部署' };
+  if (/FunctionName.*not found|not found.*function|-501000|FUNCTION_NOT_FOUND|ResourceNotFound/i.test(msg) && !/STORAGE_BUCKET_NOT_FOUND|Storage bucket not found/i.test(msg)) {
+    return { code: 'FUNCTION_MISSING', text: '服务暂时不可用，请稍后再试' };
+  }
+  if (/STORAGE_BUCKET_NOT_FOUND|Storage bucket not found/i.test(msg)) {
+    return { code: 'STORAGE_UNAVAILABLE', text: '头像保存遇到一点问题，请稍后重试' };
   }
   if (/env.*invalid|非法.*env|not associated|未关联/i.test(msg)) {
-    return { code: 'ENV_INVALID', text: '当前 AppID 尚未绑定云开发环境 ' + cfg.envId };
+    return { code: 'ENV_INVALID', text: '服务暂时不可用，请稍后再试' };
   }
   if (/timeout|network|offline|fail.*request|ERR_CONNECTION|net::/i.test(msg)) {
-    return { code: 'OFFLINE', text: '当前弱网或离线，改动已暂存本机队列，联网后自动写入云端' };
+    return { code: 'OFFLINE', text: '当前网络较弱，改动已暂存本机，联网后会自动同步' };
   }
-  return { code: String(code || 'CLOUD_ERROR'), text: msg || '云端请求暂时不可用，已暂存本机队列' };
+  return { code: String(code || 'CLOUD_ERROR'), text: '同步暂时不可用，改动已暂存本机' };
 }
 
 function formatAgo(ts) {
@@ -67,7 +67,7 @@ function formatAgo(ts) {
 function callApi(action, payload) {
   if (!initialized) init();
   if (!cloudReady) {
-    return Promise.reject({ code: 'CLOUD_UNAVAILABLE', message: '微信云开发未就绪' });
+    return Promise.reject({ code: 'CLOUD_UNAVAILABLE', message: '服务暂未就绪，请稍后再试' });
   }
   return wx.cloud.callFunction({
     name: cfg.functionName,
@@ -75,7 +75,7 @@ function callApi(action, payload) {
   }).then((res) => {
     const body = res && res.result;
     if (!body || !body.ok) {
-      throw body || { code: 'EMPTY_RESULT', message: '云函数未返回有效响应' };
+      throw body || { code: 'EMPTY_RESULT', message: '服务暂时无响应，请稍后重试' };
     }
     return body;
   });
@@ -128,7 +128,7 @@ function init() {
   }
   if (typeof wx === 'undefined' || !wx.cloud || typeof wx.cloud.init !== 'function') {
     cloudReady = false;
-    store.saveCloudMeta({ state: 'unsupported', lastError: '基础库版本过低，暂不支持微信云开发', code: 'NO_WX_CLOUD' });
+    store.saveCloudMeta({ state: 'unsupported', lastError: '当前微信版本过低，请更新微信后使用', code: 'NO_WX_CLOUD' });
     return false;
   }
   try {
@@ -341,10 +341,51 @@ function logout() {
   return { ok: true, signedIn: false, status: statusSummary() };
 }
 
+function readAvatarAsDataUri(tempFilePath) {
+  return new Promise((resolve, reject) => {
+    if (typeof wx === 'undefined' || typeof wx.getFileSystemManager !== 'function') {
+      reject({ code: 'AVATAR_READ_UNSUPPORTED', message: '暂无法读取所选头像' });
+      return;
+    }
+    const readPath = (filePath) => {
+      try {
+        const fs = wx.getFileSystemManager();
+        const b64 = fs.readFileSync(filePath, 'base64');
+        const extMatch = String(filePath || '').match(/\.(png|jpg|jpeg|webp)$/i);
+        const ext = extMatch ? extMatch[1].toLowerCase() : 'jpeg';
+        const mime = ext === 'png' ? 'image/png' : (ext === 'webp' ? 'image/webp' : 'image/jpeg');
+        const dataUri = 'data:' + mime + ';base64,' + b64;
+        if (dataUri.length >= 180000) {
+          reject({ code: 'AVATAR_TOO_LARGE', message: '头像图片偏大，请重新选择' });
+          return;
+        }
+        resolve(dataUri);
+      } catch (e) {
+        reject({ code: 'AVATAR_READ_FAILED', message: '头像读取失败，请重新选择' });
+      }
+    };
+    if (typeof wx.compressImage === 'function') {
+      wx.compressImage({
+        src: tempFilePath,
+        quality: 70,
+        success: (cRes) => readPath((cRes && cRes.tempFilePath) || tempFilePath),
+        fail: () => readPath(tempFilePath)
+      });
+    } else {
+      readPath(tempFilePath);
+    }
+  });
+}
+
 function uploadAvatar(tempFilePath) {
   if (!initialized) init();
-  if (!cloudReady || typeof wx === 'undefined' || !wx.cloud || typeof wx.cloud.uploadFile !== 'function') {
-    return Promise.reject({ code: 'CLOUD_UNAVAILABLE', message: '微信云存储未就绪' });
+  if (!tempFilePath) return Promise.resolve('');
+  if (/^(cloud:\/\/|https:\/\/|data:image\/)/i.test(String(tempFilePath))) {
+    return Promise.resolve(String(tempFilePath));
+  }
+  const canCloudUpload = cloudReady && typeof wx !== 'undefined' && wx.cloud && typeof wx.cloud.uploadFile === 'function';
+  if (!canCloudUpload) {
+    return readAvatarAsDataUri(tempFilePath);
   }
   const openid = store.getAccountId() || 'user';
   const extMatch = String(tempFilePath || '').match(/\.(png|jpg|jpeg|webp)$/i);
@@ -354,8 +395,11 @@ function uploadAvatar(tempFilePath) {
     cloudPath: cloudPath,
     filePath: tempFilePath
   }).then((res) => {
-    if (!res || !res.fileID) throw { code: 'UPLOAD_FAILED', message: '头像上传云存储失败' };
-    return res.fileID;
+    if (res && res.fileID) return res.fileID;
+    return readAvatarAsDataUri(tempFilePath);
+  }).catch(() => {
+    // 存储桶未开通或网络波动时，自动降级为压缩后的轻量内联头像保存，确保用户选头像无感成功
+    return readAvatarAsDataUri(tempFilePath);
   });
 }
 
@@ -436,17 +480,17 @@ function statusSummary() {
   const openid = signedInNow ? (meta.openid || store.getAccountId() || '') : '';
   const envId = cfg.envId || '';
   if (!cfg.enabled || !envId) {
-    return { state: 'disabled', signedIn: signedInNow, label: '未启用云开发', detail: '数据暂存在本机', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
+    return { state: 'disabled', signedIn: signedInNow, label: '未开启同步', detail: '数据暂存在本机', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
   if (syncing || meta.state === 'syncing') {
-    return { state: 'syncing', signedIn: signedInNow, label: '云端同步中…', detail: pendingCount ? ('正在写入 ' + pendingCount + ' 项变更') : '正在连接微信账号云端数据', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
+    return { state: 'syncing', signedIn: signedInNow, label: '正在同步…', detail: pendingCount ? ('正在保存 ' + pendingCount + ' 项改动') : '正在获取最新训练记录', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
   if (!signedInNow) {
     return {
       state: 'logged_out',
       signedIn: false,
-      label: '未登录微信账号',
-      detail: '登录后自动同步云端计划、训练记录与战报名片',
+      label: '未登录',
+      detail: '登录后自动保存你的训练计划、历史记录与分享名片',
       envId,
       openid: '',
       maskedOpenid: '',
@@ -455,14 +499,14 @@ function statusSummary() {
     };
   }
   if (meta.code === 'FUNCTION_MISSING' || meta.code === 'COLLECTION_MISSING' || meta.code === 'ENV_INVALID' || meta.code === 'NO_OPENID') {
-    return { state: 'setup', signedIn: true, label: '待完成云开发配置', detail: meta.lastError || '', code: meta.code, envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
+    return { state: 'setup', signedIn: true, label: '服务暂时不可用', detail: '请稍后点击同步重试', code: meta.code, envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0 };
   }
   if (meta.code === 'OFFLINE') {
     return {
       state: 'offline',
       signedIn: true,
-      label: pendingCount ? ('离线 · 待上传 ' + pendingCount + ' 项') : '离线模式',
-      detail: meta.lastError || '改动已暂存当前账号队列，联网后自动写入云端',
+      label: pendingCount ? ('离线 · 待同步 ' + pendingCount + ' 项') : '离线模式',
+      detail: '改动已暂存本机，联网后会自动同步',
       envId,
       openid,
       maskedOpenid: maskOpenid(openid),
@@ -472,14 +516,14 @@ function statusSummary() {
     };
   }
   if (meta.lastError) {
-    return { state: 'error', signedIn: true, label: '云端连接异常', detail: meta.lastError, code: meta.code || '', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0, lastSyncAt: meta.lastSyncAt || 0 };
+    return { state: 'error', signedIn: true, label: '同步暂未完成', detail: '请稍后重试，或点击右侧同步', code: meta.code || '', envId, openid, maskedOpenid: maskOpenid(openid), pendingCount, dirty: pendingCount > 0, lastSyncAt: meta.lastSyncAt || 0 };
   }
   if (meta.lastSyncAt && openid) {
     return {
       state: 'synced',
       signedIn: true,
-      label: pendingCount ? ('待上传 ' + pendingCount + ' 项 · 上次 ' + formatAgo(meta.lastSyncAt)) : ('微信已登录 · ' + formatAgo(meta.lastSyncAt)),
-      detail: '云开发环境 ' + envId + ' · 账号 ' + maskOpenid(openid),
+      label: pendingCount ? ('待同步 ' + pendingCount + ' 项 · 上次 ' + formatAgo(meta.lastSyncAt)) : ('已同步 · ' + formatAgo(meta.lastSyncAt)),
+      detail: '训练数据已安全保存，换设备也能无缝续练',
       envId,
       openid,
       maskedOpenid: maskOpenid(openid),
@@ -491,8 +535,8 @@ function statusSummary() {
   return {
     state: 'idle',
     signedIn: true,
-    label: '正在连接微信云开发',
-    detail: '环境 ' + envId + ' · 点击立即同步',
+    label: '已登录',
+    detail: '点击右侧按钮可立即同步最新数据',
     envId,
     openid,
     maskedOpenid: maskOpenid(openid),

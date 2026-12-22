@@ -328,7 +328,7 @@ Page({
   saveSlotWeight() {
     if (!authGate.requireLogin(this, () => this.saveSlotWeight(), {
       title: '调整训练重量前，请先微信登录',
-      reason: '登录微信后即可保存你的计划调整并实时同步至云端',
+      reason: '登录微信后即可保存你的计划调整',
       skipRefreshBeforeResume: true
     })) return;
     const sh = this.data.slotSheet;
@@ -353,7 +353,7 @@ Page({
     if (!name || name === sh.name) return;
     if (!authGate.requireLogin(this, () => this.onSlotSwap({ detail: { value: idx } }), {
       title: '更换训练动作前，请先微信登录',
-      reason: '登录微信后即可保存动作编排并实时同步至云端',
+      reason: '登录微信后即可保存你的动作编排',
       skipRefreshBeforeResume: true
     })) return;
     const db = store.load();
@@ -408,7 +408,7 @@ Page({
   startSelectedPlan() {
     if (!authGate.requireLogin(this, () => this.startSelectedPlan(), {
       title: '开启训练计划前，请先微信登录',
-      reason: '授权微信头像与昵称后，为你开启计划并同步至云端训练档案',
+      reason: '授权微信头像与昵称后，为你开启计划并自动保存进度',
       skipRefreshBeforeResume: true
     })) return;
     const preview = this.data.preview;
