@@ -958,10 +958,89 @@ async function runRuntimeChecks() {
   pages.stats.toggleRules();
   assert.strictEqual(pages.stats.data.rulesOpen, true);
   assert.ok(Array.isArray(pages.stats.data.rev.rules) && pages.stats.data.rev.rules.some((r) => Array.isArray(r.rows) && r.rows.length > 0), 'M1: 进阶规则速查应渲染三列矩阵 rows');
-  // 目标 seg=2：目标挑战/已点亮两栏 + 自定义切换周期挑战并同步云端
+  // 目标 seg=2：目标挑战/已点亮两栏 + 进度数值精确校验 + 自定义切换周期挑战并同步云端
   pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
   assert.strictEqual(pages.stats.data.gtab, 0, 'M1: 目标页默认进入「目标挑战」栏');
   assert.strictEqual(pages.stats.data.periodCards.length, 2, 'M1: 目标挑战栏应同屏呈现本周与本月双阶段挑战卡');
+  pages.stats.data.periodCards.forEach((pc) => {
+    const expectRaw = pc.target > 0 ? Math.min(100, Math.round((pc.current / pc.target) * 100)) : 0;
+    assert.strictEqual(pc.rawPct, expectRaw, `M1: 目标卡 ${pc.scope} rawPct(${pc.rawPct}) 必须等于 current/target 百分比(${expectRaw})，禁止双乘 100`);
+    const expectBar = pc.current > 0 ? Math.max(6, expectRaw) : 0;
+    assert.strictEqual(pc.pct, expectBar, `M1: 目标卡 ${pc.scope} 进度条宽度 pct(${pc.pct}) 必须等于 ${expectBar}`);
+    assert.ok(pc.periodText && pc.periodText.length > 0, `M1: 目标卡 ${pc.scope} 应填充日期区间 periodText`);
+    assert.ok(pc.valueText.includes('/'), `M1: 目标卡 ${pc.scope} valueText(${pc.valueText}) 应同时包含分子与分母`);
+    assert.ok(pc.statusText && pc.statusText !== '进行中', `M1: 目标卡 ${pc.scope} 应透传 goals.progressText`);
+  });
+  // 额外构造本周仅 1 练（1/4 = 25%）场景（临时 stub store.load，不污染云端 34 条状态），实测进度条绝不能被双乘 100 截成 100%
+  const todayStr = GZ.today();
+  const dbOneThisWeek = GZ.normalize(GZ.defaults(false));
+  GZ.saveRecord(dbOneThisWeek, { date: todayStr, day: 'A1', entries: { A1_1: { v: 5, w: 60 }, A1_2: { v: '完成', w: 40 }, A1_3: { v: 18, w: 30 } } });
+  const origStoreLoad = store.load;
+  store.load = () => dbOneThisWeek;
+  pages.stats.viewPid = GZ.activePid(dbOneThisWeek);
+  pages.stats.onShow();
+  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
+  const wkOne = pages.stats.data.periodCards.find((c) => c.scope === 'week');
+  assert.strictEqual(wkOne.current, 1);
+  assert.strictEqual(wkOne.target, 4);
+  assert.strictEqual(wkOne.rawPct, 25, 'M1: 本周 1/4 练 rawPct 应精确为 25');
+  assert.strictEqual(wkOne.pct, 25, 'M1: 本周 1/4 练进度条宽应精确为 25%，绝不能是 100%');
+  assert.strictEqual(wkOne.valueText, '1 / 4 练');
+  assert.ok(pages.stats.data.nextTargets.every((t) => t.pctText && (t.pct === 0 ? t.pctText === '待开启' : t.barPct >= 4)), 'M1: 下一步解锁进度文案与条宽应正确');
+  store.load = origStoreLoad;
+  pages.stats.viewPid = gzPid;
+  pages.stats.onShow();
+  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
+
+  // 单个动作详情页：KPI / 估算 1RM 趋势 / 每次容量 / 最近记录 + Canvas2D 严格绘制零异常
+  const exDetailVerifyPage = instantiatePage('exercise-detail', 'pages/exercise-detail/exercise-detail.js');
+  const drawnCharts = [];
+  const origSelectQuery = mockWx.createSelectorQuery;
+  mockWx.createSelectorQuery = () => {
+    let curId = '';
+    return {
+      in() { return this; },
+      select(sel) { curId = sel; return this; },
+      fields() { return this; },
+      exec(cb) {
+        const ctx = {
+          scale() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {},
+          closePath() {}, stroke() {}, fill() {}, fillRect() {}, rect() {}, save() {}, restore() {}, clip() {},
+          fillText() {}, setLineDash() {}, measureText(t) { return { width: String(t || '').length * 7 }; },
+          createLinearGradient() {
+            return {
+              addColorStop(_stop, color) {
+                assert.strictEqual(typeof color, 'string', `Canvas addColorStop 必须传入字符串色值，收到: ${color} (${curId})`);
+                assert.ok(color && color !== 'undefined', `Canvas addColorStop 色值不能为空 (${curId})`);
+              }
+            };
+          },
+          set strokeStyle(v) {
+            assert.ok(typeof v === 'string' && v && v !== 'undefined', `Canvas strokeStyle 不能为 ${v} (${curId})`);
+          },
+          set fillStyle(v) {
+            if (typeof v === 'object' && v !== null) return;
+            assert.ok(typeof v === 'string' && v && v !== 'undefined', `Canvas fillStyle 不能为 ${v} (${curId})`);
+          }
+        };
+        drawnCharts.push(curId);
+        cb([{ width: 320, height: 180, node: { width: 320, height: 180, getContext: () => ctx } }]);
+      }
+    };
+  };
+  exDetailVerifyPage.onLoad({ name: encodeURIComponent('杠铃深蹲'), pid: encodeURIComponent(gzPid) });
+  await new Promise((r) => setTimeout(r, 30));
+  mockWx.createSelectorQuery = origSelectQuery;
+  assert.strictEqual(exDetailVerifyPage.data.showPerfCard, true, '动作详情: 重量走势卡应显示');
+  assert.strictEqual(exDetailVerifyPage.data.showE1Card, true, '动作详情: 估算 1RM 趋势卡应显示');
+  assert.strictEqual(exDetailVerifyPage.data.showVolCard, true, '动作详情: 每次容量卡应显示');
+  const e1Kpi = exDetailVerifyPage.data.kpis.find((k) => k.label === '估算 1RM');
+  assert.ok(e1Kpi && e1Kpi.value && e1Kpi.value !== '—', '动作详情: 杠铃深蹲估算 1RM KPI 不应为空');
+  assert.ok(exDetailVerifyPage.data.e1Stats.length >= 3, '动作详情: 34 条记录应完整渲染 1RM 趋势统计指标');
+  assert.ok(exDetailVerifyPage.data.recent.length > 0 && exDetailVerifyPage.data.recent.some((r) => r.e1Val), '动作详情: 最近记录应包含估算 1RM 数值');
+  assert.ok(drawnCharts.includes('#c_ex_w') && drawnCharts.includes('#c_ex_e1') && drawnCharts.includes('#c_ex_v'), '动作详情: 三张 Canvas 图（重量/1RM/容量）必须全部无异常绘制完成');
+  exDetailVerifyPage.onUnload();
+
   pages.stats.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
   assert.strictEqual(pages.stats.data.periodSheetOpen, true, 'M1: 点击「换一个」应弹出周期挑战候选面板');
   const altIdx = pages.stats.data.periodSheetOptions.findIndex((o) => !o.active);
