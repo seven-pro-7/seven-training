@@ -408,22 +408,44 @@ function parseJsonLoose(raw) {
   throw new Error('无法解析 tcb CLI JSON 输出: ' + s.slice(0, 240));
 }
 
+function unwrapEjson(v) {
+  if (v === null || v === undefined || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(unwrapEjson);
+  const keys = Object.keys(v);
+  if (keys.length === 1) {
+    const k = keys[0];
+    if (k === '$numberInt' || k === '$numberLong' || k === '$numberDouble') return Number(v[k]);
+    if (k === '$oid') return String(v[k]);
+    if (k === '$date') {
+      const inner = v[k];
+      if (inner && typeof inner === 'object' && inner.$numberLong !== undefined) return Number(inner.$numberLong);
+      return Number(inner) || inner;
+    }
+  }
+  const out = {};
+  for (let i = 0; i < keys.length; i++) {
+    out[keys[i]] = unwrapEjson(v[keys[i]]);
+  }
+  return out;
+}
+
 function decodeRunCommandsRows(resp) {
   const root = (resp && (resp.Response || resp.data || resp)) || {};
   const list = root.Items || root.Data || root.items || root.data || [];
   if (!Array.isArray(list)) return [];
   const out = [];
-  list.forEach((item) => {
-    if (typeof item === 'string') {
+  function pushEntry(entry) {
+    if (typeof entry === 'string') {
       try {
-        const parsed = JSON.parse(item);
-        if (Array.isArray(parsed)) parsed.forEach((x) => out.push(x));
-        else out.push(parsed);
+        pushEntry(JSON.parse(entry));
       } catch (e) {}
-    } else if (item && typeof item === 'object') {
-      out.push(item);
+    } else if (Array.isArray(entry)) {
+      entry.forEach(pushEntry);
+    } else if (entry && typeof entry === 'object') {
+      out.push(unwrapEjson(entry));
     }
-  });
+  }
+  list.forEach(pushEntry);
   return out;
 }
 
@@ -434,30 +456,42 @@ function decodeRunCommandsRows(resp) {
 function createTcbCliDatabase(envId, tcbBin) {
   const bin = tcbBin || resolveTcbBin();
 
-  function runMongo(cmdObj) {
+  function runMongo(tableName, commandType, mongoCmd) {
     const payload = JSON.stringify({
       EnvId: envId,
       MgoCommands: [
-        Object.assign({
-          Type: cmdObj.Type || 'QUERY'
-        }, cmdObj)
+        {
+          TableName: tableName,
+          CommandType: commandType,
+          Command: JSON.stringify(mongoCmd)
+        }
       ]
     });
     const out = execFileSync(bin, [
       'api', 'tcb', 'RunCommands',
       '--api-version', '2018-06-08',
-      '--params', payload,
+      '--body', payload,
       '--json'
     ], {
       encoding: 'utf8',
       maxBuffer: 16 * 1024 * 1024
     });
     const parsed = parseJsonLoose(out);
+    if (parsed && parsed.error) {
+      throw new Error(`tcb api CLI 失败: ${typeof parsed.error === 'string' ? parsed.error : JSON.stringify(parsed.error)}`);
+    }
     if (parsed && parsed.Response && parsed.Response.Error) {
       const err = parsed.Response.Error;
       throw new Error(`TCB RunCommands 失败 [${err.Code}]: ${err.Message}`);
     }
-    return parsed;
+    const rows = decodeRunCommandsRows(parsed);
+    if (commandType !== 'QUERY' && rows[0]) {
+      const r0 = rows[0];
+      if (r0.ok === 0 || (Array.isArray(r0.writeErrors) && r0.writeErrors.length > 0)) {
+        throw new Error(`Mongo 写入失败 (${tableName}/${commandType}): ${JSON.stringify(r0)}`);
+      }
+    }
+    return rows;
   }
 
   return {
@@ -467,42 +501,34 @@ function createTcbCliDatabase(envId, tcbBin) {
         doc(id) {
           return {
             async get() {
-              const resp = runMongo({
-                Type: 'QUERY',
-                Collection: colName,
-                Filter: JSON.stringify({ _id: id }),
-                Limit: 1
+              const rows = runMongo(colName, 'QUERY', {
+                find: colName,
+                filter: { _id: id },
+                skip: 0,
+                limit: 1
               });
-              const rows = decodeRunCommandsRows(resp);
               return { data: rows[0] || null };
             },
             async set(data) {
               const fullDoc = Object.assign({ _id: id }, clone(data));
               const exists = await this.get();
               if (exists && exists.data) {
-                runMongo({
-                  Type: 'UPDATE',
-                  Collection: colName,
-                  Filter: JSON.stringify({ _id: id }),
-                  Update: JSON.stringify(fullDoc),
-                  Upsert: true,
-                  Multi: false
+                runMongo(colName, 'UPDATE', {
+                  update: colName,
+                  updates: [{ q: { _id: id }, u: fullDoc, upsert: true, multi: false }]
                 });
               } else {
-                runMongo({
-                  Type: 'INSERT',
-                  Collection: colName,
-                  Documents: [JSON.stringify(fullDoc)]
+                runMongo(colName, 'INSERT', {
+                  insert: colName,
+                  documents: [fullDoc]
                 });
               }
               return { _id: id };
             },
             async remove() {
-              runMongo({
-                Type: 'DELETE',
-                Collection: colName,
-                Filter: JSON.stringify({ _id: id }),
-                Multi: false
+              runMongo(colName, 'DELETE', {
+                delete: colName,
+                deletes: [{ q: { _id: id }, limit: 1 }]
               });
               return { stats: { removed: 1 } };
             }
@@ -515,14 +541,13 @@ function createTcbCliDatabase(envId, tcbBin) {
             skip(n) { skipN = n || 0; return q; },
             limit(n) { limitN = n || 100; return q; },
             async get() {
-              const resp = runMongo({
-                Type: 'QUERY',
-                Collection: colName,
-                Filter: JSON.stringify(cond || {}),
-                Skip: skipN,
-                Limit: limitN
+              const rows = runMongo(colName, 'QUERY', {
+                find: colName,
+                filter: cond || {},
+                skip: skipN,
+                limit: limitN
               });
-              return { data: decodeRunCommandsRows(resp) };
+              return { data: rows };
             }
           };
           return q;
@@ -695,6 +720,9 @@ async function main() {
 }
 
 module.exports = {
+  unwrapEjson,
+  decodeRunCommandsRows,
+  createTcbCliDatabase,
   buildMigrationBundle,
   simulateBootstrap,
   verifyRoundtrip,
