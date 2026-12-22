@@ -248,19 +248,19 @@
     <view class="home-me-btn" style="top: {{navTop}}px; height: {{navHeight}}px;" bindtap="goMe" aria-role="button" aria-label="设置">
       <view class="gear-dot"></view>
     </view>
-    <view class="home-scroll {{(home.started && home.mode !== 'edit' && home.mode !== 'ready') ? 'has-links' : ''}}" style="padding-top: {{topInset}}px;">
+    <view class="home-scroll {{home.showFoot ? 'has-foot' : ''}}" style="padding-top: {{topInset}}px;">
       <view class="session-guide">
         <view class="pedestal" wx:if="{{companionEnabled}}" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
           <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
           <view class="ground-shadow"></view>
         </view>
         <text class="guide-title">{{home.prompt}}</text>
-        <view class="today-rec-pill" wx:if="{{todayRecId}}" bindtap="openTodayShare">今日已练 · 查看战报 ›</view>
       </view>
       <view class="training-block">
-      <view class="session-context {{home.isNextWeek ? 'is-next-week' : ''}}">
+      <view class="session-context {{home.isNextWeek ? 'is-next-week' : (home.nextDayPreview ? 'is-preview' : '')}}">
         <text class="when-line">{{home.stamp}}</text>
-        <text class="next-week-pill" wx:if="{{home.isNextWeek}}">本周已完成</text>
+        <view class="preview-pill" wx:if="{{home.nextDayPreview}}" bindtap="openTodayShare">今日已练 · 战报 ›</view>
+        <text class="next-week-pill" wx:elif="{{home.isNextWeek}}">本周已完成</text>
         <text class="session-position" wx:else>第 {{home.index}} / {{home.total}} 个动作</text>
       </view>
 
@@ -416,15 +416,6 @@
                 </view>
               </view>
 
-              <view class="qm-effort" wx:if="{{qm.showEffort}}">
-                <text class="qm-eff-k">末组感受</text>
-                <view class="qm-eff-ops">
-                  <text class="qm-eff-chip {{qm.effort === 'easy' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="easy" bindtap="onQmEffort">轻松</text>
-                  <text class="qm-eff-chip {{qm.effort === 'just_right' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="just_right" bindtap="onQmEffort">刚好</text>
-                  <text class="qm-eff-chip {{qm.effort === 'hard' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="hard" bindtap="onQmEffort">吃力</text>
-                </view>
-              </view>
-
               <view class="qm-verdict" wx:if="{{qm.preview}}">
                 <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
                 <text class="qm-vn" wx:if="{{qm.preview.nextStage}}">下次 {{qm.preview.nextWeight ? qm.preview.nextWeight + ' ' + qm.unit + ' · ' : ''}}{{qm.preview.nextStage}}</text>
@@ -433,7 +424,6 @@
               <view class="qm-result">
                 <text class="qm-act primary" wx:if="{{qm.hasAutoRemaining}}" data-slot="{{qm.slot}}" bindtap="onQmAll">{{qm.fillLabel || '按目标完成'}}</text>
                 <text class="qm-act" wx:if="{{!qm.isCardio}}" data-slot="{{qm.slot}}" bindtap="openMissSheet">未完成</text>
-                <text class="qm-act qm-act-detail" data-slot="{{qm.slot}}" bindtap="onOpenDetail">详情与动画 ›</text>
               </view>
             </block>
             <view class="qm-result" wx:else>
@@ -447,12 +437,10 @@
       </block>
       </view>
     </view>
-    <view class="home-action" wx:if="{{!vm.locked}}">
+    <view class="home-action" wx:if="{{!vm.locked && home.showFoot}}">
       <view wx:if="{{home.mode === 'retry'}}" class="save-fail-note">这次训练还没记到本机。可以再试一次。</view>
       <button wx:if="{{home.mode === 'retry'}}" class="home-cta" bindtap="onSubmit">完成训练</button>
       <button wx:elif="{{home.mode === 'edit'}}" class="home-cta" bindtap="onSubmit">保存修改</button>
-      <button wx:elif="{{home.mode === 'log'}}" class="home-cta" bindtap="onStart">{{home.cta}}</button>
-      <view class="home-links" wx:if="{{home.started && home.mode !== 'edit' && home.mode !== 'ready'}}"><text data-slot="{{home.slot}}" bindtap="openSwap">换动作</text><text class="sep">·</text><text data-slot="{{home.slot}}" bindtap="onSkip">{{home.skipLabel}}</text></view>
     </view>
   </view>
 
@@ -477,6 +465,19 @@
       <button class="home-cta" bindtap="onCloseConfirmYes">记下并完成</button>
       <view class="text-link" bindtap="onCloseConfirmNo">取消</view>
     </view>
+  </view>
+  <!-- 完成训练过渡庆祝屏（1.6s 自动进入战报，或轻点跳过） -->
+  <view class="finish-celebrate" wx:if="{{celebrate}}" bindtap="onCelebrateSkip" aria-role="button" aria-label="继续查看本次训练总结">
+    <view class="celebrate-particles">
+      <view class="cel-dot" wx:for="{{celebrate.particles}}" wx:key="index" style="--dx: {{item.dx}}px; --dy: {{item.dy}}px; animation-delay: {{item.d}}ms;"></view>
+    </view>
+    <view class="pedestal">
+      <image class="companion-slot cel-avatar" src="{{celebrate.coachSrc}}" mode="aspectFit" aria-label="训练伙伴庆祝" />
+      <view class="ground-shadow"></view>
+    </view>
+    <text class="celebrate-headline">{{celebrate.headline}}</text>
+    <text class="celebrate-line">{{celebrate.subline}}</text>
+    <text class="celebrate-skip">轻点继续</text>
   </view>
   <view class="finish-screen" wx:if="{{result}}" style="padding-top: {{topInset}}px;">
     <view class="fin-top" wx:if="{{result.planTag}}">
