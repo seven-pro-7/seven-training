@@ -1,18 +1,18 @@
 <view class="page">
-  <view class="sec-h">微信账号 · 云开发数据</view>
+  <view class="sec-h">我的账号</view>
   <view class="card acct-card acct-guest" wx:if="{{!signedIn}}">
     <view class="acct-head">
       <view class="wx-av-btn wx-av-guest">
         <view class="wx-av-ph guest">未</view>
       </view>
       <view class="acct-info">
-        <text class="acct-name">未登录微信账号</text>
-        <text class="acct-sub">登录后自动同步云端训练计划、历史记录与战报名片</text>
+        <text class="acct-name">未登录</text>
+        <text class="acct-sub">登录后自动保存你的训练计划、历史记录与战报名片</text>
       </view>
       <view class="btn-login" bindtap="onOpenLogin">微信登录</view>
     </view>
     <view class="acct-meta">
-      <text class="cap">当前为游客只读模式 · 开始训练或修改参数时将引导登录</text>
+      <text class="cap">当前为浏览模式 · 开始训练或修改设置时将引导登录</text>
     </view>
   </view>
   <view class="card acct-card" wx:else>
@@ -26,14 +26,13 @@
         <view class="cloud-row">
           <view class="cloud-dot {{cloudStatus.state}}"></view>
           <text class="acct-status">{{cloudStatus.label}}</text>
-          <text class="acct-id" wx:if="{{cloudStatus.accountLabel}}">· {{cloudStatus.accountLabel}}</text>
         </view>
         <text class="acct-sub" wx:if="{{cloudStatus.detail}}">{{cloudStatus.detail}}</text>
       </view>
       <view class="btn-small" bindtap="onSyncNow">同步</view>
     </view>
     <view class="acct-meta">
-      <text class="cap">共 {{recordCount}} 条云端训练记录 · 按微信账号严格隔离存储</text>
+      <text class="cap">已记录 {{recordCount}} 次训练</text>
       <text class="av-clear" wx:if="{{profile.avatar}}" bindtap="onClearAvatar">清除头像</text>
     </view>
   </view>
@@ -55,7 +54,7 @@
     </view>
   </view>
 
-  <view class="sec-h">微信资料与分享名片</view>
+  <view class="sec-h">个人资料与分享名片</view>
   <view class="list">
     <view class="cell">
       <text class="flex1">微信昵称</text>
@@ -77,9 +76,9 @@
     </view>
     <view class="cell"><text class="flex1">卡片公开当天体重</text><switch checked="{{profile.showWeight}}" color="#141414" bindchange="onProfileWeight" /></view>
   </view>
-  <view class="sec-f">点击顶部头像可直接使用微信头像并存入云存储；昵称与签名会同步保存在云端并用于战报海报。</view>
+  <view class="sec-f">点击顶部头像可一键使用微信头像；昵称与签名会自动保存并用于战报海报。</view>
 
-  <view class="sec-h">基础数据底座 · 全计划共用</view>
+  <view class="sec-h">基础数据 · 全计划共用</view>
   <view class="list">
     <view class="cell" wx:for="{{lifts}}" wx:key="key">
       <text class="flex1">{{item.name}} 1RM</text>
@@ -94,7 +93,7 @@
     <view class="cell"><text class="flex1">取整档位</text><input class="f-in num" type="digit" value="{{p.rounding}}" data-k="rounding" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
     <view class="cell"><text class="flex1">杠铃杆重</text><input class="f-in num" type="digit" value="{{p.barWeight}}" data-k="barWeight" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
   </view>
-  <view class="sec-f">四大项 1RM、体重、器材参数与我的基线属于个人云端基础数据，切换计划保持不变。</view>
+  <view class="sec-f">四大项 1RM、体重、器材参数与动作基线为个人基础数据，切换计划时保持不变。</view>
   <view class="list">
     <view class="cell tap" bindtap="openBaselines"><text class="flex1">我的基线</text><text class="val">{{baselineText}}</text><text class="chev">›</text></view>
     <view class="cell tap" bindtap="openLib"><text class="flex1">动作库</text><text class="val">{{libCount}} 个</text><text class="chev">›</text></view>
@@ -196,17 +195,17 @@
   </block>
 
   <block wx:if="{{signedIn}}">
-    <view class="sec-h">账号数据管理</view>
+    <view class="sec-h">数据管理</view>
     <view class="list">
-      <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空云端训练记录</text></view>
-      <view class="cell tap" bindtap="restore"><text class="flex1 red">重置当前账号为空白档案</text></view>
+      <view class="cell tap" bindtap="clearRecords"><text class="flex1 red">清空训练记录</text></view>
+      <view class="cell tap" bindtap="restore"><text class="flex1 red">重置全部训练数据</text></view>
     </view>
     <view class="list logout-list">
       <view class="cell tap logout-cell" bindtap="onLogout"><text class="logout-txt">退出登录</text></view>
     </view>
-    <view class="sec-f">退出登录仅退出本机当前会话，云端训练计划与历史记录完整保留，下次微信登录自动恢复。</view>
+    <view class="sec-f">退出登录不会丢失任何数据，下次微信登录自动恢复你的计划与记录。</view>
   </block>
-  <view class="sec-f" wx:else>登录后即可同步个人资料、云端训练计划与历史记录，并随时管理当前账号数据。</view>
+  <view class="sec-f" wx:else>登录后可自动保存个人资料、训练计划与历史记录，换设备也不丢数据。</view>
 
   <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

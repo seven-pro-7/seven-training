@@ -228,15 +228,15 @@ Page({
 
   onOpenLogin() {
     authGate.openSheet(this, {
-      title: '微信登录并同步训练档案',
-      reason: '授权微信头像与昵称后，自动同步你的云端训练计划、历史记录与战报名片'
+      title: '微信登录并同步训练记录',
+      reason: '授权微信头像与昵称后，自动保存你的训练计划、历史记录与分享名片'
     });
   },
 
   mutate(fn, tip) {
     if (!authGate.requireLogin(this, () => this.mutate(fn, tip), {
       title: '修改训练参数前，请先微信登录',
-      reason: '登录微信后，参数调整会实时保存并同步至云端训练档案'
+      reason: '登录后你的参数调整会自动保存，换设备也能无缝续练'
     })) {
       this.refresh();
       return;
@@ -245,7 +245,7 @@ Page({
     fn(db);
     store.save(db);
     this.refresh();
-    if (tip !== false) wx.showToast({ title: tip || '已更新，已同步云端', icon: 'none' });
+    if (tip !== false) wx.showToast({ title: tip || '已保存', icon: 'none' });
   },
 
   goPlans() { wx.switchTab({ url: '/pages/plan/plan' }); },
@@ -258,9 +258,9 @@ Page({
     cloud.syncNow({ reason: 'manual' }).then((res) => {
       this.refresh();
       if (res && res.ok) {
-        wx.showToast({ title: res.dataChanged ? '已从云端更新最新数据' : '已与微信云端同步', icon: 'success' });
+        wx.showToast({ title: res.dataChanged ? '已更新最新数据' : '已是最新数据', icon: 'success' });
       } else {
-        const msg = (res && res.error && res.error.text) || (res && res.status && res.status.detail) || '同步未完成';
+        const msg = (res && res.error && res.error.text) || (res && res.status && res.status.detail) || '同步暂未完成';
         wx.showToast({ title: msg, icon: 'none', duration: 2600 });
       }
     });
@@ -282,7 +282,7 @@ Page({
       cfgAt: db.cfgAt
     });
     this.refresh();
-    if (tip !== false) wx.showToast({ title: tip || '微信账号资料已保存', icon: 'none' });
+    if (tip !== false) wx.showToast({ title: tip || '资料已保存', icon: 'none' });
     return req;
   },
 
@@ -291,7 +291,7 @@ Page({
     const val = e.detail.value;
     if (!authGate.requireLogin(this, () => this.onProfile({ currentTarget: { dataset: { k } }, detail: { value: val } }), {
       title: '编辑个人资料前，请先微信登录',
-      reason: '登录微信后，昵称、签名与名片设置会同步保存到云端'
+      reason: '登录后可保存你的昵称、签名与分享名片设置'
     })) {
       this.refresh();
       return Promise.resolve();
@@ -299,14 +299,14 @@ Page({
     const db = store.load();
     const pp = Share.profile(db.params.shareProfile);
     pp[k] = val;
-    return this.persistProfileToCloud(pp, '资料已保存到云端');
+    return this.persistProfileToCloud(pp, '资料已保存');
   },
 
   onProfileWeight(e) {
     const val = !!e.detail.value;
     if (!authGate.requireLogin(this, () => this.onProfileWeight({ detail: { value: val } }), {
       title: '修改名片偏好前，请先微信登录',
-      reason: '登录微信后即可保存你的分享名片设置'
+      reason: '登录后即可保存你的分享名片设置'
     })) {
       this.refresh();
       return Promise.resolve();
@@ -321,7 +321,7 @@ Page({
     const idx = Number(e.detail.value) || 0;
     if (!authGate.requireLogin(this, () => this.onProfileGender({ detail: { value: idx } }), {
       title: '修改个人资料前，请先微信登录',
-      reason: '登录微信后即可保存你的个人资料到云端'
+      reason: '登录后即可保存你的个人资料'
     })) {
       this.refresh();
       return Promise.resolve();
@@ -330,16 +330,15 @@ Page({
     const db = store.load();
     const pp = Share.profile(db.params.shareProfile);
     pp.gender = opt.key;
-    return this.persistProfileToCloud(pp, '资料已保存到云端');
+    return this.persistProfileToCloud(pp, '资料已保存');
   },
 
-  // 微信原生头像选择 + 上传至微信云存储（avatars/<openid>/...）
   onChooseAvatar(e) {
     const tempUrl = e && e.detail && e.detail.avatarUrl;
     if (!tempUrl) return Promise.resolve();
     if (!authGate.requireLogin(this, () => this.onChooseAvatar({ detail: { avatarUrl: tempUrl } }), {
-      title: '上传微信头像前，请先微信登录',
-      reason: '登录后将把所选微信头像安全存入你的专属云存储空间'
+      title: '设置头像前，请先微信登录',
+      reason: '登录后即可设置并保存你的微信头像'
     })) return Promise.resolve();
     this.setData({ avatarUploading: true });
     return cloud.uploadAvatar(tempUrl).then((fileID) => {
@@ -347,17 +346,17 @@ Page({
       const pp = Share.profile(db.params.shareProfile);
       pp.avatar = fileID;
       this.setData({ avatarUploading: false });
-      return this.persistProfileToCloud(pp, '微信头像已上传至云存储');
+      return this.persistProfileToCloud(pp, '头像已更新');
     }).catch((err) => {
       this.setData({ avatarUploading: false });
-      wx.showToast({ title: (err && err.message) || '头像上传失败，请检查云开发环境配置', icon: 'none' });
+      wx.showToast({ title: (err && err.message && !/errCode|bucket|http/i.test(err.message)) ? err.message : '头像更新失败，请稍后重试', icon: 'none' });
     });
   },
 
   onClearAvatar() {
     if (!authGate.requireLogin(this, () => this.onClearAvatar(), {
-      title: '修改微信头像前，请先微信登录',
-      reason: '登录后可管理你的微信账号头像'
+      title: '修改头像前，请先微信登录',
+      reason: '登录后可管理你的头像设置'
     })) return;
     const db = store.load();
     const pp = Share.profile(db.params.shareProfile);
@@ -370,7 +369,7 @@ Page({
     const val = !!e.detail.value;
     if (!authGate.requireLogin(this, () => this.onCompanionPref({ currentTarget: { dataset: { k } }, detail: { value: val } }), {
       title: '修改伙伴偏好前，请先微信登录',
-      reason: '登录微信后，训练伙伴设置会同步保存到你的云端账号'
+      reason: '登录后你的训练伙伴偏好会自动保存'
     })) {
       this.refresh();
       return;
@@ -461,7 +460,7 @@ Page({
     const si = Number(e.currentTarget.dataset.si);
     if (!authGate.requireLogin(this, () => this.onApplyRec({ currentTarget: { dataset: { si } } }), {
       title: '采用推荐重量前，请先微信登录',
-      reason: '登录微信后即可保存动作重量并同步到云端'
+      reason: '登录后即可保存动作重量调整'
     })) return;
     const view = this.data.days[di].slots[si];
     const db = store.load();
@@ -487,19 +486,19 @@ Page({
 
   clearRecords() {
     if (!authGate.requireLogin(this, () => this.clearRecords(), {
-      title: '管理云端数据前，请先微信登录',
-      reason: '需先登录微信账号才能操作该账号下的云端训练记录'
+      title: '管理训练记录前，请先微信登录',
+      reason: '登录后可管理你的历史训练记录'
     })) return;
     wx.showModal({
       title: '清空全部训练记录？',
-      content: '将同步删除本机缓存与当前微信账号在云端的全部训练记录，计划与底座参数保留，无法恢复。',
+      content: '将清空你的全部历史训练记录，当前训练计划与基础数据会保留，操作无法恢复。',
       confirmColor: '#C83E3B',
       success: (r) => {
         if (!r.confirm) return;
         cloud.clearRecords().then((res) => {
           this.refresh();
-          if (res && res.ok) wx.showToast({ title: '已清空云端与本机记录', icon: 'none' });
-          else wx.showToast({ title: (res && res.error && res.error.text) || '清空失败，请检查网络', icon: 'none' });
+          if (res && res.ok) wx.showToast({ title: '已清空训练记录', icon: 'none' });
+          else wx.showToast({ title: (res && res.error && res.error.text) || '操作失败，请检查网络', icon: 'none' });
         });
       }
     });
@@ -507,19 +506,19 @@ Page({
 
   restore() {
     if (!authGate.requireLogin(this, () => this.restore(), {
-      title: '管理云端数据前，请先微信登录',
-      reason: '需先登录微信账号才能重置该账号的云端训练档案'
+      title: '重置训练数据前，请先微信登录',
+      reason: '登录后可重置你的训练计划与记录'
     })) return;
     wx.showModal({
-      title: '重置当前账号为空白档案？',
-      content: '将彻底清空本机与当前微信账号在云端的训练计划、历史记录、草稿与动作基线，回到未选计划状态，无法恢复。',
+      title: '重置全部训练数据？',
+      content: '将清空你的全部训练计划、历史记录与动作基线，回到初始状态，操作无法恢复。',
       confirmColor: '#C83E3B',
       success: (r) => {
         if (!r.confirm) return;
         cloud.resetAccount({ clearProfile: false }).then((res) => {
           this.refresh();
-          if (res && res.ok) wx.showToast({ title: '已重置账号数据为空白档案', icon: 'none' });
-          else wx.showToast({ title: (res && res.error && res.error.text) || '重置失败，请检查网络', icon: 'none' });
+          if (res && res.ok) wx.showToast({ title: '已重置训练数据', icon: 'none' });
+          else wx.showToast({ title: (res && res.error && res.error.text) || '操作失败，请检查网络', icon: 'none' });
         });
       }
     });
@@ -528,15 +527,15 @@ Page({
   onLogout() {
     if (!cloud.isSignedIn()) return;
     wx.showModal({
-      title: '退出当前微信账号？',
-      content: '退出登录仅退出本机当前会话，云端训练计划、历史记录与头像将完整保留，下次微信登录自动恢复。',
+      title: '退出登录？',
+      content: '退出登录不会丢失任何数据，下次微信登录会自动恢复你的训练计划、历史记录与头像。',
       confirmText: '退出登录',
       confirmColor: '#141414',
       success: (r) => {
         if (!r.confirm) return;
         cloud.logout();
         this.refresh();
-        wx.showToast({ title: '已退出登录，云端数据已保留', icon: 'none' });
+        wx.showToast({ title: '已退出登录', icon: 'none' });
       }
     });
   }

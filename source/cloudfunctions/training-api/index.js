@@ -47,10 +47,11 @@ function isOwnedCloudFile(fileId, openid) {
 }
 
 function sanitizeAvatar(v) {
-  const s = cleanStr(v, 512);
+  const s = String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, '').trim();
   if (!s) return '';
-  if (/^cloud:\/\/[^\s]+$/.test(s)) return s;
-  if (/^https:\/\/[^\s]+$/.test(s)) return s;
+  if (/^cloud:\/\/[^\s]+$/.test(s) && s.length < 512) return s;
+  if (/^https:\/\/[^\s]+$/.test(s) && s.length < 512) return s;
+  if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length < 180000) return s;
   return '';
 }
 

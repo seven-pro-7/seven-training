@@ -93,6 +93,17 @@ walkFiles(SOURCE, new Set(['cloudfunctions', 'node_modules']), (file) => {
   });
 }
 
+// 1.4.6 面向用户界面文案守卫：WXML 模板不得暴露云开发/云存储/集合/环境 ID 等研发术语
+walkFiles(SOURCE, new Set(['cloudfunctions', 'node_modules']), (file) => {
+  if (!file.endsWith('.wxml')) return;
+  const text = fs.readFileSync(file, 'utf8');
+  assert.strictEqual(
+    /云开发|云存储|云数据库|云函数|严格隔离|training-d9g|OPENID|AppID/.test(text),
+    false,
+    `用户界面 WXML 不得暴露研发术语: ${path.relative(ROOT, file)}`
+  );
+});
+
 // 1.5 app.json 路由与 tabBar 导航完整性检查
 const appJson = JSON.parse(fs.readFileSync(path.join(SOURCE, 'app.json'), 'utf8'));
 assert.strictEqual(appJson.usingComponents && appJson.usingComponents['auth-sheet'], '/components/auth-sheet/auth-sheet', 'app.json 应全局注册 auth-sheet 组件');
@@ -286,6 +297,11 @@ function createMockCloudServer() {
       if (mode === 'offline') {
         throw new Error('cloud.uploadFile:fail network offline');
       }
+      if (mode === 'no_bucket') {
+        const err = new Error('errCode: -501000 | errMsg: Storage bucket not found. STORAGE_BUCKET_NOT_FOUND');
+        err.errCode = -501000;
+        throw err;
+      }
       const fileID = `cloud://${CLOUD_CFG.envId}.mock-bucket/${cloudPath}`;
       files.set(fileID, { cloudPath, filePath, openid: currentOpenid, uploadedAt: Date.now() });
       return { fileID, statusCode: 204 };
@@ -321,6 +337,12 @@ function createMockWx(server) {
     navigateBack() {},
     showTabBar() {},
     hideTabBar() {},
+    getFileSystemManager() {
+      return {
+        readFileSync() { return 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='; }
+      };
+    },
+    compressImage(opts) { if (opts && opts.success) opts.success({ tempFilePath: opts.src }); },
     setClipboardData(opts) { if (opts && opts.success) opts.success(); },
     createSelectorQuery() {
       return {
@@ -579,7 +601,21 @@ async function runRuntimeChecks() {
   await pages.settings.onProfile({ currentTarget: { dataset: { k: 'name' } }, detail: { value: '力量小七' } });
   await cloud.flushPending();
   assert.strictEqual(cloudServer.cols.users.get('oWeChatUser_Alpha_1001').nickName, '力量小七');
-  console.log('✓ 微信云存储头像上传、旧文件清理与微信昵称落库验收通过');
+
+  // 校验 statusSummary 面向用户展示的 label/detail 不泄露云开发环境 ID 或 OPENID
+  const stSynced = cloud.statusSummary();
+  assert.strictEqual(stSynced.detail.includes(CLOUD_CFG.envId), false, 'statusSummary.detail 不得暴露云开发环境 ID');
+  assert.strictEqual(stSynced.detail.includes('云开发'), false, 'statusSummary.detail 不得出现研发术语');
+
+  // 模拟 STORAGE_BUCKET_NOT_FOUND：头像自动无感降级为压缩 data:image/ 内联头像并安全存入 users，且不阻断体验
+  cloudServer.setMode('no_bucket');
+  await pages.settings.onChooseAvatar({ detail: { avatarUrl: 'wxfile://tmp_avatar_fallback.png' } });
+  const userDocFallback = cloudServer.cols.users.get('oWeChatUser_Alpha_1001');
+  assert.ok(userDocFallback.avatarFileId && userDocFallback.avatarFileId.startsWith('data:image/png;base64,'), '无存储桶时头像应自动降级为内联头像并保存成功');
+  cloudServer.setMode('ok');
+  // 切回正常云存储头像以继续验证后续多账号隔离与云存储文件保留
+  await pages.settings.onChooseAvatar({ detail: { avatarUrl: 'wxfile://tmp_avatar_3.png' } });
+  console.log('✓ 微信头像上传、存储桶不可用自动降级、旧文件清理与面向用户文案验收通过');
 
   // 3.5 自定义动作库写入 user_exercises + 开启第 2 套计划
   const dbBeforeEx = store.load();

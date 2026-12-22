@@ -242,7 +242,7 @@ Page({
   onSave() {
     if (!authGate.requireLogin(this, () => this.onSave(), {
       title: '保存历史记录修改前，请先微信登录',
-      reason: '需要验证微信账号身份后才能将修改同步至云端',
+      reason: '登录后即可保存你对历史训练记录的修改',
       skipRefreshBeforeResume: true
     })) return;
     const db = store.load();

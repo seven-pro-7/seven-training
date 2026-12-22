@@ -372,7 +372,7 @@ Page({
   onStartPlan() {
     if (!authGate.requireLogin(this, () => this.onStartPlan(), {
       title: '开启训练计划前，请先微信登录',
-      reason: '授权微信头像与昵称后，为你保存计划并在换机时自动恢复云端记录'
+      reason: '授权微信头像与昵称后，为你保存计划并在换机时自动恢复记录'
     })) return;
     const c = this.currentCandidate();
     if (!c) return;
@@ -468,17 +468,17 @@ Page({
   },
 
   onRestore() {
-    wx.showToast({ title: '正在拉取微信云端数据…', icon: 'none' });
+    wx.showToast({ title: '正在获取历史记录…', icon: 'none' });
     cloud.syncNow({ reason: 'manual' }).then((res) => {
       const db = store.load();
       if (db && db.days && db.days.length) {
         if (app.globalData) app.globalData.onboardingDismissed = true;
-        wx.showToast({ title: '已恢复云端训练计划', icon: 'success' });
+        wx.showToast({ title: '已恢复训练计划', icon: 'success' });
         wx.switchTab({ url: '/pages/train/train' });
       } else if (res && res.ok) {
-        wx.showToast({ title: '当前微信账号暂无历史计划，请新建一套', icon: 'none' });
+        wx.showToast({ title: '当前账号暂无历史计划，请新建一套', icon: 'none' });
       } else {
-        const msg = (res && res.error && res.error.text) || '云端连接未就绪';
+        const msg = (res && res.error && res.error.text) || '同步暂时不可用';
         wx.showToast({ title: msg, icon: 'none', duration: 2400 });
       }
     });

@@ -90,7 +90,7 @@ Page({
     if (rawVal === (old ? old.weightText : '')) return;
     if (!authGate.requireLogin(this, () => this.onBaseline({ currentTarget: { dataset: { name } }, detail: { value: rawVal } }), {
       title: '保存个人基线前，请先微信登录',
-      reason: '个人动作基线将同步至你的微信云端档案，跨计划通用'
+      reason: '个人动作基线会自动保存，跨计划通用'
     })) return;
     const v = parseFloat(rawVal);
     if (!(v > 0)) {
@@ -112,7 +112,7 @@ Page({
     const name = e.currentTarget.dataset.name;
     if (!authGate.requireLogin(this, () => this.onDel({ currentTarget: { dataset: { name } } }), {
       title: '管理自定义动作前，请先微信登录',
-      reason: '自定义动作库会随你的微信账号安全存储在云端'
+      reason: '自定义动作库会随你的账号安全保存'
     })) return;
     wx.showModal({
       title: '删除「' + name + '」？', content: '已经练过的记录会保留；正在使用它的训练位置仍按原名显示。', confirmColor: '#C83E3B',

@@ -70,7 +70,7 @@ Page({
     }
     if (!authGate.requireLogin(this, () => this.deleteRecord(), {
       title: '删除训练记录前，请先微信登录',
-      reason: '需要验证微信账号身份后才能同步删除云端记录'
+      reason: '登录后可安全管理并删除历史训练记录'
     })) return;
     wx.showModal({
       title: '删除这条训练记录？',
