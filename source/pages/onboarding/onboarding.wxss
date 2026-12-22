@@ -43,7 +43,7 @@
 .ob-plan-name { font-size: 20px; font-weight: 700; }
 .ob-match-pill { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #F3F4F6; color: #6B7280; }
 .ob-plan-meta { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; color: #2D8A5B; }
-.ob-warn { display: block; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #FFF6F2; color: #C25329; font-size: 12px; line-height: 1.45; }
+.ob-warn { display: block; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--rust-soft); color: var(--rust-deep); font-size: 12px; line-height: 1.45; }
 .ob-plan-blurb { display: block; margin-top: 8px; font-size: 14px; color: #374151; line-height: 1.5; }
 .ob-notes { margin-top: 10px; padding-top: 10px; border-top: 1px solid #F0F0F4; display: flex; flex-direction: column; gap: 4px; }
 .ob-note-line { font-size: 12px; color: #6B7280; line-height: 1.45; }
@@ -51,7 +51,7 @@
 .ob-day-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .ob-day-tag { font-size: 12px; font-weight: 700; color: #E06A3C; }
 .ob-day-name { font-size: 15px; font-weight: 700; color: #141414; }
-.ob-slot-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #F2F2F5; }
+.ob-slot-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--sep); }
 .ob-slot-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ob-slot-name { font-size: 15px; font-weight: 600; color: #141414; }
 .ob-slot-r { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }
@@ -78,6 +78,6 @@
 .ob-cat-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .ob-chip { font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #F3F4F6; color: #6B7280; }
 .ob-cat-blurb { display: block; font-size: 13px; color: #6B7280; line-height: 1.5; }
-.ob-cat-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid #F2F2F5; }
+.ob-cat-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sep); }
 .ob-f-group { margin-bottom: 20px; }
 .ob-f-btns { margin-top: 0; }
