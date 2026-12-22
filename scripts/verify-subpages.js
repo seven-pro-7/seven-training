@@ -123,6 +123,7 @@ function verifyMiniprogram() {
 
   require(path.join(ROOT, 'source/app.js'));
   var store = require(path.join(ROOT, 'source/utils/store.js'));
+  store.setSignedIn('oVerifySubpages');
   var seedDb = GZ.normalize(GZ.defaults(false));
   var seedEntries = GZ.blankDraft(seedDb, 'A1');
   Object.keys(seedEntries).forEach(function (k) {

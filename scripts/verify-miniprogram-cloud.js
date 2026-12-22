@@ -58,20 +58,44 @@ walkFiles(SOURCE, new Set(['cloudfunctions', 'node_modules']), (file) => {
   assert.strictEqual(bad, null, `WXSS 包含非 ASCII 类选择器 (${file}): ${bad}`);
 });
 
-// 1.4 设置页必须已升级为微信原生账号卡片且彻底移除手动 JSON 备份/恢复
+// 1.4 设置页必须已升级为微信原生账号卡片、含「退出登录」且不含「注销账号」，并彻底移除手动 JSON 备份/恢复
 {
   const settingsWxml = fs.readFileSync(path.join(SOURCE, 'pages/settings/settings.wxml'), 'utf8');
   const settingsJs = fs.readFileSync(path.join(SOURCE, 'pages/settings/settings.js'), 'utf8');
   assert.ok(settingsWxml.includes('open-type="chooseAvatar"'), '设置页应使用微信官方 open-type="chooseAvatar"');
   assert.ok(settingsWxml.includes('type="nickname"'), '设置页应使用微信官方 type="nickname"');
+  assert.ok(settingsWxml.includes('退出登录'), '设置页应提供「退出登录」入口');
+  assert.strictEqual(settingsWxml.includes('注销账号'), false, '设置页不得包含「注销账号」入口');
+  assert.strictEqual(settingsJs.includes('注销账号'), false, '设置页 JS 不得包含「注销账号」逻辑');
   assert.strictEqual(settingsWxml.includes('备份与迁移'), false, '设置页必须已移除「备份与迁移」模块');
   assert.strictEqual(settingsWxml.includes('导入备份'), false, '设置页必须已移除手动 JSON 导入入口');
   assert.strictEqual(settingsJs.includes('exportJson'), false, '设置页 JS 必须已移除 exportJson');
   assert.strictEqual(settingsJs.includes('importJson'), false, '设置页 JS 必须已移除 importJson');
 }
 
+// 1.4.5 全局 auth-sheet 组件与 7 个写操作页挂载校验
+{
+  const authWxml = fs.readFileSync(path.join(SOURCE, 'components/auth-sheet/auth-sheet.wxml'), 'utf8');
+  assert.ok(authWxml.includes('open-type="chooseAvatar"'), 'auth-sheet 应使用微信原生 chooseAvatar');
+  assert.ok(authWxml.includes('type="nickname"'), 'auth-sheet 应使用微信原生 nickname');
+  assert.ok(authWxml.includes('暂不完善资料，仅微信登录'), 'auth-sheet 应提供仅微信登录的快捷入口');
+  [
+    'pages/onboarding/onboarding.wxml',
+    'pages/plan/plan.wxml',
+    'pages/train/train.wxml',
+    'pages/settings/settings.wxml',
+    'pages/library/library.wxml',
+    'pages/session-detail/session-detail.wxml',
+    'pages/session-edit/session-edit.wxml'
+  ].forEach((rel) => {
+    const wxml = fs.readFileSync(path.join(SOURCE, rel), 'utf8');
+    assert.ok(wxml.includes('<auth-sheet'), `写操作页必须挂载 <auth-sheet>: ${rel}`);
+  });
+}
+
 // 1.5 app.json 路由与 tabBar 导航完整性检查
 const appJson = JSON.parse(fs.readFileSync(path.join(SOURCE, 'app.json'), 'utf8'));
+assert.strictEqual(appJson.usingComponents && appJson.usingComponents['auth-sheet'], '/components/auth-sheet/auth-sheet', 'app.json 应全局注册 auth-sheet 组件');
 const tabPages = (appJson.tabBar && appJson.tabBar.list || []).map((t) => t.pagePath);
 assert.deepStrictEqual(tabPages, ['pages/train/train', 'pages/plan/plan', 'pages/stats/stats'], '底部 tabBar 应收敛为 3 Tab');
 assert.ok(appJson.pages.includes('pages/onboarding/onboarding'));
@@ -311,9 +335,35 @@ const mockApp = { globalData: { gotoDay: null, editRecordId: null, shareRecordId
 global.getApp = () => mockApp;
 
 const pageDefs = {};
+const compDefs = {};
 let currentPageKey = '';
+let currentCompKey = '';
 global.Page = (def) => { pageDefs[currentPageKey] = def; };
+global.Component = (def) => { compDefs[currentCompKey] = def; };
 global.App = (def) => { Object.assign(mockApp, def); };
+
+function instantiateComponent(key, relPath, eventHandlers) {
+  currentCompKey = key;
+  if (!compDefs[key]) require(path.join(SOURCE, relPath));
+  const def = compDefs[key];
+  const inst = Object.create(def.methods || {});
+  inst.data = clone(def.data || {});
+  inst.properties = {};
+  Object.keys(def.properties || {}).forEach((pk) => {
+    const pv = def.properties[pk];
+    inst.properties[pk] = pv && typeof pv === 'object' && 'value' in pv ? clone(pv.value) : null;
+  });
+  inst.setData = function (patch, cb) {
+    Object.keys(patch || {}).forEach((k) => { inst.data[k] = patch[k]; });
+    if (typeof cb === 'function') cb();
+  };
+  inst.triggerEvent = function (name, detail) {
+    if (eventHandlers && typeof eventHandlers[name] === 'function') {
+      eventHandlers[name]({ detail: detail || {} });
+    }
+  };
+  return inst;
+}
 
 function instantiatePage(key, relPath) {
   currentPageKey = key;
@@ -348,19 +398,13 @@ async function runRuntimeChecks() {
   const store = require('../source/utils/store.js');
   const cloud = require('../source/utils/cloud.js');
 
-  // 3.1 微信登录 auth.login & 5 集合首次建档
-  const loginA = await cloud.loginAndBootstrap();
-  assert.strictEqual(loginA.ok, true, '用户 A 首次微信登录应成功');
-  assert.strictEqual(loginA.openid, 'oWeChatUser_Alpha_1001');
-  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Alpha_1001');
-  assert.ok(cloudServer.cols.users.has('oWeChatUser_Alpha_1001'), '云数据库 users 集合应自动为新微信用户建档');
+  // 3.0 冷启动未登录游客态：不静默调 auth.login、不建云端文档，可无障碍浏览首练推荐与 18 套计划目录
+  mockApp.onShow();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.strictEqual(cloud.isSignedIn(), false, '首次冷启动默认应为未登录游客态');
+  assert.strictEqual(cloudServer.cols.users.size, 0, '未登录冷启动绝不应静默写入云端 users 集合');
+  assert.strictEqual(cloud.statusSummary().state, 'logged_out');
 
-  // 新用户默认空白档案
-  const initDb = store.load();
-  assert.strictEqual(initDb.days.length, 0);
-  assert.strictEqual(initDb.records.length, 0);
-
-  // 3.2 实例化全部核心页面并检验空白档案态、首练向导、18 套计划伙伴
   const pages = {
     train: instantiatePage('train', 'pages/train/train.js'),
     plan: instantiatePage('plan', 'pages/plan/plan.js'),
@@ -373,6 +417,8 @@ async function runRuntimeChecks() {
     if (pages[k].onShow) pages[k].onShow();
   });
 
+  // 未登录态：设置页展示未登录引导卡片；游客可正常浏览首练推荐与动作图解
+  assert.strictEqual(pages.settings.data.signedIn, false, '未登录态设置页应展示未登录卡片');
   assert.strictEqual(pages.train.data.vm, null);
   assert.strictEqual(pages.train.data.emptyState.kind, 'none');
   assert.ok(pages.onboarding.data.goals.length >= 5);
@@ -389,10 +435,49 @@ async function runRuntimeChecks() {
   assert.ok(pages.onboarding.data.guideSheet && pages.onboarding.data.guideSheet.src);
   pages.onboarding.onCloseGuide();
 
+  // 未登录态写操作拦截：点击「开始训练」或修改设置参数均拉起 <auth-sheet> 且绝不写库
+  pages.onboarding.onStartPlan();
+  assert.strictEqual(pages.onboarding.data.authSheet.show, true, '未登录点击开始训练应弹出 auth-sheet');
+  assert.strictEqual(store.load().programs.length, 0, '未登录拦截后本地不应写入计划');
+  assert.strictEqual(cloudServer.cols.training_programs.size, 0, '未登录拦截后云端不应写入计划');
+  pages.onboarding.onAuthClose();
+  assert.strictEqual(pages.onboarding.data.authSheet.show, false);
+
+  pages.settings.onParam({ currentTarget: { dataset: { k: 'bodyWeight' } }, detail: { value: '75' } });
+  assert.strictEqual(pages.settings.data.authSheet.show, true, '未登录修改底座参数应弹出 auth-sheet');
+  assert.notStrictEqual(store.load().params.bodyWeight, 75, '未登录拦截后底座参数不得被改写');
+  pages.settings.onAuthClose();
+
   assert.ok(pages.train.data.companionSrc.startsWith('data:image/svg+xml;base64,'));
   assert.ok(pages.train.data.topInset >= 103);
   assert.strictEqual(pages.train.data.navTop, 61);
   assert.strictEqual(pages.plan.data.catalogTotal, 18);
+
+  // 3.1 授权路径一（带微信原生头像与昵称登录并自动续行被拦截的开启计划写操作）
+  pages.plan.openPreview({ currentTarget: { dataset: { id: 'machine_two' } } });
+  pages.plan.startSelectedPlan();
+  assert.strictEqual(pages.plan.data.authSheet.show, true, '未登录在计划库点开启计划应弹出 auth-sheet');
+  assert.strictEqual(store.load().programs.length, 0);
+
+  const authSheetFull = instantiateComponent('auth-sheet', 'components/auth-sheet/auth-sheet.js', {
+    success: (e) => pages.plan.onAuthSuccess(e),
+    close: () => pages.plan.onAuthClose()
+  });
+  authSheetFull.onPickAvatar({ detail: { avatarUrl: 'wxfile://auth_sheet_avatar_alpha.jpg' } });
+  authSheetFull.onNickInput({ detail: { value: '铁馆阿七' } });
+  await authSheetFull.onConfirmFull();
+  await cloud.flushPending();
+
+  assert.strictEqual(cloud.isSignedIn(), true, '授权登录后应进入已登录态');
+  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Alpha_1001');
+  assert.strictEqual(pages.plan.data.authSheet.show, false, '授权完成后 auth-sheet 应自动关闭');
+  assert.strictEqual(store.load().programs.length, 1, '授权完成后应自动续行被拦截的 startSelectedPlan');
+  assert.strictEqual(cloudServer.cols.users.get('oWeChatUser_Alpha_1001').nickName, '铁馆阿七', 'auth-sheet 昵称应同步写入云端 users');
+  assert.ok(
+    cloudServer.cols.users.get('oWeChatUser_Alpha_1001').avatarFileId.includes('/avatars/oWeChatUser_Alpha_1001/'),
+    'auth-sheet 选择的微信头像应自动上传至云存储'
+  );
+  console.log('✓ 未登录游客拦截 + auth-sheet 头像昵称授权登录并自动续行写操作验收通过');
 
   // 18 套公开计划训练伙伴全覆盖（零非 GZCLP T1/T2/T3 泄露）
   const MiniCompanion = require('../source/utils/mini-companion.js');
@@ -421,10 +506,9 @@ async function runRuntimeChecks() {
   }
   console.log('✓ 全部 18 套公开计划训练伙伴验收通过');
 
-  // 3.3 开启计划、Quick Menu 点组、未完成补填、进度矩阵 is-doing 与完成首练
-  pages.plan.openPreview({ currentTarget: { dataset: { id: 'machine_two' } } });
-  pages.plan.startSelectedPlan();
+  // 3.3 已登录态 Quick Menu 点组、未完成补填、进度矩阵 is-doing 与完成首练
   ['train', 'plan', 'stats', 'settings'].forEach((k) => pages[k].onShow());
+  assert.strictEqual(pages.settings.data.signedIn, true, '登录后设置页应切换为已登录账号卡片');
 
   const firstSlotId = pages.train.data.qm.slot;
   pages.train.onQmDot({ currentTarget: { dataset: { slot: firstSlotId, i: 0 } } });
@@ -532,21 +616,42 @@ async function runRuntimeChecks() {
   const alphaProgId = store.load().programs[0].id;
   const alphaAvatarId = cloudServer.cols.users.get('oWeChatUser_Alpha_1001').avatarFileId;
 
-  // 3.7 多微信账号严格隔离（同一台设备切换微信账号 A -> B -> A）
-  cloudServer.setUser('oWeChatUser_Beta_2002', 'uUnion_Beta_2002');
-  const loginB = await cloud.loginAndBootstrap();
-  assert.strictEqual(loginB.ok, true);
-  assert.strictEqual(loginB.openid, 'oWeChatUser_Beta_2002');
-  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Beta_2002');
+  // 3.7 设置页「退出登录」-> 保持云端 5 张集合与头像完整保留 -> 仅微信登录路径（账号 B）-> 重新登录账号 A 无损恢复
+  pages.settings.onShow();
+  pages.settings.onLogout();
+  assert.strictEqual(cloud.isSignedIn(), false, '退出登录后 cloud.isSignedIn() 应为 false');
+  assert.strictEqual(pages.settings.data.signedIn, false, '退出登录后设置页应立即切换回未登录态');
+  assert.strictEqual(store.getAccountId(), '', '退出登录后应解绑当前 openid 回到匿名分区');
+  assert.strictEqual(store.load().programs.length, 0, '退出登录后本地匿名视图应清空');
+  assert.strictEqual(pages.train.data.vm, null, '退出登录后训练页应自动刷新为空白只读态');
+  assert.ok(cloudServer.cols.users.has('oWeChatUser_Alpha_1001'), '退出登录绝不得删除云端 users 文档');
+  assert.strictEqual(cloudServer.cols.training_programs.size, 2, '退出登录绝不得删除云端 training_programs');
+  assert.strictEqual(cloudServer.files.has(alphaAvatarId), true, '退出登录绝不得删除云存储头像');
 
-  // 用户 B 必须是全新的空白档案，绝不读到用户 A 的任何本地缓存或云端数据
-  const dbB = store.load();
-  assert.strictEqual(dbB.programs.length, 0, '账号 B 切换登录后不得看到账号 A 的训练计划');
-  assert.strictEqual(dbB.records.length, 0, '账号 B 切换登录后不得看到账号 A 的训练记录');
-  assert.strictEqual(dbB.customLib.length, 0, '账号 B 不得看到账号 A 的自定义动作');
-  assert.strictEqual(Share.profile(dbB.params.shareProfile).avatar, '', '账号 B 不得看到账号 A 的云存储头像');
+  // 退出后切前台 onShow 不得静默重新登录
+  mockApp.onShow();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.strictEqual(cloud.isSignedIn(), false, '退出登录后切回前台不得静默重新登录');
+
+  // 授权路径二（账号 B 仅微信登录，跳过头像昵称，自动续行首练向导开启计划）
+  cloudServer.setUser('oWeChatUser_Beta_2002', 'uUnion_Beta_2002');
+  pages.onboarding.onStartPlan();
+  assert.strictEqual(pages.onboarding.data.authSheet.show, true, '退出后触发写操作应重新弹出 auth-sheet');
+  const authSheetLite = instantiateComponent('auth-sheet', 'components/auth-sheet/auth-sheet.js', {
+    success: (e) => pages.onboarding.onAuthSuccess(e),
+    close: () => pages.onboarding.onAuthClose()
+  });
+  await authSheetLite.onConfirmLite();
+  await cloud.flushPending();
+  assert.strictEqual(cloud.isSignedIn(), true);
+  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Beta_2002');
+  assert.strictEqual(store.load().programs.length, 1, '仅微信登录后应自动续行 onboarding.onStartPlan 创建 1 套计划');
+  assert.strictEqual(store.load().records.length, 0, '账号 B 不得看到账号 A 的训练记录');
+  assert.strictEqual(store.load().customLib.length, 0, '账号 B 不得看到账号 A 的自定义动作');
+  assert.strictEqual(Share.profile(store.load().params.shareProfile).avatar, '', '账号 B 不得看到账号 A 的云存储头像');
   assert.ok(mockWx._storage.has('training_db_v2_oWeChatUser_Alpha_1001'), '账号 A 本地分区缓存应独立保留');
   assert.ok(mockWx._storage.has('training_db_v2_oWeChatUser_Beta_2002'), '账号 B 应使用独立本地分区缓存');
+  console.log('✓ 设置页「退出登录」（保留云端 5 集合与头像）+ 仅微信登录快捷路径自动续行验收通过');
 
   // 越权防护测试：账号 B 试图通过云函数删除账号 A 的记录或修改账号 A 的计划
   await cloudServer.callFunction({
@@ -560,13 +665,10 @@ async function runRuntimeChecks() {
   const alphaRecAfterAttack = cloudServer.cols.training_records.get(`oWeChatUser_Alpha_1001__${alphaRecId}`);
   assert.ok(alphaRecAfterAttack && !alphaRecAfterAttack.deletedAt, '账号 B 绝对无法删除账号 A 的云端记录');
 
-  // 账号 B 建立自己的数据与头像，随后执行彻底重置账号，验证只清 B、丝毫不影响 A
+  // 账号 B 建立自己的头像，随后执行彻底重置账号，验证只清 B、丝毫不影响 A
   const betaAvatarId = await cloud.uploadAvatar('wxfile://beta_avatar.jpg');
   assert.ok(typeof betaAvatarId === 'string' && betaAvatarId.includes('/avatars/oWeChatUser_Beta_2002/'));
   await cloud.updateProfile({ avatarFileId: betaAvatarId });
-  const dbB2 = store.load();
-  GZ.startProgram(dbB2, GZ.templateDef(dbB2, 'gzclp'));
-  store.save(dbB2);
   await cloud.flushPending();
 
   const resetB = await cloud.resetAccount({ clearProfile: true });
@@ -574,9 +676,10 @@ async function runRuntimeChecks() {
   assert.strictEqual(cloudServer.files.has(betaAvatarId), false, '账号 B 重置后应删除 B 的云存储头像');
   assert.strictEqual(cloudServer.files.has(alphaAvatarId), true, '账号 B 重置绝不得删除账号 A 的云存储头像');
 
-  // 切回账号 A，完整恢复账号 A 的 2 套计划、1 条有效记录、自定义动作与微信资料
+  // 退出账号 B 后，账号 A 重新登录 -> 100% 无损恢复账号 A 的 2 套计划、1 条有效记录、自定义动作与微信资料
+  cloud.logout();
   cloudServer.setUser('oWeChatUser_Alpha_1001', 'uUnion_Alpha_1001');
-  const loginA2 = await cloud.loginAndBootstrap();
+  const loginA2 = await cloud.signInWithWeChat({ skipProfile: true });
   assert.strictEqual(loginA2.ok, true);
   const dbA2 = store.load();
   assert.strictEqual(dbA2.programs.length, 2, '切回账号 A 应完整恢复 2 套计划');
@@ -584,7 +687,7 @@ async function runRuntimeChecks() {
   assert.strictEqual(dbA2.customLib.length, 1, '切回账号 A 应完整恢复自定义动作');
   assert.strictEqual(Share.profile(dbA2.params.shareProfile).name, '力量小七');
   assert.strictEqual(Share.profile(dbA2.params.shareProfile).avatar, alphaAvatarId);
-  console.log('✓ 双微信账号同设备切换、防越权与 5 集合/云存储/本地分区严格隔离验收通过');
+  console.log('✓ 双微信账号同设备退出/切换、防越权与 5 集合/云存储/本地分区严格隔离验收通过');
 
   // 3.8 清空训练记录（仅清记录，保留计划与微信账号资料）
   const clearRecs = await cloud.clearRecords();
