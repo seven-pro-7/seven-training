@@ -23,7 +23,6 @@ function openSheet(pageInst, opts) {
 
 function requireLogin(pageInst, onAuthed, opts) {
   if (cloud.isSignedIn()) {
-    if (typeof onAuthed === 'function') return onAuthed();
     return true;
   }
   if (!pageInst || typeof pageInst.setData !== 'function') return false;
