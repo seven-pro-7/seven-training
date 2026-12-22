@@ -31,6 +31,12 @@ function compositeId(openid, id) {
   return openid + '__' + String(id);
 }
 
+function stripDocId(doc) {
+  const out = Object.assign({}, doc);
+  delete out._id;
+  return out;
+}
+
 function cleanStr(v, maxLen) {
   return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, '').trim().slice(0, maxLen || 64);
 }
@@ -121,10 +127,9 @@ async function ensureUserDoc(db, openid, unionid, now) {
   if (existing) {
     const patch = { lastLoginAt: now, updatedAt: existing.updatedAt || now };
     if (unionid && !existing.unionid) patch.unionid = unionid;
-    await db.collection(COLS.users).doc(openid).set({
-      data: Object.assign({}, existing, patch, { _id: undefined, _openid: openid })
-    });
-    return Object.assign({}, existing, patch);
+    const nextUser = stripDocId(Object.assign({}, existing, patch, { _openid: openid }));
+    await db.collection(COLS.users).doc(openid).set({ data: nextUser });
+    return nextUser;
   }
   const fresh = {
     _openid: openid,
@@ -247,8 +252,7 @@ async function handleUpdateProfile(db, openid, unionid, payload) {
     }
   });
 
-  const nextUser = Object.assign({}, userDoc, {
-    _id: undefined,
+  const nextUser = stripDocId(Object.assign({}, userDoc, {
     _openid: openid,
     nickName: clean.nickName,
     avatarFileId: clean.avatarFileId,
@@ -260,7 +264,7 @@ async function handleUpdateProfile(db, openid, unionid, payload) {
     baseParams: nextBase,
     cfgAt: Math.max(Number(userDoc.cfgAt) || 0, Number(payload && payload.cfgAt) || now),
     updatedAt: now
-  });
+  }));
 
   await db.collection(COLS.users).doc(openid).set({ data: nextUser });
 
@@ -295,8 +299,7 @@ async function handleUpdateBaseParams(db, openid, unionid, payload) {
   const nextBase = Object.assign({}, userDoc.baseParams || {}, incomingBase);
   const sp = incomingBase.shareProfile ? sanitizeProfile(incomingBase.shareProfile, userDoc) : null;
 
-  const nextUser = Object.assign({}, userDoc, {
-    _id: undefined,
+  const nextUser = stripDocId(Object.assign({}, userDoc, {
     _openid: openid,
     baseParams: nextBase,
     goals: (payload && payload.goals) ? payload.goals : (userDoc.goals || { pinned: [], periodOverrides: { week: null, month: null } }),
@@ -305,7 +308,7 @@ async function handleUpdateBaseParams(db, openid, unionid, payload) {
     tomb: (payload && payload.tomb) ? Object.assign({}, userDoc.tomb || {}, payload.tomb) : (userDoc.tomb || {}),
     cfgAt: Math.max(Number(userDoc.cfgAt) || 0, Number(payload && payload.cfgAt) || now),
     updatedAt: now
-  });
+  }));
 
   if (sp) {
     nextUser.nickName = sp.nickName;
@@ -353,14 +356,13 @@ async function handleProgramUpsert(db, openid, unionid, payload) {
   });
 
   if (payload && (payload.activeProgramId !== undefined || payload.cfgAt || payload.daysVersion)) {
-    const nextUser = Object.assign({}, userDoc, {
-      _id: undefined,
+    const nextUser = stripDocId(Object.assign({}, userDoc, {
       _openid: openid,
       activeProgramId: activeProgramId,
       daysVersion: (payload && payload.daysVersion) || userDoc.daysVersion || 1,
       cfgAt: Math.max(Number(userDoc.cfgAt) || 0, Number(payload && payload.cfgAt) || now),
       updatedAt: now
-    });
+    }));
     await db.collection(COLS.users).doc(openid).set({ data: nextUser });
   }
 
@@ -403,13 +405,12 @@ async function handleRecordDelete(db, openid, unionid, payload) {
   const tomb = Object.assign({}, userDoc.tomb || {});
   tomb[recordId] = Number(payload && payload.deletedAt) || now;
   await db.collection(COLS.users).doc(openid).set({
-    data: Object.assign({}, userDoc, {
-      _id: undefined,
+    data: stripDocId(Object.assign({}, userDoc, {
       _openid: openid,
       tomb: tomb,
       cfgAt: Math.max(Number(userDoc.cfgAt) || 0, now),
       updatedAt: now
-    })
+    }))
   });
   return { ok: true, openid: openid, recordId: recordId, serverTime: now };
 }
@@ -462,13 +463,12 @@ async function handleClearRecords(db, openid, unionid) {
   await removeDocSafe(db, COLS.drafts, openid);
   const userDoc = await ensureUserDoc(db, openid, unionid, now);
   await db.collection(COLS.users).doc(openid).set({
-    data: Object.assign({}, userDoc, {
-      _id: undefined,
+    data: stripDocId(Object.assign({}, userDoc, {
       _openid: openid,
       tomb: {},
       cfgAt: now,
       updatedAt: now
-    })
+    }))
   });
   return { ok: true, openid: openid, clearedRecords: recDocs.length, serverTime: now };
 }
