@@ -28,23 +28,32 @@
     </view>
   </view>
 
-  <view class="card" wx:if="{{hasPerfChart}}">
+  <view class="card" wx:if="{{showPerfCard}}">
     <view class="card-title">
       <text class="t">{{detail.isCardio ? '时长走势' : detail.bw ? '次数走势' : '重量走势'}}</text>
       <text class="s">{{detail.isCardio ? '分钟' : detail.bw ? '次' : (detail.unit || 'kg')}}</text>
     </view>
     <canvas type="2d" id="c_ex_w" class="cv"></canvas>
+    <view class="legend" wx:if="{{perfLegends.length}}">
+      <view class="lg" wx:for="{{perfLegends}}" wx:key="label">
+        <view class="sw" style="background: {{item.color}}"></view>
+        <text>{{item.label}}</text>
+      </view>
+    </view>
   </view>
 
-  <view class="card" wx:if="{{hasE1Chart}}">
+  <view class="card" wx:if="{{showE1Card}}">
     <view class="card-title">
       <text class="t">估算 1RM 趋势</text>
       <text class="s">{{detail.e1Kind || detail.unit || 'kg'}}</text>
     </view>
     <canvas type="2d" id="c_ex_e1" class="cv"></canvas>
-    <view class="legend">
-      <view class="lg"><view class="sw" style="background: #2D8A5B"></view><text>估算 1RM</text></view>
-      <view class="lg" wx:if="{{detail.slope !== null}}"><view class="sw dash" style="border-color: #E06A3C"></view><text>回归趋势</text></view>
+    <view class="legend" wx:if="{{e1Legends.length}}">
+      <view class="lg" wx:for="{{e1Legends}}" wx:key="label">
+        <view class="sw dash" wx:if="{{item.dash}}" style="border-color: {{item.color}}"></view>
+        <view class="sw" wx:else style="background: {{item.color}}"></view>
+        <text>{{item.label}}</text>
+      </view>
     </view>
     <view class="mini" wx:if="{{e1Stats.length}}">
       <view class="mi" wx:for="{{e1Stats}}" wx:key="label">
@@ -54,19 +63,30 @@
     </view>
     <view class="tip" wx:if="{{detail.tip}}">{{detail.tip}}</view>
   </view>
-  <view class="tip" wx:elif="{{detail && detail.tip}}" style="margin-bottom: 24rpx">{{detail.tip}}</view>
+  <view class="card" wx:elif="{{showBwE1Note}}">
+    <view class="card-title">
+      <text class="t">估算 1RM</text>
+    </view>
+    <view class="empty-tip">{{detail.tip || '自重动作没有外加重量，不估算 1RM。'}}</view>
+  </view>
 
-  <view class="card" wx:if="{{hasVolChart}}">
+  <view class="card" wx:if="{{showVolCard}}">
     <view class="card-title">
       <text class="t">每次容量</text>
-      <text class="s" wx:if="{{detail.bestVolume}}">最高 {{detail.bestVolume.v}} kg</text>
+      <text class="s" wx:if="{{bestVolText}}">{{bestVolText}}</text>
     </view>
     <canvas type="2d" id="c_ex_v" class="cv short"></canvas>
+    <view class="legend" wx:if="{{volLegends.length}}">
+      <view class="lg" wx:for="{{volLegends}}" wx:key="label">
+        <view class="sw" style="background: {{item.color}}"></view>
+        <text>{{item.label}}</text>
+      </view>
+    </view>
   </view>
 
   <view class="card">
     <view class="card-title">
-      <text class="t">最近记录</text>
+      <text class="t">{{detail && detail.n ? '最近记录' : '全部记录'}}</text>
       <text class="s">共 {{detail ? detail.n : 0}} 次</text>
     </view>
     <view class="ed-rows" wx:if="{{recent.length}}">

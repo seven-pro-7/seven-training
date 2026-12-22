@@ -502,9 +502,15 @@
   background: var(--card);
   box-shadow: 0 0 0 2rpx var(--label2);
 }
+.pc-tick.is-hit {
+  background: var(--mint-deep);
+  box-shadow: 0 0 0 2rpx var(--mint-soft);
+}
 .pc-nums { display: flex; align-items: baseline; justify-content: space-between; gap: 12rpx; }
 .pc-cur { font-size: 28rpx; font-weight: 700; color: var(--ink); }
-.pc-st { font-size: 23rpx; color: var(--label2); }
+.pc-pct { font-size: 24rpx; font-weight: 700; color: var(--label2); }
+.pc-pct.is-done { color: var(--mint-deep); }
+.pc-st { font-size: 23rpx; color: var(--label2); line-height: 1.4; }
 .pc-st.is-done { color: var(--mint-deep); font-weight: 600; }
 .pc-tiers {
   display: flex;

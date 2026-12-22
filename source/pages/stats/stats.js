@@ -17,29 +17,47 @@ function comma(n) {
   return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+function fmtProg(p) {
+  const v = Number(p && p.v) || 0;
+  const t = Number(p && p.t) || 0;
+  const vStr = Number.isInteger(v) ? String(v) : v.toFixed(v < 10 ? 2 : 1).replace(/\.?0+$/, '');
+  return vStr + ' / ' + comma(t) + (p && p.u ? ' ' + p.u : '');
+}
+
 function buildPeriodCard(p, scope) {
   if (!p) return null;
   const primary = p.primary || {};
   const secondary = p.secondary || null;
-  const secPos = secondary && secondary.pctPos != null ? secondary.pctPos : null;
+  const secPos = secondary && secondary.pctPos != null ? Math.max(0, Math.min(100, Math.round(Number(secondary.pctPos) || 0))) : null;
   const secLabel = secondary ? secondary.targetText : '';
-  const priLabel = primary.targetText || (p.target != null ? (p.target + ' 次') : '');
+  const priLabel = primary.targetText || p.targetText || (p.target != null ? (p.target + ' 练') : '');
+  const curNum = Number(p.current) || 0;
+  const tgtNum = Number(p.target) || 0;
+  // Goals.evaluatePeriodSpec 的 p.pct 已是 0..100 整数，禁止再次乘 100
+  const rawPct = Math.max(0, Math.min(100, Math.round(Number(p.pct) || 0)));
+  const barPct = curNum > 0 ? Math.max(6, rawPct) : 0;
+  const valueText = p.kind === 'sessions'
+    ? (Math.round(curNum) + ' / ' + Math.round(tgtNum) + ' 练')
+    : ((p.valueText || '0') + (priLabel ? (' / ' + priLabel) : ''));
   return {
     scope,
     key: p.key || '',
     e: p.e || (scope === 'week' ? '🎯' : '🗓️'),
     label: p.label || (scope === 'week' ? '本周挑战' : '本月挑战'),
     title: p.title || (scope === 'week' ? '本周训练目标' : '本月训练目标'),
-    periodText: p.periodText || '',
-    valueText: p.valueText || '',
-    pct: Math.max(0, Math.min(100, Math.round((p.pct || 0) * 100))),
+    periodText: p.rangeText || p.periodText || '',
+    current: curNum,
+    target: tgtNum,
+    valueText,
+    rawPct,
+    pct: barPct,
     achieved: !!p.achieved,
     secondaryAchieved: !!p.secondaryAchieved,
-    hasSecondary: !!(secondary && secPos != null && secPos < 100),
+    hasSecondary: !!(secondary && secPos != null && secPos < 100 && Number(secondary.target) < tgtNum),
     secPos: secPos || 0,
     secLabel,
     priLabel,
-    statusText: p.statusText || (p.achieved ? '主目标已达成' : (p.secondaryAchieved ? '已过基础线，冲主目标' : '进行中')),
+    statusText: p.progressText || p.statusText || (p.achieved ? '主目标已达成' : (p.secondaryAchieved ? '已过基础线，冲主目标' : '进行中')),
     isCustom: !!p.isCustom,
     alternatives: Array.isArray(p.alternatives) ? p.alternatives : []
   };
@@ -108,9 +126,10 @@ function buildGoalsHub(db) {
 
   const nextTargets = (curated.nextTargets || []).map((d) => {
     const p = bs.prog[d.id];
-    const pct = p ? Math.round((p.pct || 0) * 100) : 0;
-    const sub = p && p.v > 0 ? (p.v + ' / ' + p.t + (p.u ? ' ' + p.u : '')) : d.desc;
-    return { id: d.id, e: d.e, title: d.title, sub, pct };
+    const pct = p ? Math.max(0, Math.min(100, Math.round((Number(p.pct) || 0) * 100))) : 0;
+    const barPct = pct > 0 ? Math.max(4, pct) : 0;
+    const sub = p && p.v > 0 ? fmtProg(p) : d.desc;
+    return { id: d.id, e: d.e, title: d.title, sub, pct, barPct, pctText: pct > 0 ? (pct + '%') : '待开启' };
   });
 
   const weekCard = buildPeriodCard(periods.week, 'week');

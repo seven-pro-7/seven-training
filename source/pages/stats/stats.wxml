@@ -393,16 +393,17 @@
         <view class="pc-bar-wrap">
           <view class="pc-bar">
             <view class="pc-bar-fill {{item.achieved ? 'done' : (item.secondaryAchieved ? 'mid' : '')}}" style="width: {{item.pct}}%"></view>
-            <view class="pc-tick" wx:if="{{item.hasSecondary}}" style="left: {{item.secPos}}%"></view>
+            <view class="pc-tick {{item.secondaryAchieved ? 'is-hit' : ''}}" wx:if="{{item.hasSecondary}}" style="left: {{item.secPos}}%"></view>
           </view>
           <view class="pc-nums">
             <text class="num pc-cur">{{item.valueText}}</text>
-            <text class="pc-st {{item.achieved ? 'is-done' : ''}}">{{item.statusText}}</text>
+            <text class="num pc-pct {{item.achieved ? 'is-done' : ''}}">{{item.rawPct}}%</text>
           </view>
+          <text class="pc-st {{item.achieved ? 'is-done' : ''}}">{{item.statusText}}</text>
         </view>
 
         <view class="pc-tiers" wx:if="{{item.hasSecondary}}">
-          <text class="pc-tier {{item.secondaryAchieved ? 'hit' : ''}}">基础线 {{item.secLabel}}{{item.secondaryAchieved ? ' ✓' : ''}}</text>
+          <text class="pc-tier {{item.secondaryAchieved ? 'hit' : ''}}">次目标 {{item.secLabel}}{{item.secondaryAchieved ? ' ✓' : ''}}</text>
           <text class="pc-tier {{item.achieved ? 'hit' : ''}}">主目标 {{item.priLabel}}{{item.achieved ? ' ✓' : ''}}</text>
         </view>
       </view>
@@ -412,10 +413,10 @@
         <view class="cell" wx:for="{{nextTargets}}" wx:key="id">
           <view class="flex1">
             <text class="gn">{{item.title}}</text>
-            <view class="gbar" style="margin: 10rpx 0 6rpx"><view class="gbar-fill" style="width: {{item.pct}}%"></view></view>
+            <view class="gbar" wx:if="{{item.pct > 0}}" style="margin: 10rpx 0 6rpx"><view class="gbar-fill" style="width: {{item.barPct}}%"></view></view>
             <text class="cap">{{item.sub}}</text>
           </view>
-          <text class="num cap" style="margin-left: 16rpx">{{item.pct}}%</text>
+          <text class="num cap" style="margin-left: 16rpx">{{item.pctText}}</text>
         </view>
       </view>
     </block>
