@@ -1,0 +1,30 @@
+<view wx:if="{{show}}" class="mask share-mask" bindtap="onClose" catchtouchmove="noop">
+  <view class="sheet share-sheet" catchtap="noop">
+    <view class="share-head share-nav">
+      <text class="character-title">训练角色卡</text>
+      <button class="character-control character-close" bindtap="onClose">关闭</button>
+    </view>
+    <view class="share-stage">
+      <view wx:if="{{empty}}" class="share-empty">记录一组力量训练或一次有氧训练后，就能生成海报。</view>
+      <block wx:else>
+        <canvas type="2d" id="characterPoster" class="character-canvas" aria-hidden="true"></canvas>
+        <image wx:if="{{image}}" class="character-preview" src="{{image}}" mode="aspectFit" bindtap="onPreview"
+          aria-role="button" aria-label="放大查看训练角色海报"></image>
+        <view wx:elif="{{failed}}" class="share-empty">
+          <text>海报生成失败</text>
+          <button class="character-control share-btn share-save" bindtap="onRetry">重新生成</button>
+        </view>
+        <text wx:else class="share-empty">正在生成海报…</text>
+      </block>
+    </view>
+    <view wx:if="{{!empty}}" class="share-foot share-actions">
+      <view class="share-theme-seg">
+        <button wx:for="{{themes}}" wx:key="id" data-theme="{{item.id}}" bindtap="onTheme"
+          class="character-control share-theme-btn {{theme === item.id ? 'on' : ''}}"
+          disabled="{{saving}}" aria-label="{{item.label}}{{theme === item.id ? '，已选中' : ''}}">{{item.label}}</button>
+      </view>
+      <button class="character-control share-btn share-main {{!image || saving ? 'off' : ''}}"
+        disabled="{{!image || saving}}" bindtap="onSave">{{saving ? '正在保存…' : '保存到相册'}}</button>
+    </view>
+  </view>
+</view>

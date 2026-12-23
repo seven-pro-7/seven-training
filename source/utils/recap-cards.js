@@ -1158,6 +1158,7 @@
     H: H,
     PALETTES: PALETTES,
     paletteOf: paletteOf,
+    drawFigureCanvas: drawFigureCanvas,
     drawRecapCard: drawRecapCard,
     drawBadgeCard: drawBadgeCard,
     anatomySvg: anatomySvg,
