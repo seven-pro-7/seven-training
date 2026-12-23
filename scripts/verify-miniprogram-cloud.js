@@ -1129,6 +1129,94 @@ async function runRuntimeChecks() {
   });
   console.log('✓ M1(34条趋势/复盘/目标) + M2(今天收口/预告/庆祝/missBuffer) + M3(计划结构/矩阵/直达趋势) + DESIGN.md 全项契约验收通过');
 
+  // 3.7.5 启动防闪现回归验收：活跃用户重新进入小程序（温缓存 / 冷缓存首拉在途 / 离线失败）绝不闪现新用户流程页
+  {
+    const navCalls = [];
+    const tabCalls = [];
+    const savedNavTo = mockWx.navigateTo;
+    const savedSwitchTab = mockWx.switchTab;
+    mockWx.navigateTo = (opts) => { navCalls.push((opts && opts.url) || ''); if (opts && opts.complete) opts.complete(); };
+    mockWx.switchTab = (opts) => { tabCalls.push((opts && opts.url) || ''); if (opts && opts.complete) opts.complete(); };
+
+    // A) 温缓存重进：仅执行 onLoad（首帧）即直接呈现活跃用户界面，零 onboarding 跳转
+    const warmTrain = instantiatePage('train', 'pages/train/train.js');
+    const warmPlan = instantiatePage('plan', 'pages/plan/plan.js');
+    const warmStats = instantiatePage('stats', 'pages/stats/stats.js');
+    warmTrain.onLoad({});
+    warmPlan.onLoad({});
+    warmStats.onLoad({});
+    assert.ok(warmTrain.data.vm && !warmTrain.data.emptyState && !warmTrain.data.bootLoading, '温缓存首帧 train 应直接渲染活跃用户界面');
+    assert.strictEqual(warmPlan.data.ready, true, '温缓存首帧 plan 应置 ready=true');
+    assert.strictEqual(warmPlan.data.hasPlan, true, '温缓存首帧 plan 应置 hasPlan=true');
+    assert.strictEqual(warmPlan.data.mode, 'current', '温缓存首帧 plan 不得落入新用户选计划目录');
+    assert.strictEqual(warmStats.data.ready, true, '温缓存首帧 stats 应置 ready=true');
+    assert.strictEqual(warmStats.data.hasPlan, true, '温缓存首帧 stats 不得闪现「先选一套训练计划」');
+    assert.strictEqual(navCalls.filter((u) => u.includes('onboarding')).length, 0, '温缓存重进绝不得跳转 onboarding');
+
+    // A2) 已有活跃计划时误入 onboarding（非 list 模式），应立刻切回 /pages/train/train
+    const guardOnboard = instantiatePage('onboarding', 'pages/onboarding/onboarding.js');
+    guardOnboard.onLoad({});
+    assert.ok(tabCalls.includes('/pages/train/train'), '活跃用户误入 onboarding 应立即 switchTab 回到首页');
+    warmTrain.onUnload(); warmPlan.onUnload(); warmStats.onUnload(); guardOnboard.onUnload();
+
+    // B) 冷缓存首拉在途：清空本地分区 db 缓存（保留已登录态），挂起 pullOnLaunch，验证三 Tab 均展示同步等待态且绝不跳 onboarding
+    const savedCallFn = mockWx.cloud.callFunction;
+    let releasePull = null;
+    mockWx._storage.delete('training_db_v2_oWeChatUser_Alpha_1001');
+    mockWx.cloud.callFunction = (opts) => new Promise((resolve, reject) => {
+      releasePull = () => savedCallFn(opts).then(resolve, reject);
+    });
+    const launchPromise = cloud.pullOnLaunch();
+    assert.strictEqual(cloud.isBootstrapping(), true, 'pullOnLaunch 在途时 cloud.isBootstrapping() 应为 true');
+
+    const coldTrain = instantiatePage('train', 'pages/train/train.js');
+    const coldPlan = instantiatePage('plan', 'pages/plan/plan.js');
+    const coldStats = instantiatePage('stats', 'pages/stats/stats.js');
+    coldTrain.onLoad({}); coldTrain.onShow();
+    coldPlan.onLoad({}); coldPlan.onShow();
+    coldStats.onLoad({}); coldStats.onShow();
+    assert.strictEqual(coldTrain.data.bootLoading, true, '首拉在途 train 应显示同步等待态');
+    assert.strictEqual(coldTrain.data.emptyState, null, '首拉在途 train 绝不得渲染新用户空态');
+    assert.strictEqual(navCalls.filter((u) => u.includes('onboarding')).length, 0, '首拉在途绝不得自动跳转 onboarding');
+    assert.strictEqual(coldPlan.data.bootLoading, true, '首拉在途 plan 应显示同步等待态');
+    assert.notStrictEqual(coldPlan.data.mode, 'catalog', '首拉在途 plan 绝不得闪现新用户选计划目录');
+    assert.strictEqual(coldPlan.data.wizardOpen, false, '首拉在途 plan 绝不得自动展开两步向导');
+    assert.strictEqual(coldStats.data.bootLoading, true, '首拉在途 stats 应显示同步等待态');
+
+    // 放行云端首拉，三 Tab 自动平滑切入活跃用户界面
+    mockWx.cloud.callFunction = savedCallFn;
+    assert.strictEqual(typeof releasePull, 'function', '云端首拉请求应已发出');
+    releasePull();
+    const pullRes = await launchPromise;
+    assert.strictEqual(pullRes.ok, true);
+    assert.strictEqual(cloud.isBootstrapping(), false, '首拉完成后 cloud.isBootstrapping() 应复位为 false');
+    assert.strictEqual(coldTrain.data.bootLoading, false);
+    assert.strictEqual(coldTrain.data.emptyState, null);
+    assert.ok(coldTrain.data.vm && coldTrain.data.vm.items.length > 0, '首拉返回后 train 应直接进入活跃用户界面');
+    assert.strictEqual(navCalls.filter((u) => u.includes('onboarding')).length, 0, '全过程绝不得跳转 onboarding');
+    assert.strictEqual(coldPlan.data.bootLoading, false);
+    assert.strictEqual(coldPlan.data.hasPlan, true);
+    assert.strictEqual(coldPlan.data.mode, 'current', '首拉返回后 plan 应直接进入当前计划主视图');
+    assert.strictEqual(coldStats.data.bootLoading, false);
+    assert.strictEqual(coldStats.data.hasPlan, true, '首拉返回后 stats 应直接进入活跃趋势视图');
+
+    // C) 已登录冷缓存离线失败：应展示 sync_error 重试态而非把老用户踹进 onboarding
+    mockWx._storage.delete('training_db_v2_oWeChatUser_Alpha_1001');
+    cloudServer.setMode('offline');
+    await cloud.pullOnLaunch();
+    coldTrain.refresh();
+    assert.ok(coldTrain.data.emptyState && coldTrain.data.emptyState.kind === 'sync_error', '已登录离线失败应展示 sync_error 重试态');
+    assert.strictEqual(navCalls.filter((u) => u.includes('onboarding')).length, 0, '离线失败绝不得把已登录用户跳去 onboarding');
+
+    // 恢复正常在线态并清理临时页面
+    cloudServer.setMode('normal');
+    await cloud.pullOnLaunch();
+    coldTrain.onUnload(); coldPlan.onUnload(); coldStats.onUnload();
+    mockWx.navigateTo = savedNavTo;
+    mockWx.switchTab = savedSwitchTab;
+    console.log('✓ 启动防闪现回归验收通过（温缓存首帧 / 冷缓存首拉在途 / 离线失败 / onboarding 误入兜底）');
+  }
+
   // 3.8 清空训练记录（仅清记录，保留计划与微信账号资料）
   const clearRecs = await cloud.clearRecords();
   assert.strictEqual(clearRecs.ok, true);

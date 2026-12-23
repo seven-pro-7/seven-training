@@ -649,3 +649,19 @@
 .bm-close { background: var(--fill); color: var(--label); }
 .bm-save { background: var(--ink); color: #FFFFFF; }
 .bm-close::after, .bm-save::after { border: none; }
+.stats-boot {
+  margin-top: 24rpx;
+  padding: 56rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
+}
+.stats-boot-bar {
+  width: 82%;
+  height: 36rpx;
+  border-radius: 14rpx;
+  background: var(--fill);
+  opacity: 0.72;
+}
+.stats-boot-bar.is-short { width: 54%; }

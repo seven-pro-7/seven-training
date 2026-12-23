@@ -6,6 +6,7 @@ const Goals = require('../../utils/goals.js');
 const Monthly = require('../../utils/monthly.js');
 const RecapCards = require('../../utils/recap-cards.js');
 const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
 const { getCtx, animateCanvas, cancelAllCanvasAnims } = require('../../utils/canvas.js');
 
 const THEME_OPT = [
@@ -179,6 +180,8 @@ function buildE1Summary(cur, isRounds, totalWeeks) {
 
 Page({
   data: {
+    ready: false,
+    bootLoading: false,
     hasPlan: false,
     seg: 0,
     gtab: 0, // 0 = 目标挑战, 1 = 已点亮荣誉
@@ -237,6 +240,16 @@ Page({
     shareYm: ''
   },
 
+  onLoad() {
+    this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (!evt) return;
+      if (evt.dataChanged || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
+        this.refresh();
+      }
+    });
+    this.refresh();
+  },
+
   onShow() {
     const app = getApp();
     if (app && app.globalData) {
@@ -259,6 +272,7 @@ Page({
   },
 
   onUnload() {
+    if (this._unsubCloud) this._unsubCloud();
     cancelAllCanvasAnims('stats_');
   },
 
@@ -301,7 +315,9 @@ Page({
       this._viewDb = null;
       this._recap = null;
       this._goals = null;
+      const bootLoading = !!(cloud.isSignedIn() && cloud.isBootstrapping());
       this.setData({
+        ready: true, bootLoading,
         hasPlan: false, programs: [], vm: null, kpiCards: [],
         rev: null, recap: null, goals: null, weekGroups: [],
         hasE1Chart: false, hasWeightChart: false, hasVolChart: false,
@@ -371,6 +387,8 @@ Page({
     this._goals = goals;
 
     this.setData({
+      ready: true,
+      bootLoading: false,
       hasPlan: true,
       programs,
       viewPid: pid,

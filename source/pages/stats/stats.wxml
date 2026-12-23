@@ -27,7 +27,13 @@
     <text>正在只读查看历史计划「{{viewPlanName}}」，修改与删除已锁定</text>
   </view>
 
-  <view class="card" wx:if="{{!hasPlan}}" style="text-align:center; padding: 48rpx 32rpx">
+  <view class="card stats-boot" wx:if="{{bootLoading}}">
+    <view class="stats-boot-bar"></view>
+    <view class="stats-boot-bar is-short"></view>
+    <text class="cap">正在恢复你的训练数据…</text>
+  </view>
+
+  <view class="card" wx:elif="{{ready && !hasPlan}}" style="text-align:center; padding: 48rpx 32rpx">
     <text class="ed-sec-t" style="display:block; font-size:32rpx; font-weight:700; margin-bottom:10rpx">先选一套训练计划</text>
     <text class="cap" style="display:block; margin-bottom:24rpx">完成首练后，这里会自动呈现趋势、阶段复盘与荣誉目标。</text>
     <button class="bm-save" bindtap="goPlan">去选计划</button>
