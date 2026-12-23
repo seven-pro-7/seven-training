@@ -1,7 +1,7 @@
 <import src="../exercise-guide.wxml" />
 <view class="page">
   <!-- ==================== 当前计划主视图（对齐 Web renderPlan） ==================== -->
-  <block wx:if="{{mode === 'current' && hasPlan && vm && vm.next}}">
+  <block wx:if="{{ready && !bootLoading && mode === 'current' && hasPlan && vm && vm.next}}">
     <!-- 顶部精简状态卡 -->
     <view class="card prog-bar-card">
       <view class="row between">
@@ -139,8 +139,15 @@
     </view>
   </block>
 
+  <!-- ==================== 同步等待态 ==================== -->
+  <view class="card plan-boot" wx:elif="{{bootLoading}}">
+    <view class="plan-boot-bar"></view>
+    <view class="plan-boot-bar is-short"></view>
+    <text class="cap">正在恢复你的训练计划…</text>
+  </view>
+
   <!-- ==================== 计划库子视图（对齐 Web renderPlanLib） ==================== -->
-  <block wx:else>
+  <block wx:elif="{{ready}}">
     <view class="lib-top" wx:if="{{hasPlan}}">
       <view class="lib-back" bindtap="closePlanLib">‹ 计划</view>
       <text class="pg-title">计划库</text>

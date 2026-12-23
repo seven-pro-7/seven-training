@@ -108,14 +108,20 @@ Page({
   },
 
   onLoad(options) {
+    const isListMode = !!(options && options.screen === 'list');
     const nav = Layout.getCustomNavMetrics();
-    this._stack = [options && options.screen === 'list' ? 'list' : 'goals'];
+    this._stack = [isListMode ? 'list' : 'goals'];
     this._matches = [];
     this._matchIndex = 0;
     this._gap = null;
     this._directId = '';
     this._source = 'recommendation';
     const db = store.load();
+    if (!isListMode && db && db.days && db.days.length && GZ.canTrain(db)) {
+      if (app.globalData) app.globalData.onboardingDismissed = true;
+      wx.switchTab({ url: '/pages/train/train' });
+      return;
+    }
     const orm = (db.params && db.params.oneRM) || {};
     this.setData({
       topInset: nav.topInset,
@@ -132,9 +138,20 @@ Page({
     });
     this.refreshCatalog();
     this.syncScreen();
+    this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (!evt || evt.type !== 'synced' || !evt.dataChanged) return;
+      if (isListMode || (this.data && this.data.authSheet && this.data.authSheet.show)) return;
+      if (evt.reason !== 'launch' && evt.reason !== 'show') return;
+      const latest = store.load();
+      if (latest && latest.days && latest.days.length && GZ.canTrain(latest)) {
+        if (app.globalData) app.globalData.onboardingDismissed = true;
+        wx.switchTab({ url: '/pages/train/train' });
+      }
+    });
   },
 
   onUnload() {
+    if (this._unsubCloud) this._unsubCloud();
     this.clearHelloTimer();
   },
 

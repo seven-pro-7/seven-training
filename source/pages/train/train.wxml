@@ -577,7 +577,13 @@
       <text bindtap="gotoStats">查看数据</text>
     </view>
   </view>
-  <view class="train-empty" wx:if="{{!log && !vm && emptyState}}" style="padding-top: {{topInset}}px;">
+  <view class="train-boot" wx:if="{{!log && !vm && bootLoading}}" style="padding-top: {{topInset}}px;">
+    <view class="boot-skel boot-skel-hero"></view>
+    <view class="boot-skel boot-skel-row"></view>
+    <view class="boot-skel boot-skel-row is-short"></view>
+    <text class="boot-tip">正在恢复你的训练计划…</text>
+  </view>
+  <view class="train-empty" wx:if="{{!log && !vm && !bootLoading && emptyState}}" style="padding-top: {{topInset}}px;">
     <view class="pedestal" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
       <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
       <view class="ground-shadow"></view>
@@ -585,9 +591,10 @@
     <text class="train-empty-t">{{emptyState.title}}</text>
     <text class="train-empty-s">{{emptyState.sub}}</text>
     <button class="btn-primary train-empty-cta" wx:if="{{emptyState.kind === 'paused'}}" bindtap="onResumePaused">{{emptyState.cta}}</button>
+    <button class="btn-primary train-empty-cta" wx:elif="{{emptyState.kind === 'sync_error'}}" bindtap="onRetrySync">{{emptyState.cta}}</button>
     <button class="btn-primary train-empty-cta" wx:elif="{{emptyState.kind === 'none'}}" bindtap="goOnboarding">{{emptyState.cta}}</button>
     <button class="btn-primary train-empty-cta" wx:else bindtap="goChoosePlan">{{emptyState.cta}}</button>
-    <view class="train-empty-sub" wx:if="{{emptyState.kind === 'paused'}}" bindtap="goChoosePlan">{{emptyState.subAction}}</view>
+    <view class="train-empty-sub" wx:if="{{emptyState.kind === 'paused' || emptyState.kind === 'sync_error'}}" bindtap="goChoosePlan">{{emptyState.subAction}}</view>
     <view class="train-empty-sub" wx:else bindtap="goImportBackup">{{emptyState.subAction}}</view>
   </view>
   <view class="mask action-mask" wx:if="{{log && logMoreOpen}}" bindtap="closeLogMore">

@@ -92,6 +92,8 @@ function decoratePlanRows(vm, phase, doingDay) {
 
 Page({
   data: {
+    ready: false,
+    bootLoading: false,
     mode: 'current',
     hasPlan: false,
     activeProgram: null,
@@ -140,8 +142,12 @@ Page({
   },
   onLoad() {
     this._unsubCloud = cloud.subscribe((_st, evt) => {
-      if (evt && evt.dataChanged) this.refresh();
+      if (!evt) return;
+      if (evt.dataChanged || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
+        this.refresh();
+      }
     });
+    this.refresh();
   },
   onUnload() {
     if (this._unsubCloud) this._unsubCloud();
@@ -217,6 +223,10 @@ Page({
   refresh() {
     const db = store.load();
     const hasPlan = !!(db.days && db.days.length);
+    if (!hasPlan && !this._forceCatalog && cloud.isSignedIn() && cloud.isBootstrapping()) {
+      this.setData({ ready: true, bootLoading: true, hasPlan: false, vm: null });
+      return;
+    }
     const active = GZ.activeProgram(db);
     const programs = GZ.programList(db);
     const publishedIds = {};
@@ -261,6 +271,8 @@ Page({
     const isHolding = !!(active && active.status === 'paused');
 
     this.setData({
+      ready: true,
+      bootLoading: false,
       mode,
       hasPlan,
       activeProgram: active,

@@ -8,6 +8,8 @@ let initialized = false;
 let cloudReady = false;
 let loggedIn = false;
 let syncing = false;
+let launchBootstrapping = false;
+let sessionSynced = false;
 let inFlightPromise = null;
 let pendingFlush = false;
 let debounceTimer = null;
@@ -159,6 +161,14 @@ function isSignedIn() {
   return store.isSignedIn();
 }
 
+function isBootstrapping() {
+  return !!(isSignedIn() && (launchBootstrapping || (syncing && !lastBootstrapAt)));
+}
+
+function hasSyncedInSession() {
+  return !!(sessionSynced || lastBootstrapAt > 0);
+}
+
 function scheduleFlush() {
   if (!cloudReady || !isSignedIn()) return;
   if (debounceTimer) clearTimeout(debounceTimer);
@@ -172,9 +182,11 @@ function syncNow(opts) {
   opts = opts || {};
   if (!initialized) init();
   if (!cloudReady) {
+    if (opts.reason === 'launch') launchBootstrapping = false;
     return Promise.resolve({ ok: false, status: statusSummary() });
   }
   if (store.isReadFailed()) {
+    if (opts.reason === 'launch') launchBootstrapping = false;
     return Promise.resolve({ ok: false, reason: 'local_read_failed', status: statusSummary() });
   }
   if (syncing) {
@@ -196,6 +208,7 @@ function syncNow(opts) {
   }
 
   syncing = true;
+  if (opts.reason === 'launch') launchBootstrapping = true;
   store.saveCloudMeta({ state: 'syncing' });
   notify({ type: 'start', reason: opts.reason || 'manual' });
 
@@ -240,6 +253,8 @@ function syncNow(opts) {
     }
     const now = Date.now();
     lastBootstrapAt = now;
+    sessionSynced = true;
+    if (opts.reason === 'launch') launchBootstrapping = false;
     store.saveCloudMeta({
       state: stillDirty ? 'syncing' : 'synced',
       dirty: stillDirty,
@@ -252,6 +267,7 @@ function syncNow(opts) {
     return { ok: true, openid: body.openid, user: body.user || null, dataChanged: applied.dataChanged, stillDirty: stillDirty, status: statusSummary() };
   }).catch((err) => {
     const info = classifyError(err);
+    if (opts.reason === 'launch') launchBootstrapping = false;
     store.saveCloudMeta({
       state: info.code === 'OFFLINE' ? 'offline' : 'error',
       code: info.code,
@@ -261,6 +277,7 @@ function syncNow(opts) {
     return { ok: false, error: info, status: statusSummary() };
   }).finally(() => {
     syncing = false;
+    if (opts.reason === 'launch') launchBootstrapping = false;
     inFlightPromise = null;
     if (pendingFlush || store.loadOps().length > 0) {
       pendingFlush = false;
@@ -284,7 +301,16 @@ function flushPending() {
 }
 
 function pullOnLaunch() {
-  if (!isSignedIn()) return Promise.resolve({ ok: true, skipped: true, signedIn: false });
+  if (!isSignedIn()) {
+    launchBootstrapping = false;
+    return Promise.resolve({ ok: true, skipped: true, signedIn: false });
+  }
+  if (!initialized) init();
+  if (!cloudReady) {
+    launchBootstrapping = false;
+    return Promise.resolve({ ok: false, skipped: true, status: statusSummary() });
+  }
+  launchBootstrapping = true;
   return loginAndBootstrap();
 }
 
@@ -359,6 +385,8 @@ function logout() {
   }
   pendingFlush = false;
   loggedIn = false;
+  launchBootstrapping = false;
+  sessionSynced = false;
   lastBootstrapAt = 0;
   store.clearSignedIn();
   notify({ type: 'logout', dataChanged: true, switchedAccount: true });
@@ -572,6 +600,8 @@ function statusSummary() {
 module.exports = {
   init,
   isSignedIn,
+  isBootstrapping,
+  hasSyncedInSession,
   loginAndBootstrap,
   signInWithWeChat,
   logout,

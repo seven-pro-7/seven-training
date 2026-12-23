@@ -17,7 +17,7 @@ function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 6
 
 Page({
   data: {
-    vm: null, emptyState: null, qm: null, missSheet: null, logMoreOpen: false, todayRecId: '',
+    vm: null, emptyState: null, bootLoading: false, qm: null, missSheet: null, logMoreOpen: false, todayRecId: '',
     companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
     topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
     date: '', dateText: '', bw: '', note: '', rest: { show: false }, celebrate: null, result: null, swap: { show: false },
@@ -29,6 +29,7 @@ Page({
     this.day = null; this.draft = null; this.drafts = {}; this.deloads = {}; this.recordId = null; this.deload = undefined;
     this._missBuffer = {};
     this._celTimer = null;
+    this._autoOnboarded = false;
     const nav = Layout.getCustomNavMetrics();
     const g = MiniCompanion.growthInfo(this.db());
     this.setData({
@@ -48,21 +49,32 @@ Page({
         this.day = null; this.draft = null; this.drafts = {}; this.deloads = {};
         this.recordId = null; this.deload = undefined;
         this.logOn = false; this.logScreen = null; this.logHold = null; this.result = null;
-        this.focus = null; this._qmGate = null; this._missBuffer = {};
+        this.focus = null; this._qmGate = null; this._missBuffer = {}; this._autoOnboarded = false;
         this.clearCelTimer();
-        this.setData({ result: null, celebrate: null, missSheet: null, closeConfirm: false, logMoreOpen: false });
+        this.setData({ result: null, celebrate: null, missSheet: null, closeConfirm: false, logMoreOpen: false, bootLoading: false });
         if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
         this.refresh();
         return;
       }
-      if (evt && evt.dataChanged && !this.logOn && !(this.data && this.data.result) && store.loadOps().length === 0) {
-        const remoteOpen = store.loadOpen();
-        if (remoteOpen && GZ.sessionTouched(remoteOpen)) {
-          this.restoreOpen();
+      if (evt && (evt.type === 'synced' || evt.type === 'error')) {
+        if (this.data && this.data.bootLoading) {
+          const remoteOpen = store.loadOpen();
+          if (remoteOpen && GZ.sessionTouched(remoteOpen)) {
+            this.restoreOpen();
+          }
+          this.refresh();
+          return;
         }
-        this.refresh();
+        if (evt.dataChanged && !this.logOn && !(this.data && this.data.result) && store.loadOps().length === 0) {
+          const remoteOpen = store.loadOpen();
+          if (remoteOpen && GZ.sessionTouched(remoteOpen)) {
+            this.restoreOpen();
+          }
+          this.refresh();
+        }
       }
     });
+    this.refresh();
   },
   setDate(d) { this.date = d; this.setData({ date: d, dateText: GZ.dateLabel(d) }); },
   syncToday() {
@@ -236,6 +248,12 @@ Page({
       if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
       const paused = active && active.status === 'paused';
       const ended = active && active.status === 'ended';
+      if (!paused && !ended && cloud.isSignedIn() && cloud.isBootstrapping()) {
+        this.setData({ vm: null, log: null, emptyState: null, bootLoading: true });
+        return;
+      }
+      const st = cloud.statusSummary();
+      const syncFailed = !paused && !ended && cloud.isSignedIn() && (st.state === 'offline' || st.state === 'error' || st.state === 'setup');
       const g = MiniCompanion.growthInfo(db);
       const emptyMood = paused ? 'comfort' : 'idle';
       const emptySrc = MiniCompanion.svgDataUri(emptyMood, { size: 'M', growthTier: g.tier });
@@ -244,6 +262,7 @@ Page({
       this.setData({
         vm: null,
         log: null,
+        bootLoading: false,
         companionGrowth: g.tier,
         companionMood: emptyMood,
         companionSrc: emptySrc,
@@ -260,6 +279,12 @@ Page({
           sub: '这套计划的历史记录已归档，挑选下一套计划即可开始新阶段。',
           cta: '挑选下一套计划',
           subAction: '去设置导入备份'
+        } : syncFailed ? {
+          kind: 'sync_error',
+          title: '暂时无法加载你的计划',
+          sub: st.detail || '当前网络不稳定，点击重试以恢复你的训练计划。',
+          cta: '重新加载',
+          subAction: '浏览全部计划'
         } : {
           kind: 'none',
           title: '先选一套训练计划',
@@ -268,12 +293,15 @@ Page({
           subAction: '恢复已有备份'
         }
       });
-      if (!paused && !ended && GZ.needsOnboarding && GZ.needsOnboarding(db) && app.globalData && !app.globalData.onboardingDismissed) {
+      const confirmedNoPlan = !paused && !ended && !syncFailed && (!cloud.isSignedIn() || cloud.hasSyncedInSession());
+      if (confirmedNoPlan && !this._autoOnboarded && GZ.needsOnboarding && GZ.needsOnboarding(db) && app.globalData && !app.globalData.onboardingDismissed) {
+        this._autoOnboarded = true;
         this.goOnboarding();
       }
       return;
     }
-    if (this.data.emptyState) this.setData({ emptyState: null });
+    this._autoOnboarded = false;
+    if (this.data.emptyState || this.data.bootLoading) this.setData({ emptyState: null, bootLoading: false });
     if (!this.day || !GZ.dayById(db, this.day)) {
       this.day = GZ.recommend(db).day;
       if (!GZ.dayById(db, this.day)) this.day = db.days[0].id;
@@ -941,6 +969,10 @@ Page({
   },
   goChoosePlan() { app.globalData.openPlanPicker = true; wx.switchTab({ url: '/pages/plan/plan' }); },
   goImportBackup() { wx.navigateTo({ url: '/pages/settings/settings' }); },
+  onRetrySync() {
+    this.setData({ bootLoading: true, emptyState: null });
+    cloud.syncNow({ reason: 'launch' });
+  },
   onResumePaused() {
     const st = this.data.emptyState;
     if (!st || !st.programId) return this.goChoosePlan();

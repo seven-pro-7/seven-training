@@ -194,3 +194,19 @@
 .slot-win { flex: 1; height: 68rpx; background: var(--card); border: 2rpx solid var(--line); border-radius: 18rpx; text-align: center; font-size: 32rpx; font-weight: 700; color: var(--ink); }
 .slot-save { padding: 0 28rpx; height: 68rpx; line-height: 68rpx; border-radius: var(--r-pill); background: var(--ink); color: #FFFFFF; font-size: 26rpx; font-weight: 600; }
 .slot-swap-btn { font-size: 26rpx; font-weight: 600; color: var(--ink); }
+.plan-boot {
+  margin-top: 24rpx;
+  padding: 56rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
+}
+.plan-boot-bar {
+  width: 82%;
+  height: 36rpx;
+  border-radius: 14rpx;
+  background: var(--fill);
+  opacity: 0.72;
+}
+.plan-boot-bar.is-short { width: 54%; }
