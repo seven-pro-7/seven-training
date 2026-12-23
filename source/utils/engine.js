@@ -3683,7 +3683,11 @@
     rp = rp || replay(db);
     var P = db.params || {}, S = rp.sessions;
     var end = Date.parse((asOf || today()) + 'T00:00:00Z');
-    var sessions = 0, recentSessions = 0;
+    var sessions = 0;
+    // 计划切换只读所选回放。两个等长窗口按实际日期分组，不按训练轮次推算。
+    var periods = [0, 1].map(function () {
+      return { sessions: 0, volumeKg: 0, reps: 0, cardioMinutes: 0 };
+    });
     var profile = derivePlanProfile(db, rp);
     var judged = { '加重': 0, '纪录': 0, '建议负重': 0, '完成': 0, '保持': 0, '减轻': 0, '减载': 0, '未完成': 0, '建议降阶': 0, '降阶': 0, '退阶': 0, '重置': 0 };
     var roleStat = { main: { n: 0, ok: 0 }, assist: { n: 0, ok: 0 }, accessory: { n: 0, ok: 0 }, cardio: { n: 0, ok: 0 } };
@@ -3693,6 +3697,7 @@
     S.forEach(function (s) {
       var age = trainingAge(s.rec.date, end), trained = false;
       if (age < 0) return;
+      var period = periods[Math.floor(age / 28)];
       var load = loads[s.week] || (loads[s.week] = { main: 0, assist: 0, accessory: 0, cardio: 0 });
       var sessDeload = !!s.rec.deload;
       s.items.forEach(function (it) {
@@ -3704,10 +3709,15 @@
         var work = recordActivity(it, s.rec);
         if (work) trained = true;
         if (work && work.minutes) {
+          if (period) period.cardioMinutes += work.minutes;
           load.cardio += work.minutes;
           cardioMinutes += work.minutes;
           cardioSessions++;
         } else if (work) {
+          if (period) {
+            period.volumeKg += work.volume;
+            period.reps += work.reps;
+          }
           load[rk] += work.volume;
           totalVol += work.volume;
           reps += work.reps;
@@ -3725,9 +3735,10 @@
       });
       if (trained) {
         sessions++;
-        if (age < 28) recentSessions++;
+        if (period) period.sessions++;
       }
     });
+    var recentSessions = periods[0].sessions;
     var pieSum = Object.keys(judged).reduce(function (a, k) { return a + judged[k]; }, 0);
     var pie = Object.keys(judged).filter(function (k) { return judged[k] > 0; }).map(function (k) {
       return { label: k, value: judged[k], color: JUDGE_COLORS[k], pct: Math.round(judged[k] / pieSum * 100) };
@@ -3967,7 +3978,7 @@
     return {
       profile: profile,
       kpi: {
-        sessions: sessions, recentSessions: recentSessions,
+        sessions: sessions, recentSessions: recentSessions, periods: periods,
         volume: volText, volumeKg: Math.round(totalVol), reps: reps,
         adds: judged['加重'], ups: ups, warns: warns,
         roleRates: roleRates, accessoryAdd: accessoryAdd,

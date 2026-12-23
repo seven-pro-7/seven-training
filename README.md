@@ -9,7 +9,7 @@ source/                            微信小程序工程根目录（微信开发
 ├── app.js / app.json / app.wxss   全局入口、3 Tab 导航与设计样式令牌
 ├── config/cloud.js                微信云开发环境与 5 张集合配置
 ├── cloudfunctions/training-api/   微信云函数（微信登录、5 集合增量 CRUD、云存储管理）
-├── pages/                         今天 / 计划 / 趋势 / 首练 / 动作详情 / 训练详情 / 历史编辑 / 动作库 / 换动作 / 设置
+├── pages/                         今天 / 计划 / 数据 / 复盘 / 目标与荣誉 / 首练 / 动作详情 / 训练详情 / 历史编辑 / 动作库 / 换动作 / 设置
 ├── components/share-sheet/        Canvas 2D 训练战报与月报海报组件
 └── utils/                         训练进阶引擎、18 套计划库、记组逻辑、伙伴系统与云端服务层
 scripts/                           核心引擎与微信云开发仿真自动化验收脚本

@@ -582,9 +582,8 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.train.data.navTop, 61);
   assert.strictEqual(pages.plan.data.catalogTotal, 18);
 
-  browse(pages.stats, 'onSeg', { s: 1 });
-  assert.strictEqual(pages.stats.data.seg, 1);
-  browse(pages.stats, 'onSeg', { s: 0 });
+  browse(pages.stats, 'goMe', {});
+  assert.ok(!pages.stats.onSeg && !('seg' in pages.stats.data));
   browse(pages.plan, 'onWizPlace', { v: '健身房' });
   pages.plan.onQuery({ detail: { value: '器' } });
   loginSheet(pages.plan).onSecondary();
@@ -693,12 +692,9 @@ async function runRuntimeChecks() {
   assert.strictEqual(cloudServer.cols.training_records.size, 1, 'training_records 应增量落库 1 条记录文档');
   assert.strictEqual(cloudServer.cols.training_drafts.has('oWeChatUser_Alpha_1001'), false, '提交训练后 training_drafts 文档应自动清空');
 
-  // 趋势三段 & 动作详情整页验证
+  // 数据首页只提交首页所需字段。复盘日志和周期目标进入独立页才加载。
   pages.stats.onShow();
-  assert.ok(pages.stats.data.recap && pages.stats.data.recap.status);
-  assert.ok(pages.stats.data.weekGroups.length >= 1);
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
-  assert.ok(pages.stats.data.periodGoals.length >= 1);
+  assert.ok(pages.stats.data.lifetime.sessions && !pages.stats.data.weekGroups && !pages.stats.data.periodCards);
   const exDetailPage = instantiatePage('exercise-detail', 'pages/exercise-detail/exercise-detail.js');
   exDetailPage.onLoad({ name: encodeURIComponent(pages.train.data.vm.items[0].name) });
   assert.strictEqual(exDetailPage.data.kpis.length, 4);
@@ -1023,12 +1019,11 @@ async function runRuntimeChecks() {
   store.save(db34);
   pages.stats.viewPid = gzPid;
   pages.stats.onShow();
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 0 } } });
   const lifetime = pages.stats.data.lifetime;
   assert.strictEqual(lifetime.sessions, 34);
   assert.ok(lifetime.totalSets > 0 && !lifetime.days);
   const training = pages.stats.data.training;
-  assert.deepStrictEqual(training.axes.map(a => a.label), ['推力', '拉力', '下盘', '推进', '续航', '纪律']);
+  assert.deepStrictEqual(training.axes.map(a => a.label), ['推力', '拉力', '臀腿', '进阶', '动作次数', '训练天数']);
   assert.ok(training.comparable && training.traits.length > 0 && training.traits.length <= 2);
   for (const axis of training.axes) {
     pages.stats.onAxis({ currentTarget: { dataset: { id: axis.id } } });
@@ -1044,11 +1039,12 @@ async function runRuntimeChecks() {
   assert.equal(traitDetail.content, training.traits[0].desc);
   assert.equal(traitDetail.title, training.traits[0].title);
   assert.ok(!lifetime.training && !lifetime.planCounts, '分享摘要不含雷达或分计划计数');
-  assert.deepStrictEqual(pages.stats.data.planCards.map(h => h.tab), ['quality', 'load']);
+  assert.deepStrictEqual(pages.stats.data.planCards.map(h => h.tab), ['review', 'load']);
   const count = pages.stats.data.planCards[0];
-  assert.strictEqual(count.value, 34);
+  assert.strictEqual(pages.stats.data.planSessions, 34);
+  assert.strictEqual(count.value, 14);
   assert.strictEqual(count.unit, '次');
-  assert.ok(count.sub.includes('周均') && count.sub.includes('3.5') && !count.progress);
+  assert.ok(count.sub.includes('前 4 周') && !count.progress);
   assert.ok(pages.stats.data.records.length && pages.stats.data.records.length <= 4);
   const current = pages.stats.data.programIndex;
   const other = pages.stats.data.programs.findIndex(p => p.id !== gzPid);
@@ -1064,19 +1060,25 @@ async function runRuntimeChecks() {
   pages.stats.openCharacter();
   assert.strictEqual(pages.stats.data.characterOpen, true);
   pages.stats.closeCharacter();
-  const trend = instantiatePage('trend-detail', 'pages/trend-detail/trend-detail.js');
-  trend.onLoad({ tab: 'power', pid: gzPid });
-  trend.onShow();
+  const detail = (tab, pid) => {
+    const page = instantiatePage('trend-detail', 'pages/trend-detail/trend-detail.js');
+    page.onLoad({ tab, pid });
+    page.onShow();
+    return page;
+  };
+  let trend = detail('power', gzPid);
   assert.strictEqual(trend.data.hasE1Chart, true, '34 条记录应完整点亮主项 e1RM 走势图');
   assert.strictEqual(trend.data.hasWeightChart, true, '34 条记录应完整点亮重量走势图');
   const ChartMod = require('../source/utils/chart.js');
   assert.ok(trend.data.wtLegends.length > 0 && trend.data.wtLegends[0].color === ChartMod.PALETTE[0], '趋势详情重量走势图例色值应与 Chart.PALETTE 完全一致');
   assert.ok(trend.data.vm.prs.length > 0 && trend.data.vm.prs.every(p => p.w && p.unit && p.recordId));
-  trend.onTab({ currentTarget: { dataset: { tab: 'load' } } });
+  trend.onUnload();
+  trend = detail('load', gzPid);
   assert.strictEqual(trend.data.hasVolChart, true, '34 条记录应完整点亮每周/每轮容量图');
   assert.strictEqual(trend.data.hasBwChart, true, '34 条含体重记录应完整点亮体重变化图');
-  trend.onTab({ currentTarget: { dataset: { tab: 'quality' } } });
-  assert.strictEqual(trend.data.kpiCards.length, 4, '执行页应渲染 4 张自适应 KPI 卡片');
+  trend.onUnload();
+  trend = detail('quality', gzPid);
+  assert.ok(!trend.data.kpiCards && trend.data.roleRates.length, '达标页不重复展示累计数据');
   assert.strictEqual(trend.data.hasPieChart, true, '34 条记录应完整点亮判定分布图');
   const cardioDb = GZ.normalize(GZ.defaults(false));
   GZ.startProgram(cardioDb, {
@@ -1086,30 +1088,35 @@ async function runRuntimeChecks() {
   GZ.saveRecord(cardioDb, { day: 'C', date: GZ.today(), entries: { ride: { v: 40 } } });
   const loadBeforeCardio = store.load;
   store.load = () => cardioDb;
-  trend.onTab({ currentTarget: { dataset: { tab: 'load' } } });
+  trend.onUnload();
+  trend = detail('load', GZ.activePid(cardioDb));
   assert.strictEqual(trend.data.hasCardioChart, true, '纯有氧计划展示时长图');
   assert.strictEqual(trend.data.hasVolChart || trend.data.hasWeightChart || trend.data.hasE1Chart, false);
   assert.strictEqual(trend.data.vm.prs[0].unit, '分钟');
-  trend.onSwitchProgram({ currentTarget: { dataset: { id: GZ.programList(cardioDb)[1].id } } });
+  trend.onUnload();
+  trend = detail('power', GZ.programList(cardioDb)[1].id);
   assert.strictEqual(trend.data.readOnly, true);
   assert.strictEqual(trend.data.hasWeightChart, false, '未练过的历史计划只有下次计划值，不能绘制实绩');
   store.load = loadBeforeCardio;
   trend.onUnload();
-  // 复盘 seg=1：Bento 双卡、周日历 dflags、手风琴就地展开、规则矩阵
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 1 } } });
-  assert.ok(pages.stats.data.weekGroups.length >= 2, 'M1: 复盘页应按周/轮分组展示 34 条记录');
-  assert.ok(Array.isArray(pages.stats.data.weekGroups[0].dflags) && pages.stats.data.weekGroups[0].dflags.length > 0, 'M1: 周卡片应包含训练日完成标记 dflags');
-  const firstLogId = pages.stats.data.weekGroups[0].filteredLogs[0].id;
-  pages.stats.onToggleLog({ currentTarget: { dataset: { id: firstLogId } } });
-  assert.strictEqual(pages.stats.data.expandedLogId, firstLogId, 'M1: 点击单次日志应就地手风琴展开明细');
-  pages.stats.toggleRules();
-  assert.strictEqual(pages.stats.data.rulesOpen, true);
-  assert.ok(Array.isArray(pages.stats.data.rev.rules) && pages.stats.data.rev.rules.some((r) => Array.isArray(r.rows) && r.rows.length > 0), 'M1: 进阶规则速查应渲染三列矩阵 rows');
-  // 目标 seg=2：目标挑战/已点亮两栏 + 进度数值精确校验 + 自定义切换周期挑战并同步云端
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
-  assert.strictEqual(pages.stats.data.gtab, 0, 'M1: 目标页默认进入「目标挑战」栏');
-  assert.strictEqual(pages.stats.data.periodCards.length, 2, 'M1: 目标挑战栏应同屏呈现本周与本月双阶段挑战卡');
-  pages.stats.data.periodCards.forEach((pc) => {
+  const review = instantiatePage('stats-review', 'pages/stats-review/stats-review.js');
+  review.onLoad({ pid: gzPid });
+  review.onShow();
+  assert.ok(review.data.weekGroups.length >= 2, 'M1: 复盘页应按周/轮分组展示 34 条记录');
+  assert.ok(Array.isArray(review.data.weekGroups[0].dflags) && review.data.weekGroups[0].dflags.length > 0, 'M1: 周卡片应包含训练日完成标记 dflags');
+  const firstLogId = review.data.weekGroups[0].filteredLogs[0].id;
+  review.onToggleLog({ currentTarget: { dataset: { id: firstLogId } } });
+  assert.strictEqual(review.data.expandedLogId, firstLogId, 'M1: 点击单次日志应就地手风琴展开明细');
+  review.toggleRules();
+  assert.strictEqual(review.data.rulesOpen, true);
+  assert.ok(Array.isArray(review.data.rev.rules) && review.data.rev.rules.some((r) => Array.isArray(r.rows) && r.rows.length > 0), 'M1: 进阶规则速查应渲染三列矩阵 rows');
+  review.onUnload();
+  const goalsPage = instantiatePage('stats-goals', 'pages/stats-goals/stats-goals.js');
+  goalsPage.onLoad({});
+  goalsPage.onShow();
+  assert.strictEqual(goalsPage.data.gtab, 0, 'M1: 目标页默认进入「目标挑战」栏');
+  assert.strictEqual(goalsPage.data.periodCards.length, 2, 'M1: 目标挑战栏应同屏呈现本周与本月双阶段挑战卡');
+  goalsPage.data.periodCards.forEach((pc) => {
     const expectRaw = pc.target > 0 ? Math.min(100, Math.round((pc.current / pc.target) * 100)) : 0;
     assert.strictEqual(pc.rawPct, expectRaw, `M1: 目标卡 ${pc.scope} rawPct(${pc.rawPct}) 必须等于 current/target 百分比(${expectRaw})，禁止双乘 100`);
     const expectBar = pc.current > 0 ? Math.max(6, expectRaw) : 0;
@@ -1124,20 +1131,20 @@ async function runRuntimeChecks() {
   GZ.saveRecord(dbOneThisWeek, { date: todayStr, day: 'A1', entries: { A1_1: { v: 5, w: 60 }, A1_2: { v: '完成', w: 40 }, A1_3: { v: 18, w: 30 } } });
   const origStoreLoad = store.load;
   store.load = () => dbOneThisWeek;
-  pages.stats.viewPid = GZ.activePid(dbOneThisWeek);
-  pages.stats.onShow();
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
-  const wkOne = pages.stats.data.periodCards.find((c) => c.scope === 'week');
+
+  goalsPage.onShow();
+
+  const wkOne = goalsPage.data.periodCards.find((c) => c.scope === 'week');
   assert.strictEqual(wkOne.current, 1);
   assert.strictEqual(wkOne.target, 4);
   assert.strictEqual(wkOne.rawPct, 25, 'M1: 本周 1/4 练 rawPct 应精确为 25');
   assert.strictEqual(wkOne.pct, 25, 'M1: 本周 1/4 练进度条宽应精确为 25%，绝不能是 100%');
   assert.strictEqual(wkOne.valueText, '1 / 4 练');
-  assert.ok(pages.stats.data.nextTargets.every((t) => t.pctText && (t.pct === 0 ? t.pctText === '待开启' : t.barPct >= 4)), 'M1: 下一步解锁进度文案与条宽应正确');
+  assert.ok(goalsPage.data.nextTargets.every((t) => t.pctText && (t.pct === 0 ? t.pctText === '待开启' : t.barPct >= 4)), 'M1: 下一步解锁进度文案与条宽应正确');
   store.load = origStoreLoad;
-  pages.stats.viewPid = gzPid;
-  pages.stats.onShow();
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
+
+  goalsPage.onShow();
+
 
   // 单个动作详情页：KPI / 估算 1RM 趋势 / 每次容量 / 最近记录 + Canvas2D 真实像素绘制 + getCtx 零尺寸重试校验
   const exDetailVerifyPage = instantiatePage('exercise-detail', 'pages/exercise-detail/exercise-detail.js');
@@ -1196,7 +1203,6 @@ async function runRuntimeChecks() {
       }
     };
   };
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 0 } } });
   pages.stats.onAxis({ currentTarget: { dataset: { id: 'push' } } });
   pages.stats.replayRadar();
   assert.equal(pages.stats.data.selectedAxis, null);
@@ -1209,9 +1215,9 @@ async function runRuntimeChecks() {
   await new Promise((r) => setTimeout(r, 25));
   assert.equal(radar.clearRect, atShare, '分享期间取消动画，不在卸载的画布上绘制');
   pages.stats.closeCharacter();
-  pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
+  pages.stats.onHide();
   await new Promise((r) => setTimeout(r, 25));
-  assert.equal(radar.clearRect, atShare, '切栏后忽略异步返回的过期画布');
+  assert.equal(radar.clearRect, atShare, '离开页面后忽略异步返回的过期画布');
   mockWx.createSelectorQuery = origSelectQuery;
   assert.strictEqual(exDetailVerifyPage.data.showPerfCard, true, '动作详情: 重量走势卡应显示');
   assert.strictEqual(exDetailVerifyPage.data.showE1Card, true, '动作详情: 估算 1RM 趋势卡应显示');
@@ -1227,23 +1233,24 @@ async function runRuntimeChecks() {
   exDetailVerifyPage.onHide();
   exDetailVerifyPage.onUnload();
 
-  pages.stats.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
-  assert.strictEqual(pages.stats.data.periodSheetOpen, true, 'M1: 点击「换一个」应弹出周期挑战候选面板');
-  const altIdx = pages.stats.data.periodSheetOptions.findIndex((o) => !o.active);
+  goalsPage.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
+  assert.strictEqual(goalsPage.data.periodSheetOpen, true, 'M1: 点击「换一个」应弹出周期挑战候选面板');
+  const altIdx = goalsPage.data.periodSheetOptions.findIndex((o) => !o.active);
   if (altIdx >= 0) {
-    pages.stats.pickPeriodChallenge({ currentTarget: { dataset: { idx: altIdx } } });
+    goalsPage.pickPeriodChallenge({ currentTarget: { dataset: { idx: altIdx } } });
     await cloud.flushPending();
     const savedGoals = store.load().goals;
     assert.ok(savedGoals && savedGoals.periodOverrides && savedGoals.periodOverrides.week, 'M1: 切换本周挑战应持久化至 db.goals.periodOverrides.week');
     const cloudUserGoals = cloudServer.cols.users.get('oWeChatUser_Alpha_1001').goals;
     assert.ok(cloudUserGoals && cloudUserGoals.periodOverrides && cloudUserGoals.periodOverrides.week, 'M1: 自定义周期挑战应通过云队列落盘至云端 users.goals');
-    pages.stats.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
-    pages.stats.resetPeriodChallenge();
+    goalsPage.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
+    goalsPage.resetPeriodChallenge();
     await cloud.flushPending();
     assert.strictEqual(store.load().goals.periodOverrides.week, null, 'M1: 恢复系统推荐应清空 week override');
   }
-  pages.stats.onGtab({ currentTarget: { dataset: { t: 1 } } });
-  assert.strictEqual(pages.stats.data.gtab, 1, 'M1: 切换至「已点亮」栏应展示荣誉列表');
+  goalsPage.onGtab({ currentTarget: { dataset: { t: 1 } } });
+  assert.strictEqual(goalsPage.data.gtab, 1, 'M1: 切换至「已点亮」栏应展示荣誉列表');
+  goalsPage.onUnload();
 
   // M2+：今日训练默认展开动作列表 + Quick Menu 快速操作 + 顶部设置入口已删除
   pages.train.day = null;

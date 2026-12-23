@@ -36,7 +36,8 @@ function topAction(region) {
 }
 
 function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), today = GZ.today()) {
-  const recent = String(range) === '30';
+  const windowDays = ['28', '30'].includes(String(range)) ? Number(range) : 0;
+  const recent = windowDays > 0;
   const end = Date.parse(today + 'T00:00:00Z');
   const weekday = (new Date(end).getUTCDay() + 6) % 7;
   const firstMonday = end - (weekday + 77) * DAY;
@@ -52,7 +53,7 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
   lifetime.replays.forEach(({ program, rp }) => {
     rp.sessions.forEach(({ rec, items }) => {
       const age = GZ.trainingAge(rec.date, end);
-      if (age < 0 || (recent && age >= 30)) return;
+      if (age < 0 || (recent && age >= windowDays)) return;
       const bucket = timeline && timeline.days[age];
       let trained = false, minutes = 0;
       items.forEach(it => {
@@ -111,7 +112,7 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
     r.volume = Math.round(r.volume);
     r.plans.forEach(p => p.actions.sort(bySets));
   });
-  let headline = recent ? '近 30 天没有训练记录' : '完成首次训练后生成个人画像';
+  let headline = recent ? `近 ${windowDays} 天没有训练记录` : '完成首次训练后生成个人画像';
   if (focus) headline = `${focus.label}练了 ${focus.sets} 组，最多的是${topAction(focus)}`;
   else if (cardioMinutes) headline = `有氧 ${cardioMinutes} 分钟 · 共训练 ${days.length} 天`;
   else if (sessions) headline = '已有训练记录，暂无可确认的部位组数';
@@ -146,6 +147,18 @@ function primaryMetric(facts) {
   return { label: '动作推进', value: facts.advances, unit: '次' };
 }
 
+function quantity(key, n) {
+  if (key === 'volumeKg' && n >= 1000) return { value: (n / 1000).toFixed(1), unit: '吨' };
+  return { value: Math.round(n), unit: key === 'volumeKg' ? 'kg' : key === 'cardioMinutes' ? '分钟' : '次' };
+}
+
+function change(current, previous, key) {
+  const diff = Math.round(current[key]) - Math.round(previous[key]);
+  if (!diff) return '与前 4 周持平';
+  const { value, unit } = quantity(key, Math.abs(diff));
+  return `比前 4 周${diff > 0 ? '多' : '少'} ${value} ${unit}`;
+}
+
 function planHighlights(vm, today = GZ.today()) {
   const { kpi, prs, profile } = vm;
   if (!kpi || !kpi.sessions) return [];
@@ -165,29 +178,21 @@ function planHighlights(vm, today = GZ.today()) {
     }));
     cards.push({ tab: 'power', records });
   }
-  const { volumeKg, reps, cardioMinutes } = kpi;
-  let value = '—', unit = '', label = '';
-  if (volumeKg && !(profile && profile.mode === 'bodyweight' && reps)) {
-    value = volumeKg >= 1000 ? (volumeKg / 1000).toFixed(1) : volumeKg;
-    unit = volumeKg >= 1000 ? '吨' : 'kg';
-    label = '容量';
-  } else if (reps) {
-    value = reps;
-    unit = '次';
-    label = '发力';
-  } else if (cardioMinutes) {
-    value = cardioMinutes;
-    unit = '分钟';
-    label = '有氧';
+  const [current, previous] = kpi.periods;
+  // 两期必须用同一单位口径。混合训练的分钟单列，不与发力次数或重量相加。
+  const basis = current.sessions ? current : previous.sessions ? previous : kpi;
+  const key = basis.volumeKg && profile.mode !== 'bodyweight' ? 'volumeKg'
+    : basis.reps ? 'reps' : basis.cardioMinutes ? 'cardioMinutes' : '';
+  if (key) {
+    const title = { volumeKg: '容量', reps: '动作次数', cardioMinutes: '有氧' }[key];
+    const mixed = key !== 'cardioMinutes' && current.cardioMinutes;
+    const sub = mixed ? `另有有氧 ${current.cardioMinutes} 分钟`
+      : previous[key] ? change(current, previous, key) : '';
+    cards.push({ tab: 'load', title: `近 4 周${title}`, ...quantity(key, current[key]), sub });
   }
-  const extra = cardioMinutes && unit !== '分钟' ? ` · 有氧 ${cardioMinutes} 分钟` : '';
   cards.push({
-    tab: 'load', title: '训练负荷', value, unit,
-    sub: label ? `计划累计${label}${extra}` : '暂无可统计的负荷'
-  });
-  cards.push({
-    tab: 'quality', title: '训练次数', value: kpi.sessions, unit: '次',
-    sub: `近 4 周 · 周均 ${(kpi.recentSessions / 4).toFixed(1)} 次`
+    tab: 'review', title: '近 4 周训练', value: current.sessions, unit: '次',
+    sub: previous.sessions ? change(current, previous, 'sessions') : `周均 ${(current.sessions / 4).toFixed(1)} 次`
   });
   return cards;
 }

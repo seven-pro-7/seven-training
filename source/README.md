@@ -45,7 +45,10 @@ utils/mini-companion.js          小程序训练伙伴适配器（全 18 套计�
 utils/layout.js                  自定义导航栏灵动岛与微信胶囊安全区计算
 pages/train                      今天：Quick Menu 直接点组、未完成多组补填、休息计时、结算热力图
 pages/plan                       计划：阶段与节奏卡、多计划管理、矩阵（含进行中）、槽位调整、18 套计划库
-pages/stats                      趋势：趋势 / 复盘（vm.recap） / 目标与成就纪念卡三段合一、多计划只读视图
+pages/stats                      数据：跨计划训练档案、近 4 周雷达、所选计划变化和动作纪录
+pages/trend-detail               单主题详情：出勤、部位分布、个人最佳、负荷、达标
+pages/stats-review               计划复盘：日志、规则、月报，历史计划只读
+pages/stats-goals                目标与荣誉：挑战、已获荣誉和成就纪念卡
 pages/onboarding                 首练：全屏沉浸式推荐、伙伴欢迎、动作图解预览、云端刷新与开练直达第 1 组
 pages/exercise-detail            动作详情：负重/自重/有氧三模态 KPI、Canvas 2D 多图、近期记录与图解
 pages/settings                   设置（二级页）：微信账号卡（云存储头像/微信昵称）、伙伴偏好、底座与折叠高级设置

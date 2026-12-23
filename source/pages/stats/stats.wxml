@@ -1,14 +1,4 @@
 <view class="page stats-page">
-  <view class="st-top row between">
-    <view class="st-segs row">
-      <view wx:for="{{['趋势', '复盘', '目标']}}" wx:key="*this" class="st-seg {{seg === index ? 'on' : ''}}"
-        aria-role="button" aria-selected="{{seg === index}}" bindtap="onSeg" data-s="{{index}}">{{item}}</view>
-    </view>
-    <view class="icon-btn" bindtap="goMe" aria-role="button" aria-label="设置">
-      <image src="/assets/stats/gear.png" />
-    </view>
-  </view>
-
   <view class="card stats-boot" wx:if="{{bootLoading}}">
     <view class="stats-boot-bar"></view>
     <view class="stats-boot-bar is-short"></view>
@@ -16,12 +6,16 @@
   </view>
   <view class="card no-plan" wx:elif="{{ready && !hasPlan}}">
     <view class="section-title">先选一套训练计划</view>
-    <view class="cap">完成首练后，这里会自动呈现趋势、阶段复盘与荣誉目标。</view>
-    <button class="bm-save" bindtap="goPlan">去选计划</button>
+    <view class="cap">完成首练后，就能看到训练数据。</view>
+    <button class="btn-primary" bindtap="goPlan">去选计划</button>
+  </view>
+  <view wx:if="{{ready && !bootLoading && !lifetime.sessions}}" class="row between">
+    <view wx:if="{{hasPlan}}" class="detail-link" bindtap="openGoals" aria-role="button">训练目标 ›</view>
+    <view class="detail-link" bindtap="goMe" aria-role="button">个人设置 ›</view>
   </view>
 
   <!-- 角色卡跨计划统计，切换下方的计划不改变这部分。 -->
-  <view class="card dossier" wx:if="{{seg === 0 && lifetime.sessions}}">
+  <view class="card dossier" wx:if="{{lifetime.sessions}}">
     <view class="identity row" bindtap="goMe" aria-role="button" aria-label="编辑个人资料">
       <view class="portrait">
         <view class="orbit">
@@ -36,7 +30,10 @@
         </view>
       </view>
       <view class="flex1">
-        <view class="identity-name">{{profile.name}}</view>
+        <view class="identity-name row">
+          <text class="name-text">{{profile.name}}</text>
+          <image src="/assets/stats/gear.png" />
+        </view>
         <view class="cap" wx:if="{{firstMonth}}">{{firstMonth}} 开始训练</view>
         <view class="total row {{lifetime.sessions >= 1000 ? 'large-count' : ''}}">
           <text class="num">{{lifetime.sessions}}</text><text>次</text><text class="cap">累计训练</text>
@@ -47,26 +44,25 @@
       <image src="/assets/stats/share.png" />
     </view>
     <view class="history-values">
-      <view class="history-line" bindtap="openTrend" data-tab="muscle" aria-role="button" aria-label="{{primaryMetric.label}} {{primaryMetric.value}} {{primaryMetric.unit}}，查看训练分布">
+      <view class="history-line">
         <view><text class="num metric">{{primaryMetric.value}}</text><text class="history-unit">{{primaryMetric.unit}}</text></view>
         <text class="cap">{{primaryMetric.label}}</text>
       </view>
-      <view class="history-line" bindtap="openTrend" data-tab="muscle" aria-role="button">
+      <view class="history-line link-out" bindtap="openTrend" data-tab="attendance" aria-role="button">
         <view><text class="num metric">{{lifetime.trainedDays}}</text><text class="history-unit">天</text></view>
-        <text class="cap">近 12 周出勤</text>
+        <text class="cap">近 12 周出勤 ›</text>
       </view>
-      <view class="history-line" bindtap="showHonors" aria-role="button">
+      <view class="history-line link-out" bindtap="showHonors" aria-role="button">
         <view><text class="num metric">{{lifetime.honorCount}}</text><text class="history-unit">项</text></view>
-        <text class="cap">已获荣誉 ›</text>
+        <text class="cap">目标与荣誉 ›</text>
       </view>
     </view>
 
-    <view class="radar-heading row between" bindtap="openTrend" data-tab="muscle" aria-role="button" aria-label="查看全部计划的部位分布和训练日">
-      <text class="strong">训练雷达</text>
-      <text class="cap">近 4 周{{training.comparable ? ' · 外圈为个人峰值' : ' · 查看分布'}} ›</text>
+    <view class="radar-heading row between">
+      <text class="strong">近 4 周{{training.comparable ? '训练雷达' : '训练'}}</text>
+      <view wx:if="{{lifetime.totalSets || lifetime.partial}}" class="detail-link" bindtap="openTrend" data-tab="muscle" aria-role="button">部位分布 ›</view>
     </view>
-    <view wx:if="{{!training.comparable}}" class="cap radar-note">{{training.note}}</view>
-    <view class="axes {{training.comparable ? 'with-chart' : ''}}">
+    <view class="axes {{training.comparable ? 'with-chart' : training.axes.length <= 2 ? 'compact' : ''}}">
       <view wx:for="{{training.axes}}" wx:key="id" class="axis {{selectedAxis.id === item.id ? 'picked' : ''}}"
         bindtap="onAxis" data-id="{{item.id}}" aria-role="button" aria-selected="{{selectedAxis.id === item.id}}">
         <view class="axis-label row">
@@ -80,14 +76,23 @@
         <canvas wx:if="{{!characterOpen}}" id="c_radar" type="2d" class="radar-canvas"></canvas>
       </view>
     </view>
-    <view class="axis-detail row gap" wx:if="{{selectedAxis}}">
-      <view class="flex1">
-        <view class="strong">{{selectedAxis.detail}}</view>
-        <view class="cap">{{selectedAxis.note}}</view>
-      </view>
-      <view class="icon-btn green" bindtap="onAxis" aria-role="button">收起</view>
+    <view class="cap radar-note" wx:if="{{!selectedAxis}}">
+      <view>{{training.note}}</view>
+      <view wx:if="{{training.hasFirst}}">空心点表示只有本期记录</view>
     </view>
-    <view wx:elif="{{training.traits.length}}" class="traits row">
+    <view class="axis-detail" wx:if="{{selectedAxis}}">
+      <view class="row between gap">
+        <view class="strong flex1">{{selectedAxis.label}} · {{selectedAxis.note}}</view>
+        <view class="icon-btn green" bindtap="onAxis" aria-role="button">收起</view>
+      </view>
+      <view class="sources cap num">
+        <text wx:for="{{selectedAxis.detail}}" wx:key="*this" wx:if="{{index < 6 || sourcesOpen}}">{{item}}</text>
+      </view>
+      <view wx:if="{{selectedAxis.detail.length > 6}}" class="detail-link green" bindtap="toggleSources" aria-role="button">
+        {{sourcesOpen ? '仅看前 6 项' : '查看全部 ' + selectedAxis.detail.length + ' 项'}}
+      </view>
+    </view>
+    <view wx:if="{{!selectedAxis && training.traits.length}}" class="traits row">
       <view wx:for="{{training.traits}}" wx:key="id" class="trait row flex1" bindtap="onTrait" data-index="{{index}}" aria-role="button">
         <image src="/assets/stats/{{item.icon}}.png" mode="aspectFit" />
         <view class="flex1">
@@ -98,33 +103,36 @@
     </view>
   </view>
 
-  <view class="plan-title row between" wx:if="{{hasPlan && seg !== 2}}">
-    <text class="section-title">{{seg === 0 ? '我的计划' : '计划复盘'}}</text>
+  <view class="plan-title row between" wx:if="{{hasPlan}}">
+    <text class="section-title">我的计划</text>
     <picker class="plan-choice" range="{{programs}}" range-key="option" value="{{programIndex}}" disabled="{{programs.length < 2}}" bindchange="onSwitchProgram">
       <view class="row" aria-label="查看其他计划">
         <text class="plan-name">{{viewPlanName}}</text>
+        <text wx:if="{{programs.length > 1 && planSessions}}" class="plan-count">累计 {{planSessions}} 次</text>
         <view wx:if="{{programs.length > 1}}" class="down"></view>
       </view>
     </picker>
   </view>
-  <view class="st-ro-bar" wx:if="{{hasPlan && readOnly && seg !== 2}}">
-    <text>正在只读查看历史计划「{{viewPlanName}}」，修改与删除已锁定</text>
+  <view class="st-ro-bar" wx:if="{{hasPlan && readOnly}}">
+    <text>历史计划，仅供查看</text>
   </view>
-  <block wx:if="{{seg === 0 && hasPlan}}">
+  <block wx:if="{{hasPlan}}">
     <view wx:if="{{!planCards.length}}" class="card empty-tip">
       {{lifetime.sessions ? '这套计划还没有训练记录。' : '记下第一练，生成你的训练画像和角色卡。'}}
     </view>
-    <view wx:else class="pairs">
-      <view class="plan-stat" wx:for="{{planCards}}" wx:key="tab" data-tab="{{item.tab}}" bindtap="openTrend" aria-role="button">
-        <image class="plan-icon" src="/assets/stats/{{item.tab === 'quality' ? 'calendar' : 'weight'}}.png" mode="aspectFit" />
-        <view class="plan-label">{{item.title}} <text class="muted">›</text></view>
-        <view class="plan-number"><text class="num {{item.value >= 1000 ? 'long' : ''}}">{{item.value}}</text><text class="history-unit">{{item.unit}}</text></view>
-        <view class="cap">{{item.sub}}</view>
+    <view wx:else class="list">
+      <view class="plan-stat row" wx:for="{{planCards}}" wx:key="tab" data-tab="{{item.tab}}" bindtap="openTrend" aria-role="button">
+        <image class="plan-icon" src="/assets/stats/{{item.tab === 'review' ? 'calendar' : 'weight'}}.png" mode="aspectFit" />
+        <view class="flex1">
+          <view class="plan-label">{{item.title}} <text class="num strong">{{item.value}} {{item.unit}}</text></view>
+          <view class="cap" wx:if="{{item.sub}}">{{item.sub}}</view>
+        </view>
+        <text class="muted">{{item.tab === 'review' ? '训练复盘' : '负荷走势'}} ›</text>
       </view>
     </view>
     <block wx:if="{{records.length}}">
       <view class="plan-title row between">
-        <text class="section-title">代表动作</text>
+        <text class="section-title">动作纪录</text>
         <view class="detail-link" bindtap="openTrend" data-tab="power" aria-role="button">全部纪录 ›</view>
       </view>
       <view class="pairs">
@@ -146,317 +154,5 @@
 
   <character-sheet wx:if="{{characterOpen}}" show="{{characterOpen}}" profile="{{profile}}" lifetime="{{lifetime}}" bind:close="closeCharacter" />
 
-  <!-- ==================== SEG 1: 复盘 ==================== -->
-  <block wx:if="{{seg === 1 && recap}}">
-    <view class="card" wx:if="{{recap.status}}">
-      <view class="row between">
-        <text class="rc-badge tone-{{recap.status.tone}}">{{recap.status.label}}</text>
-        <view class="row" style="gap: 16rpx">
-          <text class="rc-act-link" bindtap="copyRecapText">复制复盘</text>
-        </view>
-      </view>
-      <text class="rc-status-text">{{recap.status.text}}</text>
-
-      <view class="rc-metrics" wx:if="{{recap.metrics && recap.metrics.length}}">
-        <view class="rc-m" wx:for="{{recap.metrics}}" wx:key="label">
-          <text class="rc-ml">{{item.label}}</text>
-          <text class="rc-mv num">{{item.value}}</text>
-          <text class="rc-ms">{{item.sub}}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 月度报告 + 目标与成就 Bento 双卡 -->
-    <view class="bento-row" wx:if="{{goals}}">
-      <view class="bento-card" bindtap="shareMonth">
-        <view class="bento-top">
-          <text class="bento-k">月度报告</text>
-          <text class="chev">›</text>
-        </view>
-        <text class="bento-v num">{{goals.monthSessions ? (goals.monthSessions + ' 练') : '待生成'}}</text>
-        <text class="bento-s">{{goals.monthTitle ? (goals.monthTitle + ' · 分享月报') : '完成训练自动生成'}}</text>
-      </view>
-      <view class="bento-card" bindtap="goGoalsFromRecap">
-        <view class="bento-top">
-          <text class="bento-k">目标与成就</text>
-          <text class="chev">›</text>
-        </view>
-        <text class="bento-v num">{{goals.litCount}} 枚</text>
-        <text class="bento-s">{{goals.weekCard ? goals.weekCard.statusText : '查看本周与本月挑战'}}</text>
-      </view>
-    </view>
-
-    <view class="card" wx:if="{{recap.actions && recap.actions.length}}">
-      <view class="card-title"><text class="t">下步关注</text></view>
-      <view class="rc-act-list">
-        <view class="rc-act-item tone-{{item.type}}" wx:for="{{recap.actions}}" wx:key="text">
-          <text class="rc-dot"></text>
-          <text class="rc-act-t">{{item.text}}</text>
-        </view>
-      </view>
-    </view>
-
-    <view class="sec-h" wx:if="{{recap.lifts && recap.lifts.length}}">{{recap.mainLabel || '主项'}}成长（点击下钻）</view>
-    <view class="list" wx:if="{{recap.lifts && recap.lifts.length}}">
-      <view class="cell rc-lift" wx:for="{{recap.lifts}}" wx:key="key" bindtap="openExDetail" data-name="{{item.name}}">
-        <view class="flex1">
-          <text class="rc-ln">{{item.name}}</text>
-          <text class="cap">{{item.day}} · {{item.stage || ('已练 ' + item.n + ' 次')}}</text>
-        </view>
-        <view class="rc-lr">
-          <text class="num rc-lw">{{item.start}} → {{item.next}} kg</text>
-          <text class="rc-lg {{item.up ? 'up' : ''}}">{{item.gain === '±0' ? '持平' : (item.gain + ' kg')}}</text>
-        </view>
-        <text class="chev">›</text>
-      </view>
-    </view>
-
-    <view class="sec-h">按{{isRounds ? '轮' : '周'}}复盘与日志</view>
-    <view class="rc-filters" wx:if="{{dayChips.length > 1 || recap.hasWarn}}">
-      <scroll-view class="rc-chips-scroll" scroll-x="{{true}}">
-        <view class="rc-chips">
-          <view
-            wx:for="{{dayChips}}"
-            wx:key="*this"
-            class="rc-chip {{dayFilter === item ? 'on' : ''}}"
-            bindtap="onDayChip"
-            data-day="{{item}}"
-          >{{item}}</view>
-          <view
-            wx:if="{{recap.hasWarn}}"
-            class="rc-chip warn {{warnOnly ? 'on' : ''}}"
-            bindtap="onToggleWarn"
-          >仅看预警</view>
-        </view>
-      </scroll-view>
-    </view>
-
-    <view class="rc-weeks" wx:if="{{weekGroups.length}}">
-      <view class="card rc-week" wx:for="{{weekGroups}}" wx:key="week">
-        <view class="rc-wh" bindtap="onToggleWeek" data-week="{{item.week}}">
-          <view class="flex1">
-            <view class="row" style="gap: 12rpx; flex-wrap: wrap">
-              <text class="rc-wt">{{item.title}}</text>
-              <text class="rc-wfocus tone-{{item.focusTone}}">{{item.focus}}</text>
-            </view>
-            <text class="cap">{{item.range ? item.range + ' · ' : ''}}{{item.sessions}}/{{item.total}} 次{{item.volComma ? ' · ' + item.volComma : ''}}{{item.dv ? '（' + item.dv + '）' : ''}}</text>
-            <view class="rc-dflags" wx:if="{{item.dflags && item.dflags.length}}">
-              <text class="rc-dflag {{df.on ? 'on' : ''}}" wx:for="{{item.dflags}}" wx:for-item="df" wx:key="id">{{df.id}}</text>
-            </view>
-          </view>
-          <text class="rc-wshare" catchtap="shareWeek" data-week="{{item.week}}">周报</text>
-          <text class="rc-wchev">{{item.open ? '收起' : '展开'}}</text>
-        </view>
-
-        <view class="rc-wlogs" wx:if="{{item.open}}">
-          <view
-            class="rc-log-box {{expandedLogId === log.id ? 'is-open' : ''}}"
-            wx:for="{{item.filteredLogs}}"
-            wx:for-item="log"
-            wx:key="id"
-          >
-            <view class="rc-log" bindtap="onToggleLog" data-id="{{log.id}}">
-              <view class="rc-log-d">
-                <text class="rc-log-day">{{log.day}}</text>
-                <text class="cap">{{log.date}}</text>
-              </view>
-              <view class="flex1">
-                <text class="rc-log-n">{{log.dayName || log.day}}</text>
-                <text class="cap">容量 {{log.volComma}} kg · <text class="rc-sum-tag tone-{{log.summaryType}}">{{log.summaryLabel}}</text></text>
-              </view>
-              <text class="rc-log-chev">{{expandedLogId === log.id ? '▾' : '›'}}</text>
-            </view>
-
-            <!-- 就地手风琴展开单次训练动作明细与操作栏 -->
-            <view class="rc-log-detail" wx:if="{{expandedLogId === log.id}}">
-              <view class="sess-row" wx:for="{{log.items}}" wx:for-item="it" wx:key="slotId">
-                <text class="sess-badge" style="color: {{it.roleColor}}">{{it.badge}}</text>
-                <view class="flex1">
-                  <text class="sess-name">{{it.name}}<text class="sess-sub" wx:if="{{it.sub}}">（代练）</text></text>
-                  <text class="cap">{{it.detail}}{{it.next ? ' · ' + it.next : ''}}</text>
-                </view>
-                <text class="sess-j" style="color: {{it.color}}">{{it.j}}</text>
-              </view>
-              <view class="note-box" wx:if="{{log.note}}">备注：{{log.note}}</view>
-              <view class="sess-acts">
-                <text class="sess-act-btn" bindtap="shareSession" data-id="{{log.id}}">分享这次</text>
-                <text class="sess-act-btn" bindtap="openSession" data-id="{{log.id}}">详情</text>
-                <text class="sess-act-btn" wx:if="{{!readOnly}}" bindtap="editSession" data-id="{{log.id}}">修改</text>
-                <text class="sess-act-btn is-del" wx:if="{{!readOnly}}" bindtap="deleteSession" data-id="{{log.id}}">删除</text>
-              </view>
-            </view>
-          </view>
-        </view>
-      </view>
-    </view>
-    <view class="card" wx:else>
-      <view class="empty-tip">完成第一场训练后，这里会自动按{{isRounds ? '轮' : '周'}}生成复盘和日志。</view>
-    </view>
-
-    <!-- 进阶规则速查（三列矩阵 + 通用要点） -->
-    <view class="card" wx:if="{{rev && ((rev.rules && rev.rules.length) || (rev.generalRules && rev.generalRules.length))}}">
-      <view class="row between" bindtap="toggleRules">
-        <view class="flex1">
-          <text class="rc-ln">{{rev.ruleTitle || '进阶规则速查'}}</text>
-          <text class="cap">{{rev.ruleSummary || ''}}</text>
-        </view>
-        <text class="rc-act-link">{{rulesOpen ? '收起' : '展开'}}</text>
-      </view>
-      <view class="rc-rules" wx:if="{{rulesOpen}}">
-        <view class="rc-rule-grp" wx:for="{{rev.rules}}" wx:key="title">
-          <text class="rc-rt">{{item.title}}</text>
-          <view class="rc-rule-tbl" wx:if="{{item.rows && item.rows.length}}">
-            <view class="rc-rule-tr" wx:for="{{item.rows}}" wx:for-item="r" wx:key="index">
-              <text class="rc-rule-c1">{{r[0]}}</text>
-              <text class="rc-rule-c2">{{r[1]}}</text>
-              <text class="rc-rule-c3">{{r[2]}}</text>
-            </view>
-          </view>
-          <text class="rc-rd" wx:elif="{{item.body}}">{{item.body}}</text>
-        </view>
-        <view class="rc-gen-rules" wx:if="{{rev.generalRules && rev.generalRules.length}}">
-          <text class="rc-gen-item" wx:for="{{rev.generalRules}}" wx:key="*this">· {{item}}</text>
-        </view>
-      </view>
-    </view>
-  </block>
-
-  <!-- ==================== SEG 2: 目标 ==================== -->
-  <block wx:if="{{seg === 2 && goals}}">
-    <view class="g-subtabs">
-      <view class="g-subtab {{gtab === 0 ? 'on' : ''}}" bindtap="onGtab" data-t="0">目标挑战</view>
-      <view class="g-subtab {{gtab === 1 ? 'on' : ''}}" bindtap="onGtab" data-t="1">已点亮 · {{goals.litCount}}</view>
-    </view>
-
-    <!-- 子栏 0: 目标挑战（本周 + 本月双阶梯卡 + 下一步解锁） -->
-    <block wx:if="{{gtab === 0}}">
-      <view class="pc-card" wx:for="{{periodCards}}" wx:key="scope">
-        <view class="pc-head">
-          <view class="flex1">
-            <view class="row" style="gap: 10rpx">
-              <text class="pc-scope">{{item.label}}</text>
-              <text class="pc-custom-tag" wx:if="{{item.isCustom}}">自选</text>
-            </view>
-            <text class="pc-title">{{item.title}}</text>
-            <text class="cap" wx:if="{{item.periodText}}">{{item.periodText}}</text>
-          </view>
-          <text class="pc-swap-btn" bindtap="openPeriodSheet" data-scope="{{item.scope}}">换一个</text>
-        </view>
-
-        <view class="pc-bar-wrap">
-          <view class="pc-bar">
-            <view class="pc-bar-fill {{item.achieved ? 'done' : (item.secondaryAchieved ? 'mid' : '')}}" style="width: {{item.pct}}%"></view>
-            <view class="pc-tick {{item.secondaryAchieved ? 'is-hit' : ''}}" wx:if="{{item.hasSecondary}}" style="left: {{item.secPos}}%"></view>
-          </view>
-          <view class="pc-nums">
-            <text class="num pc-cur">{{item.valueText}}</text>
-            <text class="num pc-pct {{item.achieved ? 'is-done' : ''}}">{{item.rawPct}}%</text>
-          </view>
-          <text class="pc-st {{item.achieved ? 'is-done' : ''}}">{{item.statusText}}</text>
-        </view>
-
-        <view class="pc-tiers" wx:if="{{item.hasSecondary}}">
-          <text class="pc-tier {{item.secondaryAchieved ? 'hit' : ''}}">次目标 {{item.secLabel}}{{item.secondaryAchieved ? ' ✓' : ''}}</text>
-          <text class="pc-tier {{item.achieved ? 'hit' : ''}}">主目标 {{item.priLabel}}{{item.achieved ? ' ✓' : ''}}</text>
-        </view>
-      </view>
-
-      <view class="sec-h" wx:if="{{nextTargets.length}}">下一步解锁</view>
-      <view class="list" wx:if="{{nextTargets.length}}">
-        <view class="cell" wx:for="{{nextTargets}}" wx:key="id">
-          <view class="flex1">
-            <text class="gn">{{item.title}}</text>
-            <view class="gbar" wx:if="{{item.pct > 0}}" style="margin: 10rpx 0 6rpx"><view class="gbar-fill" style="width: {{item.barPct}}%"></view></view>
-            <text class="cap">{{item.sub}}</text>
-          </view>
-          <text class="num cap" style="margin-left: 16rpx">{{item.pctText}}</text>
-        </view>
-      </view>
-    </block>
-
-    <!-- 子栏 1: 已点亮荣誉（吨位趣味卡 + 2 列荣誉与惊喜网格） -->
-    <block wx:if="{{gtab === 1}}">
-      <view class="card" wx:if="{{goals.trivia && goals.trivia.text}}">
-        <text class="rc-ml">累计举起</text>
-        <text class="g-trivia">{{goals.trivia.text}}</text>
-      </view>
-
-      <view class="sec-h">精选荣誉与惊喜（点击生成纪念卡）</view>
-      <view class="honors" wx:if="{{honors.length}}">
-        <view
-          class="honor"
-          wx:for="{{honors}}"
-          wx:key="id"
-          bindtap="openBadgeCard"
-          data-idx="{{item._idx}}"
-        >
-          <text class="h-tag">{{item.tag || '成就'}}</text>
-          <text class="h-title">{{item.title}}</text>
-          <text class="h-sub">{{item.sub || item.date || ''}}</text>
-          <text class="h-share">纪念卡 ›</text>
-        </view>
-      </view>
-      <view class="card" wx:else>
-        <view class="empty-tip">完成首次训练、突破重量或全勤周/轮后，勋章会自动点亮在这里。</view>
-      </view>
-    </block>
-  </block>
-
-  <!-- 切换本周/本月周期挑战弹窗 -->
-  <view class="sheet-mask" wx:if="{{periodSheetOpen}}" bindtap="closePeriodSheet"></view>
-  <view class="period-sheet" wx:if="{{periodSheetOpen}}">
-    <view class="ps-head">
-      <text class="ps-title">{{periodSheetTitle}}</text>
-      <text class="ps-close" bindtap="closePeriodSheet">关闭</text>
-    </view>
-    <view class="ps-list">
-      <view
-        class="ps-item {{item.active ? 'on' : ''}}"
-        wx:for="{{periodSheetOptions}}"
-        wx:key="title"
-        bindtap="pickPeriodChallenge"
-        data-idx="{{index}}"
-      >
-        <view class="flex1">
-          <text class="ps-name">{{item.title}}</text>
-          <text class="cap">{{item.reason}}</text>
-        </view>
-        <text class="ps-check" wx:if="{{item.active}}">当前</text>
-      </view>
-    </view>
-    <view class="ps-reset" wx:if="{{periodSheetIsCustom}}" bindtap="resetPeriodChallenge">恢复系统自动推荐</view>
-  </view>
-
-  <!-- 成就纪念卡弹窗 -->
-  <view class="sheet-mask" wx:if="{{badgeOpen}}" bindtap="closeBadgeCard"></view>
-  <view class="badge-modal" wx:if="{{badgeOpen}}">
-    <view class="row between" style="margin-bottom: 18rpx">
-      <text class="bm-title">{{badgeItem ? badgeItem.title : '成就纪念卡'}}</text>
-      <view class="row" style="gap: 12rpx">
-        <view
-          wx:for="{{badgeThemes}}"
-          wx:key="id"
-          class="bm-th {{badgeTheme === item.id ? 'on' : ''}}"
-          bindtap="onBadgeTheme"
-          data-id="{{item.id}}"
-        >{{item.label}}</view>
-      </view>
-    </view>
-    <canvas type="2d" id="c_badge" class="badge-cv"></canvas>
-    <view class="bm-actions">
-      <button class="bm-close" bindtap="closeBadgeCard">关闭</button>
-      <button class="bm-save" bindtap="saveBadgeCard" disabled="{{badgeDrawing}}">{{badgeDrawing ? '生成中…' : '保存纪念卡到相册'}}</button>
-    </view>
-  </view>
-
   <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" allow-guest="{{authSheet.allowGuest}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
-  <share-sheet
-    show="{{shareOpen}}"
-    kind="{{shareKind}}"
-    record-id="{{shareRecordId}}"
-    week="{{shareWeek}}"
-    ym="{{shareYm}}"
-    program-id="{{viewPid}}"
-    bind:close="closeShare"
-  />
 </view>

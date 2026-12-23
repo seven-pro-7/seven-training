@@ -263,7 +263,7 @@ function verifyMiniprogram() {
   stack[2].onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '-1' } } });
   stack[2].onNote({ detail: { value: origRec.note || '' } });
   stack[2].onSave();
-  // 角色档案 → 部位来源 / 计划双卡 / 动作纪录 → 课次；范围切换收进部位详情。
+  // 数据首页：出勤、部位、计划和动作各自只有一个目的地。
   wx.switchTab({ url: '/pages/stats/stats' });
   const stats = stack[0];
   const event = dataset => ({ currentTarget: { dataset } });
@@ -278,6 +278,8 @@ function verifyMiniprogram() {
   assert.strictEqual(stats.data.selectedAxis, null);
   stats.openTrend(event({ tab: 'muscle' }));
   assert.strictEqual(stack[1].route, 'pages/trend-detail/trend-detail');
+  assert.strictEqual(stack[1].data.range, '28');
+  assert.strictEqual(stack[1].data.attendance.length, 0);
   assert.strictEqual(stack[1].data.region, focus);
   const sourcePlan = stack[1].data.selectedRegion.plans[0];
   const action = sourcePlan.actions[0];
@@ -286,12 +288,16 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[2].data.viewPid, sourcePlan.id);
   wx.navigateBack();
   assert.strictEqual(stack[1].data.region, focus);
-  stack[1].onRange(event({ range: '30' }));
-  assert.strictEqual(stack[1].data.range, '30');
-  assert.strictEqual(stack[1].data.attendance.length, 84);
+  stack[1].onRange(event({ range: 'all' }));
+  assert.strictEqual(stack[1].data.range, 'all');
   wx.navigateBack();
-  assert.deepStrictEqual(stats.data.planCards.map(c => c.tab), ['quality', 'load']);
-  for (const item of stats.data.planCards.concat({ tab: 'power' })) {
+  stats.openTrend(event({ tab: 'attendance' }));
+  assert.strictEqual(stack[1].data.attendance.length, 84);
+  assert.strictEqual(stack[1].data.selectedRegion, null);
+  assert.strictEqual(stack[1].data.days[0].records[0].pid, planId);
+  wx.navigateBack();
+  assert.deepStrictEqual(stats.data.planCards.map(c => c.tab), ['review', 'load']);
+  for (const item of [stats.data.planCards[1], { tab: 'power' }]) {
     stats.openTrend(event(item));
     assert.strictEqual(stack[1].data.tab, item.tab);
     assert.strictEqual(stack[1].data.viewPid, planId);
@@ -309,21 +315,37 @@ function verifyMiniprogram() {
   wx.navigateBack();
   wx.navigateBack();
   stats.showHonors();
-  assert.deepStrictEqual([stats.data.seg, stats.data.gtab], [2, 1]);
-  assert.strictEqual(stats.data.lifetime.honorCount, stats.data.honors.length);
-  // 复盘分段点击日志进入 session-detail 再进入 session-edit，不切换训练 Tab。
-  stack[0].onSeg({ currentTarget: { dataset: { s: 1 } } });
-  stack[0].openSession({ currentTarget: { dataset: { id: recId } } });
-  assert.strictEqual(stack.length, 2);
-  assert.strictEqual(stack[1].route, 'pages/session-detail/session-detail');
-  stack[1].editRecord();
+  assert.strictEqual(stack[1].route, 'pages/stats-goals/stats-goals');
+  assert.strictEqual(stack[1].data.gtab, 1);
+  assert.strictEqual(stats.data.lifetime.honorCount, stack[1].data.honors.length);
+  wx.navigateBack();
+  stats.openTrend(event(stats.data.planCards[0]));
+  assert.strictEqual(stack[1].route, 'pages/stats-review/stats-review');
+  assert.strictEqual(stack[1].data.viewPid, planId);
+  stack[1].openQuality();
+  assert.strictEqual(stack[2].data.tab, 'quality');
+  wx.navigateBack();
+  stack[1].openSession(event({ id: recId }));
+  assert.strictEqual(stack[2].route, 'pages/session-detail/session-detail');
+  stack[2].editRecord();
+  assert.strictEqual(stack.length, 4);
+  assert.strictEqual(stack[3].route, 'pages/session-edit/session-edit');
+  stack[3].onCancel();
   assert.strictEqual(stack.length, 3);
-  assert.strictEqual(stack[2].route, 'pages/session-edit/session-edit');
-  stack[2].onCancel();
+  wx.navigateBack();
   assert.strictEqual(stack.length, 2);
   wx.navigateBack();
   assert.strictEqual(stack.length, 1);
   assert.strictEqual(stack[0].route, 'pages/stats/stats');
+  wx.switchTab({ url: '/pages/train/train' });
+  stack[0].gotoGoals(event({ gtab: 1 }));
+  assert.strictEqual(stack[1].route, 'pages/stats-goals/stats-goals');
+  assert.strictEqual(stack[1].data.gtab, 1);
+  wx.navigateBack();
+  assert.strictEqual(stack[0].route, 'pages/train/train');
+  stack[0].gotoStats();
+  assert.strictEqual(stack[0].route, 'pages/stats/stats');
+  assert.ok(!stack[0].onSeg && !stack[0].data.goals);
 
   console.log('ok  小程序页面栈：调整今天已移除，更换动作 / 计划日详情 / 独立历史编辑页推入、数据回填、取消与保存均通过');
 }

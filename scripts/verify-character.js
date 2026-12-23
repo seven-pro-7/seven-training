@@ -13,7 +13,7 @@ const plans = G.templateCatalog();
 const fresh = () => G.normalize(G.defaults(false));
 const event = dataset => ({ currentTarget: { dataset } });
 const groups = (n, weight, reps = 8) => Array.from({ length: n }, () => ({ reps, weight }));
-const card = (db, tab) => Character.planHighlights(G.buildStats(db), today).find(h => h.tab === tab);
+const card = (db, tab) => Character.planHighlights(G.buildStats(db, undefined, today), today).find(h => h.tab === tab);
 
 function logDay(db, day, date) {
   const entries = {};
@@ -63,7 +63,7 @@ function verifyCatalog() {
     assert.strictEqual(data.attendance[0].date, '2026-03-30');
     assert.strictEqual(data.attendance.filter(d => d.future).length, 4);
     const highlights = Character.planHighlights(G.buildStats(db));
-    assert.deepStrictEqual(highlights.map(h => h.tab), ['power', 'load', 'quality'], id);
+    assert.deepStrictEqual(highlights.map(h => h.tab), ['power', 'load', 'review'], id);
     assert.ok(highlights[0].records.length <= 4);
     for (const pr of highlights[0].records) {
       const detail = Insight.detail(db, pr.name, null, pr);

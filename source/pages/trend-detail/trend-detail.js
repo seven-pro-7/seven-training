@@ -5,16 +5,17 @@ const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
 const { getCtx, animateCanvas, cancelCanvasAnim, cancelAllCanvasAnims } = require('../../utils/canvas.js');
 
-const TABS = [
-  { id: 'muscle', label: '部位' },
-  { id: 'power', label: '纪录' },
-  { id: 'load', label: '负荷' },
-  { id: 'quality', label: '执行' }
-];
+const TITLES = {
+  attendance: '近 12 周出勤',
+  muscle: '部位分布',
+  power: '个人最佳',
+  load: '训练负荷',
+  quality: '训练达标'
+};
 const DAY_BATCH = 20;
 
 function queryValue(value) {
-  try { return decodeURIComponent(value || ''); } catch (e) { return ''; }
+  try { return decodeURIComponent(value || ''); } catch (e) { return value; }
 }
 
 function liftState(vm, index, isRounds) {
@@ -74,20 +75,57 @@ function hasBars(chart, data) {
   return data.slice(chart.windowStart, chart.windowEnd).some((v) => v > 0);
 }
 
+// 引擎的点阵从周一开始，最后一列含本周尚未到来的日期。
+function attendanceWeeks(attendance) {
+  const weeks = [];
+  for (let i = 0; i < attendance.length; i += 7) {
+    const week = attendance.slice(i, i + 7);
+    weeks.push({
+      start: week[0].date, end: week[6].date,
+      count: week.filter(day => day.trained).length
+    });
+  }
+  return weeks;
+}
+
+// 仅列出实际记录的数值。最新一轮可能还没练完，不推算增减或用计划值补齐。
+function loadSummary(rp, isRounds, today) {
+  const end = Date.parse(today + 'T00:00:00Z');
+  const volumes = [], minutes = [], bodyReps = [];
+  rp.sessions.forEach(({ rec, items, week }) => {
+    if (GZ.trainingAge(rec.date, end) < 0) return;
+    items.forEach(it => {
+      const work = GZ.recordActivity(it, rec);
+      if (!work) return;
+      if (work.minutes) minutes[week] = (minutes[week] || 0) + work.minutes;
+      if (work.volume) volumes[week] = (volumes[week] || 0) + work.volume;
+      if (work.reps && GZ.equipOf(it.name, it.equip) === '自重') {
+        bodyReps[week] = (bodyReps[week] || 0) + work.reps;
+      }
+    });
+  });
+  const recent = (values, unit) => values
+    .map((v, week) => `第 ${week} ${isRounds ? '轮' : '周'} ${GZ.fmtW(v)} ${unit}`)
+    .filter(Boolean).slice(-2).reverse().join(' · ');
+  return { volume: recent(volumes, 'kg'), cardio: recent(minutes, '分钟'), body: recent(bodyReps, '次') };
+}
+
 Page({
   data: {
-    tabs: TABS, tab: 'muscle', range: 'all', region: '',
-    ready: false, bootLoading: false, hasPlan: false,
-    regions: [], selectedRegion: null, days: [], attendance: [], trainedDays: 0,
-    programs: [], viewPid: '', readOnly: false, vm: null,
-    liftIdx: 0, wtIdx: 0
+    tab: 'muscle', range: 'all', region: '',
+    ready: false, bootLoading: false, hasPlan: false, planMissing: false,
+    regions: [], selectedRegion: null, days: [], attendance: [], weeks: [], trainedDays: 0,
+    viewPid: '', readOnly: false, vm: null,
+    liftIdx: 0, wtIdx: 0, chartsOpen: false
   },
 
   onLoad(opts = {}) {
     this._expanded = new Set();
+    const tab = Object.prototype.hasOwnProperty.call(TITLES, opts.tab) ? opts.tab : 'muscle';
+    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: TITLES[tab] });
     this.setData({
-      tab: TABS.some((t) => t.id === opts.tab) ? opts.tab : 'muscle',
-      range: String(opts.range) === '30' ? '30' : 'all',
+      tab,
+      range: tab === 'muscle' && String(opts.range) === '28' ? '28' : 'all',
       region: queryValue(opts.region),
       viewPid: queryValue(opts.pid)
     });
@@ -121,61 +159,52 @@ Page({
     wx.switchTab({ url: '/pages/plan/plan' });
   },
 
-  onTab(e) {
-    const tab = e.currentTarget.dataset.tab;
-    if (tab === this.data.tab) return;
-    this.setData({ tab });
-    this.refresh();
-  },
-
-  onSwitchProgram(e) {
-    const viewPid = e.currentTarget.dataset.id;
-    if (!viewPid || viewPid === this.data.viewPid) return;
-    this._selectedWeightDay = null;
-    this.setData({ viewPid, liftIdx: 0 });
-    this.refresh();
-  },
-
   refresh() {
     this.stopCharts();
     const db = store.load();
-    const hasPlan = !!(db.days && db.days.length);
-    const bootLoading = !hasPlan && cloud.isSignedIn() && cloud.isBootstrapping();
-    const state = { ready: true, hasPlan, bootLoading };
-    if (bootLoading) {
-      this.setData(state);
-      return;
-    }
-    if (this.data.tab === 'muscle') {
-      // 点阵固定看全部计划的近 12 周；近 30 天筛选只影响部位和训练日列表。
-      const history = { replays: GZ.replayAll(db) };
-      const all = buildLifetime(db, 'all', history);
-      this._lifetime = this.data.range === '30' ? buildLifetime(db, '30', history) : all;
-      const { regions, sessions, partial, cardioMinutes } = this._lifetime;
-      this.setData(Object.assign(state, {
-        vm: null, sessions, partial, cardioMinutes,
-        attendance: all.attendance, trainedDays: all.attendance.filter(day => day.trained).length,
-        regions: regions.map(({ id, label, sets }) => ({ id, label, sets }))
-      }, this.regionState(this.data.region), this.dayState()));
-      return;
-    }
-    if (!hasPlan) {
-      this.setData(Object.assign(state, { vm: null, programs: [] }));
-      return;
-    }
+    const { tab, range } = this.data;
+    const acrossPlans = tab === 'attendance' || tab === 'muscle';
     const activePid = GZ.activePid(db);
-    const programs = GZ.programList(db).filter((p) => p.id === activePid || GZ.programById(db, p.id).snap);
-    const viewPid = programs.some((p) => p.id === this.data.viewPid) ? this.data.viewPid : activePid;
-    if (viewPid !== this.data.viewPid) this._selectedWeightDay = null;
-    const viewDb = GZ.planView(db, viewPid);
-    const programIndex = programs.findIndex((p) => p.id === viewPid);
-    const program = programs[programIndex];
+    const viewPid = this.data.viewPid || activePid;
+    const viewDb = acrossPlans ? db : viewPid && GZ.planView(db, viewPid);
+    const hasPlan = !!(viewDb && viewDb.days && viewDb.days.length);
+    const planMissing = !acrossPlans && !!viewPid && !hasPlan;
+    const bootLoading = !hasPlan && cloud.isSignedIn() && cloud.isBootstrapping();
+    const state = { ready: true, hasPlan, bootLoading, planMissing };
+    if (bootLoading || (!acrossPlans && !hasPlan)) {
+      this.setData({ ...state, vm: null, readOnly: true, viewPlanName: '' });
+      return;
+    }
+    if (tab === 'attendance') {
+      const { attendance, days } = buildLifetime(db, 'all', { replays: GZ.replayAll(db) });
+      const trained = new Set(attendance.filter(day => day.trained).map(day => day.date));
+      this._days = days.filter(day => trained.has(day.date)).reverse();
+      this.setData({
+        ...state, attendance, weeks: attendanceWeeks(attendance), trainedDays: trained.size,
+        ...this.dayState()
+      });
+      return;
+    }
+    if (tab === 'muscle') {
+      this._lifetime = buildLifetime(db, range, { replays: GZ.replayAll(db) });
+      const { regions, sessions, partial, cardioMinutes } = this._lifetime;
+      this.setData({
+        ...state, sessions, partial, cardioMinutes,
+        regions: regions.map(({ id, label, sets }) => ({ id, label, sets })),
+        ...this.regionState(this.data.region)
+      });
+      return;
+    }
+    const program = GZ.programList(db).find(p => p.id === viewPid);
     const isRounds = !!viewDb.params.__rounds;
-    const vm = GZ.buildStats(viewDb);
+    const rp = GZ.replay(viewDb);
+    const today = GZ.today();
+    const vm = GZ.buildStats(viewDb, rp, today);
     this.setData(Object.assign(state, {
-      programs, viewPid, programIndex, viewPlanName: program ? program.name : '',
+      viewPid, viewPlanName: (program && program.name) || '未命名计划',
       readOnly: viewPid !== activePid || !!(program && program.status !== 'active'),
-      isRounds, vm, kpiCards: vm.kpi.cards, roleRates: roleRows(vm),
+      isRounds, vm, roleRates: roleRows(vm),
+      load: tab === 'load' ? loadSummary(rp, isRounds, today) : null,
       hasVolChart: vm.kpi.volumeKg > 0 && vm.volume.stacks.some((s) => hasBars(vm.volume, s.data)),
       hasCardioChart: !!(vm.cardio && vm.cardio.totalMinutes > 0 && hasBars(vm.cardio, vm.cardio.data)),
       hasPieChart: !!(vm.pieTotal && vm.pie.length),
@@ -207,8 +236,7 @@ Page({
 
   onRange(e) {
     const range = String(e.currentTarget.dataset.range);
-    if (range === this.data.range) return;
-    this._dayLimit = DAY_BATCH;
+    if (this.data.tab !== 'muscle' || !['all', '28'].includes(range) || range === this.data.range) return;
     this.setData({ range });
     this.refresh();
   },
@@ -225,14 +253,19 @@ Page({
   },
 
   dayState() {
-    const days = this._lifetime.days;
     const limit = this._dayLimit || DAY_BATCH;
-    return { days: days.slice(-limit).reverse(), hasMoreDays: days.length > limit };
+    return { days: this._days.slice(0, limit), hasMoreDays: this._days.length > limit };
   },
 
   moreDays() {
     this._dayLimit = (this._dayLimit || DAY_BATCH) + DAY_BATCH;
     this.setData(this.dayState());
+  },
+
+  togglePowerCharts() {
+    const chartsOpen = !this.data.chartsOpen;
+    if (!chartsOpen) this.stopCharts();
+    this.setData({ chartsOpen }, () => this.drawAll());
   },
 
   onLift(e) {
@@ -273,7 +306,7 @@ Page({
     if (this._hidden) return;
     this._draws[id] = draw;
     const c = await getCtx(this, 'c_' + id);
-    // 查询节点期间可能已切换计划、切走页签或退到后台。
+    // 查询节点期间可能已收起图表、同步数据或退到后台。
     if (!c || this._draws[id] !== draw) return;
     animateCanvas(c.node, (p) => draw(c.ctx, c.w, c.h, p), { key: 'trend_' + id, duration: 950 });
   },
@@ -295,13 +328,13 @@ Page({
 
   drawE1() {
     const { vm, tab, hasE1Chart, liftIdx } = this.data;
-    if (tab !== 'power' || !hasE1Chart) return;
+    if (tab !== 'power' || !this.data.chartsOpen || !hasE1Chart) return;
     this.drawChart('e1', (ctx, w, h, p) => Chart.presets.e1rm(ctx, w, h, vm.e1rm[liftIdx], vm.totalWeeks, p));
   },
 
   drawWeight() {
     const { vm, tab, hasWeightChart, wtIdx } = this.data;
-    if (tab !== 'power' || !hasWeightChart) return;
+    if (tab !== 'power' || !this.data.chartsOpen || !hasWeightChart) return;
     this.drawChart('wt', (ctx, w, h, p) => Chart.presets.weight(ctx, w, h, vm.weightTrend[wtIdx], vm.totalWeeks, p));
   }
 });

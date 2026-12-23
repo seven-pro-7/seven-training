@@ -1,0 +1,192 @@
+<view class="page">
+  <view class="card stats-boot" wx:if="{{bootLoading}}">
+    <view class="stats-boot-bar"></view>
+    <view class="stats-boot-bar is-short"></view>
+    <text class="cap">正在恢复你的训练数据…</text>
+  </view>
+  <view class="card no-plan" wx:elif="{{ready && !hasPlan}}">
+    <view class="section-title">暂无可复盘的计划</view>
+    <view class="cap">请在计划页确认这套计划是否仍可用。</view>
+    <button class="bm-save" bindtap="goPlan">去选计划</button>
+  </view>
+
+  <block wx:if="{{recap}}">
+    <view class="plan-title row">
+      <text class="section-title">{{viewPlanName}}</text>
+    </view>
+    <view class="st-ro-bar" wx:if="{{readOnly}}">只读查看，修改与删除已锁定</view>
+    <view class="card" wx:if="{{recap.status}}">
+      <view class="row between">
+        <text class="rc-badge tone-{{recap.status.tone}}">{{recap.status.label}}</text>
+        <view class="row" style="gap: 16rpx">
+          <text class="rc-act-link" bindtap="copyRecapText">复制复盘</text>
+        </view>
+      </view>
+      <text class="rc-status-text">{{recap.status.text}}</text>
+
+      <view class="rc-metrics" wx:if="{{recap.metrics && recap.metrics.length}}">
+        <view class="rc-m" wx:for="{{recap.metrics}}" wx:key="label">
+          <text class="rc-ml">{{item.label}}</text>
+          <text class="rc-mv num">{{item.value}}</text>
+          <text class="rc-ms">{{item.sub}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="list">
+      <view class="cell tap" bindtap="openQuality" aria-role="button">
+        <text class="rc-ln flex1">动作达标情况</text>
+        <text class="chev">›</text>
+      </view>
+      <view class="cell tap" bindtap="shareMonth" aria-role="button">
+        <text class="rc-ln flex1">月度报告</text>
+        <text class="cap">仅本计划</text>
+        <text class="chev">›</text>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{recap.actions && recap.actions.length}}">
+      <view class="card-title"><text class="t">下步关注</text></view>
+      <view class="rc-act-list">
+        <view class="rc-act-item tone-{{item.type}}" wx:for="{{recap.actions}}" wx:key="text">
+          <text class="rc-dot"></text>
+          <text class="rc-act-t">{{item.text}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="sec-h" wx:if="{{recap.lifts && recap.lifts.length}}">{{recap.mainLabel || '主项'}}成长</view>
+    <view class="list" wx:if="{{recap.lifts && recap.lifts.length}}">
+      <view class="cell rc-lift" wx:for="{{recap.lifts}}" wx:key="key" bindtap="openExDetail" data-name="{{item.name}}">
+        <view class="flex1">
+          <text class="rc-ln">{{item.name}}</text>
+          <text class="cap">{{item.day}} · {{item.stage || ('已练 ' + item.n + ' 次')}}</text>
+        </view>
+        <view class="rc-lr">
+          <text class="num rc-lw">{{item.start}} → {{item.next}} kg</text>
+          <text class="rc-lg {{item.up ? 'up' : ''}}">{{item.gain === '±0' ? '持平' : (item.gain + ' kg')}}</text>
+        </view>
+        <text class="chev">›</text>
+      </view>
+    </view>
+
+    <view class="sec-h">按{{isRounds ? '轮' : '周'}}复盘与日志</view>
+    <view class="rc-filters" wx:if="{{dayChips.length > 1 || recap.hasWarn}}">
+      <scroll-view class="rc-chips-scroll" scroll-x="{{true}}">
+        <view class="rc-chips">
+          <view
+            wx:for="{{dayChips}}"
+            wx:key="*this"
+            class="rc-chip {{dayFilter === item ? 'on' : ''}}"
+            bindtap="onDayChip"
+            data-day="{{item}}"
+          >{{item}}</view>
+          <view
+            wx:if="{{recap.hasWarn}}"
+            class="rc-chip warn {{warnOnly ? 'on' : ''}}"
+            bindtap="onToggleWarn"
+          >仅看预警</view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="rc-weeks" wx:if="{{weekGroups.length}}">
+      <view class="card rc-week" wx:for="{{weekGroups}}" wx:key="week">
+        <view class="rc-wh" bindtap="onToggleWeek" data-week="{{item.week}}">
+          <view class="flex1">
+            <view class="row" style="gap: 12rpx; flex-wrap: wrap">
+              <text class="rc-wt">{{item.title}}</text>
+              <text class="rc-wfocus tone-{{item.focusTone}}">{{item.focus}}</text>
+            </view>
+            <text class="cap">{{item.range ? item.range + ' · ' : ''}}{{item.sessions}}/{{item.total}} 次{{item.volComma ? ' · ' + item.volComma : ''}}{{item.dv ? '（' + item.dv + '）' : ''}}</text>
+            <view class="rc-dflags" wx:if="{{item.dflags && item.dflags.length}}">
+              <text class="rc-dflag {{df.on ? 'on' : ''}}" wx:for="{{item.dflags}}" wx:for-item="df" wx:key="id">{{df.id}}</text>
+            </view>
+          </view>
+          <text class="rc-wshare" catchtap="shareWeek" data-week="{{item.week}}">周报</text>
+          <text class="rc-wchev">{{item.open ? '收起' : '展开'}}</text>
+        </view>
+
+        <view class="rc-wlogs" wx:if="{{item.open}}">
+          <view
+            class="rc-log-box {{expandedLogId === log.id ? 'is-open' : ''}}"
+            wx:for="{{item.filteredLogs}}"
+            wx:for-item="log"
+            wx:key="id"
+          >
+            <view class="rc-log" bindtap="onToggleLog" data-id="{{log.id}}">
+              <view class="rc-log-d">
+                <text class="rc-log-day">{{log.day}}</text>
+                <text class="cap">{{log.date}}</text>
+              </view>
+              <view class="flex1">
+                <text class="rc-log-n">{{log.dayName || log.day}}</text>
+                <text class="cap">容量 {{log.volComma}} kg · <text class="rc-sum-tag tone-{{log.summaryType}}">{{log.summaryLabel}}</text></text>
+              </view>
+              <text class="rc-log-chev">{{expandedLogId === log.id ? '▾' : '›'}}</text>
+            </view>
+
+            <!-- 就地手风琴展开单次训练动作明细与操作栏 -->
+            <view class="rc-log-detail" wx:if="{{expandedLogId === log.id}}">
+              <view class="sess-row" wx:for="{{log.items}}" wx:for-item="it" wx:key="slotId">
+                <text class="sess-badge" style="color: {{it.roleColor}}">{{it.badge}}</text>
+                <view class="flex1">
+                  <text class="sess-name">{{it.name}}<text class="sess-sub" wx:if="{{it.sub}}">（代练）</text></text>
+                  <text class="cap">{{it.detail}}{{it.next ? ' · ' + it.next : ''}}</text>
+                </view>
+                <text class="sess-j" style="color: {{it.color}}">{{it.j}}</text>
+              </view>
+              <view class="note-box" wx:if="{{log.note}}">备注：{{log.note}}</view>
+              <view class="sess-acts">
+                <text class="sess-act-btn" bindtap="shareSession" data-id="{{log.id}}">分享这次</text>
+                <text class="sess-act-btn" bindtap="openSession" data-id="{{log.id}}">详情</text>
+                <text class="sess-act-btn" wx:if="{{!readOnly}}" bindtap="editSession" data-id="{{log.id}}">修改</text>
+                <text class="sess-act-btn is-del" wx:if="{{!readOnly}}" bindtap="deleteSession" data-id="{{log.id}}">删除</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="card" wx:else>
+      <view class="empty-tip">完成第一场训练后，这里会自动按{{isRounds ? '轮' : '周'}}生成复盘和日志。</view>
+    </view>
+
+    <!-- 进阶规则速查（三列矩阵 + 通用要点） -->
+    <view class="card" wx:if="{{rev && ((rev.rules && rev.rules.length) || (rev.generalRules && rev.generalRules.length))}}">
+      <view class="row between" bindtap="toggleRules">
+        <view class="flex1">
+          <text class="rc-ln">{{rev.ruleTitle || '进阶规则速查'}}</text>
+          <text class="cap">{{rev.ruleSummary || ''}}</text>
+        </view>
+        <text class="rc-act-link">{{rulesOpen ? '收起' : '展开'}}</text>
+      </view>
+      <view class="rc-rules" wx:if="{{rulesOpen}}">
+        <view class="rc-rule-grp" wx:for="{{rev.rules}}" wx:key="title">
+          <text class="rc-rt">{{item.title}}</text>
+          <view class="rc-rule-tbl" wx:if="{{item.rows && item.rows.length}}">
+            <view class="rc-rule-tr" wx:for="{{item.rows}}" wx:for-item="r" wx:key="index">
+              <text class="rc-rule-c1">{{r[0]}}</text>
+              <text class="rc-rule-c2">{{r[1]}}</text>
+              <text class="rc-rule-c3">{{r[2]}}</text>
+            </view>
+          </view>
+          <text class="rc-rd" wx:elif="{{item.body}}">{{item.body}}</text>
+        </view>
+        <view class="rc-gen-rules" wx:if="{{rev.generalRules && rev.generalRules.length}}">
+          <text class="rc-gen-item" wx:for="{{rev.generalRules}}" wx:key="*this">· {{item}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <share-sheet
+    show="{{shareOpen}}"
+    kind="{{shareKind}}"
+    record-id="{{shareRecordId}}"
+    week="{{shareWeek}}"
+    ym="{{shareYm}}"
+    program-id="{{viewPid}}"
+    bind:close="closeShare"
+  />
+</view>

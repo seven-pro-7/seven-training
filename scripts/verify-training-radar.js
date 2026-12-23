@@ -110,8 +110,8 @@ function partial() {
   assert.deepEqual(counts(db, old), { sessions: 3, recent: 2 });
   assert.deepEqual(counts(db), { sessions: 1, recent: 1 });
   assert.deepEqual(data.training.axes.map(a => a.value), [2, 2, 0, 0, 31, 1]);
-  assert.equal(axis(data, 'pull').detail, '坐姿划船 2 组');
-  assert.match(axis(data, 'discipline').detail, /3 次.*1 天/);
+  assert.deepEqual(axis(data, 'pull').detail, ['坐姿划船 2 组']);
+  assert.match(axis(data, 'discipline').detail[0], /3 次.*1 天/);
   assert.equal(axis(data, 'lower').ratio, 0, '有历史但近期未练');
   assert.ok(axis(data, 'pull').first && axis(data, 'pull').ratio === 1, '有实绩但无往期参照用空心点');
   const legacy = fresh();
@@ -126,7 +126,7 @@ function breakdown() {
     log(db, i, { v: 5, ex, groups: groups(3 - i) });
   }
   const swapped = facts(db);
-  assert.equal(axis(swapped, 'push').detail, '平板卧推 3 组，坐姿哑铃推肩 2 组，绳索三头屈伸 1 组');
+  assert.deepEqual(axis(swapped, 'push').detail, ['平板卧推 3 组', '坐姿哑铃推肩 2 组', '绳索三头屈伸 1 组']);
   assert.equal(axis(swapped, 'growth').value, null, '仅替换记录无可用判定');
   G.saveRecord(db, { date: today, day: 'B1', entries: {
     B1_1: { v: 5, groups: groups(5) }, B1_3: { v: '完成', groups: groups(3, 10) }
@@ -162,7 +162,7 @@ function modalities() {
   assert.equal(axis(cardio, 'stamina').unit, '分钟');
   assert.equal(axis(cardio, 'stamina').label, '有氧时长');
   assert.equal(cardio.training.comparable, false);
-  assert.equal(axis(cardio, 'stamina').detail, '固定单车 60 分钟');
+  assert.deepEqual(axis(cardio, 'stamina').detail, ['固定单车 60 分钟']);
   assert.equal(axis(cardio, 'stamina').ratio, 2 / 3);
   assert.equal(cardio.training.title, '有氧耐力型');
   assert.equal(cardio.training.traits.length, 2);
@@ -171,11 +171,11 @@ function modalities() {
   assert.equal(mixed.cardioMinutes, 185);
   assert.equal(axis(mixed, 'stamina').unit, '次');
   assert.equal(axis(mixed, 'stamina').value, 27);
-  assert.equal(axis(mixed, 'stamina').detail, '引体向上 27 次');
+  assert.deepEqual(axis(mixed, 'stamina').detail, ['引体向上 27 次']);
   assert.equal(axis(mixed, 'growth').value, 0, '有判定未推进是 0 而非缺失');
   assert.equal(axis(mixed, 'stamina').first, true, '不能用分钟作为次数的参照');
   assert.equal(axis(mixed, 'pull').value, 3);
-  console.log('ok  纯有氧记录、混合、自重、续航单位和参照隔离');
+  console.log('ok  纯有氧记录、混合、自重、动作次数与有氧时长参照隔离');
 }
 
 function traits() {
@@ -199,6 +199,8 @@ function traits() {
   const original = G.replayAll;
   G.replayAll = () => assert.fail('已有回放时不得再次 replayAll');
   try {
+    const { buildHonors, buildGoalsHub } = require('../source/utils/stats-goals');
+    assert.deepEqual(buildHonors(db, history), buildGoalsHub(db, history).honors, '首页与目标页使用同一份跨计划荣誉');
     const all = facts(db, history), before = JSON.stringify(all);
     const summary = Character.summary(all, [...honors, honors[0], { kind: 'badge', id: 'ratio-squat', desc: '体重 72 kg' }]);
     assert.equal(summary.training.title, '下肢主导型');
@@ -233,7 +235,8 @@ function firstLegWindow() {
   const lower = training.axes[2];
   assert.deepEqual(training.axes.slice(0, 3).map(a => a.value), [84, 75, 61]);
   assert.ok(training.comparable && lower.first && lower.ratio === 1);
-  assert.match(lower.detail, /杠铃深蹲 29 组，臀推 21 组，提踵 11 组/);
+  assert.ok(training.hasFirst);
+  assert.deepEqual(lower.detail, ['杠铃深蹲 29 组', '臀推 21 组', '提踵 11 组']);
   assert.match(lower.note, /本期 61 组/);
   const dots = [];
   const ctx = {

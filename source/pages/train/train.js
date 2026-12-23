@@ -1427,24 +1427,23 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (!FirstSession.summary({ entries: this.draft || {} }).valid) return;
     this.save();
   },
-  closeResult() {
+  dismissResult() {
     this.clearCelTimer();
     this.setData({ result: null, celebrate: null });
     if (wx.showTabBar) wx.showTabBar({ animation: false });
+  },
+  closeResult() {
+    this.dismissResult();
     this.refresh();
   },
-  gotoStats() { this.clearCelTimer(); this.setData({ result: null, celebrate: null }); wx.switchTab({ url: '/pages/stats/stats' }); },
+  gotoStats() {
+    this.dismissResult();
+    wx.switchTab({ url: '/pages/stats/stats' });
+  },
   gotoGoals(e) {
     const gtab = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gtab) === 1 ? 1 : 0;
-    const appInst = getApp();
-    if (appInst && appInst.globalData) {
-      appInst.globalData.statsSeg = 2;
-      appInst.globalData.statsGtab = gtab;
-    }
-    this.clearCelTimer();
-    this.setData({ result: null, celebrate: null });
-    if (wx.showTabBar) wx.showTabBar({ animation: false });
-    wx.switchTab({ url: '/pages/stats/stats' });
+    this.dismissResult();
+    wx.navigateTo({ url: `/pages/stats-goals/stats-goals?gtab=${gtab}` });
   },
   openShare(e) {
     const id = e.currentTarget.dataset.id;

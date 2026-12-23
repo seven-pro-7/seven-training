@@ -161,7 +161,9 @@ check('小程序首页设计令牌与 3 Tab 导航配置完整', function () {
   ['#F8F8F8', '#141414', '#5BB887', '#E06A3C'].forEach(function (token) {
     assert.ok(wxss.indexOf(token) >= 0, token);
   });
-  assert.deepStrictEqual(appJson.tabBar.list.map(function (t) { return t.text; }), ['今天', '计划', '趋势']);
+  assert.deepStrictEqual(appJson.tabBar.list.map(function (t) { return t.text; }), ['今天', '计划', '数据']);
+  for (const route of ['stats-review', 'stats-goals']) assert.ok(appJson.pages.includes(`pages/${route}/${route}`));
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../source/pages/stats/stats.wxml'), 'utf8'), /onSeg|st-seg/);
 });
 
 check('完成页用引擎容量和下次重量，末组不留 3+', function () {

@@ -20,10 +20,11 @@ const vm = G.buildStats(db, undefined, today);
 assert.deepEqual(G.buildStats(db, G.replay(db), today), vm, '复用回放不改变原有统计结果');
 assert.deepEqual([vm.kpi.sessions, vm.kpi.recentSessions], [34, 14]);
 assert.ok(!('planned' in vm.kpi) && !('progress' in vm.kpi));
-const [power, load, quality] = Character.planHighlights(vm, today);
-assert.deepEqual([power.tab, load.tab, quality.tab], ['power', 'load', 'quality']);
-assert.deepEqual(fields(quality), ['训练次数', 34, '次', '近 4 周 · 周均 3.5 次']);
-assert.deepEqual(fields(load), ['训练负荷', '24.6', '吨', '计划累计容量']);
+const [power, load, reviewCard] = Character.planHighlights(vm, today);
+assert.deepEqual([power.tab, load.tab, reviewCard.tab], ['power', 'load', 'review']);
+assert.deepEqual(fields(reviewCard), ['近 4 周训练', 14, '次', '与前 4 周持平']);
+assert.deepEqual(fields(load), ['近 4 周容量', '10.6', '吨', '比前 4 周多 800 kg']);
+assert.deepEqual(vm.kpi.periods.map(p => p.volumeKg), [10600, 9800]);
 assert.deepEqual(power.records[0], { ...vm.prs[0], gain: '5 kg' });
 const review = G.buildReview(db);
 assert.match(review.insights[0].text, /已完成 34 次训练/);
@@ -42,19 +43,19 @@ for (const change of [{ previous: null }, { previous: record.wn }, { fullDate: a
 }
 const mixed = Character.planHighlights({
   ...vm, prs: [{ ...record, previous: null }, { ...record, kind: 'cardio', unit: '分钟', fullDate: ago(29) }],
-  kpi: { ...vm.kpi, volumeKg: 450, cardioMinutes: 55 }
+  kpi: { ...vm.kpi, periods: [{ sessions: 1, volumeKg: 450, cardioMinutes: 55 }, {}] }
 }, today);
 assert.deepEqual(mixed[0].records.map(r => r.gain), ['5 分钟', '']);
 assert.equal(mixed[1].unit, 'kg');
 assert.match(mixed[1].sub, /有氧 55 分钟/);
 function loadFor(mode, volumeKg, reps, cardioMinutes) {
   const [card] = Character.planHighlights({
-    profile: { mode }, prs: [], kpi: { ...vm.kpi, volumeKg, reps, cardioMinutes }
+    profile: { mode }, prs: [], kpi: { ...vm.kpi, periods: [{ sessions: 1, volumeKg, reps, cardioMinutes }, {}] }
   }, today);
   return fields(card);
 }
-assert.deepEqual(loadFor('bodyweight', 0, 27, 0), ['训练负荷', 27, '次', '计划累计发力']);
-assert.deepEqual(loadFor('cardio', 0, 0, 70), ['训练负荷', 70, '分钟', '计划累计有氧']);
+assert.deepEqual(loadFor('bodyweight', 0, 27, 0), ['近 4 周动作次数', 27, '次', '']);
+assert.deepEqual(loadFor('cardio', 0, 0, 70), ['近 4 周有氧', 70, '分钟', '']);
 
 // 旧计划多一条跳过记录。新计划同日记下一个未完成整项的实记组。
 G.saveRecord(db, { day: 'A1', date: today, entries: { A1_1: { skip: true } } });
@@ -65,37 +66,118 @@ G.saveRecord(db, { day: day.id, date: today, entries: {
 } });
 const event = dataset => ({ currentTarget: { dataset } });
 const originalLoad = store.load;
-let page;
+let definition, page, title, url;
+function open(opts) {
+  if (page) page.onUnload();
+  title = '';
+  page = {
+    ...definition, data: { ...definition.data }, draws: [],
+    setData(patch, cb) { Object.assign(this.data, patch); if (cb) cb(); },
+    drawChart(id, draw) {
+      let strokes = 0;
+      const ctx = new Proxy({
+        measureText: t => ({ width: String(t).length * 8 }),
+        createLinearGradient: () => ({ addColorStop() {} }),
+        stroke() { strokes++; }
+      }, { get: (target, key) => target[key] || (() => {}) });
+      draw(ctx, 310, 180, 1);
+      assert.ok(strokes, `${id} 应绘制图形`);
+      this.draws.push(id);
+    }
+  };
+  page.onLoad(opts);
+  page.onShow();
+  return page.data;
+}
 try {
   store.load = () => db;
-  global.Page = def => { page = { ...def, setData(patch) { Object.assign(this.data, patch); } }; };
+  global.wx = {
+    setNavigationBarTitle(opts) { title = opts.title; },
+    navigateTo(opts) { url = opts.url; }
+  };
+  global.Page = def => { definition = def; };
   require('../source/pages/trend-detail/trend-detail');
-  page.onLoad({ tab: 'quality', pid });
-  const { kpiCards, vm: detail } = page.data;
+  const { vm: detail, readOnly, roleRates } = open({ tab: 'quality', pid });
+  assert.equal(title, '训练达标');
+  assert.equal(readOnly, true);
+  assert.ok(!page.onSwitchProgram && !page.onTab && !('kpiCards' in page.data));
+  assert.ok(roleRates.length && roleRates.every(r => r.rate === detail.kpi.roleRates[r.key]));
+  assert.deepEqual(page.draws, ['pie']);
   assert.equal(detail.kpi.sessions, 34, '全跳过的记录不计入练次');
   assert.match(G.buildReview(G.planView(db, pid)).insights[0].text, /已完成 34 次训练/);
-  assert.equal(kpiCards[0].value, '34');
-  assert.equal(kpiCards[0].unit, '次');
-  assert.ok(!('progress' in kpiCards[0]));
-  assert.deepEqual(kpiCards.slice(1), detail.kpi.cards.slice(1));
-  page.onSwitchProgram(event({ id: G.activePid(db) }));
-  assert.equal(page.data.kpiCards[0].value, '1');
-  assert.match(page.data.kpiCards[0].sub, /第 1 轮/);
-  page.onTab(event({ tab: 'muscle' }));
+
+  const best = open({ tab: 'power', pid });
+  assert.equal(title, '个人最佳');
+  assert.ok(best.hasE1Chart && best.hasWeightChart && !best.chartsOpen);
+  assert.deepEqual(page.draws, []);
+  page.openExDetail(event(best.vm.prs[0]));
+  assert.equal(url, Character.exerciseUrl(record, pid));
+  page.togglePowerCharts();
+  assert.deepEqual(page.draws, ['e1', 'wt']);
+  page.togglePowerCharts();
+  page.onHide();
+  page.onShow();
+  assert.deepEqual(page.draws, ['e1', 'wt'], '收起后返回页面不应查询已卸载的画布');
+
+  assert.equal(open({ tab: 'load', pid }).load.volume, '第 34 周 1500 kg · 第 33 周 700 kg');
+  assert.equal(title, '训练负荷');
+  assert.ok(page.draws.includes('vol'));
+  const current = open({ tab: 'load', pid: G.activePid(db) });
+  assert.equal(current.vm.kpi.sessions, 1);
+  assert.equal(current.load.volume, '第 1 轮 210 kg', '按实记组统计，不补足处方组数');
+  assert.equal(open({ tab: 'load', pid: 'missing' }).vm, null);
+  assert.ok(page.data.planMissing && page.data.viewPid === 'missing', '不能改看当前计划');
+
+  open({ tab: 'muscle', range: '28' });
+  assert.equal(title, '部位分布');
+  assert.equal(page.data.sessions, 15, '近 4 周包含今天，不包含 28 天前');
+  assert.equal(page.data.attendance.length + page.data.days.length, 0);
+  page.onRange(event({ range: 'all' }));
   assert.equal(page.data.sessions, 35);
+  page.onRange(event({ range: '28' }));
+  assert.equal(page.data.sessions, 15);
+
+  // 一条刚好落在首周周一，一条在前一天。翻页后也不能超出点阵范围。
+  const firstMonday = 77 + (new Date(today).getUTCDay() + 6) % 7;
+  for (const age of [firstMonday + 1, firstMonday]) {
+    G.saveRecord(db, { day: day.id, date: ago(age), entries: { [slot.id]: { sets: [7, 7, 7] } } });
+  }
+  open({ tab: 'attendance', pid, range: '28' });
+  assert.equal(title, '近 12 周出勤');
   assert.equal(page.data.attendance.length, 84);
-  assert.equal(page.data.trainedDays, 34);
-  page.onRange(event({ range: '30' }));
-  assert.equal(page.data.sessions, 16);
-  assert.equal(page.data.trainedDays, 34, '近 30 天筛选不应截断近 12 周出勤');
+  assert.equal(page.data.weeks.length, 12);
+  assert.equal(page.data.weeks.reduce((n, w) => n + w.count, 0), 35);
+  assert.equal(page.data.trainedDays, 35);
+  assert.ok(page.data.hasMoreDays);
+  page.moreDays();
+  assert.equal(page.data.hasMoreDays, false);
+  const dates = page.data.attendance.filter(d => d.trained).map(d => d.date).reverse();
+  assert.deepEqual(page.data.days.map(d => d.date), dates);
+  assert.equal(dates.at(-1), ago(firstMonday));
+  assert.equal(page.data.days[0].count, 2, '同一天不同计划分开列出，出勤只算一天');
+  for (const source of page.data.days[0].records) {
+    page.openSession(event(source));
+    assert.equal(url, `/pages/session-detail/session-detail?id=${source.id}&pid=${source.pid}`);
+  }
+
   store.load = () => cyclic;
-  page.onTab(event({ tab: 'quality' }));
-  assert.deepEqual(page.data.kpiCards[0], {
-    key: 'sessions', label: '训练次数', value: '1', unit: '次', sub: '近 4 周训练 1 次'
+  assert.equal(open({ tab: 'load' }).load.cardio, '第 1 周 25 分钟');
+  assert.ok(page.draws.includes('cardio'));
+  G.startProgram(cyclic, {
+    name: '自重', progression: 'dual',
+    days: [{ id: 'B', slots: [{ id: 'pull', role: 'main', name: '引体向上', equip: '自重',
+      prog: 'dual', scheme: { sets: 3, repMin: 6, repMax: 10 } }] }]
   });
+  cyclic.params.bodyWeight = 0;
+  G.saveRecord(cyclic, { day: 'B', date: today, entries: { pull: { sets: [8, 7, 6] } } });
+  page.refresh();
+  assert.equal(page.data.load.cardio, '第 1 周 25 分钟', '当前计划变更时仍看原计划');
+  assert.match(open({ tab: 'load' }).load.body, /21 次$/);
+  assert.equal(page.data.load.volume, '');
 } finally {
   if (page) page.onUnload();
   store.load = originalLoad;
   delete global.Page;
+  delete global.wx;
 }
-console.log('ok  计划双卡、近期增长、超出模板次数、历史计划与近 12 周出勤');
+console.log('ok  计划双卡、近期增长、历史计划、按需曲线、近 4 周部位与近 12 周出勤');

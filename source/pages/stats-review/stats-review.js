@@ -1,0 +1,254 @@
+const GZ = require('../../utils/engine.js');
+const Character = require('../../utils/character.js');
+const Monthly = require('../../utils/monthly.js');
+const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
+
+function comma(n) {
+  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+Page({
+  data: {
+    ready: false,
+    bootLoading: false,
+    hasPlan: false,
+    viewPid: '',
+    viewPlanName: '',
+    readOnly: false,
+    isRounds: false,
+    rev: null,
+    recap: null,
+    dayFilter: '全部',
+    dayChips: ['全部'],
+    warnOnly: false,
+    weekGroups: [],
+    expandedLogId: '',
+    rulesOpen: false,
+    monthYm: '',
+    // share
+    shareOpen: false,
+    shareKind: 'week',
+    shareRecordId: '',
+    shareWeek: 0,
+    shareYm: ''
+  },
+
+  onLoad(opts = {}) {
+    try { this.viewPid = decodeURIComponent(opts.pid || ''); }
+    catch (e) { this.viewPid = opts.pid; }
+    this._firstShow = true;
+    this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (!evt) return;
+      if (evt.dataChanged || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
+        this.refresh();
+      }
+    });
+    this.refresh();
+  },
+
+  onShow() {
+    if (this._firstShow) this._firstShow = false;
+    else this.refresh();
+  },
+
+  onUnload() {
+    if (this._unsubCloud) this._unsubCloud();
+  },
+
+  goPlan() {
+    wx.switchTab({ url: '/pages/plan/plan' });
+  },
+
+  openQuality() {
+    wx.navigateTo({ url: `/pages/trend-detail/trend-detail?tab=quality&pid=${encodeURIComponent(this.data.viewPid)}` });
+  },
+
+  openExDetail(e) {
+    const data = e.currentTarget.dataset;
+    if (data.name) wx.navigateTo({ url: Character.exerciseUrl(data, this.data.viewPid) });
+  },
+
+  refresh() {
+    const rawDb = store.load();
+    const activePid = GZ.activePid(rawDb);
+    // 固定进入时的计划；同步后计划失效时不能改看另一套计划。
+    const pid = this.viewPid || activePid;
+    const viewDb = pid && GZ.planView(rawDb, pid);
+    if (!viewDb || !viewDb.days || !viewDb.days.length) {
+      this._recap = null;
+      this.expandedWeeks = {};
+      const bootLoading = !!(cloud.isSignedIn() && cloud.isBootstrapping());
+      this.setData({
+        ready: true, bootLoading, hasPlan: false, readOnly: true,
+        viewPid: '', viewPlanName: '', rev: null, recap: null, weekGroups: [],
+        dayFilter: '全部', dayChips: ['全部'], warnOnly: false, expandedLogId: '',
+        rulesOpen: false, monthYm: '', shareOpen: false
+      });
+      return;
+    }
+    this.viewPid = pid;
+    const curProg = GZ.programList(rawDb).find(p => p.id === pid);
+    const readOnly = pid !== activePid || !!(curProg && curProg.status !== 'active');
+    const rp = GZ.replay(viewDb);
+    const stats = GZ.buildStats(viewDb, rp);
+    const isRounds = !!(viewDb.params && viewDb.params.__rounds);
+    const rev = GZ.buildReview(viewDb, rp, stats);
+    const recap = rev.recap || { status: null, metrics: [], actions: [], lifts: [], weekGroups: [], hasWarn: false, mainLabel: '主项' };
+    const dayChips = ['全部'].concat((viewDb.days || []).map((d) => d.id));
+    if (!this.expandedWeeks) this.expandedWeeks = {};
+    const weekGroups = this.buildWeekGroups(recap.weekGroups || [], this.data.dayFilter, this.data.warnOnly, isRounds);
+
+    this._recap = recap;
+    this.setData({
+      ready: true,
+      bootLoading: false,
+      hasPlan: true,
+      viewPid: pid,
+      viewPlanName: (curProg && curProg.name) || '未命名计划',
+      readOnly,
+      isRounds,
+      monthYm: Monthly.months(viewDb, rp)[0] || '',
+      rev: { ruleTitle: rev.ruleTitle, ruleSummary: rev.ruleSummary, rules: rev.rules, generalRules: rev.generalRules },
+      recap: { status: recap.status, actions: recap.actions, metrics: recap.metrics, lifts: recap.lifts, hasWarn: recap.hasWarn, mainLabel: recap.mainLabel },
+      dayChips,
+      weekGroups
+    });
+  },
+
+  buildWeekGroups(rawGroups, dayFilter, warnOnly, isRounds) {
+    const unit = isRounds ? '轮' : '周';
+    return rawGroups.map(({ logs: allLogs, days, ...g }, gi) => {
+      const logs = (allLogs || []).filter((l) => {
+        if (dayFilter && dayFilter !== '全部' && l.day !== dayFilter) return false;
+        if (warnOnly && !(l.warns > 0)) return false;
+        return true;
+      }).map((l) => {
+        const sumObj = l.summary && typeof l.summary === 'object' ? l.summary : null;
+        return Object.assign({}, l, {
+          volComma: comma(l.vol),
+          summaryLabel: sumObj ? sumObj.label : (l.adds ? '+' + l.adds + '加重' : l.ups ? '+' + l.ups + '推进' : '稳步完成'),
+          summaryType: sumObj ? sumObj.type : (l.warns ? 'warn' : (l.adds || l.ups ? 'up' : 'info'))
+        });
+      });
+      const open = this.expandedWeeks[g.week] != null ? !!this.expandedWeeks[g.week] : (gi === 0 || !!warnOnly || dayFilter !== '全部');
+      return Object.assign({}, g, {
+        title: '第 ' + g.week + ' ' + unit,
+        volComma: g.vol ? comma(g.vol) + ' kg' : (g.volText || ''),
+        dflags: Array.isArray(days) ? days : [],
+        filteredLogs: logs,
+        open
+      });
+    }).filter((g) => g.filteredLogs.length > 0 || (dayFilter === '全部' && !warnOnly));
+  },
+
+  onDayChip(e) {
+    const dayFilter = e.currentTarget.dataset.day;
+    const weekGroups = this.buildWeekGroups((this._recap && this._recap.weekGroups) || [], dayFilter, this.data.warnOnly, this.data.isRounds);
+    this.setData({ dayFilter, weekGroups });
+  },
+
+  onToggleWarn() {
+    const warnOnly = !this.data.warnOnly;
+    const weekGroups = this.buildWeekGroups((this._recap && this._recap.weekGroups) || [], this.data.dayFilter, warnOnly, this.data.isRounds);
+    this.setData({ warnOnly, weekGroups });
+  },
+
+  onToggleWeek(e) {
+    const w = Number(e.currentTarget.dataset.week);
+    if (!this.expandedWeeks) this.expandedWeeks = {};
+    const cur = (this.data.weekGroups || []).find((g) => g.week === w);
+    this.expandedWeeks[w] = cur ? !cur.open : true;
+    const weekGroups = this.buildWeekGroups((this._recap && this._recap.weekGroups) || [], this.data.dayFilter, this.data.warnOnly, this.data.isRounds);
+    this.setData({ weekGroups });
+  },
+
+  onToggleLog(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    this.setData({ expandedLogId: this.data.expandedLogId === id ? '' : id });
+  },
+
+  toggleRules() {
+    this.setData({ rulesOpen: !this.data.rulesOpen });
+  },
+
+  openSession(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    const pid = this.data.viewPid ? ('&pid=' + encodeURIComponent(this.data.viewPid)) : '';
+    wx.navigateTo({ url: '/pages/session-detail/session-detail?id=' + encodeURIComponent(id) + pid });
+  },
+
+  editSession(e) {
+    if (this.data.readOnly) return;
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(id) });
+  },
+
+  shareSession(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    this.setData({ shareOpen: true, shareKind: 'session', shareRecordId: id, shareWeek: 0, shareYm: '' });
+  },
+
+  deleteSession(e) {
+    if (this.data.readOnly) return;
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.showModal({
+      title: '删除这次训练？',
+      content: '删除后该训练日的后续重量推演会按剩余记录重新计算。',
+      confirmText: '删除',
+      confirmColor: '#C83E3B',
+      success: (res) => {
+        if (!res.confirm) return;
+        const db = store.load();
+        if (this.data.viewPid !== GZ.activePid(db) || !GZ.canTrain(db)) return;
+        const before = (db.records || []).length;
+        db.records = (db.records || []).filter((r) => r.id !== id || GZ.recPid(r) !== this.data.viewPid);
+        if (db.records.length === before) return;
+        store.save(db);
+        if (this.data.expandedLogId === id) this.setData({ expandedLogId: '' });
+        this.refresh();
+        wx.showToast({ title: '已删除该次记录', icon: 'none' });
+      }
+    });
+  },
+
+  copyRecapText() {
+    const r = this._recap;
+    if (!r) return;
+    const lines = [];
+    if (this.data.viewPlanName) lines.push('【' + this.data.viewPlanName + ' · 阶段复盘】');
+    if (r.status) lines.push(r.status.label + '：' + r.status.text);
+    (r.metrics || []).forEach((m) => lines.push(m.label + '：' + m.value + '（' + m.sub + '）'));
+    if (r.actions && r.actions.length) {
+      lines.push('下步关注：');
+      r.actions.forEach((a) => lines.push('- ' + a.text));
+    }
+    wx.setClipboardData({
+      data: lines.join('\n'),
+      success: () => wx.showToast({ title: '复盘文案已复制', icon: 'none' })
+    });
+  },
+
+  shareWeek(e) {
+    const week = Number(e.currentTarget.dataset.week) || 0;
+    this.setData({ shareOpen: true, shareKind: 'week', shareWeek: week, shareRecordId: '', shareYm: '' });
+  },
+
+  shareMonth() {
+    const ym = this.data.monthYm;
+    if (!ym) {
+      wx.showToast({ title: '完成一次训练后生成月报', icon: 'none' });
+      return;
+    }
+    this.setData({ shareOpen: true, shareKind: 'month', shareYm: ym, shareRecordId: '', shareWeek: 0 });
+  },
+
+  closeShare() {
+    this.setData({ shareOpen: false });
+  }
+});

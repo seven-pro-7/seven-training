@@ -44,7 +44,7 @@ function addStrength({ days, sources }, age, dir, item, work, judgment) {
 
 function breakdown(map, unit) {
   const names = Object.keys(map).sort((a, b) => map[b] - map[a] || a.localeCompare(b));
-  return names.map(name => `${name} ${map[name]} ${unit}`).join('，');
+  return names.map(name => `${name} ${map[name]} ${unit}`);
 }
 
 // 包括本期在内共 57 个完整窗口。是否有以往参照与本期实绩是否能画点是两件事。
@@ -64,14 +64,14 @@ function axis({ days, sources }, id, label, unit, key = id) {
   const ratio = value == null ? null : peak ? value / peak : 0;
   const first = value > 0 && !prior;
   let detail;
-  if (value == null) detail = `暂无可统计的${label}记录`;
-  else if (!value) detail = `近 28 天${label} 0 ${unit}`;
+  if (value == null) detail = [`暂无可统计的${label}记录`];
+  else if (!value) detail = [`近 4 周${label} 0 ${unit}`];
   else if (id === 'discipline') {
     const sessions = days.slice(0, WINDOW).reduce((n, d) => n + d.sessions, 0);
-    detail = `共训练 ${sessions} 次，同日去重后出勤 ${value} 天`;
+    detail = [`共训练 ${sessions} 次，同日去重后出勤 ${value} 天`];
   } else detail = breakdown(sources[key], unit);
-  const note = first ? `只有本期记录，外圈按本期 ${value} ${unit} 计算`
-    : peak ? `近 4 周 ${value} ${unit}，最高连续 4 周 ${peak} ${unit}`
+  const note = first ? `仅本期 ${value} ${unit}，暂无往期对比`
+    : peak ? `本期 ${value} ${unit}，最高 ${peak} ${unit}`
       : value === 0 ? '有动作判定，尚无加重、纪录或建议负重' : '缺少可统计的记录，不按零计算';
   return { id, label, value, unit, peak, ratio, first, detail, note };
 }
@@ -127,7 +127,8 @@ function build(timeline) {
     axes,
     title: titleFor(recent, directions),
     comparable,
-    note: comparable ? '外圈是各项在近 12 周内最高的连续 4 周记录' + (axes.some(a => a.first) ? '，空心点仅有本期数据' : '')
+    hasFirst: comparable && axes.some(a => a.first),
+    note: comparable ? '外圈：各项近 12 周内连续 4 周的最高值'
       : !discipline.value ? '近 4 周暂无训练记录' : '点指标查看训练明细',
     traits: recentTraits(recent, growth, discipline)
   };

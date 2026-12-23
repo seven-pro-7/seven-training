@@ -3,6 +3,8 @@
     "pages/train/train",
     "pages/plan/plan",
     "pages/stats/stats",
+    "pages/stats-review/stats-review",
+    "pages/stats-goals/stats-goals",
     "pages/trend-detail/trend-detail",
     "pages/onboarding/onboarding",
     "pages/settings/settings",
@@ -39,7 +41,7 @@
       },
       {
         "pagePath": "pages/stats/stats",
-        "text": "趋势",
+        "text": "数据",
         "iconPath": "assets/tab-stats.png",
         "selectedIconPath": "assets/tab-stats-on.png"
       }

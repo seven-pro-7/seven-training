@@ -1,0 +1,139 @@
+<view class="page">
+  <view class="card stats-boot" wx:if="{{bootLoading}}">
+    <view class="stats-boot-bar"></view>
+    <view class="stats-boot-bar is-short"></view>
+    <text class="cap">正在恢复你的训练数据…</text>
+  </view>
+  <view class="card no-plan" wx:elif="{{ready && !hasPlan}}">
+    <view class="section-title">先选一套训练计划</view>
+    <view class="cap">完成首练后，这里会自动呈现目标进度与已获荣誉。</view>
+    <button class="bm-save" bindtap="goPlan">去选计划</button>
+  </view>
+
+  <block wx:if="{{goals}}">
+    <view class="g-subtabs">
+      <view class="g-subtab {{gtab === 0 ? 'on' : ''}}" bindtap="onGtab" data-t="0">目标挑战</view>
+      <view class="g-subtab {{gtab === 1 ? 'on' : ''}}" bindtap="onGtab" data-t="1">已获荣誉 · {{goals.litCount}}</view>
+    </view>
+
+    <!-- 子栏 0: 目标挑战（本周 + 本月双阶梯卡 + 下一步解锁） -->
+    <block wx:if="{{gtab === 0}}">
+      <view class="pc-card" wx:for="{{periodCards}}" wx:key="scope">
+        <view class="pc-head">
+          <view class="flex1">
+            <view class="row" style="gap: 10rpx">
+              <text class="pc-scope">{{item.label}}</text>
+              <text class="pc-custom-tag" wx:if="{{item.isCustom}}">自选</text>
+            </view>
+            <text class="pc-title">{{item.title}}</text>
+            <text class="cap" wx:if="{{item.periodText}}">{{item.periodText}}</text>
+          </view>
+          <text class="pc-swap-btn" bindtap="openPeriodSheet" data-scope="{{item.scope}}">换一个</text>
+        </view>
+
+        <view class="pc-bar-wrap">
+          <view class="pc-bar">
+            <view class="pc-bar-fill {{item.achieved ? 'done' : (item.secondaryAchieved ? 'mid' : '')}}" style="width: {{item.pct}}%"></view>
+            <view class="pc-tick {{item.secondaryAchieved ? 'is-hit' : ''}}" wx:if="{{item.hasSecondary}}" style="left: {{item.secPos}}%"></view>
+          </view>
+          <view class="pc-nums">
+            <text class="num pc-cur">{{item.valueText}}</text>
+            <text class="num pc-pct {{item.achieved ? 'is-done' : ''}}">{{item.rawPct}}%</text>
+          </view>
+          <text class="pc-st {{item.achieved ? 'is-done' : ''}}">{{item.statusText}}</text>
+        </view>
+
+        <view class="pc-tiers" wx:if="{{item.hasSecondary}}">
+          <text class="pc-tier {{item.secondaryAchieved ? 'hit' : ''}}">次目标 {{item.secLabel}}{{item.secondaryAchieved ? ' ✓' : ''}}</text>
+          <text class="pc-tier {{item.achieved ? 'hit' : ''}}">主目标 {{item.priLabel}}{{item.achieved ? ' ✓' : ''}}</text>
+        </view>
+      </view>
+
+      <view class="sec-h" wx:if="{{nextTargets.length}}">下一步解锁</view>
+      <view class="list" wx:if="{{nextTargets.length}}">
+        <view class="cell" wx:for="{{nextTargets}}" wx:key="id">
+          <view class="flex1">
+            <text class="gn">{{item.title}}</text>
+            <view class="gbar" wx:if="{{item.pct > 0}}" style="margin: 10rpx 0 6rpx"><view class="gbar-fill" style="width: {{item.barPct}}%"></view></view>
+            <text class="cap">{{item.sub}}</text>
+          </view>
+          <text class="num cap" style="margin-left: 16rpx">{{item.pctText}}</text>
+        </view>
+      </view>
+    </block>
+
+    <!-- 子栏 1: 已获荣誉（吨位趣味卡 + 2 列荣誉与惊喜网格） -->
+    <block wx:if="{{gtab === 1}}">
+      <view class="card" wx:if="{{goals.trivia && goals.trivia.text}}">
+        <text class="rc-ml">累计举起</text>
+        <text class="g-trivia">{{goals.trivia.text}}</text>
+      </view>
+
+      <view class="sec-h">精选荣誉与惊喜（点击生成纪念卡）</view>
+      <view class="honors" wx:if="{{honors.length}}">
+        <view
+          class="honor"
+          wx:for="{{honors}}"
+          wx:key="id"
+          bindtap="openBadgeCard"
+          data-idx="{{item._idx}}"
+        >
+          <text class="h-tag">{{item.tag || '成就'}}</text>
+          <text class="h-title">{{item.title}}</text>
+          <text class="h-sub">{{item.sub || item.date || ''}}</text>
+          <text class="h-share">纪念卡 ›</text>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty-tip">完成首次训练、突破重量或全勤周/轮后，勋章会自动点亮在这里。</view>
+      </view>
+    </block>
+  </block>
+
+  <!-- 切换本周/本月周期挑战弹窗 -->
+  <view class="sheet-mask" wx:if="{{periodSheetOpen}}" bindtap="closePeriodSheet"></view>
+  <view class="period-sheet" wx:if="{{periodSheetOpen}}">
+    <view class="ps-head">
+      <text class="ps-title">{{periodSheetTitle}}</text>
+      <text class="ps-close" bindtap="closePeriodSheet">关闭</text>
+    </view>
+    <view class="ps-list">
+      <view
+        class="ps-item {{item.active ? 'on' : ''}}"
+        wx:for="{{periodSheetOptions}}"
+        wx:key="title"
+        bindtap="pickPeriodChallenge"
+        data-idx="{{index}}"
+      >
+        <view class="flex1">
+          <text class="ps-name">{{item.title}}</text>
+          <text class="cap">{{item.reason}}</text>
+        </view>
+        <text class="ps-check" wx:if="{{item.active}}">当前</text>
+      </view>
+    </view>
+    <view class="ps-reset" wx:if="{{periodSheetIsCustom}}" bindtap="resetPeriodChallenge">恢复系统自动推荐</view>
+  </view>
+
+  <!-- 成就纪念卡弹窗 -->
+  <view class="sheet-mask" wx:if="{{badgeOpen}}" bindtap="closeBadgeCard"></view>
+  <view class="badge-modal" wx:if="{{badgeOpen}}">
+    <view class="row between" style="margin-bottom: 18rpx">
+      <text class="bm-title">{{badgeItem ? badgeItem.title : '成就纪念卡'}}</text>
+      <view class="row" style="gap: 12rpx">
+        <view
+          wx:for="{{badgeThemes}}"
+          wx:key="id"
+          class="bm-th {{badgeTheme === item.id ? 'on' : ''}}"
+          bindtap="onBadgeTheme"
+          data-id="{{item.id}}"
+        >{{item.label}}</view>
+      </view>
+    </view>
+    <canvas type="2d" id="c_badge" class="badge-cv"></canvas>
+    <view class="bm-actions">
+      <button class="bm-close" bindtap="closeBadgeCard">关闭</button>
+      <button class="bm-save" bindtap="saveBadgeCard" disabled="{{badgeDrawing}}">{{badgeDrawing ? '生成中…' : '保存纪念卡到相册'}}</button>
+    </view>
+  </view>
+</view>

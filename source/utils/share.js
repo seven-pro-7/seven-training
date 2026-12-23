@@ -447,10 +447,10 @@
    * 终身口径的有效训练：所有计划（进行中、暂停、已结束）各自回放后合并，按日期先后重新编号。
    * 里程碑用它；「本计划累计 / 上次同训练日」仍只看当前计划。
    */
-  function allFacts(db) {
+  function allFacts(db, replays) {
     var out = [];
     var fallbackBW = Number(db && db.params && db.params.bodyWeight) || 0;
-    (GZ.replayAll ? GZ.replayAll(db) : [{ program: { id: '' }, rp: GZ.replay(db) }]).forEach(function (x) {
+    (replays || (GZ.replayAll ? GZ.replayAll(db) : [{ program: { id: '' }, rp: GZ.replay(db) }])).forEach(function (x) {
       var p = x.program || {};
       var snap = p.snap || {};
       var pDays = (x.active ? (db && db.days) : (snap.days || (db && db.days))) || [];
@@ -472,7 +472,7 @@
     return out;
   }
   /** 徽章墙与卡片用的完整状态（终身、跨计划） */
-  function badgeState(db) { return badgeStateFrom(db, allFacts(db)); }
+  function badgeState(db, replays) { return badgeStateFrom(db, allFacts(db, replays)); }
   function badgeBrief(state, id) { var d = state.byId[id]; return { id: id, title: d.title, e: d.e, desc: d.desc, group: d.group }; }
   /**
    * key：训练记录 id（推荐）；兼容旧调用传日期——取那天最后一次训练。
