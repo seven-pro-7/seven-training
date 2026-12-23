@@ -53,7 +53,8 @@
           </view>
         </view>
       </view>
-      <text class="coverage" wx:if="{{portrait.partial}}">仅统计能确认组数和部位的记录</text>
+      <text class="coverage" wx:if="{{portrait.totalSets}}">{{portraitMode === 'radar' ? '离中心越远，记录组数越多' : '绿色越深，记录组数越多'}}{{portrait.partial ? ' · 仅含可确认的组数' : ''}}</text>
+      <text class="coverage" wx:elif="{{portrait.partial}}">部分记录缺少组数或部位信息</text>
       <view class="focus-link" data-tab="muscle" bindtap="openTrend" aria-role="button">
         <text class="flex1">{{range === '30' && portrait.sessions ? '近 30 天 · ' : ''}}{{portrait.headline}}</text>
         <text>›</text>

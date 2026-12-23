@@ -7,11 +7,11 @@ const DAY = 86400000;
 const dateAt = ms => new Date(ms).toISOString().slice(0, 10);
 const bySets = (a, b) => b.sets - a.sets;
 
-function recordedSets(e) {
+function recordedReps(e) {
   if (Array.isArray(e.groups) && e.groups.length) {
-    return e.groups.filter(g => g && Number(g.reps) > 0).length;
+    return e.groups.map(g => Number(g && g.reps)).filter(n => n > 0);
   }
-  if (Array.isArray(e.sets) && e.sets.length) return e.sets.filter(v => Number(v) > 0).length;
+  if (Array.isArray(e.sets) && e.sets.length) return e.sets.map(Number).filter(n => n > 0);
   // 老版本整项完成/末组输入无法还原所有组，不能把处方当作实绩。
   return null;
 }
@@ -47,7 +47,8 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
   const recent = String(range) === '30';
   const end = Date.parse(today + 'T00:00:00Z');
   const start = recent ? dateAt(end - 29 * DAY) : '';
-  const firstMonday = end - ((new Date(end).getUTCDay() + 6) % 7 + 77) * DAY;
+  const weekday = (new Date(end).getUTCDay() + 6) % 7;
+  const firstMonday = end - (weekday + 77) * DAY;
   const regions = Recap.MUSCLE_REGIONS.map(m => ({ ...m, sets: 0, volume: 0, plans: [] }));
   const byId = Object.create(null);
   regions.forEach(r => { byId[r.id] = r; });
@@ -72,17 +73,19 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
           trained = true;
           return;
         }
-        const sets = recordedSets(entry);
+        const logged = recordedReps(entry);
+        const sets = logged && logged.length;
         // 部分实记组也有来源；引擎未判定的动作不产生推进或虚构容量。
         const judged = it.judgment !== '跳过' && GZ.entryHasData(entry, rec.deload);
         if (sets === 0 || (sets === null && !judged)) return;
         trained = true;
         hasStrength = true;
         if (equip === '自重') hasBodyweight = true;
-        const kg = judged ? Number(it.volume) || 0 : 0;
+        const actualReps = logged ? logged.reduce((sum, n) => sum + n, 0) : Number(it.workReps) || 0;
+        const kg = judged && (!logged || actualReps === it.workReps) ? Number(it.volume) || 0 : 0;
         volume += kg;
+        reps += actualReps;
         if (judged) {
-          reps += Number(it.workReps) || 0;
           if (GZ.classifyJudgment(it, rec.deload) === 'progress') advances++;
         }
         if (mapped[it.name] === undefined) {
@@ -123,11 +126,12 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
   }));
   radar.push({ label: '下肢', sets: byId.quads.sets + byId.glutes_ham.sets + byId.calves.sets });
   let headline = recent ? '近 30 天没有训练记录' : '完成首次训练后生成个人画像';
-  if (focus) headline = `${focus.label} ${focus.sets} 组 · ${topAction(focus)}最多`;
+  if (focus) headline = `${focus.label}练了 ${focus.sets} 组，最多的是${topAction(focus)}`;
   else if (cardioMinutes) headline = `有氧 ${cardioMinutes} 分钟 · 共训练 ${days.length} 天`;
   else if (sessions) headline = '已有训练记录，暂无可确认的部位组数';
   return {
-    sessions, firstDate: days.length ? days[0].date : '', days, attendance, weeklyMinutes,
+    sessions, firstDate: days.length ? days[0].date : '', days, attendance, recent,
+    weeklyMinutes: recent ? weeklyMinutes.slice(weekday === 0 ? -6 : -5) : weeklyMinutes,
     regions, radar, totalSets, partial, focus: focus ? focus.id : '', headline,
     hasBodyweight, hasStrength, volume: Math.round(volume), reps, cardioMinutes, advances, cardioHits
   };
@@ -170,16 +174,17 @@ function planHighlights(vm) {
       breakthrough: !!gain, records: [best].concat(prs.filter(p => p !== best)).slice(0, 4)
     });
   }
-  const load = kpi.cards[1], progress = kpi.cards[0], rate = kpi.cards[3];
-  const amount = load.value + (load.unit ? ' ' + load.unit : '');
-  const extra = vm.profile.mode === 'hybrid' && kpi.cardioMinutes ? ` · 有氧 ${kpi.cardioMinutes} 分钟` : '';
+  const progress = kpi.cards[0], rate = kpi.cards[3];
+  const load = [];
+  if (kpi.volumeKg) load.push(`容量 ${kpi.volume.replace(' t', ' 吨')}`);
+  else if (kpi.reps) load.push(`发力 ${kpi.reps} 次`);
+  if (kpi.cardioMinutes) load.push(`有氧 ${kpi.cardioMinutes} 分钟`);
   const details = [];
   if (kpi.reps && kpi.volumeKg) details.push(`发力 ${kpi.reps} 次`);
   if (vm.bw.length) details.push(`最近体重 ${vm.bw[vm.bw.length - 1].v} kg`);
   cards.push({
     scope: 'plan', tab: 'load', title: '训练负荷', link: '查看走势',
-    headline: vm.profile.mode === 'hybrid' && !kpi.volumeKg
-      ? `本计划发力 ${kpi.reps} 次${extra}` : `本计划${load.label} ${amount}${extra}`, sub: details.join(' · ')
+    headline: load.length ? `本计划累计${load.join(' · ')}` : '暂无可统计的负荷', sub: details.join(' · ')
   });
   const completed = kpi.planned == null ? progress.sub : `完成 ${kpi.sessions}/${kpi.planned} 练`;
   cards.push({

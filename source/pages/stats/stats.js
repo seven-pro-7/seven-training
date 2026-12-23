@@ -360,11 +360,12 @@ Page({
     this._goals = goals;
     const facts = Character.buildLifetime(rawDb, 'all', this._history);
     const lifetime = Character.summary(facts, goals.honors);
-    const portrait = this.data.range === 'all' ? lifetime
-      : Character.summary(Character.buildLifetime(rawDb, this.data.range, this._history), []);
+    const range = lifetime.totalSets ? this.data.range : 'all';
+    const portrait = range === 'all' ? lifetime
+      : Character.summary(Character.buildLifetime(rawDb, range, this._history), []);
     this.setData({
       ...this.planData(rawDb),
-      profile, lifetime, portrait,
+      profile, lifetime, portrait, range,
       firstMonth: lifetime.firstDate.slice(0, 7).replace('-', '.'),
       metrics: Character.metrics(lifetime),
       attendance: facts.attendance,
