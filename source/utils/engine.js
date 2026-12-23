@@ -3609,6 +3609,53 @@
     return map;
   }
 
+  // 只读统计：进阶回放可能按整项处方推算，不能用它补齐部分完成的实记组。
+  // 没有组明细的旧记录保留原先的整项容量与次数，但不推测做了几组。
+  function recordWork(it, entry, bw) {
+    if (!entry || entry.skip) return { sets: 0, reps: 0, volume: 0 };
+    var groups = Array.isArray(entry.groups) && entry.groups.length ? entry.groups : null;
+    var rows = groups || entry.sets;
+    if (!Array.isArray(rows) || !rows.length) {
+      return { sets: null, reps: Number(it.workReps) || 0, volume: Number(it.volume) || 0 };
+    }
+    var body = equipOf(it.name, it.equip) === '自重';
+    var factor = loadFactor(it.name, it.equip);
+    var sets = 0, reps = 0, volume = 0;
+    rows.forEach(function (row, i) {
+      var n = Number(groups ? row && row.reps : row);
+      if (!(n > 0)) return;
+      sets++;
+      reps += n;
+      var w = it.deload ? it.dWeight : it.weight;
+      if (body) w = bw;
+      else if (groups && row.weight != null && row.weight !== '') w = row.weight;
+      else if (it.loads && it.loads[i]) w = it.loads[i].weight;
+      if (w > 0) volume += w * n * factor;
+    });
+    return { sets: sets, reps: reps, volume: fix(volume) };
+  }
+
+  // 同名动作的单只/总重、末组/总次数不具有可比性。榜单和动作详情共用这一口径。
+  function recordMetric(it, entry) {
+    var eq = equipOf(it.name, it.equip);
+    if (it.inputMode === 'cardio' || eq === '有氧') {
+      return { kind: 'cardio', basis: '最长时长', unit: '分钟', value: Number(it.minutes != null ? it.minutes : it.input) || 0 };
+    }
+    if (eq === '自重') {
+      var total = (!it.inputMode && normalizeRole(it.role, eq) === 'assist') || it.inputMode === 'sets' || it.inputMode === 'fixed';
+      var work = recordWork(it, entry);
+      return { kind: 'bw', basis: total ? '总次数' : '末组', unit: '次',
+        value: work.sets === 0 ? 0 : Number(total ? work.reps : it.input) || 0 };
+    }
+    var weight = Number(it.weight) || 0;
+    if (entry && Array.isArray(entry.groups) && entry.groups.length) {
+      weight = entry.groups.reduce(function (best, g) {
+        return g && g.reps > 0 ? Math.max(best, g.weight != null ? Number(g.weight) || 0 : weight) : best;
+      }, 0);
+    } else if (it.workReps === 0) weight = 0;
+    return { kind: 'weight', basis: '最高重量', unit: unitOf(eq), value: weight };
+  }
+
   function buildStats(db) {
     if (!db.days.length) return { profile: null, sessions: [], volume: { stacks: [] } };
     var P = db.params || {}, rp = replay(db), S = rp.sessions;
@@ -3617,23 +3664,26 @@
     var roleStat = { main: { n: 0, ok: 0 }, assist: { n: 0, ok: 0 }, accessory: { n: 0, ok: 0 }, cardio: { n: 0, ok: 0 } };
     var allHitN = 0, allHitOk = 0, accessoryAdd = 0, totalVol = 0, reps = 0;
     var ups = 0, warns = 0, cardioMinutes = 0, cardioSessions = 0;
+    var loads = {};
     S.forEach(function (s) {
-      totalVol += s.volume;
+      var load = loads[s.week] || (loads[s.week] = { main: 0, assist: 0, accessory: 0, cardio: 0 });
       var sessDeload = !!s.rec.deload;
       s.items.forEach(function (it) {
         if (judged[it.judgment] !== undefined) judged[it.judgment] += 1;
         var sem = classifyJudgment(it, sessDeload);
         if (sem === 'progress') ups += 1;
         if (sem === 'warn') warns += 1;
-        if (it.deload || sem === 'skip') return;
         var rk = it.inputMode === 'cardio' ? 'cardio' : normalizeRole(it.role, it.equip);
         if (it.inputMode === 'cardio') {
           var mins = Number(it.minutes != null ? it.minutes : it.input) || 0;
-          if (mins > 0) { cardioMinutes += mins; cardioSessions += 1; }
+          if (mins > 0 && it.judgment !== '跳过') { load.cardio += mins; cardioMinutes += mins; cardioSessions += 1; }
         } else {
-          var itReps = it.workReps != null ? Number(it.workReps) || 0 : ((!it.inputMode && rk === 'assist') ? (it.actualReps || 0) : ((it.sets - 1) * it.reps + (Number(it.input) || 0)));
-          reps += Math.max(0, itReps);
+          var work = recordWork(it, (s.rec.entries || {})[it.slotId], s.rec.bw);
+          load[rk] += work.volume;
+          totalVol += work.volume;
+          reps += work.reps;
         }
+        if (it.deload || sem === 'skip') return;
         var ok = isHitOk(it, sessDeload);
         if (ok !== null) {
           allHitN += 1;
@@ -3657,18 +3707,11 @@
     var labels = [], volByRole = { main: [], assist: [], accessory: [] }, cardioByWeek = [];
     for (var w = 1; w <= totalWeeks; w++) {
       labels.push(P.__rounds ? w + '轮' : 'W' + w);
-      var a = 0, b = 0, c = 0, cm = 0;
-      S.forEach(function (s) {
-        if (s.week !== w) return;
-        a += s.vol.main || 0; b += s.vol.assist || 0; c += s.vol.accessory || 0;
-        s.items.forEach(function (it) {
-          if (it.inputMode === 'cardio' && it.judgment !== '跳过') cm += Number(it.minutes != null ? it.minutes : it.input) || 0;
-        });
-      });
-      volByRole.main.push(Math.round(a));
-      volByRole.assist.push(Math.round(b));
-      volByRole.accessory.push(Math.round(c));
-      cardioByWeek.push(Math.round(cm));
+      var weekLoad = loads[w] || {};
+      volByRole.main.push(Math.round(weekLoad.main || 0));
+      volByRole.assist.push(Math.round(weekLoad.assist || 0));
+      volByRole.accessory.push(Math.round(weekLoad.accessory || 0));
+      cardioByWeek.push(Math.round(weekLoad.cardio || 0));
     }
     var windowStart = 0, windowEnd = totalWeeks;
     if (totalWeeks > 12) {
@@ -3768,37 +3811,33 @@
     var bw = S.filter(function (s) { return s.rec.bw; }).map(function (s) { return { date: s.rec.date, v: Number(s.rec.bw) }; });
 
     // 全模态个人最佳纪录（负重：最高重量+真实单位；自重：最佳次数；有氧：最长分钟）
-    var prMap = {}, prs = [];
+    var prMap = Object.create(null), prs = [];
     S.forEach(function (s2) {
       s2.items.forEach(function (it) {
-        if (it.deload || it.waveDeload || it.judgment === '跳过') return;
+        var entry = (s2.rec.entries || {})[it.slotId];
+        if (!entryHasData(entry, s2.rec.deload) || it.deload || it.waveDeload || it.judgment === '跳过') return;
         var eq = equipOf(it.name, it.equip);
-        var kind = it.inputMode === 'cardio' || eq === '有氧' ? 'cardio' : (eq === '自重' ? 'bw' : 'weight');
+        var metric = recordMetric(it, entry), kind = metric.kind, val = metric.value;
         var itRole = kind === 'cardio' ? 'cardio' : normalizeRole(it.role, eq);
-        var val = 0, unit = 'kg';
-        if (kind === 'cardio') {
-          val = Number(it.minutes != null ? it.minutes : it.input) || 0;
-          unit = '分钟';
-        } else if (kind === 'bw') {
-          var bwLast = ((!it.inputMode && itRole === 'assist') || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
-          val = bwLast !== null && bwLast > 0 ? bwLast : (Number(it.workReps) || 0);
-          unit = '次';
-        } else {
-          val = Number(it.weight) || 0;
-          unit = unitOf(eq);
-        }
         if (!(val > 0)) return;
-        var cur = prMap[it.name];
+        var key = it.name + '|' + metric.unit + '|' + metric.basis;
+        var cur = prMap[key];
         if (!cur || val > cur.val) {
-          prMap[it.name] = { val: val, kind: kind, unit: unit, equip: eq, role: itRole, badge: it.badge || roleLabel(profile.progression, itRole), day: s2.rec.day, date: s2.rec.date };
+          prMap[key] = {
+            key: key, name: it.name, kind: kind, equip: eq, unit: metric.unit, basis: metric.basis,
+            val: val, previous: cur && cur.recordId === s2.rec.id ? cur.previous : (cur ? cur.val : null),
+            recordId: s2.rec.id, role: itRole, badge: it.badge || roleLabel(profile.progression, itRole),
+            day: s2.rec.day, date: s2.rec.date
+          };
         }
       });
     });
-    Object.keys(prMap).forEach(function (n) {
-      var x = prMap[n];
+    Object.keys(prMap).forEach(function (key) {
+      var x = prMap[key];
       prs.push({
         day: x.day, role: x.role, badge: x.badge, roleColor: ROLE_COLORS[x.role] || '#6B7280',
-        name: n, kind: x.kind, equip: x.equip, unit: x.unit,
+        key: key, name: x.name, kind: x.kind, equip: x.equip, unit: x.unit, basis: x.basis,
+        previous: x.previous, recordId: x.recordId, fullDate: x.date,
         w: x.kind === 'weight' ? fmtW(x.val) : String(Math.round(x.val)), wn: x.val, date: x.date.slice(5)
       });
     });
@@ -5694,6 +5733,7 @@
     evaluate: evaluate, replay: replay, recommend: recommend, trainingPhase: trainingPhase, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     classifyJudgment: classifyJudgment, isHitOk: isHitOk, derivePlanProfile: derivePlanProfile,
+    recordMetric: recordMetric, recordWork: recordWork,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
     setBaseline: setBaseline, baselineList: baselineList, libValue: libValue, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,

@@ -51,6 +51,13 @@ function verifyMiniprogram() {
     vibrateShort: function () {},
     hideTabBar: function () {},
     showTabBar: function () {},
+    pageScrollTo: function () {},
+    createSelectorQuery: function () {
+      return {
+        in() { return this; }, select() { return this; }, fields() { return this; },
+        exec(cb) { cb([null]); }
+      };
+    },
     navigateTo: function (opts) {
       var parts = opts.url.replace(/^\//, '').split('?');
       var route = parts[0], query = {};
@@ -130,7 +137,7 @@ function verifyMiniprogram() {
     seedEntries[k].v = k === 'A1_1' ? 5 : (k === 'A1_4' || k === 'A1_5' ? 16 : '完成');
     seedEntries[k].done = 3;
   });
-  GZ.saveRecord(seedDb, { date: '2026-12-10', day: 'A1', entries: seedEntries, createdAt: Date.parse('2026-12-10T10:00:00Z') });
+  GZ.saveRecord(seedDb, { date: GZ.today(), day: 'A1', entries: seedEntries, createdAt: Date.now() });
   store.save(seedDb, { fromCloud: true });
 
   // 1) verify 「调整今天」 / session-adjust is removed from miniprogram
@@ -256,8 +263,46 @@ function verifyMiniprogram() {
   stack[2].onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '-1' } } });
   stack[2].onNote({ detail: { value: origRec.note || '' } });
   stack[2].onSave();
-  // 验证 stats 复盘分段点击日志进入 session-detail 再进入 session-edit，不切换训练 Tab
+  // 角色档案 → 部位来源 / 计划亮点 / 动作纪录 → 课次；返回保留计划与范围。
   wx.switchTab({ url: '/pages/stats/stats' });
+  const stats = stack[0];
+  const event = dataset => ({ currentTarget: { dataset } });
+  const planId = stats.data.viewPid;
+  const focus = stats.data.portrait.focus;
+  assert.ok(focus);
+  stats.openTrend(event({ tab: 'muscle' }));
+  assert.strictEqual(stack[1].route, 'pages/trend-detail/trend-detail');
+  assert.strictEqual(stack[1].data.region, focus);
+  const sourcePlan = stack[1].data.selectedRegion.plans[0];
+  const action = sourcePlan.actions[0];
+  stack[1].openSession(event({ id: action.records[0].id, pid: sourcePlan.id }));
+  assert.strictEqual(stack[2].route, 'pages/session-detail/session-detail');
+  assert.strictEqual(stack[2].data.viewPid, sourcePlan.id);
+  wx.navigateBack();
+  assert.strictEqual(stack[1].data.region, focus);
+  wx.navigateBack();
+  stats.onRange(event({ range: '30' }));
+  for (const item of stats.data.highlights) {
+    stats.openTrend(event(item));
+    assert.strictEqual(stack[1].data.tab, item.tab);
+    assert.strictEqual(stack[1].data.viewPid, planId);
+    wx.navigateBack();
+    assert.strictEqual(stats.data.range, '30');
+    assert.strictEqual(stats.data.viewPid, planId);
+  }
+  const pr = stats.data.highlights.find(item => item.tab === 'power').records[0];
+  stats.openExDetail(event(pr));
+  assert.strictEqual(stack[1].route, 'pages/exercise-detail/exercise-detail');
+  assert.ok(stack[1].data.detail.points.some(p => p.sid === pr.recordId && p.unit === pr.unit));
+  stack[1].openSource();
+  assert.strictEqual(stack[2].data.detail.id, pr.recordId);
+  assert.strictEqual(stack[2].data.viewPid, planId);
+  wx.navigateBack();
+  wx.navigateBack();
+  stats.showHonors();
+  assert.deepStrictEqual([stats.data.seg, stats.data.gtab], [2, 1]);
+  assert.strictEqual(stats.data.lifetime.honorCount, stats.data.honors.length);
+  // 复盘分段点击日志进入 session-detail 再进入 session-edit，不切换训练 Tab。
   stack[0].onSeg({ currentTarget: { dataset: { s: 1 } } });
   stack[0].openSession({ currentTarget: { dataset: { id: recId } } });
   assert.strictEqual(stack.length, 2);

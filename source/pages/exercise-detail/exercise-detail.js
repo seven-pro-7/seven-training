@@ -48,6 +48,8 @@ Page({
   onLoad(opts) {
     this.exName = opts && opts.name ? decodeURIComponent(opts.name) : '';
     this.viewPid = opts && opts.pid ? decodeURIComponent(opts.pid) : '';
+    this.sourceId = opts && opts.recordId ? decodeURIComponent(opts.recordId) : '';
+    this.metric = opts && opts.basis ? { basis: decodeURIComponent(opts.basis), unit: decodeURIComponent(opts.unit || '') } : null;
     if (this.exName && wx.setNavigationBarTitle) {
       wx.setNavigationBarTitle({ title: this.exName });
     }
@@ -78,7 +80,7 @@ Page({
   refresh() {
     const rawDb = store.load();
     const db = this.viewPid && GZ.planView ? (GZ.planView(rawDb, this.viewPid) || rawDb) : rawDb;
-    const d = Insight.detail(db, this.exName);
+    const d = Insight.detail(db, this.exName, null, this.metric);
     if (!d) {
       this.setData({
         name: this.exName,
@@ -101,7 +103,6 @@ Page({
     }
     const CC = Chart.COLORS || { main: '#2D8A5B', mainFill: 'rgba(91,184,135,0.22)', reg: '#E06A3C', ref: '#CBD0D8' };
     const unit = d.unit || 'kg';
-    const cleanUnit = unit.replace(' 单只', '').replace(' 外加', '');
     const roles = Array.isArray(d.roles) ? d.roles : [];
     const roleTags = roles.map((rk) => ({
       role: rk,
@@ -135,17 +136,19 @@ Page({
     } else if (d.bw) {
       const lastPt = d.points && d.points.length ? d.points[d.points.length - 1] : null;
       const lastVal = lastPt ? (lastPt.last != null ? lastPt.last : lastPt.reps) : '—';
+      const basis = lastPt.basis;
+      const best = d.points.reduce((max, p) => !p.waveDeload && p.basis === basis ? Math.max(max, p.last != null ? p.last : p.reps) : max, 0);
       kpis = [
-        { label: '最近次数', value: String(lastVal), unit: '次', sub: mdDate(d.lastDate) },
-        { label: '估算 1RM', value: '—', unit: '', sub: '自重不估算' },
-        { label: '累计容量', value: '—', unit: '', sub: '自重不计 kg' },
+        { label: '最近' + basis, value: String(lastVal), unit: '次', sub: mdDate(d.lastDate) },
+        { label: '最佳' + basis, value: best ? String(best) : '—', unit: '次', sub: '不含减载' },
+        { label: '累计容量', value: d.volume ? comma(d.volume) : '—', unit: d.volume ? 'kg' : '', sub: '仅统计记录体重的训练' },
         { label: '记录次数', value: String(d.n || 0), unit: '次', sub: d.adds ? ('加重 ' + d.adds + ' 次') : ('首次 ' + mdDate(d.firstDate)) }
       ];
     } else {
       const volLarge = d.volume >= 1000;
       kpis = [
-        { label: '最佳重量', value: d.bestWeight ? GZ.fmtW(d.bestWeight.v) : '—', unit: d.bestWeight ? cleanUnit : '', sub: d.bestWeight ? mdDate(d.bestWeight.date) : '暂无' },
-        { label: '估算 1RM', value: d.bestE1 ? GZ.fmtW(d.bestE1.v) : '—', unit: d.bestE1 ? cleanUnit : '', sub: d.bestE1 ? ('最佳 · ' + mdDate(d.bestE1.date)) : '暂无' },
+        { label: '最佳重量', value: d.bestWeight ? GZ.fmtW(d.bestWeight.v) : '—', unit: d.bestWeight ? unit : '', sub: d.bestWeight ? mdDate(d.bestWeight.date) : '暂无' },
+        { label: '估算 1RM', value: d.bestE1 ? GZ.fmtW(d.bestE1.v) : '—', unit: d.bestE1 ? unit : '', sub: d.bestE1 ? ('最佳 · ' + mdDate(d.bestE1.date)) : '暂无' },
         { label: '累计容量', value: volLarge ? (d.volume / 1000).toFixed(2) : String(Math.round(d.volume || 0)), unit: volLarge ? 't' : 'kg', sub: '均 ' + comma(d.avgVolume) + ' kg / 次' },
         { label: '记录次数', value: String(d.n || 0), unit: '次', sub: d.adds ? ('加重 ' + d.adds + ' 次') : ('首次 ' + mdDate(d.firstDate)) }
       ];
@@ -175,7 +178,7 @@ Page({
           e1Stats.push({ value: (d.vsRef > 0 ? '+' : '') + d.vsRef + '%', label: '对比录入 1RM', accent: d.vsRef > 0 });
         }
       } else if (d.bestE1) {
-        e1Stats.push({ value: GZ.fmtW(d.bestE1.v), label: '当前估算 ' + cleanUnit, accent: true });
+        e1Stats.push({ value: GZ.fmtW(d.bestE1.v), label: '当前估算 ' + unit, accent: true });
         e1Stats.push({ value: '—', label: '趋势需 3 次', accent: false });
         if (d.vsRef !== null && d.vsRef !== undefined) {
           e1Stats.push({ value: (d.vsRef > 0 ? '+' : '') + d.vsRef + '%', label: '对比录入 1RM', accent: d.vsRef > 0 });
@@ -225,7 +228,7 @@ Page({
         ? ((p.minutes || 0) + ' 分钟')
         : d.bw
           ? (p.last != null ? ('末组 ' + p.last + ' 次') : ('共 ' + (p.reps || 0) + ' 次'))
-          : (GZ.fmtW(p.weight) + ' ' + unit + ' × ' + (p.reps || 0) + ' 次'),
+          : (GZ.fmtW(p.weight) + ' ' + unit + ' · 共 ' + (p.reps || 0) + ' 次'),
       e1Val: !d.isCardio && !d.bw && p.e1rm ? GZ.fmtW(p.e1rm) : '',
       judgment: p.judgment || '',
       color: (GZ.JUDGE_COLORS && GZ.JUDGE_COLORS[p.judgment]) || p.color || '#6B7280'
@@ -246,8 +249,10 @@ Page({
     const bestVolText = d.bestVolume && d.bestVolume.v > 0 ? ('最高 ' + comma(d.bestVolume.v) + ' kg') : '';
 
     this._detail = d;
+    const source = this.sourceId && d.points.find(p => p.sid === this.sourceId);
     this.setData({
       name: this.exName,
+      sourceDate: source ? source.date : '',
       detail: d,
       roleTags,
       subLine,
@@ -265,6 +270,12 @@ Page({
       showBwE1Note,
       showVolCard
     }, () => this.drawAll());
+  },
+
+  openSource() {
+    if (!this.data.sourceDate) return;
+    wx.navigateTo({ url: '/pages/session-detail/session-detail?id=' + encodeURIComponent(this.sourceId)
+      + '&pid=' + encodeURIComponent(this.viewPid) });
   },
 
   toggleGuide() {

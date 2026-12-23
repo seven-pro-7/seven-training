@@ -3,6 +3,7 @@
 .ed-title { font-size: 48rpx; font-weight: 700; color: var(--ink); letter-spacing: -0.8rpx; line-height: 1.2; }
 .ed-sub-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; }
 .ed-sub-txt { font-size: 26rpx; color: var(--label2); }
+.ed-source { min-height: 44px; font-size: var(--fs-sub); font-weight: 600; color: var(--mint-deep); }
 
 .ed-guide-wrap { margin-bottom: 24rpx; }
 .ed-guide-fold { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 30rpx; background: var(--card); border: 2rpx solid var(--line); border-radius: 36rpx; }
@@ -12,7 +13,7 @@
 .ed-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; margin-bottom: 24rpx; }
 .ed-kpi { background: var(--card); border: 2rpx solid var(--line); border-radius: 36rpx; padding: 24rpx 28rpx; display: flex; flex-direction: column; gap: 6rpx; }
 .ed-kl { font-size: 24rpx; font-weight: 600; color: var(--label2); }
-.ed-kv-row { display: flex; align-items: baseline; gap: 6rpx; }
+.ed-kv-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6rpx; }
 .ed-kv { font-size: 46rpx; font-weight: 700; color: var(--label); line-height: 1.1; }
 .ed-ku { font-size: 24rpx; color: var(--label2); }
 .ed-ks { font-size: 22rpx; color: var(--label2); }
