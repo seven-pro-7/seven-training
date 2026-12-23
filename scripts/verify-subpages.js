@@ -51,6 +51,7 @@ function verifyMiniprogram() {
     vibrateShort: function () {},
     hideTabBar: function () {},
     showTabBar: function () {},
+    pageScrollTo: function () {},
     createSelectorQuery: function () {
       return {
         in() { return this; }, select() { return this; }, fields() { return this; },
@@ -262,7 +263,7 @@ function verifyMiniprogram() {
   stack[2].onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '-1' } } });
   stack[2].onNote({ detail: { value: origRec.note || '' } });
   stack[2].onSave();
-  // 验证 stats 复盘分段点击日志进入 session-detail 再进入 session-edit，不切换训练 Tab
+  // 角色档案 → 部位来源 / 计划亮点 / 动作纪录 → 课次；返回保留计划与范围。
   wx.switchTab({ url: '/pages/stats/stats' });
   const stats = stack[0];
   const event = dataset => ({ currentTarget: { dataset } });
@@ -293,7 +294,15 @@ function verifyMiniprogram() {
   stats.openExDetail(event(pr));
   assert.strictEqual(stack[1].route, 'pages/exercise-detail/exercise-detail');
   assert.ok(stack[1].data.detail.points.some(p => p.sid === pr.recordId && p.unit === pr.unit));
+  stack[1].openSource();
+  assert.strictEqual(stack[2].data.detail.id, pr.recordId);
+  assert.strictEqual(stack[2].data.viewPid, planId);
   wx.navigateBack();
+  wx.navigateBack();
+  stats.showHonors();
+  assert.deepStrictEqual([stats.data.seg, stats.data.gtab], [2, 1]);
+  assert.strictEqual(stats.data.lifetime.honorCount, stats.data.honors.length);
+  // 复盘分段点击日志进入 session-detail 再进入 session-edit，不切换训练 Tab。
   stack[0].onSeg({ currentTarget: { dataset: { s: 1 } } });
   stack[0].openSession({ currentTarget: { dataset: { id: recId } } });
   assert.strictEqual(stack.length, 2);

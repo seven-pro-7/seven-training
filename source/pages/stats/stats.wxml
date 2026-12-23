@@ -117,7 +117,8 @@
       </view>
       <text class="highlight-line {{item.breakthrough ? 'record-up' : ''}}">{{item.headline}}</text>
       <view class="records" wx:if="{{item.records}}">
-        <view class="record" wx:for="{{item.records}}" wx:for-item="pr" wx:key="key" catchtap="openExDetail" data-name="{{pr.name}}" data-unit="{{pr.unit}}" data-basis="{{pr.basis}}" aria-role="button">
+        <view class="record" wx:for="{{item.records}}" wx:for-item="pr" wx:key="key" catchtap="openExDetail"
+          data-name="{{pr.name}}" data-unit="{{pr.unit}}" data-basis="{{pr.basis}}" data-record-id="{{pr.recordId}}" aria-role="button">
           <text class="record-name">{{pr.name}} ›</text>
           <text class="cap" wx:if="{{pr.kind === 'bw'}}">{{pr.basis}}</text>
           <view><text class="num record-value">{{pr.w}}</text><text class="history-unit">{{pr.unit}}</text></view>

@@ -195,4 +195,10 @@ function planHighlights(vm) {
   return cards;
 }
 
-module.exports = { buildLifetime, summary, metrics, planHighlights };
+function exerciseUrl({ name, pid, basis, unit, recordId }, planId) {
+  const args = { name, pid: pid || planId, basis, unit, recordId };
+  return '/pages/exercise-detail/exercise-detail?' + Object.keys(args)
+    .filter(k => args[k]).map(k => `${k}=${encodeURIComponent(args[k])}`).join('&');
+}
+
+module.exports = { buildLifetime, summary, metrics, planHighlights, exerciseUrl };

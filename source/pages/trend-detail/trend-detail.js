@@ -1,6 +1,6 @@
 const GZ = require('../../utils/engine.js');
 const Chart = require('../../utils/chart.js');
-const { buildLifetime } = require('../../utils/character');
+const { buildLifetime, exerciseUrl } = require('../../utils/character');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
 const { getCtx, animateCanvas, cancelCanvasAnim, cancelAllCanvasAnims } = require('../../utils/canvas.js');
@@ -250,12 +250,8 @@ Page({
   },
 
   openExDetail(e) {
-    const { name, pid, unit, basis } = e.currentTarget.dataset;
-    if (!name) return;
-    let url = '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name)
-      + '&pid=' + encodeURIComponent(pid || this.data.viewPid);
-    if (unit && basis) url += '&unit=' + encodeURIComponent(unit) + '&basis=' + encodeURIComponent(basis);
-    wx.navigateTo({ url });
+    const data = e.currentTarget.dataset;
+    if (data.name) wx.navigateTo({ url: exerciseUrl(data, this.data.viewPid) });
   },
 
   openSession(e) {

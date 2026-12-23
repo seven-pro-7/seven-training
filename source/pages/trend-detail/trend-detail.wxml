@@ -158,7 +158,7 @@
       <view class="sec-h">个人最佳</view>
       <view class="list" wx:if="{{vm.prs.length}}">
         <view class="cell tap pr-row" wx:for="{{vm.prs}}" wx:key="key" aria-role="button" bindtap="openExDetail"
-          data-name="{{item.name}}" data-unit="{{item.unit}}" data-basis="{{item.basis}}">
+          data-name="{{item.name}}" data-unit="{{item.unit}}" data-basis="{{item.basis}}" data-record-id="{{item.recordId}}">
           <view class="flex1">
             <view class="row wrap gap">
               <text class="pr-badge" style="color: {{item.roleColor}}">{{item.badge}}</text>

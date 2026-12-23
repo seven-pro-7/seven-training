@@ -5,6 +5,9 @@
       <text class="tier r-{{item.role}}" wx:for="{{roleTags}}" wx:key="role">{{item.label}}</text>
       <text class="ed-sub-txt">{{subLine}}</text>
     </view>
+    <view wx:if="{{sourceDate}}" class="ed-source row between" bindtap="openSource" aria-role="button">
+      <text>查看 {{sourceDate}} 的来源训练</text><text>›</text>
+    </view>
   </view>
 
   <view class="ed-guide-wrap" wx:if="{{guide}}">

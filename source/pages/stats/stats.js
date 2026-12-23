@@ -317,10 +317,8 @@ Page({
   },
 
   openExDetail(e) {
-    const { name, basis, unit } = e.currentTarget.dataset;
-    if (!name) return;
-    const metric = basis ? `&basis=${encodeURIComponent(basis)}&unit=${encodeURIComponent(unit)}` : '';
-    wx.navigateTo({ url: `/pages/exercise-detail/exercise-detail?name=${encodeURIComponent(name)}&pid=${encodeURIComponent(this.data.viewPid)}${metric}` });
+    const data = e.currentTarget.dataset;
+    if (data.name) wx.navigateTo({ url: Character.exerciseUrl(data, this.data.viewPid) });
   },
 
   onSwitchProgram(e) {
