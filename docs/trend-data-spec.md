@@ -7,8 +7,8 @@
 ## 1. 作用域与全局角色定义
 
 1. **两种统计范围**：
-   - 个人画像、出勤、角色卡和详情「部位」使用 `character.buildLifetime`，复用 `Goals.collectLifetime` 的全部计划回放。按训练日期统计，累计与含今天的近 30 天只切换画像及部位明细；近 12 个自然周出勤从周一开始，每天最多亮一次。纯有氧使用每周时长，不画肌群。
-   - 部位沿用 `recap.MUSCLE_REGIONS`，以实际动作归类，每组只计一次；雷达合并下肢三部位，以本次范围的最大组数为外圈，不评分。来源按计划 → 动作 → 训练列出。角色卡仅用累计摘要，剔除体重和相对体重荣誉，含自重训练时不展示容量。
+   - 个人档案、出勤、角色卡和详情「部位」使用 `character.buildLifetime`，复用全部计划回放。首页显示累计练次、容量（无容量时用发力次数或有氧分钟）与荣誉。近 12 个自然周出勤从周一开始，每天最多亮一次，点阵在详情中。详情「全部 / 近 30 天」只筛选部位和训练日，不截断出勤。
+   - 部位沿用 `recap.MUSCLE_REGIONS`，以实际动作归类，每组只计一次。来源按计划 → 动作 → 训练列出。分享入口仅传累计摘要，不传雷达、特性来源或日志；剔除体重和相对体重荣誉，含自重训练时不展示容量。
    - 计划亮点和详情「纪录 / 负荷 / 执行」只消费所选 `planView` 的 `buildStats`，切计划不会改变个人画像或角色卡。历史计划只读；不把不同计划的记录混在同一条专业趋势曲线里。
 2. **全局统一槽位角色（`role`）**：
    - 全产品所有计划、动作库、引擎回放与统计模型统一使用 4 个通用槽位角色，不绑定任何单一训练流派的专有名词：
@@ -23,6 +23,12 @@
    - 「趋势」与「复盘」共用同一份判定语义分类器 `classifyJudgment`，两页的推进数、预警数与达标率必须完全一致。
    - 趋势首页与动作详情（`source/utils/insight.js`）共用同一份分段 Epley 公式 `GZ.estimateE1RM`、同一套 `waveDeload` 排除规则与同一套动作模态口径。
 4. **无静默降级、无空壳组件**：对当前计划不具备的模态或角色（例如纯有氧计划无 e1RM 与重量走势、单层主项计划无辅助/孤立容量分层、非四大项无录入 1RM 参考线），引擎显式返回空数组或能力标志，界面直接隐藏对应卡片/图例，绝不展示空白画布或误导性图例。
+
+### 训练雷达与特性（`training-radar.js`）
+
+- 六轴均跨计划、含今天的近 28 天。推力、拉力、下盘按实际组数，核心及方向未知的动作不强行归类。推进统计力量动作的加重、纪录、建议负重；续航取发力次数，纯有氧取分钟，两者不折算；纪律取去重训练天数。
+- 每轴分别在近 84 天内逐日滑动，取 57 个连续 28 天窗口中的最高值作外圈。只与自己同单位的历史比较，不打分。无适用数据用「—」，可统计但本期没有成果才显示 0。没有往期参照或近期未训练时仅列数字；单轴缺参照时不连过缺口、不填满图形。点轴看来源及峰值，点中心重播 950 ms 动画。
+- 近 28 天至少 3 个训练日有方向数据才判断力量风格。最低组数达到最高的 80% 为均衡，第一名至少是第二名的 1.2 倍且练过至少 2 天才标主导方向。只有有氧、至少练 3 天时显示有氧耐力型。最多展示 2 枚特性章，优先使用真实解锁的惊喜，再按近期推进、有氧或连续四周出勤补充；点击查看依据。
 
 ---
 
@@ -72,11 +78,11 @@
 
 ## 4. 四卡 KPI 统一契约（`s.kpi`）
 
-`buildStats` 输出标准化的 4 卡数组 `s.kpi.cards`（供 H5 与小程序直接遍历渲染），同时提供按角色汇总的 `s.kpi.roleRates`（`{ main, assist, accessory, cardio }`）与 `overallRate`、`ups`、`warns`、`cardioMinutes` 等汇总字段：
+`buildStats` 输出详情「执行」的 4 卡数组 `s.kpi.cards`，同时提供按角色汇总的 `s.kpi.roleRates`（`{ main, assist, accessory, cardio }`）与 `overallRate`、`ups`、`warns`、`cardioMinutes` 等汇总字段。首页「我的计划」只展示训练次数和训练负荷两卡，纯自重优先用发力次数，混合训练附有氧分钟。
 
-1. **卡 1 · 训练进度**
-   - `value`：`sessions`，`unit`：`/ planned`（`planned = Math.max(1, totalWeeks * days.length)`），附进度条 `progress`（0–100）。
-   - 连续周计划且 `sessions > planned` 时，副文案标注当前周序（如 `已进行至第 10 周`）。
+1. **卡 1 · 训练次数**
+   - `sessions` 是所选计划累计有效练次，不因周期重开而归零，不设总次数、百分比或进度条。轮次计划的详情另列本轮位置，不作为累计分母。
+   - `recordActivity` 只计有实记组、有效旧版整项或正有氧时长的训练，跳过、零次、未来与无效日期不计。同日多练分开计。首页周均 = `recentSessions`（近 28 天有效练次）÷ 4，保留一位小数。
 2. **卡 2 · 训练总量（按 `profile.mode` 自适应）**
    - `strength`：主值 `累计容量`（`>= 1000 kg` 折算 `t`，否则 `kg`），副文案 `{reps} 次`。
    - `hybrid`：主值 `累计容量`，副文案 `{reps} 次 · 有氧 {cardioMinutes} 分钟`。
@@ -145,7 +151,7 @@
    - 负重动作：`kind: 'weight'`，记录历史最高有效重量与真实单位（`kg` / `kg 总重` / `kg 单只` / `kg 外加`），排除 `deload` 与 `waveDeload`。
    - 自重动作：`kind: 'bw'`，记录单次最佳次数（`last` 末组或 `workReps` 总次数），单位 `次`。
    - 有氧动作：`kind: 'cardio'`，记录单次最长时长，单位 `分钟`。
-   - `recordMetric` 按动作名、单位和口径分别比较；`recordId` 指向来源训练，`previous` 只取更早训练中的最佳值。同次训练出现多个同名槽位不算突破。首页至多列 4 项，完整榜单及首页使用相同过滤条件打开动作详情。
+   - `recordMetric` 按动作名、单位和口径分别比较；`recordId` 指向来源训练，`previous` 只取更早训练中的最佳值。同次训练出现多个同名槽位不算突破。首页至多列 4 项，最近一次突破优先；仅近 30 天有可比旧纪录且确实提升时显示增量。完整榜单及首页使用相同过滤条件打开动作详情。
    - 排序遵循显式角色权重 `ROLE_RANK = { main: 1, assist: 2, accessory: 3, cardio: 4 }`，同角色按纪录值降序。
 2. **动作详情（`GZInsight.detail`）三模态一致**：
    - `collect(rp)` 采集有氧记录（保留 `minutes`、`isCardio`），不再静默丢弃。
@@ -171,4 +177,4 @@
 1. 每个槽位声明清晰的 `prog`（复用已有进阶策略）与通用角色 `role`（`main` / `assist` / `accessory` / `cardio`），且动作在动作库中有正确 `equip`。
 2. 如新增自定义进阶策略，确保 `evaluate()` 返回的 `judgment` 属于统一语义表中的标准值，并在减载周正确标记 `deload` 或 `waveDeload`。
 3. 严禁在 `buildStats`、`insight.js`、`app-h5.js` 或 `pages/stats/` 中新增模板 ID、进阶 ID 或某单一流派专有名词的 `if/else` 特判；所有展示差异通过 `derivePlanProfile`、`ROLE_LABELS` 与槽位元数据驱动。
-4. 运行 `node scripts/verify-trends.js` 和 `node scripts/verify-character.js`，再用 `verify-miniprogram-cloud.js` 与 `verify-subpages.js` 回归原生页面及导航。
+4. 在 `scripts/` 下用 Node 运行 `verify-trends.js`、`verify-character.js`、`verify-training-radar.js`、`verify-plan-highlights.js`，再用 `verify-miniprogram-cloud.js` 与 `verify-subpages.js` 回归原生页面及导航。

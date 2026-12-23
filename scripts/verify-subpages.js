@@ -263,13 +263,19 @@ function verifyMiniprogram() {
   stack[2].onStep({ currentTarget: { dataset: { slot: 'A1_1', d: '-1' } } });
   stack[2].onNote({ detail: { value: origRec.note || '' } });
   stack[2].onSave();
-  // 角色档案 → 部位来源 / 计划亮点 / 动作纪录 → 课次；返回保留计划与范围。
+  // 角色档案 → 部位来源 / 计划双卡 / 动作纪录 → 课次；范围切换收进部位详情。
   wx.switchTab({ url: '/pages/stats/stats' });
   const stats = stack[0];
   const event = dataset => ({ currentTarget: { dataset } });
   const planId = stats.data.viewPid;
-  const focus = stats.data.portrait.focus;
+  const focus = stats.data.lifetime.focus;
   assert.ok(focus);
+  stats.onAxis(event({ id: 'lower' }));
+  assert.ok(stats.data.selectedAxis.detail && stats.data.selectedAxis.note);
+  stats.onAxis(event({ id: 'push' }));
+  assert.strictEqual(stats.data.selectedAxis.id, 'push');
+  stats.onAxis(event({ id: 'push' }));
+  assert.strictEqual(stats.data.selectedAxis, null);
   stats.openTrend(event({ tab: 'muscle' }));
   assert.strictEqual(stack[1].route, 'pages/trend-detail/trend-detail');
   assert.strictEqual(stack[1].data.region, focus);
@@ -280,17 +286,20 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[2].data.viewPid, sourcePlan.id);
   wx.navigateBack();
   assert.strictEqual(stack[1].data.region, focus);
+  stack[1].onRange(event({ range: '30' }));
+  assert.strictEqual(stack[1].data.range, '30');
+  assert.strictEqual(stack[1].data.attendance.length, 84);
   wx.navigateBack();
-  stats.onRange(event({ range: '30' }));
-  for (const item of stats.data.highlights) {
+  assert.deepStrictEqual(stats.data.planCards.map(c => c.tab), ['quality', 'load']);
+  for (const item of stats.data.planCards.concat({ tab: 'power' })) {
     stats.openTrend(event(item));
     assert.strictEqual(stack[1].data.tab, item.tab);
     assert.strictEqual(stack[1].data.viewPid, planId);
     wx.navigateBack();
-    assert.strictEqual(stats.data.range, '30');
     assert.strictEqual(stats.data.viewPid, planId);
   }
-  const pr = stats.data.highlights.find(item => item.tab === 'power').records[0];
+  const pr = stats.data.records[0];
+  assert.match(pr.src, /^data:image\/svg\+xml/);
   stats.openExDetail(event(pr));
   assert.strictEqual(stack[1].route, 'pages/exercise-detail/exercise-detail');
   assert.ok(stack[1].data.detail.points.some(p => p.sid === pr.recordId && p.unit === pr.unit));
