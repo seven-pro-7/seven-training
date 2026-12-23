@@ -1,5 +1,6 @@
 const GZ = require('../../utils/engine.js');
-const Chart = require('../../utils/chart.js');
+const Character = require('../../utils/character.js');
+const Art = require('../../utils/character-art.js');
 const Share = require('../../utils/share.js');
 const Badges = require('../../utils/badges.js');
 const Goals = require('../../utils/goals.js');
@@ -7,7 +8,7 @@ const Monthly = require('../../utils/monthly.js');
 const RecapCards = require('../../utils/recap-cards.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
-const { getCtx, animateCanvas, cancelAllCanvasAnims } = require('../../utils/canvas.js');
+const { getCtx } = require('../../utils/canvas.js');
 
 const THEME_OPT = [
   { id: 'dark', label: '深黑' },
@@ -64,10 +65,9 @@ function buildPeriodCard(p, scope) {
   };
 }
 
-function buildGoalsHub(db) {
+function buildGoalsHub(db, lt) {
   const bs = Share.badgeState(db);
   const curated = Badges.curateWall(bs);
-  const lt = Goals.collectLifetime(db);
   const periods = Goals.computePeriodChallenges(db, lt);
   const pStamps = Goals.computePeriodStamps(db, lt);
   const surp = Goals.computeSurprises(db, lt);
@@ -152,32 +152,6 @@ function buildGoalsHub(db) {
   };
 }
 
-function buildE1Summary(cur, isRounds, totalWeeks) {
-  if (!cur) return null;
-  const pts = (cur.series || []).filter((v) => v != null && !isNaN(Number(v)));
-  const last = pts.length ? pts[pts.length - 1] : null;
-  const unit = cur.unit || 'kg';
-  const hasReg = !!(cur.hasReg && cur.slope && cur.slope !== '—');
-  const vs1RM = typeof cur.vs1RM === 'number' && cur.vs1RM > 0
-    ? ('最佳估算已高于录入 1RM +' + cur.vs1RM + '%')
-    : '';
-  return {
-    last: last != null ? String(last) : '',
-    best: cur.best != null && cur.best !== '—' ? String(cur.best) : '',
-    bestDate: cur.bestDate || '',
-    slope: hasReg ? String(cur.slope) : '',
-    r2: hasReg && cur.r2 != null && cur.r2 !== '—' ? String(cur.r2) : '',
-    predict: hasReg && cur.predict != null && cur.predict !== '—' ? String(cur.predict) : '',
-    oneRM: cur.oneRM || '',
-    vs1RM,
-    sampleTip: cur.sampleTip || '',
-    emptyHint: cur.emptyHint || '',
-    unit,
-    weeksN: cur.weeksN || pts.length,
-    predLabel: '第 ' + (totalWeeks || 12) + (isRounds ? ' 轮预测' : ' 周预测')
-  };
-}
-
 Page({
   data: {
     ready: false,
@@ -190,23 +164,14 @@ Page({
     viewPlanName: '',
     readOnly: false,
     isRounds: false,
-    // seg 0: trends
-    vm: null,
-    kpiCards: [],
-    liftIdx: 0,
-    e1Summary: null,
-    e1Name: '',
-    hasE1Chart: false,
-    wtIdx: 0,
-    hasWeightChart: false,
-    wtLegends: [],
-    hasVolChart: false,
-    volStacks: [],
-    hasCardioChart: false,
-    hasPieChart: false,
-    hasBwChart: false,
-    volTitle: '每周容量',
-    cardioTitle: '每周有氧时长',
+    profile: {},
+    lifetime: null,
+    portrait: null,
+    range: 'all',
+    portraitMode: 'front',
+    portraitModes: [{ id: 'front', label: '正面' }, { id: 'back', label: '背面' }, { id: 'radar', label: '雷达' }],
+    characterOpen: false,
+    highlights: [],
     // seg 1: recap
     rev: null,
     recap: null,
@@ -241,6 +206,9 @@ Page({
   },
 
   onLoad() {
+    this._firstShow = true;
+    this._hidden = true;
+    this._drawSeq = 0;
     this._unsubCloud = cloud.subscribe((_st, evt) => {
       if (!evt) return;
       if (evt.dataChanged || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
@@ -251,6 +219,7 @@ Page({
   },
 
   onShow() {
+    this._hidden = false;
     const app = getApp();
     if (app && app.globalData) {
       if (app.globalData.statsSeg != null) {
@@ -264,16 +233,21 @@ Page({
         app.globalData.statsGtab = null;
       }
     }
-    this.refresh();
+    if (this._firstShow) {
+      this._firstShow = false;
+      this.drawPortrait();
+    } else this.refresh();
   },
 
   onHide() {
-    cancelAllCanvasAnims('stats_');
+    this._hidden = true;
+    this._drawSeq++;
   },
 
   onUnload() {
     if (this._unsubCloud) this._unsubCloud();
-    cancelAllCanvasAnims('stats_');
+    this._hidden = true;
+    this._drawSeq++;
   },
 
   goMe() {
@@ -287,15 +261,66 @@ Page({
   onSeg(e) {
     const seg = Number(e.currentTarget.dataset.s);
     if (seg === this.data.seg) return;
-    if (seg !== 0) cancelAllCanvasAnims('stats_');
     this.setData({ seg }, () => {
-      if (seg === 0) this.drawAll();
+      if (seg === 0) this.drawPortrait();
     });
   },
 
   goGoalsFromRecap() {
-    cancelAllCanvasAnims('stats_');
     this.setData({ seg: 2, gtab: 0 });
+  },
+
+  showHonors() {
+    this.setData({ seg: 2, gtab: 1 });
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+  },
+
+  onAvatarError() {
+    this.setData({ 'profile.avatar': '' });
+  },
+
+  openCharacter() {
+    if (this.data.lifetime && this.data.lifetime.sessions) this.setData({ characterOpen: true });
+  },
+
+  closeCharacter() {
+    this.setData({ characterOpen: false }, () => this.drawPortrait());
+  },
+
+  onRange(e) {
+    const range = e.currentTarget.dataset.range;
+    if (range === this.data.range) return;
+    const portrait = range === 'all' ? this.data.lifetime
+      : Character.summary(Character.buildLifetime(this._db, range, this._history), []);
+    this.setData({ range, portrait }, () => this.drawPortrait());
+  },
+
+  onPortrait(e) {
+    this._pickedMode = true;
+    this.setData({ portraitMode: e.currentTarget.dataset.mode }, () => this.drawPortrait());
+  },
+
+  async drawPortrait() {
+    const seq = ++this._drawSeq;
+    const { portrait, portraitMode, seg, characterOpen } = this.data;
+    if (this._hidden || seg !== 0 || characterOpen || !portrait || (!portrait.totalSets && !portrait.cardioMinutes)) return;
+    const c = await getCtx(this, 'c_portrait');
+    if (!c || seq !== this._drawSeq || this.data.seg !== 0 || this.data.characterOpen) return;
+    Art.drawPortrait(c.ctx, c.w, c.h, portrait, portrait.totalSets ? portraitMode : 'cardio');
+  },
+
+  openTrend(e) {
+    const { tab } = e.currentTarget.dataset;
+    const { viewPid, range, portrait } = this.data;
+    const region = tab === 'muscle' ? portrait.focus : '';
+    wx.navigateTo({ url: `/pages/trend-detail/trend-detail?tab=${tab}&pid=${encodeURIComponent(viewPid)}&range=${range}&region=${region}` });
+  },
+
+  openExDetail(e) {
+    const { name, basis, unit } = e.currentTarget.dataset;
+    if (!name) return;
+    const metric = basis ? `&basis=${encodeURIComponent(basis)}&unit=${encodeURIComponent(unit)}` : '';
+    wx.navigateTo({ url: `/pages/exercise-detail/exercise-detail?name=${encodeURIComponent(name)}&pid=${encodeURIComponent(this.data.viewPid)}${metric}` });
   },
 
   onSwitchProgram(e) {
@@ -303,30 +328,58 @@ Page({
     if (!pid || pid === this.data.viewPid) return;
     this.viewPid = pid;
     this.expandedWeeks = {};
-    this.setData({ viewPid: pid, liftIdx: 0, wtIdx: 0, dayFilter: '全部', warnOnly: false, expandedLogId: '' });
-    this.refresh();
+    this.setData({ dayFilter: '全部', warnOnly: false, expandedLogId: '' });
+    this.setData(this.planData(this._db));
   },
 
   refresh() {
     const rawDb = store.load();
+    this._db = rawDb;
+    const user = cloud.isSignedIn() ? (cloud.getUser() || {}) : {};
+    const saved = Share.profile(rawDb.params && rawDb.params.shareProfile);
+    const profile = {
+      name: saved.name || user.nickName || '我的训练档案',
+      avatar: saved.avatar || user.avatarFileId || ''
+    };
     const hasPlan = !!(rawDb.days && rawDb.days.length);
     if (!hasPlan) {
-      this._vm = null;
-      this._viewDb = null;
+      this._history = null;
       this._recap = null;
       this._goals = null;
       const bootLoading = !!(cloud.isSignedIn() && cloud.isBootstrapping());
       this.setData({
         ready: true, bootLoading,
-        hasPlan: false, programs: [], vm: null, kpiCards: [],
+        hasPlan: false, programs: [], profile, lifetime: null, portrait: null, characterOpen: false,
         rev: null, recap: null, goals: null, weekGroups: [],
-        hasE1Chart: false, hasWeightChart: false, hasVolChart: false,
-        hasCardioChart: false, hasPieChart: false, hasBwChart: false
+        honors: [], highlights: []
       });
       return;
     }
+    this._history = Goals.collectLifetime(rawDb);
+    const goals = buildGoalsHub(rawDb, this._history);
+    this._goals = goals;
+    const facts = Character.buildLifetime(rawDb, 'all', this._history);
+    const lifetime = Character.summary(facts, goals.honors);
+    const portrait = this.data.range === 'all' ? lifetime
+      : Character.summary(Character.buildLifetime(rawDb, this.data.range, this._history), []);
+    this.setData({
+      ...this.planData(rawDb),
+      profile, lifetime, portrait,
+      firstMonth: lifetime.firstDate.slice(0, 7).replace('-', '.'),
+      metrics: Character.metrics(lifetime),
+      attendance: facts.attendance,
+      trainedDays: lifetime.trainedDays,
+      portraitMode: this._pickedMode ? this.data.portraitMode
+        : (['back', 'glutes_ham'].includes(portrait.focus) ? 'back' : 'front'),
+      characterOpen: !!(this.data.characterOpen && lifetime.sessions),
+      goals, periodCards: goals.periodCards, periodGoals: goals.periodCards,
+      nextTargets: goals.nextTargets, honors: goals.honors
+    }, () => this.drawPortrait());
+  },
+
+  planData(rawDb) {
     const activePid = GZ.activePid(rawDb);
-    const progList = GZ.programList ? GZ.programList(rawDb) : (rawDb.programs || []);
+    const progList = GZ.programList(rawDb).filter(p => p.id === activePid || GZ.programById(rawDb, p.id).snap);
     const programs = progList.map((p) => ({
       id: p.id,
       name: p.name || p.templateId || '未命名计划',
@@ -341,35 +394,8 @@ Page({
     const curProg = programs.find((p) => p.id === pid);
     const activeProg = programs.find((p) => p.id === activePid);
     const readOnly = (pid !== activePid) || !!(curProg && curProg.status === 'ended') || !!(activeProg && activeProg.status === 'ended' && pid === activePid);
-    const viewDb = pid && GZ.planView ? (GZ.planView(rawDb, pid) || rawDb) : rawDb;
+    const viewDb = GZ.planView(rawDb, pid);
     const isRounds = !!(viewDb.params && viewDb.params.__rounds);
-
-    // Seg 0: Trends (100% aligned with GZ.buildStats & Chart.presets)
-    const vm = GZ.buildStats(viewDb);
-    const kpiCards = (vm.kpi && Array.isArray(vm.kpi.cards)) ? vm.kpi.cards : [];
-
-    const liftIdx = Math.min(this.data.liftIdx || 0, Math.max(0, (vm.e1rm || []).length - 1));
-    const curE1 = (vm.e1rm || [])[liftIdx] || null;
-    const e1ValidCount = curE1 ? (curE1.series || []).filter((v) => v != null && !isNaN(Number(v))).length : 0;
-    const hasE1Chart = e1ValidCount >= 2;
-    const e1Summary = buildE1Summary(curE1, isRounds, vm.totalWeeks);
-
-    const wtList = Array.isArray(vm.weightTrend) ? vm.weightTrend : [];
-    const wtIdx = Math.min(this.data.wtIdx || 0, Math.max(0, wtList.length - 1));
-    const curWt = wtList[wtIdx] || null;
-    const hasWeightChart = !!(curWt && Array.isArray(curWt.cols) && curWt.cols.some((col) => (col.data || []).some((v) => v != null && !isNaN(Number(v)))));
-    const wtLegends = curWt ? (curWt.cols || []).map((c, idx) => ({
-      name: c.name,
-      badge: c.badge,
-      unit: c.unit || 'kg',
-      color: (Chart.PALETTE && Chart.PALETTE[idx % Chart.PALETTE.length]) || '#141414'
-    })) : [];
-
-    const hasVolChart = !!(vm.volume && Array.isArray(vm.volume.labels) && vm.volume.labels.length > 0 && Array.isArray(vm.volume.stacks) && vm.volume.stacks.length > 0);
-    const volStacks = hasVolChart ? vm.volume.stacks.map((s) => ({ key: s.key, name: s.name, color: s.color })) : [];
-    const hasCardioChart = !!(vm.cardio && Array.isArray(vm.cardio.labels) && vm.cardio.labels.length > 0);
-    const hasPieChart = !!(vm.pieTotal > 0 && Array.isArray(vm.pie) && vm.pie.length > 0);
-    const hasBwChart = !!(Array.isArray(vm.bw) && vm.bw.filter((p) => p && p.v != null).length >= 2);
 
     // Seg 1: Recap
     const rev = GZ.buildReview(viewDb);
@@ -378,15 +404,8 @@ Page({
     if (!this.expandedWeeks) this.expandedWeeks = {};
     const weekGroups = this.buildWeekGroups(recap.weekGroups || [], this.data.dayFilter, this.data.warnOnly, isRounds);
 
-    // Seg 2: Goals
-    const goals = buildGoalsHub(rawDb);
-
-    this._vm = vm;
-    this._viewDb = viewDb;
     this._recap = recap;
-    this._goals = goals;
-
-    this.setData({
+    return {
       ready: true,
       bootLoading: false,
       hasPlan: true,
@@ -395,34 +414,12 @@ Page({
       viewPlanName: curProg ? curProg.name : '',
       readOnly,
       isRounds,
-      vm,
-      kpiCards,
-      liftIdx,
-      e1Summary,
-      e1Name: curE1 ? curE1.name : '',
-      hasE1Chart,
-      wtIdx,
-      hasWeightChart,
-      wtLegends,
-      hasVolChart,
-      volStacks,
-      hasCardioChart,
-      hasPieChart,
-      hasBwChart,
-      volTitle: isRounds ? '每轮容量' : '每周容量',
-      cardioTitle: isRounds ? '每轮有氧时长' : '每周有氧时长',
-      rev,
-      recap,
+      highlights: Character.planHighlights(GZ.buildStats(viewDb)),
+      rev: { ruleTitle: rev.ruleTitle, ruleSummary: rev.ruleSummary, rules: rev.rules, generalRules: rev.generalRules },
+      recap: { status: recap.status, actions: recap.actions, metrics: recap.metrics, lifts: recap.lifts, hasWarn: recap.hasWarn, mainLabel: recap.mainLabel },
       dayChips,
-      weekGroups,
-      goals,
-      periodCards: goals.periodCards,
-      periodGoals: goals.periodCards,
-      nextTargets: goals.nextTargets,
-      honors: goals.honors
-    }, () => {
-      if (this.data.seg === 0) this.drawAll();
-    });
+      weekGroups
+    };
   },
 
   buildWeekGroups(rawGroups, dayFilter, warnOnly, isRounds) {
@@ -449,40 +446,6 @@ Page({
         open
       });
     }).filter((g) => g.filteredLogs.length > 0 || (dayFilter === '全部' && !warnOnly));
-  },
-
-  onLift(e) {
-    const i = Number(e.currentTarget.dataset.i);
-    const vm = this._vm;
-    const curE1 = vm && vm.e1rm ? vm.e1rm[i] : null;
-    const e1ValidCount = curE1 ? (curE1.series || []).filter((v) => v != null && !isNaN(Number(v))).length : 0;
-    this.setData({
-      liftIdx: i,
-      e1Name: curE1 ? curE1.name : '',
-      hasE1Chart: e1ValidCount >= 2,
-      e1Summary: buildE1Summary(curE1, this.data.isRounds, vm ? vm.totalWeeks : 12)
-    }, () => this.drawE1());
-  },
-
-  onWeightDay(e) {
-    const i = Number(e.currentTarget.dataset.i);
-    const vm = this._vm;
-    const curWt = vm && vm.weightTrend ? vm.weightTrend[i] : null;
-    const hasWeightChart = !!(curWt && Array.isArray(curWt.cols) && curWt.cols.some((col) => (col.data || []).some((v) => v != null && !isNaN(Number(v)))));
-    const wtLegends = curWt ? (curWt.cols || []).map((c, idx) => ({
-      name: c.name,
-      badge: c.badge,
-      unit: c.unit || 'kg',
-      color: (Chart.PALETTE && Chart.PALETTE[idx % Chart.PALETTE.length]) || '#141414'
-    })) : [];
-    this.setData({ wtIdx: i, hasWeightChart, wtLegends }, () => this.drawWeight());
-  },
-
-  openExDetail(e) {
-    const name = e.currentTarget.dataset.name;
-    if (!name) return;
-    const pid = this.data.viewPid ? ('&pid=' + encodeURIComponent(this.data.viewPid)) : '';
-    wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) + pid });
   },
 
   onDayChip(e) {
@@ -698,47 +661,5 @@ Page({
       },
       fail: () => wx.showToast({ title: '生成图片失败', icon: 'none' })
     });
-  },
-
-  // ---------- 趋势图表（全 6 张图表 + 950ms 缓动入场动效） ----------
-  async drawAll() {
-    const vm = this._vm;
-    if (!vm) return;
-    await this.drawE1();
-    await this.drawWeight();
-    if (this.data.hasVolChart) {
-      const c = await getCtx(this, 'c_vol');
-      if (c) animateCanvas(c.node, (p) => Chart.presets.volume(c.ctx, c.w, c.h, vm.volume, p), { key: 'stats_vol', duration: 950 });
-    }
-    if (this.data.hasCardioChart) {
-      const c = await getCtx(this, 'c_cardio');
-      if (c) animateCanvas(c.node, (p) => Chart.presets.cardio(c.ctx, c.w, c.h, vm.cardio, p), { key: 'stats_cardio', duration: 950 });
-    }
-    if (this.data.hasPieChart) {
-      const c = await getCtx(this, 'c_pie');
-      if (c) animateCanvas(c.node, (p) => Chart.presets.pie(c.ctx, c.w, c.h, vm, p), { key: 'stats_pie', duration: 950 });
-    }
-    if (this.data.hasBwChart) {
-      const c = await getCtx(this, 'c_bw');
-      if (c) animateCanvas(c.node, (p) => Chart.presets.bw(c.ctx, c.w, c.h, vm.bw, p), { key: 'stats_bw', duration: 950 });
-    }
-  },
-
-  async drawE1() {
-    const vm = this._vm;
-    if (!vm || !this.data.hasE1Chart) return;
-    const item = (vm.e1rm || [])[this.data.liftIdx];
-    if (!item) return;
-    const c = await getCtx(this, 'c_e1');
-    if (c) animateCanvas(c.node, (p) => Chart.presets.e1rm(c.ctx, c.w, c.h, item, vm.totalWeeks, p), { key: 'stats_e1', duration: 950 });
-  },
-
-  async drawWeight() {
-    const vm = this._vm;
-    if (!vm || !this.data.hasWeightChart) return;
-    const curWt = (vm.weightTrend || [])[this.data.wtIdx];
-    if (!curWt) return;
-    const c = await getCtx(this, 'c_wt');
-    if (c) animateCanvas(c.node, (p) => Chart.presets.weight(c.ctx, c.w, c.h, curWt, vm.totalWeeks, p), { key: 'stats_wt', duration: 950 });
   }
 });

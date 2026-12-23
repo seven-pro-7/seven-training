@@ -135,6 +135,7 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
 
 function summary(facts, honors) {
   const { days, regions, attendance, ...data } = facts;
+  data.trainedDays = attendance.filter(day => day.trained).length;
   data.regions = regions.map(({ id, label, sets, level }) => ({ id, label, sets, level }));
   // 仅从不涉及体重、相对重量或含体重容量的荣誉中选取公开字段，不复制描述或日志。
   data.showcase = honors.filter(h => h.kind === 'surprise' || h.kind === 'cycle' ||
