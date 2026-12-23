@@ -137,7 +137,7 @@ function verifyMiniprogram() {
     seedEntries[k].v = k === 'A1_1' ? 5 : (k === 'A1_4' || k === 'A1_5' ? 16 : '完成');
     seedEntries[k].done = 3;
   });
-  GZ.saveRecord(seedDb, { date: '2026-12-10', day: 'A1', entries: seedEntries, createdAt: Date.parse('2026-12-10T10:00:00Z') });
+  GZ.saveRecord(seedDb, { date: GZ.today(), day: 'A1', entries: seedEntries, createdAt: Date.now() });
   store.save(seedDb, { fromCloud: true });
 
   // 1) verify 「调整今天」 / session-adjust is removed from miniprogram

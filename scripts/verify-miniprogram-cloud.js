@@ -961,6 +961,8 @@ async function runRuntimeChecks() {
   trend.onShow();
   assert.strictEqual(trend.data.hasE1Chart, true, '34 条记录应完整点亮主项 e1RM 走势图');
   assert.strictEqual(trend.data.hasWeightChart, true, '34 条记录应完整点亮重量走势图');
+  const ChartMod = require('../source/utils/chart.js');
+  assert.ok(trend.data.wtLegends.length > 0 && trend.data.wtLegends[0].color === ChartMod.PALETTE[0], '趋势详情重量走势图例色值应与 Chart.PALETTE 完全一致');
   assert.ok(trend.data.vm.prs.length > 0 && trend.data.vm.prs.every(p => p.w && p.unit && p.recordId));
   trend.onTab({ currentTarget: { dataset: { tab: 'load' } } });
   assert.strictEqual(trend.data.hasVolChart, true, '34 条记录应完整点亮每周/每轮容量图');
@@ -968,6 +970,22 @@ async function runRuntimeChecks() {
   trend.onTab({ currentTarget: { dataset: { tab: 'quality' } } });
   assert.strictEqual(trend.data.kpiCards.length, 4, '执行页应渲染 4 张自适应 KPI 卡片');
   assert.strictEqual(trend.data.hasPieChart, true, '34 条记录应完整点亮判定分布图');
+  const cardioDb = GZ.normalize(GZ.defaults(false));
+  GZ.startProgram(cardioDb, {
+    template: 'cardio', name: '有氧', progression: 'cardio', params: { totalWeeks: 8 },
+    days: [{ id: 'C', slots: [{ id: 'ride', name: '固定单车', equip: '有氧', role: 'cardio', prog: 'cardio', cardioMin: 30 }] }]
+  });
+  GZ.saveRecord(cardioDb, { day: 'C', date: GZ.today(), entries: { ride: { v: 40 } } });
+  const loadBeforeCardio = store.load;
+  store.load = () => cardioDb;
+  trend.onTab({ currentTarget: { dataset: { tab: 'load' } } });
+  assert.strictEqual(trend.data.hasCardioChart, true, '纯有氧计划展示时长图');
+  assert.strictEqual(trend.data.hasVolChart || trend.data.hasWeightChart || trend.data.hasE1Chart, false);
+  assert.strictEqual(trend.data.vm.prs[0].unit, '分钟');
+  trend.onSwitchProgram({ currentTarget: { dataset: { id: GZ.programList(cardioDb)[1].id } } });
+  assert.strictEqual(trend.data.readOnly, true);
+  assert.strictEqual(trend.data.hasWeightChart, false, '未练过的历史计划只有下次计划值，不能绘制实绩');
+  store.load = loadBeforeCardio;
   trend.onUnload();
   // 复盘 seg=1：Bento 双卡、周日历 dflags、手风琴就地展开、规则矩阵
   pages.stats.onSeg({ currentTarget: { dataset: { s: 1 } } });
@@ -1014,8 +1032,6 @@ async function runRuntimeChecks() {
   pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
 
   // 单个动作详情页：KPI / 估算 1RM 趋势 / 每次容量 / 最近记录 + Canvas2D 真实像素绘制 + getCtx 零尺寸重试校验
-  const ChartMod = require('../source/utils/chart.js');
-  assert.ok(trend.data.wtLegends.length > 0 && trend.data.wtLegends[0].color === ChartMod.PALETTE[0], '趋势详情重量走势图例色值应与 Chart.PALETTE 完全一致');
   const exDetailVerifyPage = instantiatePage('exercise-detail', 'pages/exercise-detail/exercise-detail.js');
   const drawCounts = {};
   const queryAttempts = {};
