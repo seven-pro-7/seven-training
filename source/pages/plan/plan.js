@@ -404,7 +404,8 @@ Page({
   openExerciseTrend(e) {
     const name = e.currentTarget.dataset.name;
     if (!name) return;
-    wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) });
+    const pid = this.data.activeProgram && this.data.activeProgram.id ? ('&pid=' + encodeURIComponent(this.data.activeProgram.id)) : '';
+    wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) + pid });
   },
 
   openSlotSheet(e) {
@@ -502,8 +503,9 @@ Page({
     const sh = this.data.slotSheet;
     if (!sh) return;
     const name = sh.name;
+    const pid = this.data.activeProgram && this.data.activeProgram.id ? ('&pid=' + encodeURIComponent(this.data.activeProgram.id)) : '';
     this.setData({ slotSheet: null });
-    wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) });
+    wx.navigateTo({ url: '/pages/exercise-detail/exercise-detail?name=' + encodeURIComponent(name) + pid });
   },
 
   // ---------- 预览动作图解与计划详情 ----------

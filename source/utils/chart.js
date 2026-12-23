@@ -25,6 +25,17 @@
   };
   var ACCENT = COLORS.main, REG = COLORS.reg;
   var PALETTE = ['#2D8A5B', '#E06A3C', '#3B6E9C', '#6B7280', '#9CA3AF'];
+  var ROLE_COLORS = {
+    main: '#2D8A5B',
+    assist: '#E06A3C',
+    accessory: '#3B6E9C',
+    cardio: '#3B6E9C'
+  };
+  function roleColor(rk) { return ROLE_COLORS[rk] || COLORS.main; }
+  function roleSeriesData(se, rk, field) {
+    var b = se && se.byRole && se.byRole[rk];
+    return (b && Array.isArray(b[field])) ? b[field] : [];
+  }
 
   function niceRange(min, max, ticks) {
     if (min === max) { min -= 5; max += 5; }
@@ -224,7 +235,55 @@
       });
     },
     pie: function (ctx, W, H, s, progress) { donut(ctx, W, H, { items: s.pie, center: String(s.pieTotal), sub: '次判定', progress: progress }); },
-    bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: COLORS.bw, data: bw.map(function (b) { return b.v; }), width: 2, fill: COLORS.bwFill }] }); }
+    bw: function (ctx, W, H, bw, progress) { line(ctx, W, H, { labels: bw.map(function (b) { return b.date.slice(5); }), progress: progress, series: [{ color: COLORS.bw, data: bw.map(function (b) { return b.v; }), width: 2, fill: COLORS.bwFill }] }); },
+    exPerf: function (ctx, W, H, d, progress) {
+      if (!d || !d.series) return empty(ctx, W, H, '暂无数据');
+      var se = d.series, roles = Array.isArray(d.roles) ? d.roles : [], multi = roles.length > 1;
+      var sw = multi
+        ? roles.map(function (rk) { return { color: roleColor(rk), data: roleSeriesData(se, rk, 'perf'), width: 2.2, connect: true }; })
+        : [{ color: COLORS.main, data: se.perf || d.weights || [], width: 2.5, fill: COLORS.mainFill, connect: true }];
+      line(ctx, W, H, { labels: se.labels || [], series: sw, emptyText: '暂无数据', progress: progress });
+    },
+    exE1rm: function (ctx, W, H, d, progress) {
+      if (!d || !d.series) return empty(ctx, W, H, '还没有可估算的记录');
+      var se = d.series, roles = Array.isArray(d.roles) ? d.roles : [], multi = roles.length > 1;
+      var labels = se.labels || [], ser = [];
+      if (d.ref > 0 && labels.length) {
+        ser.push({ color: COLORS.ref, data: labels.map(function () { return d.ref; }), dashed: true, width: 1, dots: false });
+      }
+      if (se.reg) {
+        ser.push({ color: COLORS.reg, data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
+      }
+      if (multi) {
+        roles.forEach(function (rk) {
+          if (rk !== d.primaryRole) {
+            ser.push({ color: roleColor(rk), data: roleSeriesData(se, rk, 'e1rm'), width: 1.4, connect: true });
+          }
+        });
+      }
+      ser.push({
+        color: multi ? roleColor(d.primaryRole) : COLORS.main,
+        data: multi ? roleSeriesData(se, d.primaryRole, 'e1rm') : (se.e1rm || []),
+        width: 2.5,
+        fill: multi ? undefined : COLORS.mainFill,
+        connect: true
+      });
+      line(ctx, W, H, { labels: labels, series: ser, emptyText: '还没有可估算的记录', progress: progress });
+    },
+    exVolume: function (ctx, W, H, d, progress) {
+      if (!d || !d.series) return empty(ctx, W, H, '暂无容量数据');
+      var se = d.series, roles = Array.isArray(d.roles) ? d.roles : [];
+      var stacks = roles.length
+        ? roles.map(function (rk) {
+          return {
+            name: (d.roleLabel && d.roleLabel[rk]) || rk,
+            color: roleColor(rk),
+            data: roleSeriesData(se, rk, 'volume')
+          };
+        })
+        : [{ name: '单次容量', color: COLORS.main, data: se.volume || [] }];
+      bars(ctx, W, H, { labels: se.labels || [], stacks: stacks, emptyText: '暂无容量数据', progress: progress });
+    }
   };
 
   var _chartAnims = {}, _chartSeq = 0;
@@ -260,5 +319,5 @@
     return function () { if (_chartAnims[key] && _chartAnims[key].token === token) cancelKey(key); };
   }
 
-  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, COLORS: COLORS, animate: animate, cancelAll: cancelAll };
+  return { line: line, bars: bars, donut: donut, presets: presets, THEME: THEME, PALETTE: PALETTE, COLORS: COLORS, ROLE_COLORS: ROLE_COLORS, animate: animate, cancelAll: cancelAll };
 });

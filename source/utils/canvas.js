@@ -1,11 +1,19 @@
 // 获取 canvas 2d 上下文（含 dpr 适配与小程序 Canvas 缓动动画支持）
 const _activeAnims = {};
 
-function getCtx(page, id) {
+function getCtx(page, id, attempt) {
+  const tryNo = attempt || 0;
   return new Promise((resolve) => {
     wx.createSelectorQuery().in(page).select('#' + id).fields({ node: true, size: true }).exec((res) => {
-      if (!res || !res[0] || !res[0].node) return resolve(null);
-      const c = res[0].node, w = res[0].width, h = res[0].height;
+      const hit = res && res[0];
+      if (!hit || !hit.node || !hit.width || !hit.height) {
+        if (tryNo < 3) {
+          setTimeout(() => getCtx(page, id, tryNo + 1).then(resolve), 32);
+          return;
+        }
+        return resolve(null);
+      }
+      const c = hit.node, w = hit.width, h = hit.height;
       const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
       const dpr = info.pixelRatio || 2;
       c.width = w * dpr;
@@ -28,12 +36,16 @@ function cancelCanvasAnim(key) {
 }
 
 function cancelAllCanvasAnims(prefix) {
+  const p = typeof prefix === 'string' ? prefix : '';
   Object.keys(_activeAnims).forEach((k) => {
-    if (!prefix || k.indexOf(prefix) === 0) cancelCanvasAnim(k);
+    if (!p || k.indexOf(p) === 0) cancelCanvasAnim(k);
   });
 }
 
 function animateCanvas(node, draw, opts) {
+  if (typeof draw !== 'function') {
+    throw new TypeError('animateCanvas(node, draw, opts) requires draw to be a function');
+  }
   opts = opts || {};
   const key = opts.key || '__canvas__';
   const duration = opts.duration || 950;

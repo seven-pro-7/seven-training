@@ -992,9 +992,12 @@ async function runRuntimeChecks() {
   pages.stats.onShow();
   pages.stats.onSeg({ currentTarget: { dataset: { s: 2 } } });
 
-  // 单个动作详情页：KPI / 估算 1RM 趋势 / 每次容量 / 最近记录 + Canvas2D 严格绘制零异常
+  // 单个动作详情页：KPI / 估算 1RM 趋势 / 每次容量 / 最近记录 + Canvas2D 真实像素绘制 + getCtx 零尺寸重试校验
+  const ChartMod = require('../source/utils/chart.js');
+  assert.ok(pages.stats.data.wtLegends.length > 0 && pages.stats.data.wtLegends[0].color === ChartMod.PALETTE[0], 'M1: stats 重量走势图例色值应与 Chart.PALETTE 完全一致');
   const exDetailVerifyPage = instantiatePage('exercise-detail', 'pages/exercise-detail/exercise-detail.js');
-  const drawnCharts = [];
+  const drawCounts = {};
+  const queryAttempts = {};
   const origSelectQuery = mockWx.createSelectorQuery;
   mockWx.createSelectorQuery = () => {
     let curId = '';
@@ -1003,10 +1006,24 @@ async function runRuntimeChecks() {
       select(sel) { curId = sel; return this; },
       fields() { return this; },
       exec(cb) {
+        queryAttempts[curId] = (queryAttempts[curId] || 0) + 1;
+        // 模拟真机首次布局尚未完成（#c_ex_w 第一次返回 width:0）以验证 getCtx 自动重试
+        if (curId === '#c_ex_w' && queryAttempts[curId] === 1) {
+          cb([{ width: 0, height: 0, node: { width: 0, height: 0, getContext: () => null } }]);
+          return;
+        }
+        const stat = drawCounts[curId] || (drawCounts[curId] = { stroke: 0, fill: 0, fillRect: 0, fillText: 0, clearRect: 0 });
         const ctx = {
-          scale() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {},
-          closePath() {}, stroke() {}, fill() {}, fillRect() {}, rect() {}, save() {}, restore() {}, clip() {},
-          fillText() {}, setLineDash() {}, measureText(t) { return { width: String(t || '').length * 7 }; },
+          scale() {},
+          clearRect() { stat.clearRect++; },
+          beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, closePath() {},
+          stroke() { stat.stroke++; },
+          fill() { stat.fill++; },
+          fillRect() { stat.fillRect++; },
+          rect() {}, save() {}, restore() {}, clip() {},
+          fillText() { stat.fillText++; },
+          setLineDash() {},
+          measureText(t) { return { width: String(t || '').length * 7 }; },
           createLinearGradient() {
             return {
               addColorStop(_stop, color) {
@@ -1023,13 +1040,19 @@ async function runRuntimeChecks() {
             assert.ok(typeof v === 'string' && v && v !== 'undefined', `Canvas fillStyle 不能为 ${v} (${curId})`);
           }
         };
-        drawnCharts.push(curId);
-        cb([{ width: 320, height: 180, node: { width: 320, height: 180, getContext: () => ctx } }]);
+        const node = {
+          width: 320,
+          height: 180,
+          getContext: () => ctx,
+          requestAnimationFrame(fn) { return setTimeout(() => fn(Date.now()), 5); },
+          cancelAnimationFrame(id) { clearTimeout(id); }
+        };
+        cb([{ width: 320, height: 180, node }]);
       }
     };
   };
   exDetailVerifyPage.onLoad({ name: encodeURIComponent('杠铃深蹲'), pid: encodeURIComponent(gzPid) });
-  await new Promise((r) => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 120));
   mockWx.createSelectorQuery = origSelectQuery;
   assert.strictEqual(exDetailVerifyPage.data.showPerfCard, true, '动作详情: 重量走势卡应显示');
   assert.strictEqual(exDetailVerifyPage.data.showE1Card, true, '动作详情: 估算 1RM 趋势卡应显示');
@@ -1038,7 +1061,11 @@ async function runRuntimeChecks() {
   assert.ok(e1Kpi && e1Kpi.value && e1Kpi.value !== '—', '动作详情: 杠铃深蹲估算 1RM KPI 不应为空');
   assert.ok(exDetailVerifyPage.data.e1Stats.length >= 3, '动作详情: 34 条记录应完整渲染 1RM 趋势统计指标');
   assert.ok(exDetailVerifyPage.data.recent.length > 0 && exDetailVerifyPage.data.recent.some((r) => r.e1Val), '动作详情: 最近记录应包含估算 1RM 数值');
-  assert.ok(drawnCharts.includes('#c_ex_w') && drawnCharts.includes('#c_ex_e1') && drawnCharts.includes('#c_ex_v'), '动作详情: 三张 Canvas 图（重量/1RM/容量）必须全部无异常绘制完成');
+  assert.ok(queryAttempts['#c_ex_w'] >= 2, '动作详情: getCtx 在首次尺寸为 0 时应自动重试');
+  assert.ok(drawCounts['#c_ex_w'] && drawCounts['#c_ex_w'].stroke > 0 && drawCounts['#c_ex_w'].fillText > 0, '动作详情: 重量走势 Canvas 必须实际绘制曲线与坐标轴文字（不得空白）');
+  assert.ok(drawCounts['#c_ex_e1'] && drawCounts['#c_ex_e1'].stroke > 0 && drawCounts['#c_ex_e1'].fillText > 0, '动作详情: 估算 1RM Canvas 必须实际绘制曲线与坐标轴文字（不得空白）');
+  assert.ok(drawCounts['#c_ex_v'] && (drawCounts['#c_ex_v'].fill > 0 || drawCounts['#c_ex_v'].fillRect > 0) && drawCounts['#c_ex_v'].fillText > 0, '动作详情: 每次容量 Canvas 必须实际绘制柱状图与坐标轴文字（不得空白）');
+  exDetailVerifyPage.onHide();
   exDetailVerifyPage.onUnload();
 
   pages.stats.openPeriodSheet({ currentTarget: { dataset: { scope: 'week' } } });
@@ -1119,6 +1146,7 @@ async function runRuntimeChecks() {
   pages.plan.openExerciseTrend({ currentTarget: { dataset: { name: sampleExName } } });
   mockWx.navigateTo = origNavTo;
   assert.ok(navigatedUrl.startsWith('/pages/exercise-detail/exercise-detail?name='), 'M3: 点击「当前状态」动作行应直达 exercise-detail 趋势详情页');
+  assert.ok(navigatedUrl.includes('&pid='), 'M3: plan 跳转动作详情应与 stats/session-detail 统一携带 pid 参数');
 
   // DESIGN.md 离群色值静态审计
   ['pages/stats/stats.wxss', 'pages/plan/plan.wxss', 'pages/onboarding/onboarding.wxss', 'pages/session-edit/session-edit.wxss'].forEach((rel) => {
