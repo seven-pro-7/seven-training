@@ -8,6 +8,7 @@ const Monthly = require('../../utils/monthly.js');
 const RecapCards = require('../../utils/recap-cards.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
+const authGate = require('../../utils/auth-gate.js');
 const { getCtx } = require('../../utils/canvas.js');
 
 const THEME_OPT = [
@@ -152,8 +153,9 @@ function buildGoalsHub(db, lt) {
   };
 }
 
-Page({
+Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
   data: {
+    authSheet: authGate.defaultData(),
     ready: false,
     bootLoading: false,
     hasPlan: false,
@@ -250,6 +252,9 @@ Page({
     this._drawSeq++;
   },
 
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
+
   goMe() {
     wx.navigateTo({ url: '/pages/settings/settings' });
   },
@@ -333,8 +338,9 @@ Page({
   refresh() {
     const rawDb = store.load();
     this._db = rawDb;
-    const user = cloud.isSignedIn() ? (cloud.getUser() || {}) : {};
-    const saved = Share.profile(rawDb.params && rawDb.params.shareProfile);
+    const signedIn = cloud.isSignedIn();
+    const user = signedIn ? (cloud.getUser() || {}) : {};
+    const saved = signedIn ? Share.profile(rawDb.params && rawDb.params.shareProfile) : {};
     const profile = {
       name: saved.name || user.nickName || '我的训练档案',
       avatar: saved.avatar || user.avatarFileId || ''
@@ -661,4 +667,4 @@ Page({
       fail: () => wx.showToast({ title: '生成图片失败', icon: 'none' })
     });
   }
-});
+}));

@@ -1,3 +1,5 @@
+@import "./portrait.wxss";
+
 .as-mask {
   position: fixed;
   left: 0;
@@ -17,13 +19,15 @@
   padding: 20rpx 36rpx calc(36rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
 }
 
 .as-grip {
   width: 72rpx;
   height: 8rpx;
   border-radius: 999rpx;
-  background: #E2E4E7;
+  background: #E8E8EE;
   margin: 0 auto 24rpx;
 }
 
@@ -34,6 +38,7 @@
   gap: 20rpx;
   margin-bottom: 28rpx;
 }
+.as-portrait { width: 88rpx; height: 88rpx; }
 
 .as-head-text {
   flex: 1;
@@ -51,23 +56,31 @@
 }
 
 .as-sub {
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #6B7280;
   line-height: 1.5;
 }
 
 .as-close {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 32rpx;
-  background: #F4F5F6;
-  color: #52525B;
-  font-size: 38rpx;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
+.as-close::before, .as-close::after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  width: 18px;
+  border-radius: 999rpx;
+  background: #6B7280;
+  transform: rotate(45deg);
+}
+.as-close::after { transform: rotate(-45deg); }
 
 .as-form {
   background: #F8F8F8;
@@ -92,7 +105,7 @@ button.as-av-btn,
   padding: 0 !important;
   margin: 0 !important;
   border-radius: 54rpx;
-  border: 2rpx dashed #C9CFD6;
+  border: none;
   background: #FFFFFF;
   overflow: hidden;
   display: flex;
@@ -112,19 +125,6 @@ button.as-av-btn::after,
   height: 108rpx;
   border-radius: 54rpx;
   display: block;
-}
-
-.as-av-ph {
-  width: 108rpx;
-  height: 108rpx;
-  border-radius: 54rpx;
-  background: #141414;
-  color: #FFFFFF;
-  font-size: 38rpx;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .as-av-meta {
@@ -152,7 +152,7 @@ button.as-av-btn::after,
   align-items: center;
   gap: 16rpx;
   padding-top: 18rpx;
-  border-top: 1rpx solid #EAECEF;
+  border-top: 1rpx solid #E8E8EE;
 }
 
 .as-nick-label {
@@ -165,18 +165,18 @@ button.as-av-btn::after,
 .as-nick-in {
   flex: 1;
   min-width: 0;
-  height: 76rpx;
+  height: 88rpx;
   padding: 0 22rpx;
   border-radius: 16rpx;
   background: #FFFFFF;
-  border: 1rpx solid #E5E7EB;
+  border: 1rpx solid #E8E8EE;
   font-size: 28rpx;
   color: #141414;
   box-sizing: border-box;
 }
 
 .as-ph {
-  color: #9CA3AF;
+  color: #6B7280;
   font-size: 26rpx;
 }
 
@@ -184,7 +184,7 @@ button.as-av-btn::after,
   margin-top: 18rpx;
   padding: 16rpx 20rpx;
   border-radius: 16rpx;
-  background: #FEF2F2;
+  background: #FCECEB;
   color: #C83E3B;
   font-size: 24rpx;
   line-height: 1.45;
@@ -223,14 +223,14 @@ button.as-primary::after,
 button.as-secondary,
 .as-secondary {
   width: 100% !important;
-  height: 84rpx;
-  line-height: 84rpx;
+  height: 88rpx;
+  line-height: 88rpx;
   margin: 0 !important;
   padding: 0 24rpx !important;
   border-radius: 999rpx;
-  background: #F3F4F6;
-  color: #374151;
-  font-size: 26rpx;
+  background: #F3F3F4;
+  color: #141414;
+  font-size: 28rpx;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -243,9 +243,4 @@ button.as-secondary::after,
   border: none;
 }
 
-.as-skip {
-  text-align: center;
-  font-size: 24rpx;
-  color: #8A8F99;
-  padding: 12rpx 0 4rpx;
-}
+.as-actions button { min-height: 44px; }

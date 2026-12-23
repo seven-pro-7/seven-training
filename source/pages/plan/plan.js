@@ -90,7 +90,11 @@ function decoratePlanRows(vm, phase, doingDay) {
   return donePos.length > 0;
 }
 
-Page({
+Page(authGate.withGuestPrompts([
+  'toggleWizard', 'onWizIntent', 'onWizPlace', 'onWizFreq', 'onWizExp',
+  'onPlace', 'toggleExtraFilters', 'onExtraFilter', 'clearExtraFilters',
+  'openPreview', 'onPreviewDay', 'openPreviewGuide', 'goSetOneRM'
+], {
   data: {
     ready: false,
     bootLoading: false,
@@ -381,6 +385,7 @@ Page({
     const q = e.detail.value || '';
     const cat = this.buildCatalogRows(store.load(), q, this.data.place, this.data.extraSelected);
     this.setData({ q, catalog: cat.rows, catalogTotal: cat.total });
+    authGate.suggestOnInput(this, 'search');
   },
   toggleExtraFilters() {
     this.setData({ extraFilterOpen: !this.data.extraFilterOpen });
@@ -455,7 +460,7 @@ Page({
     this.setData({ 'slotSheet.weightStr': e.detail.value });
   },
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
-  onAuthClose() { authGate.handleClose(this); },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   saveSlotWeight() {
     if (!authGate.requireLogin(this, () => this.saveSlotWeight(), {
@@ -545,9 +550,17 @@ Page({
     wx.navigateTo({ url: '/pages/settings/settings' });
   },
   startSelectedPlan() {
-    if (!authGate.requireLogin(this, () => this.startSelectedPlan(), {
+    if (!authGate.requireLogin(this, () => {
+      if (store.load().days.length) {
+        this.closePreview();
+        this.refresh();
+        wx.showToast({ title: '已恢复原有计划', icon: 'none' });
+        return;
+      }
+      this.startSelectedPlan();
+    }, {
       title: '开启训练计划前，请先微信登录',
-      reason: '授权微信头像与昵称后，为你开启计划并自动保存进度',
+      reason: '登录后自动保存计划和训练进度。',
       skipRefreshBeforeResume: true
     })) return;
     const preview = this.data.preview;
@@ -707,4 +720,4 @@ Page({
     wx.navigateTo({ url: '/pages/session-edit/session-edit?id=' + encodeURIComponent(id) });
   },
   noop() {}
-});
+}));

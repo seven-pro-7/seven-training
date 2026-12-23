@@ -2,22 +2,23 @@
   <view class="as-sheet" catchtap="noop">
     <view class="as-grip"></view>
     <view class="as-head">
+      <view wx:if="{{!profileStep}}" class="as-portrait mint-portrait" aria-hidden="true"></view>
       <view class="as-head-text">
-        <text class="as-title">{{title || '微信登录以保存训练数据'}}</text>
-        <text class="as-sub">{{reason || '授权微信头像与昵称后，自动保存你的训练计划、历史记录与战报名片'}}</text>
+        <text class="as-title">{{profileStep ? '已登录，完善个人资料' : title}}</text>
+        <text class="as-sub">{{profileStep ? '头像和昵称会显示在训练战报中。两项都可跳过，之后可在设置里修改。' : reason}}</text>
       </view>
-      <view class="as-close" bindtap="onCancel">×</view>
+      <view class="as-close" bindtap="onCancel" aria-role="button" aria-label="{{profileStep ? '跳过资料填写' : '关闭登录弹窗'}}"></view>
     </view>
 
-    <view class="as-form">
+    <view class="as-form" wx:if="{{profileStep}}">
       <view class="as-av-row">
-        <button class="as-av-btn" open-type="chooseAvatar" bindchooseavatar="onPickAvatar" disabled="{{busy}}">
-          <image wx:if="{{tempAvatarPath}}" class="as-av-img" src="{{tempAvatarPath}}" mode="aspectFill" />
-          <view wx:else class="as-av-ph">{{nickName ? nickName[0] : '微'}}</view>
+        <button class="as-av-btn" open-type="chooseAvatar" bindchooseavatar="onPickAvatar" disabled="{{busy}}" aria-label="选择微信头像">
+          <image wx:if="{{tempAvatarPath || savedAvatar}}" class="as-av-img" src="{{tempAvatarPath || savedAvatar}}" mode="aspectFill" />
+          <view wx:else class="as-av-img mint-portrait"></view>
         </button>
         <view class="as-av-meta">
-          <text class="as-av-label">微信头像（推荐）</text>
-          <text class="as-av-hint">{{tempAvatarPath ? '已选好头像，登录后自动保存' : '点击左侧圆形按钮选择微信头像'}}</text>
+          <text class="as-av-label">微信头像</text>
+          <text class="as-av-hint">{{tempAvatarPath || savedAvatar ? '点头像可更换' : '点左侧人像选择头像'}}</text>
         </view>
       </view>
 
@@ -30,7 +31,7 @@
           value="{{nickName}}"
           bindinput="onNickInput"
           bindblur="onNickInput"
-          placeholder="点击键盘上方一键填入微信昵称"
+          placeholder="输入或选择微信昵称"
           placeholder-class="as-ph"
           disabled="{{busy}}"
         />
@@ -40,13 +41,15 @@
     <view class="as-err" wx:if="{{errorText}}">{{errorText}}</view>
 
     <view class="as-actions">
-      <button class="as-primary" bindtap="onConfirmFull" disabled="{{busy}}">
-        {{busy ? '正在登录…' : '微信授权并登录'}}
+      <button wx:if="{{!profileStep}}" class="as-primary" bindtap="onLogin" disabled="{{busy}}" loading="{{busy}}">
+        {{busy ? '正在登录…' : '微信登录'}}
       </button>
-      <button class="as-secondary" bindtap="onConfirmLite" disabled="{{busy}}">
-        暂不完善资料，仅微信登录
+      <button wx:else class="as-primary" bindtap="onSaveProfile" disabled="{{busy}}" loading="{{busy}}">
+        {{busy ? '正在保存…' : '保存并继续'}}
       </button>
-      <view class="as-skip" bindtap="onCancel">稍后再说，先逛逛</view>
+      <button class="as-secondary" bindtap="onSecondary" disabled="{{busy}}">
+        {{profileStep ? '跳过，直接继续' : (allowGuest ? '继续浏览' : '暂不登录')}}
+      </button>
     </view>
   </view>
 </view>

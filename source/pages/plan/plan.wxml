@@ -412,5 +412,5 @@
   </view>
 
   <share-sheet show="{{share.show}}" kind="{{share.kind}}" record-id="{{share.recordId}}" week="{{share.week}}" ym="{{share.ym}}" bindclose="closeShare" />
-  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" allow-guest="{{authSheet.allowGuest}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

@@ -13,15 +13,6 @@
   background: var(--mint-soft);
   flex-shrink: 0;
 }
-.avatar-empty { position: relative; overflow: hidden; }
-.avatar-empty::before, .avatar-empty::after {
-  content: "";
-  position: absolute;
-  border-radius: var(--r-pill);
-  background: var(--mint-deep);
-}
-.avatar-empty::before { width: 28rpx; height: 28rpx; left: 30rpx; top: 16rpx; }
-.avatar-empty::after { width: 62rpx; height: 54rpx; left: 13rpx; top: 49rpx; }
 .identity-name {
   display: block;
   font-size: var(--fs-title);

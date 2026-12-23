@@ -92,7 +92,7 @@ function syncOpenTargets(targets, opts) {
   if (touched) store.saveOpen(snap);
 }
 
-Page({
+Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
   data: {
     p: null,
     hasPlan: false,
@@ -221,15 +221,12 @@ Page({
   },
 
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
-  onAuthClose() {
-    authGate.handleClose(this);
-    this.refresh();
-  },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   onOpenLogin() {
     authGate.openSheet(this, {
       title: '微信登录并同步训练记录',
-      reason: '授权微信头像与昵称后，自动保存你的训练计划、历史记录与分享名片'
+      reason: '登录后自动保存训练计划和记录，换设备也能接着练。'
     });
   },
 
@@ -539,4 +536,4 @@ Page({
       }
     });
   }
-});
+}));

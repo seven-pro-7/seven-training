@@ -55,17 +55,15 @@
 button.wx-av-btn { width: 104rpx !important; min-width: 104rpx; height: 104rpx !important; border-radius: 50%; padding: 0 !important; margin: 0 !important; overflow: hidden; background: var(--fill); flex-shrink: 0; border: 2rpx solid var(--line); box-sizing: border-box; line-height: 104rpx; }
 button.wx-av-btn::after,
 .wx-av-btn::after { border: none; }
-.wx-av-img { width: 104rpx; height: 104rpx; display: block; }
-.wx-av-ph { width: 104rpx; height: 104rpx; line-height: 104rpx; text-align: center; font-size: 40rpx; font-weight: 700; color: var(--ink); background: var(--mint-soft); }
-.wx-av-ph.guest { color: var(--label2); background: var(--fill); font-size: 34rpx; }
-.wx-av-guest { display: flex; align-items: center; justify-content: center; }
+.wx-av-img { width: 100%; height: 100%; display: block; }
+.wx-av-guest { width: 104rpx; height: 104rpx; }
 .acct-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
 .acct-name { font-size: 32rpx; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-status { font-size: 24rpx; font-weight: 600; color: var(--label); }
 .acct-id { font-size: 22rpx; color: var(--label2); }
 .acct-sub { font-size: 21rpx; color: var(--label2); line-height: 1.4; }
 .acct-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx; padding-top: 18rpx; border-top: 2rpx solid var(--sep); }
-.btn-login { flex-shrink: 0; height: 64rpx; line-height: 64rpx; padding: 0 28rpx; border-radius: 999rpx; background: var(--ink); color: #ffffff; font-size: 25rpx; font-weight: 600; }
+.btn-login { flex-shrink: 0; line-height: 80rpx; padding: 0 28rpx; border-radius: var(--r-pill); background: var(--mint); color: var(--ink); font-size: 28rpx; font-weight: 600; }
 .logout-list { margin-top: 18rpx; }
 .logout-cell { justify-content: center; }
 .logout-txt { font-size: 30rpx; font-weight: 600; color: var(--ink); text-align: center; }

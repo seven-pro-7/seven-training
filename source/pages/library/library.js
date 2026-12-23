@@ -22,7 +22,7 @@ function detail(db, row, baselines) {
   return { row, guide: Guide.detail(row.name, row), weight: base ? base.weightText : '', refText: ref.text, refUnit: ref.unit, refNote: ref.note };
 }
 
-Page({
+Page(authGate.withGuestPrompts(['onTab', 'onReset', 'onFilter', 'openDetail', 'openBaselineDetail'], {
   data: {
     tab: 'lib', totalLib: 0, hasFilter: false,
     q: '', pattern: '', part: '', equip: '', filters: [], rows: [], thumbs: {}, detail: null,
@@ -82,7 +82,7 @@ Page({
   },
   closeDetail() { this.setData({ detail: null }); },
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
-  onAuthClose() { authGate.handleClose(this); },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
   onBaseline(e) {
     const name = e.currentTarget.dataset.name;
     const rawVal = e.detail.value;
@@ -107,7 +107,10 @@ Page({
     this.refresh();
     wx.showToast({ title: '基线已更新', icon: 'none' });
   },
-  onQ(e) { this.setData({ q: e.detail.value }, () => this.refresh()); },
+  onQ(e) {
+    this.setData({ q: e.detail.value }, () => this.refresh());
+    authGate.suggestOnInput(this, 'search');
+  },
   onDel(e) {
     const name = e.currentTarget.dataset.name;
     if (!authGate.requireLogin(this, () => this.onDel({ currentTarget: { dataset: { name } } }), {
@@ -126,4 +129,4 @@ Page({
     });
   },
   noop() {}
-});
+}));

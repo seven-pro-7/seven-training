@@ -1,25 +1,20 @@
 <view class="page">
   <view class="sec-h">我的账号</view>
-  <view class="card acct-card acct-guest" wx:if="{{!signedIn}}">
+  <view class="card acct-card acct-guest" wx:if="{{!signedIn}}" bindtap="onOpenLogin" aria-role="button" aria-label="微信登录">
     <view class="acct-head">
-      <view class="wx-av-btn wx-av-guest">
-        <view class="wx-av-ph guest">未</view>
-      </view>
+      <view class="wx-av-guest mint-portrait" aria-hidden="true"></view>
       <view class="acct-info">
         <text class="acct-name">未登录</text>
-        <text class="acct-sub">登录后自动保存你的训练计划、历史记录与战报名片</text>
+        <text class="acct-sub">登录后同步计划和训练记录</text>
       </view>
-      <view class="btn-login" bindtap="onOpenLogin">微信登录</view>
-    </view>
-    <view class="acct-meta">
-      <text class="cap">当前为浏览模式 · 开始训练或修改设置时将引导登录</text>
+      <view class="btn-login">微信登录</view>
     </view>
   </view>
   <view class="card acct-card" wx:else>
     <view class="acct-head">
-      <button class="wx-av-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{avatarUploading}}">
+      <button class="wx-av-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{avatarUploading}}" aria-label="选择微信头像">
         <image wx:if="{{profile.avatar}}" class="wx-av-img" src="{{profile.avatar}}" mode="aspectFill" />
-        <view wx:else class="wx-av-ph">{{profile.name ? profile.name[0] : '微'}}</view>
+        <view wx:else class="wx-av-img mint-portrait"></view>
       </button>
       <view class="acct-info">
         <text class="acct-name">{{profile.name || '微信用户 · 点击下方完善昵称'}}</text>
@@ -54,6 +49,7 @@
     </view>
   </view>
 
+  <block wx:if="{{signedIn}}">
   <view class="sec-h">个人资料与分享名片</view>
   <view class="list">
     <view class="cell">
@@ -77,6 +73,7 @@
     <view class="cell"><text class="flex1">卡片公开当天体重</text><switch checked="{{profile.showWeight}}" color="#141414" bindchange="onProfileWeight" /></view>
   </view>
   <view class="sec-f">点击顶部头像可一键使用微信头像；昵称与签名会自动保存并用于战报海报。</view>
+  </block>
 
   <view class="sec-h">基础数据 · 全计划共用</view>
   <view class="list">
@@ -207,5 +204,5 @@
   </block>
   <view class="sec-f" wx:else>登录后可自动保存个人资料、训练计划与历史记录，换设备也不丢数据。</view>
 
-  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" allow-guest="{{authSheet.allowGuest}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>
