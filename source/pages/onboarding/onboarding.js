@@ -61,7 +61,11 @@ function metadataOf(c) {
   return '每轮 ' + c.frequency + ' 练 · 建议每周 ' + range + ' 次' + (eq ? ' · ' + eq : '');
 }
 
-Page({
+Page(authGate.withGuestPrompts([
+  'onPickGoal', 'onGoalNext', 'onGoalUnsure', 'onAnswer', 'onMatch', 'onAdjustFreq',
+  'onOpenRelated', 'onAnother', 'onToggleWeek', 'onOpenList', 'onOpenFilters',
+  'onToggleFilter', 'onResetFilters', 'onPreviewCatalog', 'onOpenGuide'
+], {
   data: {
     topInset: 96,
     navTop: 50,
@@ -250,6 +254,10 @@ Page({
   },
 
   onMatch() {
+    this.matchPlans();
+  },
+
+  matchPlans() {
     if (this.missingText()) return;
     const all = GZ.templateCatalog();
     const goal = this.data.goal;
@@ -294,7 +302,7 @@ Page({
 
   onAdjustFreq(e) {
     const val = Number(e.currentTarget.dataset.v) || 3;
-    this.setData({ frequency: val }, () => this.onMatch());
+    this.setData({ frequency: val }, () => this.matchPlans());
   },
 
   onOpenRelated() {
@@ -381,15 +389,25 @@ Page({
     const patch = {};
     patch['oneRM.' + k] = val;
     this.setData(patch);
+    authGate.suggestOnInput(this, k);
   },
 
-  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
-  onAuthClose() { authGate.handleClose(this); },
+  onAuthSuccess(e) {
+    // 游客可能是换机或退出后回来的老用户。优先恢复，不能用游客选择覆盖已有计划和草稿。
+    if (store.load().days.length) {
+      authGate.handleClose(this);
+      this.clearHelloTimer();
+      wx.switchTab({ url: '/pages/train/train' });
+      return;
+    }
+    authGate.handleSuccess(this, e && e.detail);
+  },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   onStartPlan() {
     if (!authGate.requireLogin(this, () => this.onStartPlan(), {
       title: '开启训练计划前，请先微信登录',
-      reason: '授权微信头像与昵称后，为你保存计划并在换机时自动恢复记录'
+      reason: '登录后自动保存计划和训练记录，换设备也能接着练。'
     })) return;
     const c = this.currentCandidate();
     if (!c) return;
@@ -431,6 +449,7 @@ Page({
 
   onQuery(e) {
     this.setData({ q: e.detail.value || '' }, () => this.refreshCatalog());
+    authGate.suggestOnInput(this, 'search');
   },
 
   onToggleFilter(e) {
@@ -485,6 +504,13 @@ Page({
   },
 
   onRestore() {
+    // 登录本身已拉取历史，只有已登录用户手动恢复时才需要额外同步。
+    if (!authGate.requireLogin(this, () => {
+      wx.showToast({ title: '当前账号暂无历史计划，请新建一套', icon: 'none' });
+    }, {
+      title: '登录后恢复训练记录',
+      reason: '使用原来的微信账号登录，找回训练计划和历史记录。'
+    })) return;
     wx.showToast({ title: '正在获取历史记录…', icon: 'none' });
     cloud.syncNow({ reason: 'manual' }).then((res) => {
       const db = store.load();
@@ -502,4 +528,4 @@ Page({
   },
 
   noop() {}
-});
+}));

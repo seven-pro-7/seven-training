@@ -1,3 +1,5 @@
+@import "./components/auth-sheet/portrait.wxss";
+
 /* ===== 统一设计令牌 · Paper / Ink / Mint / Rust（与 DESIGN.md、tokens.css 同步） ===== */
 page {
   --bg: #F8F8F8;

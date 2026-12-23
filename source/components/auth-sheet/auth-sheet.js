@@ -3,10 +3,13 @@ const cloud = require('../../utils/cloud.js');
 Component({
   properties: {
     show: { type: Boolean, value: false },
-    title: { type: String, value: '微信登录以保存训练数据' },
-    reason: { type: String, value: '授权微信头像与昵称后，自动保存你的训练计划、历史记录与战报名片' }
+    title: { type: String, value: '' },
+    reason: { type: String, value: '' },
+    allowGuest: { type: Boolean, value: false }
   },
   data: {
+    profileStep: false,
+    savedAvatar: '',
     nickName: '',
     tempAvatarPath: '',
     busy: false,
@@ -14,13 +17,16 @@ Component({
   },
   lifetimes: {
     detached() {
+      this._closed = true;
       this._restoreTabBar();
     }
   },
   observers: {
     show(visible) {
+      this._closed = !visible;
+      this._login = null;
+      this.setData({ profileStep: false, savedAvatar: '', nickName: '', tempAvatarPath: '', busy: false, errorText: '' });
       if (visible) {
-        this.setData({ busy: false, errorText: '' });
         this._hideTabBar();
       } else {
         this._restoreTabBar();
@@ -43,59 +49,70 @@ Component({
     },
 
     onPickAvatar(e) {
+      if (!this.data.profileStep || this.data.busy) return;
       const url = e && e.detail && e.detail.avatarUrl;
       if (!url) return;
       this.setData({ tempAvatarPath: url, errorText: '' });
     },
 
     onNickInput(e) {
+      if (!this.data.profileStep || this.data.busy) return;
       const val = (e && e.detail && typeof e.detail.value === 'string') ? e.detail.value : '';
       this.setData({ nickName: val, errorText: '' });
     },
 
-    onConfirmFull() {
-      return this._submit({
-        nickName: (this.data.nickName || '').trim(),
-        tempAvatarPath: this.data.tempAvatarPath || '',
-        skipProfile: false
-      });
-    },
-
-    onConfirmLite() {
-      return this._submit({ skipProfile: true });
-    },
-
-    _submit(opts) {
-      if (this.data.busy) return Promise.resolve({ ok: false, busy: true });
+    async onLogin() {
+      if (this._closed || this.data.busy || this.data.profileStep) return;
       this.setData({ busy: true, errorText: '' });
-      return cloud.signInWithWeChat(opts).then((res) => {
-        this.setData({ busy: false });
-        if (res && res.ok) {
-          this.setData({ nickName: '', tempAvatarPath: '', errorText: '' });
-          if (res.profileWarning && typeof wx !== 'undefined' && wx.showToast) {
-            wx.showToast({ title: '微信已登录，头像同步稍后重试', icon: 'none' });
-          } else if (typeof wx !== 'undefined' && wx.showToast) {
-            wx.showToast({ title: '微信登录成功', icon: 'none' });
-          }
-          this._restoreTabBar();
-          this.triggerEvent('success', res);
-          return res;
-        }
-        const msg = (res && res.error && res.error.text) || '登录暂时不可用，请检查网络后重试';
-        this.setData({ errorText: msg });
-        return res;
-      }).catch((err) => {
-        const msg = (err && (err.message || err.text)) || '微信登录失败，请重试';
-        this.setData({ busy: false, errorText: msg });
-        return { ok: false, error: { text: msg } };
-      });
+      const res = await cloud.signInWithWeChat().catch(() => null);
+      if (this._closed) return;
+      if (!res || !res.ok || !res.signedIn) {
+        this.setData({ busy: false, errorText: '微信登录失败，请检查网络后重试。' });
+        return;
+      }
+      this._login = res;
+      const user = res.user || {};
+      if (user.nickName && user.avatarFileId) return this._finish();
+      this.setData({ busy: false, profileStep: true, nickName: user.nickName || '', savedAvatar: user.avatarFileId || '' });
     },
 
-    onCancel() {
-      if (this.data.busy) return;
-      this.setData({ errorText: '' });
+    async onSaveProfile() {
+      if (this._closed || this.data.busy || !this._login) return;
+      this.setData({ busy: true, errorText: '' });
+      const name = this.data.nickName.trim();
+      const changedName = name === this._login.user.nickName ? '' : name;
+      const result = await cloud.saveLoginProfile(this._login.openid, changedName, this.data.tempAvatarPath).catch(() => null);
+      if (this._closed) return;
+      if (!result || !result.ok) {
+        this.setData({ busy: false, errorText: '已登录，资料暂未同步。可以重试，或稍后在设置里完善。' });
+        return;
+      }
+      this._finish();
+    },
+
+    _finish() {
+      if (this._closed || !this._login) return;
+      const user = cloud.getUser();
+      if (!cloud.isSignedIn() || user.openid !== this._login.openid) {
+        this._login = null;
+        this.setData({ busy: false, profileStep: false, nickName: '', tempAvatarPath: '', savedAvatar: '', errorText: '账号已变更，请重新登录。' });
+        return;
+      }
+      this._closed = true;
       this._restoreTabBar();
-      this.triggerEvent('close');
+      this.triggerEvent('success', Object.assign({}, this._login, { user }));
+    },
+
+    onSecondary() {
+      this.onCancel({ continueAsGuest: this.properties.allowGuest });
+    },
+
+    onCancel(e) {
+      if (this._closed || this.data.busy) return;
+      if (this._login) return this._finish();
+      this._closed = true;
+      this._restoreTabBar();
+      this.triggerEvent('close', { continueAsGuest: !!(e && e.continueAsGuest) });
     }
   }
 });

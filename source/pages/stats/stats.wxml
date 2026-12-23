@@ -2,7 +2,7 @@
   <view class="identity" wx:if="{{ready && !bootLoading}}">
     <view class="identity-person" bindtap="goMe" aria-role="button" aria-label="编辑个人资料">
       <image wx:if="{{profile.avatar}}" class="identity-avatar" src="{{profile.avatar}}" mode="aspectFill" binderror="onAvatarError" />
-      <view wx:else class="identity-avatar avatar-empty"></view>
+      <view wx:else class="identity-avatar mint-portrait"></view>
       <view class="flex1">
         <text class="identity-name">{{profile.name}}</text>
         <text class="cap" wx:if="{{firstMonth && lifetime}}">首次训练于 {{firstMonth}}</text>
@@ -436,6 +436,7 @@
     </view>
   </view>
 
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" allow-guest="{{authSheet.allowGuest}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
   <share-sheet
     show="{{shareOpen}}"
     kind="{{shareKind}}"

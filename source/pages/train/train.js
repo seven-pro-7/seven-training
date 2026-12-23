@@ -15,7 +15,7 @@ const app = getApp();
 
 function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
 
-Page({
+Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   data: {
     vm: null, emptyState: null, bootLoading: false, qm: null, missSheet: null, logMoreOpen: false, todayRecId: '',
     companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
@@ -84,6 +84,7 @@ Page({
   },
 
   onShow() {
+    this._hidden = false;
     if (this.restUntil) this.armRest();
     if (this.logOn && wx.hideTabBar) wx.hideTabBar({ animation: false });
     if (!this._openReady) { this.restoreOpen(); this._openReady = true; }
@@ -99,7 +100,7 @@ Page({
       }
     }
   },
-  onHide() { this.persistOpen(); },
+  onHide() { this._hidden = true; this.persistOpen(); },
   onUnload() { if (this._unsubCloud) this._unsubCloud(); this.clearCompanionTap(); this.clearCelTimer(); this.persistOpen(); this.clearTimer(); },
   clearCelTimer() {
     if (this._celTimer) {
@@ -245,7 +246,7 @@ Page({
       this.day = null;
       this.draft = null;
       this.logOn = false;
-      if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
+      if (!this._hidden && !this.data.authSheet.show && wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
       const paused = active && active.status === 'paused';
       const ended = active && active.status === 'ended';
       if (!paused && !ended && cloud.isSignedIn() && cloud.isBootstrapping()) {
@@ -290,11 +291,11 @@ Page({
           title: '先选一套训练计划',
           sub: '两步按目标、场地与每周频次匹配，或自由浏览 18 套训练计划；登录微信后数据自动保存。',
           cta: '两步帮我选计划',
-          subAction: '恢复已有备份'
+          subAction: '恢复已有记录'
         }
       });
       const confirmedNoPlan = !paused && !ended && !syncFailed && (!cloud.isSignedIn() || cloud.hasSyncedInSession());
-      if (confirmedNoPlan && !this._autoOnboarded && GZ.needsOnboarding && GZ.needsOnboarding(db) && app.globalData && !app.globalData.onboardingDismissed) {
+      if (confirmedNoPlan && !this._hidden && !this.data.authSheet.show && !this._autoOnboarded && GZ.needsOnboarding && GZ.needsOnboarding(db) && app.globalData && !app.globalData.onboardingDismissed) {
         this._autoOnboarded = true;
         this.goOnboarding();
       }
@@ -585,7 +586,7 @@ Page({
     };
   },
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
-  onAuthClose() { authGate.handleClose(this); },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   onQmDot(e) {
     if (this._writing || this._saving) return;
@@ -959,6 +960,9 @@ Page({
   onExpandOpen() { if (!this.expanded) { this.expanded = true; this.moreOpen = false; this.refresh(); } },
   onMore() { this.moreOpen = !this.moreOpen; this.setData({ moreOpen: this.moreOpen }); },
   goOverview() { wx.switchTab({ url: '/pages/plan/plan' }); },
+  onChooseFirstPlan() {
+    if (GZ.needsOnboarding(this.db())) this.goOnboarding();
+  },
   goOnboarding() {
     if (this._navigatingOnboard) return;
     this._navigatingOnboard = true;
@@ -968,7 +972,12 @@ Page({
     });
   },
   goChoosePlan() { app.globalData.openPlanPicker = true; wx.switchTab({ url: '/pages/plan/plan' }); },
-  goImportBackup() { wx.navigateTo({ url: '/pages/settings/settings' }); },
+  goImportBackup() {
+    if (!authGate.requireLogin(this, () => {
+      if (!this.db().days.length) wx.showToast({ title: '当前账号暂无历史计划', icon: 'none' });
+    }, { title: '登录后恢复训练记录' })) return;
+    wx.navigateTo({ url: '/pages/settings/settings' });
+  },
   onRetrySync() {
     this.setData({ bootLoading: true, emptyState: null });
     cloud.syncNow({ reason: 'launch' });
@@ -2088,4 +2097,4 @@ Page({
   },
 
   noop() {}
-});
+}));

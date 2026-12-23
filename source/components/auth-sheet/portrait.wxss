@@ -1,0 +1,15 @@
+.mint-portrait {
+  position: relative;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--mint-soft, #E3F4EB);
+  flex-shrink: 0;
+}
+.mint-portrait::before, .mint-portrait::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: var(--mint-deep, #2D8A5B);
+}
+.mint-portrait::before { width: 32%; height: 32%; left: 34%; top: 18%; }
+.mint-portrait::after { width: 70%; height: 62%; left: 15%; top: 56%; }

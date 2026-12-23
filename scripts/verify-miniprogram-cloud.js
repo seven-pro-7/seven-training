@@ -73,15 +73,21 @@ walkFiles(SOURCE, new Set(['cloudfunctions', 'node_modules']), (file) => {
   assert.strictEqual(settingsJs.includes('importJson'), false, '设置页 JS 必须已移除 importJson');
 }
 
-// 1.4.5 全局 auth-sheet 组件与 7 个写操作页挂载校验
+// 1.4.5 仅在登录成功后挂载头像与昵称控件
 {
   const authWxml = fs.readFileSync(path.join(SOURCE, 'components/auth-sheet/auth-sheet.wxml'), 'utf8');
   assert.ok(authWxml.includes('open-type="chooseAvatar"'), 'auth-sheet 应使用微信原生 chooseAvatar');
   assert.ok(authWxml.includes('type="nickname"'), 'auth-sheet 应使用微信原生 nickname');
-  assert.ok(authWxml.includes('暂不完善资料，仅微信登录'), 'auth-sheet 应提供仅微信登录的快捷入口');
+  const form = authWxml.match(/<view class="as-form" wx:if="{{profileStep}}">([\s\S]*?)<view class="as-err"/);
+  assert.ok(form && form[1].includes('open-type="chooseAvatar"') && form[1].includes('type="nickname"'));
+  assert.ok(authWxml.includes('bindtap="onLogin"') && authWxml.includes('继续浏览') && authWxml.includes('跳过，直接继续'));
+  const settings = fs.readFileSync(path.join(SOURCE, 'pages/settings/settings.wxml'), 'utf8');
+  assert.ok(/<block wx:if="{{signedIn}}">\s*<view class="sec-h">个人资料与分享名片[\s\S]+?type="nickname"/.test(settings));
+  assert.ok(settings.includes('wx-av-guest mint-portrait') && authWxml.includes('as-portrait mint-portrait'));
   [
     'pages/onboarding/onboarding.wxml',
     'pages/plan/plan.wxml',
+    'pages/stats/stats.wxml',
     'pages/train/train.wxml',
     'pages/settings/settings.wxml',
     'pages/library/library.wxml',
@@ -482,6 +488,25 @@ function instantiatePage(key, relPath) {
   return inst;
 }
 
+function loginSheet(page) {
+  assert.strictEqual(page.data.authSheet.show, true);
+  const sheet = instantiateComponent('auth-sheet', 'components/auth-sheet/auth-sheet.js', {
+    success: (e) => page.onAuthSuccess(e),
+    close: (e) => page.onAuthClose(e)
+  });
+  Object.assign(sheet.properties, page.data.authSheet);
+  compDefs['auth-sheet'].observers.show.call(sheet, true);
+  return sheet;
+}
+
+function browse(page, method, dataset) {
+  page[method]({ currentTarget: { dataset } });
+  const sheet = loginSheet(page);
+  assert.strictEqual(sheet.properties.allowGuest, true, method + ' 应允许继续浏览');
+  sheet.onSecondary();
+  assert.strictEqual(page.data.authSheet.show, false);
+}
+
 async function runRuntimeChecks() {
   require(path.join(SOURCE, 'app.js'));
   mockApp.onLaunch();
@@ -514,16 +539,26 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.train.data.vm, null);
   assert.strictEqual(pages.train.data.emptyState.kind, 'none');
   assert.ok(pages.onboarding.data.goals.length >= 5);
-  pages.onboarding.onPickGoal({ currentTarget: { dataset: { v: 'muscle' } } });
-  pages.onboarding.onGoalNext();
-  pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'place', v: '健身房' } } });
-  pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'frequency', v: 3 } } });
-  pages.onboarding.onAnswer({ currentTarget: { dataset: { k: 'experience', v: '零基础' } } });
-  pages.onboarding.onMatch();
+  assert.strictEqual(pages.onboarding.data.authSheet.show, false, '进入首练不主动弹窗');
+  pages.onboarding.onRestore();
+  const restoreSheet = loginSheet(pages.onboarding);
+  assert.strictEqual(restoreSheet.properties.allowGuest, false);
+  restoreSheet.onCancel();
+  assert.strictEqual(cloud.isSignedIn(), false, '恢复记录也必须经过用户确认登录');
+  pages.onboarding.onPickGoal({ currentTarget: { dataset: { v: 'strength' } } });
+  loginSheet(pages.onboarding).onCancel();
+  assert.strictEqual(pages.onboarding.data.goal, '', '关闭弹窗不执行挂起操作');
+  browse(pages.onboarding, 'onPickGoal', { v: 'muscle' });
+  assert.strictEqual(pages.onboarding.data.goal, 'muscle');
+  browse(pages.onboarding, 'onGoalNext');
+  browse(pages.onboarding, 'onAnswer', { k: 'place', v: '健身房' });
+  browse(pages.onboarding, 'onAnswer', { k: 'frequency', v: 3 });
+  browse(pages.onboarding, 'onAnswer', { k: 'experience', v: '零基础' });
+  browse(pages.onboarding, 'onMatch');
   pages.onboarding.onSkipHello();
   assert.strictEqual(pages.onboarding.data.screen, 'result');
   assert.ok(pages.onboarding.data.plan && pages.onboarding.data.planDays.length > 0);
-  pages.onboarding.onOpenGuide({ currentTarget: { dataset: { name: pages.onboarding.data.planDays[0].slots[0].name } } });
+  browse(pages.onboarding, 'onOpenGuide', { name: pages.onboarding.data.planDays[0].slots[0].name });
   assert.ok(pages.onboarding.data.guideSheet && pages.onboarding.data.guideSheet.src);
   pages.onboarding.onCloseGuide();
 
@@ -532,7 +567,9 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.onboarding.data.authSheet.show, true, '未登录点击开始训练应弹出 auth-sheet');
   assert.strictEqual(store.load().programs.length, 0, '未登录拦截后本地不应写入计划');
   assert.strictEqual(cloudServer.cols.training_programs.size, 0, '未登录拦截后云端不应写入计划');
-  pages.onboarding.onAuthClose();
+  const startSheet = loginSheet(pages.onboarding);
+  assert.strictEqual(startSheet.properties.allowGuest, false);
+  startSheet.onSecondary();
   assert.strictEqual(pages.onboarding.data.authSheet.show, false);
 
   pages.settings.onParam({ currentTarget: { dataset: { k: 'bodyWeight' } }, detail: { value: '75' } });
@@ -545,19 +582,45 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.train.data.navTop, 61);
   assert.strictEqual(pages.plan.data.catalogTotal, 18);
 
-  // 3.1 授权路径一（带微信原生头像与昵称登录并自动续行被拦截的开启计划写操作）
-  pages.plan.openPreview({ currentTarget: { dataset: { id: 'machine_two' } } });
+  browse(pages.stats, 'onSeg', { s: 1 });
+  assert.strictEqual(pages.stats.data.seg, 1);
+  browse(pages.stats, 'onSeg', { s: 0 });
+  browse(pages.plan, 'onWizPlace', { v: '健身房' });
+  pages.plan.onQuery({ detail: { value: '器' } });
+  loginSheet(pages.plan).onSecondary();
+  pages.plan.onQuery({ detail: { value: '器械' } });
+  assert.strictEqual(pages.plan.data.authSheet.show, false, '同一次搜索不应逐字打断输入');
+  pages.plan.onQuery({ detail: { value: '' } });
+  browse(pages.plan, 'openPreview', { id: 'machine_two' });
+  assert.strictEqual(cloudServer.cols.users.size, 0, '游客浏览和取消均不创建账号');
+
+  // 3.1 先登录，再选填头像昵称，最后自动续行一次开启计划
   pages.plan.startSelectedPlan();
   assert.strictEqual(pages.plan.data.authSheet.show, true, '未登录在计划库点开启计划应弹出 auth-sheet');
   assert.strictEqual(store.load().programs.length, 0);
 
-  const authSheetFull = instantiateComponent('auth-sheet', 'components/auth-sheet/auth-sheet.js', {
-    success: (e) => pages.plan.onAuthSuccess(e),
-    close: () => pages.plan.onAuthClose()
-  });
+  const authSheetFull = loginSheet(pages.plan);
+  assert.strictEqual(authSheetFull.data.profileStep, false);
+  authSheetFull.onPickAvatar({ detail: { avatarUrl: 'wxfile://ignored.jpg' } });
+  authSheetFull.onNickInput({ detail: { value: '登录前不采集' } });
+  assert.strictEqual(authSheetFull.data.tempAvatarPath + authSheetFull.data.nickName, '');
+  cloudServer.setMode('offline');
+  await authSheetFull.onLogin();
+  assert.ok(authSheetFull.data.errorText && !authSheetFull.data.profileStep && !cloud.isSignedIn());
+  cloudServer.setMode('normal');
+  const loginEvents = [];
+  const off = cloud.subscribe((_st, evt) => { if (evt.type === 'start') loginEvents.push(evt.reason); });
+  await Promise.all([authSheetFull.onLogin(), authSheetFull.onLogin()]);
+  assert.strictEqual(cloud.isSignedIn(), true);
+  assert.strictEqual(authSheetFull.data.profileStep, true);
+  assert.strictEqual(store.load().programs.length, 0, '资料选择前暂不启动计划');
+  assert.strictEqual(cloudServer.files.size, 0);
   authSheetFull.onPickAvatar({ detail: { avatarUrl: 'wxfile://auth_sheet_avatar_alpha.jpg' } });
   authSheetFull.onNickInput({ detail: { value: '铁馆阿七' } });
-  await authSheetFull.onConfirmFull();
+  await authSheetFull.onSaveProfile();
+  authSheetFull.onCancel();
+  off();
+  assert.deepStrictEqual(loginEvents, ['login', 'profile'], '双击和资料保存不重复登录');
   await cloud.flushPending();
 
   assert.strictEqual(cloud.isSignedIn(), true, '授权登录后应进入已登录态');
@@ -814,13 +877,29 @@ async function runRuntimeChecks() {
 
   // 授权路径二（账号 B 仅微信登录，跳过头像昵称，自动续行首练向导开启计划）
   cloudServer.setUser('oWeChatUser_Beta_2002', 'uUnion_Beta_2002');
+  const firstVisit = instantiatePage('onboarding', 'pages/onboarding/onboarding.js');
+  firstVisit.onLoad({});
+  pages.train.onHide();
+  firstVisit.onPickGoal({ currentTarget: { dataset: { v: 'strength' } } });
+  const firstLogin = loginSheet(firstVisit);
+  await firstLogin.onLogin();
+  assert.strictEqual(firstLogin.data.profileStep, true);
+  assert.strictEqual(firstVisit.data.authSheet.show, true);
+  firstLogin.onCancel();
+  assert.strictEqual(firstVisit.data.goal, 'strength', '关闭可选资料后仍应续行最初点选的目标');
+  firstVisit.onGoalNext();
+  assert.strictEqual(firstVisit.data.screen, 'conditions');
+  assert.strictEqual(firstVisit.data.authSheet.show, false, '已登录用户后续操作不重复弹窗');
+  assert.strictEqual(store.load().programs.length, 0);
+  firstVisit.onUnload();
+  cloud.logout();
   pages.onboarding.onStartPlan();
   assert.strictEqual(pages.onboarding.data.authSheet.show, true, '退出后触发写操作应重新弹出 auth-sheet');
-  const authSheetLite = instantiateComponent('auth-sheet', 'components/auth-sheet/auth-sheet.js', {
-    success: (e) => pages.onboarding.onAuthSuccess(e),
-    close: () => pages.onboarding.onAuthClose()
-  });
-  await authSheetLite.onConfirmLite();
+  const authSheetLite = loginSheet(pages.onboarding);
+  await authSheetLite.onLogin();
+  assert.strictEqual(authSheetLite.data.profileStep, true);
+  authSheetLite.onSecondary();
+  authSheetLite.onSecondary();
   await cloud.flushPending();
   assert.strictEqual(cloud.isSignedIn(), true);
   assert.strictEqual(store.getAccountId(), 'oWeChatUser_Beta_2002');
@@ -858,8 +937,12 @@ async function runRuntimeChecks() {
   // 退出账号 B 后，账号 A 重新登录 -> 100% 无损恢复账号 A 的 2 套计划、1 条有效记录、自定义动作与微信资料
   cloud.logout();
   cloudServer.setUser('oWeChatUser_Alpha_1001', 'uUnion_Alpha_1001');
-  const loginA2 = await cloud.signInWithWeChat({ skipProfile: true });
-  assert.strictEqual(loginA2.ok, true);
+  pages.onboarding.onStartPlan();
+  const returning = loginSheet(pages.onboarding);
+  await returning.onLogin();
+  assert.strictEqual(returning.data.profileStep, false, '资料完整的老用户不再次询问头像和昵称');
+  assert.strictEqual(pages.onboarding.data.authSheet.show, false);
+  assert.strictEqual(pages.onboarding._authPending, null, '恢复旧计划后应清除游客阶段的开练操作');
   const dbA2 = store.load();
   assert.strictEqual(dbA2.programs.length, 2, '切回账号 A 应完整恢复 2 套计划');
   assert.strictEqual(dbA2.records.length, 1, '切回账号 A 应完整恢复 1 条有效记录');

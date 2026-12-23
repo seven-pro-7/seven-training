@@ -325,57 +325,31 @@ function pullOnShow() {
   return Promise.resolve({ ok: true, skipped: true });
 }
 
-function signInWithWeChat(opts) {
-  opts = opts || {};
-  if (!initialized) init();
-  const nickName = typeof opts.nickName === 'string' ? opts.nickName.trim().slice(0, 18) : '';
-  const tempAvatarPath = typeof opts.tempAvatarPath === 'string' ? opts.tempAvatarPath.trim() : '';
-  const skipProfile = !!opts.skipProfile;
-
+function signInWithWeChat() {
   return syncNow({ reason: 'login' }).then((res) => {
     if (!res || !res.ok) return res;
-    if (skipProfile || (!nickName && !tempAvatarPath)) {
-      return Object.assign({}, res, { signedIn: true, user: getUser(), status: statusSummary() });
-    }
-    const uploadTask = (tempAvatarPath && !/^cloud:\/\//i.test(tempAvatarPath))
-      ? uploadAvatar(tempAvatarPath)
-      : Promise.resolve(tempAvatarPath);
-
-    return uploadTask.then((fileID) => {
-      const db = store.load();
-      const curProfile = Share.profile(db.params && db.params.shareProfile);
-      if (nickName) curProfile.name = nickName;
-      if (fileID) curProfile.avatar = fileID;
-      const clean = Share.profile(curProfile);
-      db.params.shareProfile = clean;
-      db.cfgAt = Date.now();
-      store.save(db, { ops: [] });
-      const patch = { cfgAt: db.cfgAt };
-      if (nickName) patch.nickName = clean.name;
-      if (fileID) patch.avatarFileId = clean.avatar;
-      return updateProfile(patch).then((updRes) => {
-        return {
-          ok: true,
-          openid: res.openid,
-          signedIn: true,
-          profileSaved: !!(updRes && updRes.ok),
-          user: getUser(),
-          status: statusSummary()
-        };
-      });
-    }).catch((err) => {
-      // 即使头像上传失败，微信 OPENID 登录本身仍已成功；回传提示便于界面轻提示
-      const info = classifyError(err);
-      return {
-        ok: true,
-        openid: res.openid,
-        signedIn: true,
-        profileWarning: info.text,
-        user: getUser(),
-        status: statusSummary()
-      };
-    });
+    return Object.assign({}, res, { signedIn: isSignedIn(), user: getUser(), status: statusSummary() });
   });
+}
+
+// 登录已完成，只补交用户主动选择的字段；上传期间切换账号时不跨区写入。
+async function saveLoginProfile(openid, nickName, tempAvatarPath) {
+  if (!openid || store.getAccountId() !== openid) return { ok: false };
+  const name = (nickName || '').trim().slice(0, 18);
+  const avatar = tempAvatarPath ? await uploadAvatar(tempAvatarPath) : '';
+  if (store.getAccountId() !== openid) return { ok: false };
+  if (!name && !avatar) return { ok: true };
+  const db = store.load();
+  const profile = Share.profile(db.params.shareProfile);
+  if (name) profile.name = name;
+  if (avatar) profile.avatar = avatar;
+  const clean = Share.profile(profile);
+  db.params.shareProfile = clean;
+  if (!store.save(db, { ops: [] })) return { ok: false };
+  const patch = { cfgAt: db.cfgAt };
+  if (name) patch.nickName = clean.name;
+  if (avatar) patch.avatarFileId = clean.avatar;
+  return updateProfile(patch);
 }
 
 function logout() {
@@ -604,6 +578,7 @@ module.exports = {
   hasSyncedInSession,
   loginAndBootstrap,
   signInWithWeChat,
+  saveLoginProfile,
   logout,
   pullOnLaunch,
   pullOnShow,
