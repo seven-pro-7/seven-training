@@ -94,7 +94,7 @@
    * 口径与「最高重量」一致：以实际做过的动作名为准（含替换后的动作），跳过与减载不计。
    */
   function collect(rp) {
-    var byName = {}, order = [];
+    var byName = Object.create(null), order = [];
     rp.sessions.forEach(function (s, idx) {
       s.items.forEach(function (it) {
         var e = (s.rec.entries || {})[it.slotId];
@@ -104,6 +104,7 @@
         var bw = equip === '自重';
         var rk = isCardio ? 'cardio' : (GZ.normalizeRole ? GZ.normalizeRole(it.role, equip) : (it.role || 'accessory'));
         var est = isCardio || it.waveDeload ? null : estimate(it);
+        var metric = GZ.recordMetric(it, e);
         var last = (isCardio || (!it.inputMode && rk === 'assist') || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
         var minutes = isCardio ? Math.max(0, Number(it.minutes != null ? it.minutes : it.input) || 0) : 0;
         var pt = {
@@ -111,7 +112,8 @@
           role: rk, badge: it.badge || (GZ.ROLE_NAME && GZ.ROLE_NAME[rk]) || rk, stage: it.stage, equip: equip,
           bw: bw, isCardio: isCardio, modality: isCardio ? 'cardio' : (bw ? 'bodyweight' : 'weighted'),
           waveDeload: !!it.waveDeload, minutes: minutes,
-          weight: isCardio ? 0 : (Number(it.weight) || 0),
+          basis: metric.basis, unit: metric.unit,
+          weight: metric.kind === 'weight' ? metric.value : 0,
           sets: Number(it.sets) || 0, reps: isCardio ? 0 : repsOf(it), last: last, volume: isCardio ? 0 : (Number(it.volume) || 0),
           e1rm: est ? est.v : null, e1kind: est ? est.kind : '', e1conf: est ? est.conf : '', e1capped: est ? est.capped : false,
           judgment: it.judgment, input: it.input, lift: it.lift || '', sub: !!it.sub
@@ -208,10 +210,13 @@
   }
 
   /** 单个动作的详情：曲线、容量、估算 1RM 趋势（支持负重 / 自重 / 有氧三模态）。没有记录时也返回同一结构。 */
-  function detail(db, name, rp) {
+  function detail(db, name, rp, filter) {
     if (!name) return null;
     rp = rp || GZ.replay(db);
     var c = collect(rp), pts = c.byName[name];
+    if (pts && filter) pts = pts.filter(function (p) {
+      return (!filter.unit || p.unit === filter.unit) && (!filter.basis || p.basis === filter.basis);
+    });
     if (!pts || !pts.length) return blankDetail(db, name, rp);
     var P = db.params || {}, first = pts[0], lastPt = pts[pts.length - 1];
     var bw = lastPt.bw, isCardio = !!lastPt.isCardio, modality = isCardio ? 'cardio' : (bw ? 'bodyweight' : 'weighted');

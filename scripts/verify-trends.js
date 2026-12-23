@@ -1,4 +1,4 @@
-/* 多计划统一数据趋势规范全量校验：覆盖 12 套模板 + 纯有氧 + 纯自重 + 跨计划切换 Web 压测 */
+/* 多计划统一数据趋势规范全量校验：公开目录、历史计划、纯有氧与纯自重 */
 'use strict';
 
 const assert = require('assert');
@@ -89,7 +89,7 @@ function checkNoBadNumbers(obj, ctx) {
   })(obj, 'root');
 }
 
-function testAll12Templates() {
+function testCatalog() {
   const catalog = GZ.templateCatalog();
   assert.ok(catalog.every(c => c.id !== 'liss3' && c.id !== 'hybrid4'));
   catalog.push({ id: 'liss3', legacy: true }, { id: 'hybrid4', legacy: true });
@@ -172,6 +172,11 @@ function testAll12Templates() {
     assert.ok(s3.kpi.roleRates && typeof s3.kpi.roleRates === 'object', `${cat.id} 缺少 kpi.roleRates`);
     let prevRank = 0;
     for (const pr of s3.prs) {
+      assert.ok(pr.recordId && pr.basis && pr.key);
+      assert.ok(pr.previous === null || pr.previous < pr.wn);
+      const filtered = Insight.detail(db0, pr.name, null, pr);
+      assert.ok(filtered.points.some(p => p.sid === pr.recordId && p.unit === pr.unit && p.basis === pr.basis));
+      if (pr.kind === 'weight') assert.strictEqual(filtered.bestWeight.v, pr.wn);
       assert.ok(pr.unit && typeof pr.unit === 'string', `${cat.id} PR 缺单位: ${JSON.stringify(pr)}`);
       assert.ok(GZ.ROLE_ORDER.includes(pr.role), `${cat.id} PR 缺合法 role: ${JSON.stringify(pr)}`);
       assert.ok(pr.badge && pr.roleColor, `${cat.id} PR 缺 badge/roleColor: ${JSON.stringify(pr)}`);
@@ -488,7 +493,7 @@ function testLegacyTierArchiveMigration() {
 }
 
 (async () => {
-  testAll12Templates();
+  testCatalog();
   testWaveDeloadAndRegressionAndSwap();
   testSyntheticCardioAndBodyweight();
   testLegacyTierArchiveMigration();
