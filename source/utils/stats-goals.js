@@ -2,15 +2,13 @@ const Share = require('./share.js');
 const Badges = require('./badges.js');
 const Goals = require('./goals.js');
 
-function comma(n) {
-  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
 function fmtProg(p) {
   const v = Number(p && p.v) || 0;
   const t = Number(p && p.t) || 0;
   const vStr = Number.isInteger(v) ? String(v) : v.toFixed(v < 10 ? 2 : 1).replace(/\.?0+$/, '');
-  return vStr + ' / ' + comma(t) + (p && p.u ? ' ' + p.u : '');
+  if (p.u === '×BW') return `${vStr} / ${t} 倍体重`;
+  const target = String(t).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return vStr + ' / ' + target + (p.u ? ' ' + p.u : '');
 }
 
 function buildPeriodCard(p, scope) {
