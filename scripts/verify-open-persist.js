@@ -198,7 +198,7 @@ check('小程序离开训练页和隐藏前会先收下输入', function () {
   assert.ok(mini.indexOf('foldLogInputs') > 0);
   var repsFn = mini.slice(mini.indexOf('onLogReps(e)'), mini.indexOf('onLogDot(e)'));
   assert.ok(repsFn.indexOf('this.persistOpen()') > 0);
-  assert.ok(mini.indexOf('onHide() { this.persistOpen(); }') > 0);
+  assert.ok(/onHide\(\)\s*\{[^{}]*\bthis\.persistOpen\(\);/.test(mini), '隐藏训练页时仍须保存草稿');
 });
 
 check('跨天完成训练必须按实际完成当天日期落库，不沿用隔夜内存或草稿中的旧日期', function () {

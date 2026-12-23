@@ -877,6 +877,22 @@ async function runRuntimeChecks() {
 
   // 授权路径二（账号 B 仅微信登录，跳过头像昵称，自动续行首练向导开启计划）
   cloudServer.setUser('oWeChatUser_Beta_2002', 'uUnion_Beta_2002');
+  const firstVisit = instantiatePage('onboarding', 'pages/onboarding/onboarding.js');
+  firstVisit.onLoad({});
+  pages.train.onHide();
+  firstVisit.onPickGoal({ currentTarget: { dataset: { v: 'strength' } } });
+  const firstLogin = loginSheet(firstVisit);
+  await firstLogin.onLogin();
+  assert.strictEqual(firstLogin.data.profileStep, true);
+  assert.strictEqual(firstVisit.data.authSheet.show, true);
+  firstLogin.onCancel();
+  assert.strictEqual(firstVisit.data.goal, 'strength', '关闭可选资料后仍应续行最初点选的目标');
+  firstVisit.onGoalNext();
+  assert.strictEqual(firstVisit.data.screen, 'conditions');
+  assert.strictEqual(firstVisit.data.authSheet.show, false, '已登录用户后续操作不重复弹窗');
+  assert.strictEqual(store.load().programs.length, 0);
+  firstVisit.onUnload();
+  cloud.logout();
   pages.onboarding.onStartPlan();
   assert.strictEqual(pages.onboarding.data.authSheet.show, true, '退出后触发写操作应重新弹出 auth-sheet');
   const authSheetLite = loginSheet(pages.onboarding);
