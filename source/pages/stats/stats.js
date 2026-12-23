@@ -362,7 +362,7 @@ Page({
       name: c.name,
       badge: c.badge,
       unit: c.unit || 'kg',
-      color: (Chart.PAL && Chart.PAL[idx % Chart.PAL.length]) || '#141414'
+      color: (Chart.PALETTE && Chart.PALETTE[idx % Chart.PALETTE.length]) || '#141414'
     })) : [];
 
     const hasVolChart = !!(vm.volume && Array.isArray(vm.volume.labels) && vm.volume.labels.length > 0 && Array.isArray(vm.volume.stacks) && vm.volume.stacks.length > 0);
@@ -473,7 +473,7 @@ Page({
       name: c.name,
       badge: c.badge,
       unit: c.unit || 'kg',
-      color: (Chart.PAL && Chart.PAL[idx % Chart.PAL.length]) || '#141414'
+      color: (Chart.PALETTE && Chart.PALETTE[idx % Chart.PALETTE.length]) || '#141414'
     })) : [];
     this.setData({ wtIdx: i, hasWeightChart, wtLegends }, () => this.drawWeight());
   },

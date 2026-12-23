@@ -3,9 +3,10 @@ const Insight = require('../../utils/insight.js');
 const Chart = require('../../utils/chart.js');
 const Guide = require('../../utils/mini-exercise-guide.js');
 const store = require('../../utils/store.js');
+const cloud = require('../../utils/cloud.js');
 const { getCtx, animateCanvas, cancelAllCanvasAnims } = require('../../utils/canvas.js');
 
-const ROLE_HEX = {
+const ROLE_HEX = Chart.ROLE_COLORS || {
   main: '#2D8A5B',
   assist: '#E06A3C',
   accessory: '#3B6E9C',
@@ -19,11 +20,6 @@ function comma(n) {
 function mdDate(x) {
   if (!x || typeof x !== 'string') return '';
   return x.slice(5).replace('-', '月') + '日';
-}
-
-function roleData(se, rk, field) {
-  const b = se && se.byRole && se.byRole[rk];
-  return (b && Array.isArray(b[field])) ? b[field] : [];
 }
 
 Page({
@@ -55,15 +51,28 @@ Page({
     if (this.exName && wx.setNavigationBarTitle) {
       wx.setNavigationBarTitle({ title: this.exName });
     }
+    this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (evt && evt.dataChanged && this.exName) this.refresh();
+    });
+    this._justLoaded = true;
     this.refresh();
   },
 
   onShow() {
+    if (this._justLoaded) {
+      this._justLoaded = false;
+      return;
+    }
     if (this.exName) this.refresh();
   },
 
+  onHide() {
+    cancelAllCanvasAnims('ex_');
+  },
+
   onUnload() {
-    cancelAllCanvasAnims(this);
+    if (this._unsubCloud) this._unsubCloud();
+    cancelAllCanvasAnims('ex_');
   },
 
   refresh() {
@@ -269,90 +278,20 @@ Page({
   async drawAll() {
     const d = this._detail;
     if (!d || !d.series) return;
-    const se = d.series;
-    const roles = Array.isArray(d.roles) ? d.roles : [];
-    const multi = roles.length > 1;
-    const CC = Chart.COLORS || { main: '#2D8A5B', mainFill: 'rgba(91,184,135,0.22)', reg: '#E06A3C', ref: '#CBD0D8' };
-    const colOf = (rk) => ROLE_HEX[rk] || CC.main;
 
     if (this.data.showPerfCard) {
-      try {
-        const c = await getCtx(this, 'c_ex_w');
-        if (c) {
-          const sw = multi
-            ? roles.map((rk) => ({ color: colOf(rk), data: roleData(se, rk, 'perf'), width: 2.2, connect: true }))
-            : [{ color: CC.main, data: se.perf || d.weights || [], width: 2.5, fill: CC.mainFill, connect: true }];
-          animateCanvas(this, 'c_ex_w', (p) => {
-            Chart.line(c.ctx, c.w, c.h, {
-              labels: se.labels || [],
-              series: sw,
-              emptyText: '暂无数据',
-              progress: p
-            });
-          }, 520);
-        }
-      } catch (_err) {}
+      const c = await getCtx(this, 'c_ex_w');
+      if (c) animateCanvas(c.node, (p) => Chart.presets.exPerf(c.ctx, c.w, c.h, d, p), { key: 'ex_w', duration: 680 });
     }
 
     if (this.data.showE1Card) {
-      try {
-        const c = await getCtx(this, 'c_ex_e1');
-        if (c) {
-          const ser = [];
-          const labels = se.labels || [];
-          if (d.ref > 0 && labels.length) {
-            ser.push({ color: CC.ref, data: labels.map(() => d.ref), dashed: true, width: 1, dots: false });
-          }
-          if (se.reg) {
-            ser.push({ color: CC.reg, data: se.reg, dashed: true, width: 1.5, dots: false, connect: true });
-          }
-          if (multi) {
-            roles.forEach((rk) => {
-              if (rk !== d.primaryRole) {
-                ser.push({ color: colOf(rk), data: roleData(se, rk, 'e1rm'), width: 1.4, connect: true });
-              }
-            });
-          }
-          ser.push({
-            color: multi ? colOf(d.primaryRole) : CC.main,
-            data: multi ? roleData(se, d.primaryRole, 'e1rm') : (se.e1rm || []),
-            width: 2.5,
-            fill: multi ? undefined : CC.mainFill,
-            connect: true
-          });
-          animateCanvas(this, 'c_ex_e1', (p) => {
-            Chart.line(c.ctx, c.w, c.h, {
-              labels,
-              series: ser,
-              emptyText: '还没有可估算的记录',
-              progress: p
-            });
-          }, 560);
-        }
-      } catch (_err) {}
+      const c = await getCtx(this, 'c_ex_e1');
+      if (c) animateCanvas(c.node, (p) => Chart.presets.exE1rm(c.ctx, c.w, c.h, d, p), { key: 'ex_e1', duration: 720 });
     }
 
     if (this.data.showVolCard) {
-      try {
-        const c = await getCtx(this, 'c_ex_v');
-        if (c) {
-          const stacks = roles.length
-            ? roles.map((rk) => ({
-                name: (d.roleLabel && d.roleLabel[rk]) || rk,
-                color: colOf(rk),
-                data: roleData(se, rk, 'volume')
-              }))
-            : [{ name: '单次容量', color: CC.main, data: se.volume || [] }];
-          animateCanvas(this, 'c_ex_v', (p) => {
-            Chart.bars(c.ctx, c.w, c.h, {
-              labels: se.labels || [],
-              stacks,
-              emptyText: '暂无容量数据',
-              progress: p
-            });
-          }, 480);
-        }
-      } catch (_err) {}
+      const c = await getCtx(this, 'c_ex_v');
+      if (c) animateCanvas(c.node, (p) => Chart.presets.exVolume(c.ctx, c.w, c.h, d, p), { key: 'ex_v', duration: 640 });
     }
   }
 });
