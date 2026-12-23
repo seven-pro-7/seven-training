@@ -105,6 +105,7 @@
         var rk = isCardio ? 'cardio' : (GZ.normalizeRole ? GZ.normalizeRole(it.role, equip) : (it.role || 'accessory'));
         var est = isCardio || it.waveDeload ? null : estimate(it);
         var metric = GZ.recordMetric(it, e);
+        var work = GZ.recordWork(it, e, s.rec.bw);
         var last = (isCardio || (!it.inputMode && rk === 'assist') || it.inputMode === 'sets' || it.inputMode === 'fixed') ? null : (Number(it.input) || 0);
         var minutes = isCardio ? Math.max(0, Number(it.minutes != null ? it.minutes : it.input) || 0) : 0;
         var pt = {
@@ -114,7 +115,7 @@
           waveDeload: !!it.waveDeload, minutes: minutes,
           basis: metric.basis, unit: metric.unit,
           weight: metric.kind === 'weight' ? metric.value : 0,
-          sets: Number(it.sets) || 0, reps: isCardio ? 0 : repsOf(it), last: last, volume: isCardio ? 0 : (Number(it.volume) || 0),
+          sets: work.sets, reps: isCardio ? 0 : work.reps, last: last, volume: isCardio ? 0 : work.volume,
           e1rm: est ? est.v : null, e1kind: est ? est.kind : '', e1conf: est ? est.conf : '', e1capped: est ? est.capped : false,
           judgment: it.judgment, input: it.input, lift: it.lift || '', sub: !!it.sub
         };

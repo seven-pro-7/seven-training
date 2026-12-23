@@ -7,15 +7,6 @@ const DAY = 86400000;
 const dateAt = ms => new Date(ms).toISOString().slice(0, 10);
 const bySets = (a, b) => b.sets - a.sets;
 
-function recordedReps(e) {
-  if (Array.isArray(e.groups) && e.groups.length) {
-    return e.groups.map(g => Number(g && g.reps)).filter(n => n > 0);
-  }
-  if (Array.isArray(e.sets) && e.sets.length) return e.sets.map(Number).filter(n => n > 0);
-  // 老版本整项完成/末组输入无法还原所有组，不能把处方当作实绩。
-  return null;
-}
-
 function addSource(region, program, name, record, sets, volume) {
   region.sets += sets;
   region.volume += volume;
@@ -73,28 +64,24 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
           trained = true;
           return;
         }
-        const logged = recordedReps(entry);
-        const sets = logged && logged.length;
-        // 部分实记组也有来源；引擎未判定的动作不产生推进或虚构容量。
+        const work = GZ.recordWork(it, entry, rec.bw);
+        const sets = work.sets;
+        // 部分实记组也有来源；引擎未判定的动作不产生推进。
         const judged = it.judgment !== '跳过' && GZ.entryHasData(entry, rec.deload);
         if (sets === 0 || (sets === null && !judged)) return;
         trained = true;
         hasStrength = true;
         if (equip === '自重') hasBodyweight = true;
-        const actualReps = logged ? logged.reduce((sum, n) => sum + n, 0) : Number(it.workReps) || 0;
-        const kg = judged && (!logged || actualReps === it.workReps) ? Number(it.volume) || 0 : 0;
-        volume += kg;
-        reps += actualReps;
-        if (judged) {
-          if (GZ.classifyJudgment(it, rec.deload) === 'progress') advances++;
-        }
+        volume += work.volume;
+        reps += work.reps;
+        if (judged && GZ.classifyJudgment(it, rec.deload) === 'progress') advances++;
         if (mapped[it.name] === undefined) {
           const exercise = GZ.libFindIn(db, it.name);
           mapped[it.name] = exercise ? Recap.regionOfPart(exercise.part || '') : null;
         }
         const region = byId[mapped[it.name]];
         if (!region || sets === null) { partial = true; return; }
-        addSource(region, program, it.name, rec, sets, kg);
+        addSource(region, program, it.name, rec, sets, work.volume);
       });
       if (!trained) return;
       sessions++;
@@ -161,17 +148,19 @@ function metrics(facts) {
   return rows;
 }
 
-function planHighlights(vm) {
+function planHighlights(vm, today = GZ.today()) {
   const { kpi, prs } = vm;
   if (!kpi || !kpi.sessions) return [];
   const cards = [];
   if (prs.length) {
     const best = prs.filter(p => p.previous != null).sort((a, b) => b.fullDate.localeCompare(a.fullDate))[0] || prs[0];
     const gain = best.previous == null ? '' : `，比上次纪录多 ${GZ.fmtW(best.wn - best.previous)} ${best.unit}`;
+    const since = dateAt(Date.parse(today + 'T00:00:00Z') - 29 * DAY);
     cards.push({
       scope: 'plan', tab: 'power', title: '动作纪录', link: '全部纪录',
       headline: `${best.name} ${best.basis} ${best.w} ${best.unit}${gain}`,
-      breakthrough: !!gain, records: [best].concat(prs.filter(p => p !== best)).slice(0, 4)
+      breakthrough: !!gain && best.fullDate >= since && best.fullDate <= today,
+      records: [best].concat(prs.filter(p => p !== best)).slice(0, 4)
     });
   }
   const progress = kpi.cards[0], rate = kpi.cards[3];
@@ -186,7 +175,7 @@ function planHighlights(vm) {
     scope: 'plan', tab: 'load', title: '训练负荷', link: '查看走势',
     headline: load.length ? `本计划累计${load.join(' · ')}` : '暂无可统计的负荷', sub: details.join(' · ')
   });
-  const completed = kpi.planned == null ? progress.sub : `完成 ${kpi.sessions}/${kpi.planned} 练`;
+  const completed = kpi.planned == null ? `${progress.sub} 练` : `完成 ${kpi.sessions}/${kpi.planned} 练`;
   cards.push({
     scope: 'plan', tab: 'quality', title: '计划执行', link: '查看判定',
     headline: completed + (rate.value ? ` · ${rate.label} ${rate.value}` : ''),
