@@ -3,6 +3,7 @@
     "pages/train/train",
     "pages/plan/plan",
     "pages/stats/stats",
+    "pages/trend-detail/trend-detail",
     "pages/onboarding/onboarding",
     "pages/settings/settings",
     "pages/library/library",
