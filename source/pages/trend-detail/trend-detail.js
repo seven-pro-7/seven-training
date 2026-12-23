@@ -78,7 +78,7 @@ Page({
   data: {
     tabs: TABS, tab: 'muscle', range: 'all', region: '',
     ready: false, bootLoading: false, hasPlan: false,
-    regions: [], selectedRegion: null, days: [],
+    regions: [], selectedRegion: null, days: [], attendance: [], trainedDays: 0,
     programs: [], viewPid: '', readOnly: false, vm: null,
     liftIdx: 0, wtIdx: 0
   },
@@ -147,10 +147,14 @@ Page({
       return;
     }
     if (this.data.tab === 'muscle') {
-      this._lifetime = buildLifetime(db, this.data.range);
+      // 点阵固定看全部计划的近 12 周；近 30 天筛选只影响部位和训练日列表。
+      const history = { replays: GZ.replayAll(db) };
+      const all = buildLifetime(db, 'all', history);
+      this._lifetime = this.data.range === '30' ? buildLifetime(db, '30', history) : all;
       const { regions, sessions, partial, cardioMinutes } = this._lifetime;
       this.setData(Object.assign(state, {
         vm: null, sessions, partial, cardioMinutes,
+        attendance: all.attendance, trainedDays: all.attendance.filter(day => day.trained).length,
         regions: regions.map(({ id, label, sets }) => ({ id, label, sets }))
       }, this.regionState(this.data.region), this.dayState()));
       return;

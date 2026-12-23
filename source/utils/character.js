@@ -2,6 +2,7 @@
 const GZ = require('./engine');
 const Goals = require('./goals');
 const Recap = require('./recap');
+const Training = require('./training-radar');
 
 const DAY = 86400000;
 const dateAt = ms => new Date(ms).toISOString().slice(0, 10);
@@ -37,7 +38,6 @@ function topAction(region) {
 function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), today = GZ.today()) {
   const recent = String(range) === '30';
   const end = Date.parse(today + 'T00:00:00Z');
-  const start = recent ? dateAt(end - 29 * DAY) : '';
   const weekday = (new Date(end).getUTCDay() + 6) % 7;
   const firstMonday = end - (weekday + 77) * DAY;
   const regions = Recap.MUSCLE_REGIONS.map(m => ({ ...m, sets: 0, volume: 0, plans: [] }));
@@ -45,45 +45,48 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
   regions.forEach(r => { byId[r.id] = r; });
   const byDate = Object.create(null);
   const mapped = Object.create(null);
-  let sessions = 0, volume = 0, reps = 0, cardioMinutes = 0, advances = 0, cardioHits = 0;
-  let hasBodyweight = false, hasStrength = false, partial = false;
+  const timeline = recent ? null : Training.createTimeline();
+  let sessions = 0, volume = 0, reps = 0, cardioMinutes = 0, advances = 0;
+  let hasBodyweight = false, partial = false;
 
   lifetime.replays.forEach(({ program, rp }) => {
     rp.sessions.forEach(({ rec, items }) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(rec.date) || rec.date < start || rec.date > today) return;
+      const age = GZ.trainingAge(rec.date, end);
+      if (age < 0 || (recent && age >= 30)) return;
+      const bucket = timeline && timeline.days[age];
       let trained = false, minutes = 0;
       items.forEach(it => {
-        const entry = (rec.entries || {})[it.slotId];
-        if (!entry || entry.skip) return;
-        const equip = GZ.equipOf(it.name, it.equip);
-        if (it.inputMode === 'cardio' || equip === '有氧') {
-          const n = Number(it.minutes != null ? it.minutes : it.input);
-          if (!(n > 0) || it.judgment === '跳过') return;
-          minutes += n;
-          if (GZ.isHitOk(it, rec.deload)) cardioHits++;
-          trained = true;
+        const work = GZ.recordActivity(it, rec);
+        if (!work) return;
+        trained = true;
+        if (work.minutes) {
+          minutes += work.minutes;
+          if (bucket && age < Training.WINDOW) Training.addSource(timeline.sources.minutes, it.name, work.minutes);
           return;
         }
-        const work = GZ.recordWork(it, entry, rec.bw);
-        const sets = work.sets;
-        // 部分实记组也有来源；引擎未判定的动作不产生推进。
-        const judged = it.judgment !== '跳过' && GZ.entryHasData(entry, rec.deload);
-        if (sets === 0 || (sets === null && !judged)) return;
-        trained = true;
-        hasStrength = true;
-        if (equip === '自重') hasBodyweight = true;
+        const { sets, judgment } = work;
+        if (GZ.equipOf(it.name, it.equip) === '自重') hasBodyweight = true;
         volume += work.volume;
         reps += work.reps;
-        if (judged && GZ.classifyJudgment(it, rec.deload) === 'progress') advances++;
+        if (judgment === 'progress') advances++;
         if (mapped[it.name] === undefined) {
           const exercise = GZ.libFindIn(db, it.name);
-          mapped[it.name] = exercise ? Recap.regionOfPart(exercise.part || '') : null;
+          const part = (exercise && exercise.part) || '';
+          const region = Recap.regionOfPart(part);
+          mapped[it.name] = { region, direction: Training.direction(region, part) };
         }
-        const region = byId[mapped[it.name]];
+        const target = mapped[it.name];
+        if (bucket) Training.addStrength(timeline, age, target.direction, it, work, judgment);
+        const region = byId[target.region];
         if (!region || sets === null) { partial = true; return; }
         addSource(region, program, it.name, rec, sets, work.volume);
       });
       if (!trained) return;
+      if (bucket) {
+        bucket.discipline = 1;
+        bucket.sessions++;
+        bucket.minutes += minutes;
+      }
       sessions++;
       cardioMinutes += minutes;
       const day = byDate[rec.date] || (byDate[rec.date] = { date: rec.date, count: 0, minutes: 0, records: [] });
@@ -108,10 +111,6 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
     r.volume = Math.round(r.volume);
     r.plans.forEach(p => p.actions.sort(bySets));
   });
-  const radar = ['chest', 'back', 'shoulders', 'arms', 'core'].map(id => ({
-    label: byId[id].label, sets: byId[id].sets
-  }));
-  radar.push({ label: '下肢', sets: byId.quads.sets + byId.glutes_ham.sets + byId.calves.sets });
   let headline = recent ? '近 30 天没有训练记录' : '完成首次训练后生成个人画像';
   if (focus) headline = `${focus.label}练了 ${focus.sets} 组，最多的是${topAction(focus)}`;
   else if (cardioMinutes) headline = `有氧 ${cardioMinutes} 分钟 · 共训练 ${days.length} 天`;
@@ -119,13 +118,15 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
   return {
     sessions, firstDate: days.length ? days[0].date : '', days, attendance, recent,
     weeklyMinutes: recent ? weeklyMinutes.slice(weekday === 0 ? -6 : -5) : weeklyMinutes,
-    regions, radar, totalSets, partial, focus: focus ? focus.id : '', headline,
-    hasBodyweight, hasStrength, volume: Math.round(volume), reps, cardioMinutes, advances, cardioHits
+    ...(timeline ? { training: Training.build(timeline) } : {}),
+    regions, totalSets, partial, focus: focus ? focus.id : '', headline,
+    hasBodyweight, volume: Math.round(volume), reps, cardioMinutes, advances
   };
 }
 
-function summary(facts, honors) {
+function summary(facts, honors = []) {
   const { days, regions, attendance, ...data } = facts;
+  if (data.training) data.training = Training.withHonors(data.training, honors, days);
   data.trainedDays = attendance.filter(day => day.trained).length;
   data.regions = regions.map(({ id, label, sets, level }) => ({ id, label, sets, level }));
   // 仅从不涉及体重、相对重量或含体重容量的荣誉中选取公开字段，不复制描述或日志。
@@ -136,50 +137,57 @@ function summary(facts, honors) {
   return data;
 }
 
-function metrics(facts) {
-  const rows = [{ label: '累计训练', value: facts.sessions, unit: '练' }];
-  if (facts.volume) rows.push(facts.volume >= 1000
+function primaryMetric(facts) {
+  if (facts.volume) return facts.volume >= 1000
     ? { label: '累计容量', value: (facts.volume / 1000).toFixed(1), unit: '吨' }
-    : { label: '累计容量', value: facts.volume, unit: 'kg' });
-  else if (facts.reps) rows.push({ label: '累计发力', value: facts.reps, unit: '次' });
-  if (facts.cardioMinutes) rows.push({ label: '累计有氧', value: facts.cardioMinutes, unit: '分钟' });
-  rows.push(facts.hasStrength ? { label: '动作推进', value: facts.advances, unit: '次' }
-    : { label: '有氧达标', value: facts.cardioHits, unit: '次' });
-  return rows;
+    : { label: '累计容量', value: facts.volume, unit: 'kg' };
+  if (facts.reps) return { label: '累计发力', value: facts.reps, unit: '次' };
+  if (facts.cardioMinutes) return { label: '累计有氧', value: facts.cardioMinutes, unit: '分钟' };
+  return { label: '动作推进', value: facts.advances, unit: '次' };
 }
 
 function planHighlights(vm, today = GZ.today()) {
-  const { kpi, prs } = vm;
+  const { kpi, prs, profile } = vm;
   if (!kpi || !kpi.sessions) return [];
   const cards = [];
   if (prs.length) {
-    const best = prs.filter(p => p.previous != null).sort((a, b) => b.fullDate.localeCompare(a.fullDate))[0] || prs[0];
-    const gain = best.previous == null ? '' : `，比上次纪录多 ${GZ.fmtW(best.wn - best.previous)} ${best.unit}`;
+    // 纪录沿用近 30 天窗口；previous 已由引擎按动作、单位和口径分组，排除同一课次。
     const since = dateAt(Date.parse(today + 'T00:00:00Z') - 29 * DAY);
-    cards.push({
-      scope: 'plan', tab: 'power', title: '动作纪录', link: '全部纪录',
-      headline: `${best.name} ${best.basis} ${best.w} ${best.unit}${gain}`,
-      breakthrough: !!gain && best.fullDate >= since && best.fullDate <= today,
-      records: [best].concat(prs.filter(p => p !== best)).slice(0, 4)
-    });
+    const improved = p => {
+      if (!(Number.isFinite(p.previous) && p.previous > 0 && Number.isFinite(p.wn) && p.wn > p.previous)) return false;
+      const time = Date.parse(p.fullDate + 'T00:00:00Z');
+      return p.fullDate >= since && p.fullDate <= today && Number.isFinite(time) && dateAt(time) === p.fullDate;
+    };
+    const best = prs.reduce((top, p) =>
+      improved(p) && (!top || p.fullDate > top.fullDate) ? p : top, null) || prs[0];
+    const records = [best].concat(prs.filter(p => p !== best)).slice(0, 4).map(p => ({
+      ...p, gain: improved(p) ? `${GZ.fmtW(p.wn - p.previous)} ${p.kind === 'weight' ? 'kg' : p.unit}` : ''
+    }));
+    cards.push({ tab: 'power', records });
   }
-  const progress = kpi.cards[0], rate = kpi.cards[3];
-  const load = [];
-  if (kpi.volumeKg) load.push(`容量 ${kpi.volume.replace(' t', ' 吨')}`);
-  else if (kpi.reps) load.push(`发力 ${kpi.reps} 次`);
-  if (kpi.cardioMinutes) load.push(`有氧 ${kpi.cardioMinutes} 分钟`);
-  const details = [];
-  if (kpi.reps && kpi.volumeKg) details.push(`发力 ${kpi.reps} 次`);
-  if (vm.bw.length) details.push(`最近体重 ${vm.bw[vm.bw.length - 1].v} kg`);
+  const { volumeKg, reps, cardioMinutes } = kpi;
+  let value = '—', unit = '', label = '';
+  if (volumeKg && !(profile && profile.mode === 'bodyweight' && reps)) {
+    value = volumeKg >= 1000 ? (volumeKg / 1000).toFixed(1) : volumeKg;
+    unit = volumeKg >= 1000 ? '吨' : 'kg';
+    label = '容量';
+  } else if (reps) {
+    value = reps;
+    unit = '次';
+    label = '发力';
+  } else if (cardioMinutes) {
+    value = cardioMinutes;
+    unit = '分钟';
+    label = '有氧';
+  }
+  const extra = cardioMinutes && unit !== '分钟' ? ` · 有氧 ${cardioMinutes} 分钟` : '';
   cards.push({
-    scope: 'plan', tab: 'load', title: '训练负荷', link: '查看走势',
-    headline: load.length ? `本计划累计${load.join(' · ')}` : '暂无可统计的负荷', sub: details.join(' · ')
+    tab: 'load', title: '训练负荷', value, unit,
+    sub: label ? `计划累计${label}${extra}` : '暂无可统计的负荷'
   });
-  const completed = kpi.planned == null ? `${progress.sub} 练` : `完成 ${kpi.sessions}/${kpi.planned} 练`;
   cards.push({
-    scope: 'plan', tab: 'quality', title: '计划执行', link: '查看判定',
-    headline: completed + (rate.value ? ` · ${rate.label} ${rate.value}` : ''),
-    progress: kpi.progress, sub: `${kpi.cards[2].label} ${kpi.cards[2].value} 次 · ${kpi.cards[2].sub}`
+    tab: 'quality', title: '训练次数', value: kpi.sessions, unit: '次',
+    sub: `近 4 周 · 周均 ${(kpi.recentSessions / 4).toFixed(1)} 次`
   });
   return cards;
 }
@@ -190,4 +198,4 @@ function exerciseUrl({ name, pid, basis, unit, recordId }, planId) {
     .filter(k => args[k]).map(k => `${k}=${encodeURIComponent(args[k])}`).join('&');
 }
 
-module.exports = { buildLifetime, summary, metrics, planHighlights, exerciseUrl };
+module.exports = { buildLifetime, summary, primaryMetric, planHighlights, exerciseUrl };

@@ -50,7 +50,9 @@ for (const plan of G.templateCatalog()) {
   assert.deepEqual(G.trainingPhase(restored), phase);
   assert.equal(G.buildTrain(restored).weekText, '第 1 轮');
   assert.equal(G.buildPlan(restored).next.weekText, '第 1 轮');
-  assert.equal(G.buildStats(restored).kpi.planned, null);
+  const { kpi } = G.buildStats(restored);
+  assert.ok(!('planned' in kpi) && !('progress' in kpi));
+  assert.equal(kpi.cards[0].unit, '次');
 }
 
 // 上一练可跨月；练完立即开下一轮，无通用 8/12 周边界。编辑或删记录后重算。

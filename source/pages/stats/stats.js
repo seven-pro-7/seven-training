@@ -1,6 +1,7 @@
 const GZ = require('../../utils/engine.js');
 const Character = require('../../utils/character.js');
-const Art = require('../../utils/character-art.js');
+const Radar = require('../../utils/radar-art.js');
+const { recordThumbnail } = require('../../utils/mini-exercise-guide');
 const Share = require('../../utils/share.js');
 const Badges = require('../../utils/badges.js');
 const Goals = require('../../utils/goals.js');
@@ -9,7 +10,8 @@ const RecapCards = require('../../utils/recap-cards.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
 const authGate = require('../../utils/auth-gate.js');
-const { getCtx } = require('../../utils/canvas.js');
+const { getCtx, animateCanvas, cancelCanvasAnim } = require('../../utils/canvas.js');
+const RADAR_ANIM = 'stats_radar';
 
 const THEME_OPT = [
   { id: 'dark', label: '深黑' },
@@ -168,12 +170,11 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
     isRounds: false,
     profile: {},
     lifetime: null,
-    portrait: null,
-    range: 'all',
-    portraitMode: 'front',
-    portraitModes: [{ id: 'front', label: '正面' }, { id: 'back', label: '背面' }, { id: 'radar', label: '雷达' }],
+    training: null,
+    selectedAxis: null,
     characterOpen: false,
-    highlights: [],
+    planCards: [],
+    records: [],
     // seg 1: recap
     rev: null,
     recap: null,
@@ -237,19 +238,18 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
     }
     if (this._firstShow) {
       this._firstShow = false;
-      this.drawPortrait();
+      this.drawRadar();
     } else this.refresh();
   },
 
   onHide() {
     this._hidden = true;
-    this._drawSeq++;
+    this.stopRadar();
   },
 
   onUnload() {
     if (this._unsubCloud) this._unsubCloud();
-    this._hidden = true;
-    this._drawSeq++;
+    this.onHide();
   },
 
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
@@ -266,8 +266,9 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
   onSeg(e) {
     const seg = Number(e.currentTarget.dataset.s);
     if (seg === this.data.seg) return;
+    this.stopRadar();
     this.setData({ seg }, () => {
-      if (seg === 0) this.drawPortrait();
+      if (seg === 0) this.drawRadar();
     });
   },
 
@@ -276,6 +277,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
   },
 
   showHonors() {
+    this.stopRadar();
     this.setData({ seg: 2, gtab: 1 });
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
@@ -285,40 +287,49 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
   },
 
   openCharacter() {
-    if (this.data.lifetime && this.data.lifetime.sessions) this.setData({ characterOpen: true });
+    if (!this.data.lifetime || !this.data.lifetime.sessions) return;
+    this.stopRadar();
+    this.setData({ characterOpen: true });
   },
 
   closeCharacter() {
-    this.setData({ characterOpen: false }, () => this.drawPortrait());
+    this.setData({ characterOpen: false }, () => this.drawRadar());
   },
 
-  onRange(e) {
-    const range = e.currentTarget.dataset.range;
-    if (range === this.data.range) return;
-    const portrait = range === 'all' ? this.data.lifetime
-      : Character.summary(Character.buildLifetime(this._db, range, this._history), []);
-    this.setData({ range, portrait }, () => this.drawPortrait());
+  onAxis(e) {
+    const id = e.currentTarget.dataset.id;
+    const { training, selectedAxis } = this.data;
+    const axis = training.axes.find(a => a.id === id);
+    this.setData({ selectedAxis: axis && (!selectedAxis || selectedAxis.id !== id) ? axis : null });
   },
 
-  onPortrait(e) {
-    this._pickedMode = true;
-    this.setData({ portraitMode: e.currentTarget.dataset.mode }, () => this.drawPortrait());
+  onTrait(e) {
+    const trait = this.data.training.traits[e.currentTarget.dataset.index];
+    if (trait) wx.showModal({ title: trait.title, content: trait.desc, showCancel: false });
   },
 
-  async drawPortrait() {
-    const seq = ++this._drawSeq;
-    const { portrait, portraitMode, seg, characterOpen } = this.data;
-    if (this._hidden || seg !== 0 || characterOpen || !portrait || (!portrait.totalSets && !portrait.cardioMinutes)) return;
-    const c = await getCtx(this, 'c_portrait');
-    if (!c || seq !== this._drawSeq || this.data.seg !== 0 || this.data.characterOpen) return;
-    Art.drawPortrait(c.ctx, c.w, c.h, portrait, portrait.totalSets ? portraitMode : 'cardio');
+  stopRadar() {
+    this._drawSeq++;
+    cancelCanvasAnim(RADAR_ANIM);
+  },
+
+  replayRadar() {
+    this.setData({ selectedAxis: null }, () => this.drawRadar());
+  },
+
+  async drawRadar() {
+    this.stopRadar();
+    const seq = this._drawSeq;
+    const { seg, characterOpen, training } = this.data;
+    if (this._hidden || seg !== 0 || characterOpen || !training || !training.comparable) return;
+    const c = await getCtx(this, 'c_radar');
+    if (!c || seq !== this._drawSeq) return;
+    animateCanvas(c.node, p => Radar.draw(c.ctx, c.w, c.h, training.axes, p), { key: RADAR_ANIM, duration: 950 });
   },
 
   openTrend(e) {
     const { tab } = e.currentTarget.dataset;
-    const { viewPid, range, portrait } = this.data;
-    const region = tab === 'muscle' ? portrait.focus : '';
-    wx.navigateTo({ url: `/pages/trend-detail/trend-detail?tab=${tab}&pid=${encodeURIComponent(viewPid)}&range=${range}&region=${region}` });
+    wx.navigateTo({ url: `/pages/trend-detail/trend-detail?tab=${tab}&pid=${encodeURIComponent(this.data.viewPid)}` });
   },
 
   openExDetail(e) {
@@ -327,7 +338,8 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
   },
 
   onSwitchProgram(e) {
-    const pid = e.currentTarget.dataset.id;
+    const choice = this.data.programs[Number(e.detail.value)];
+    const pid = choice && choice.id;
     if (!pid || pid === this.data.viewPid) return;
     this.viewPid = pid;
     this.expandedWeeks = {};
@@ -336,74 +348,75 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
   },
 
   refresh() {
+    this.stopRadar();
     const rawDb = store.load();
     this._db = rawDb;
     const signedIn = cloud.isSignedIn();
     const user = signedIn ? (cloud.getUser() || {}) : {};
     const saved = signedIn ? Share.profile(rawDb.params && rawDb.params.shareProfile) : {};
+    const nickname = (saved.name || user.nickName || '').trim();
     const profile = {
-      name: saved.name || user.nickName || '我的训练档案',
+      name: nickname || '我的训练档案',
+      initial: Array.from(nickname)[0] || '',
       avatar: saved.avatar || user.avatarFileId || ''
     };
     const hasPlan = !!(rawDb.days && rawDb.days.length);
     if (!hasPlan) {
-      this._history = null;
       this._recap = null;
       this._goals = null;
       const bootLoading = !!(cloud.isSignedIn() && cloud.isBootstrapping());
       this.setData({
         ready: true, bootLoading,
-        hasPlan: false, programs: [], profile, lifetime: null, portrait: null, characterOpen: false,
+        hasPlan: false, programs: [], profile, lifetime: null, training: null, selectedAxis: null, characterOpen: false,
         rev: null, recap: null, goals: null, weekGroups: [],
-        honors: [], highlights: []
+        honors: [], planCards: [], records: []
       });
       return;
     }
-    this._history = Goals.collectLifetime(rawDb);
-    const goals = buildGoalsHub(rawDb, this._history);
+    const history = Goals.collectLifetime(rawDb);
+    const goals = buildGoalsHub(rawDb, history);
     this._goals = goals;
-    const facts = Character.buildLifetime(rawDb, 'all', this._history);
-    const lifetime = Character.summary(facts, goals.honors);
-    const range = lifetime.totalSets ? this.data.range : 'all';
-    const portrait = range === 'all' ? lifetime
-      : Character.summary(Character.buildLifetime(rawDb, range, this._history), []);
+    const facts = Character.buildLifetime(rawDb, 'all', history);
+    const { training, ...lifetime } = Character.summary(facts, goals.honors);
+    const selected = this.data.selectedAxis;
     this.setData({
-      ...this.planData(rawDb),
-      profile, lifetime, portrait, range,
+      ...this.planData(rawDb, history.replays),
+      profile, lifetime, training,
+      selectedAxis: selected && training.axes.find(a => a.id === selected.id) || null,
       firstMonth: lifetime.firstDate.slice(0, 7).replace('-', '.'),
-      metrics: Character.metrics(lifetime),
-      attendance: facts.attendance,
-      trainedDays: lifetime.trainedDays,
-      portraitMode: this._pickedMode ? this.data.portraitMode
-        : (['back', 'glutes_ham'].includes(portrait.focus) ? 'back' : 'front'),
+      primaryMetric: Character.primaryMetric(lifetime),
       characterOpen: !!(this.data.characterOpen && lifetime.sessions),
       goals, periodCards: goals.periodCards, periodGoals: goals.periodCards,
       nextTargets: goals.nextTargets, honors: goals.honors
-    }, () => this.drawPortrait());
+    }, () => this.drawRadar());
   },
 
-  planData(rawDb) {
+  planData(rawDb, replays = []) {
     const activePid = GZ.activePid(rawDb);
     const progList = GZ.programList(rawDb).filter(p => p.id === activePid || GZ.programById(rawDb, p.id).snap);
-    const programs = progList.map((p) => ({
-      id: p.id,
-      name: p.name || p.templateId || '未命名计划',
-      status: p.status || 'active',
-      statusText: p.status === 'active' ? '当前' : p.status === 'paused' ? '已暂停' : '已结束',
-      active: false
+    const programs = progList.map(p => ({
+      id: p.id, name: p.name || '未命名计划', status: p.status,
+      option: `${p.name || '未命名计划'} · ${p.statusText}`
     }));
     let pid = this.viewPid || activePid;
     if (programs.length && !programs.some((p) => p.id === pid)) pid = activePid;
     this.viewPid = pid;
-    programs.forEach((p) => { p.active = p.id === pid; });
-    const curProg = programs.find((p) => p.id === pid);
-    const activeProg = programs.find((p) => p.id === activePid);
-    const readOnly = (pid !== activePid) || !!(curProg && curProg.status === 'ended') || !!(activeProg && activeProg.status === 'ended' && pid === activePid);
-    const viewDb = GZ.planView(rawDb, pid);
+    const programIndex = programs.findIndex(p => p.id === pid);
+    const curProg = programs[programIndex];
+    const readOnly = pid !== activePid || !!(curProg && curProg.status !== 'active');
+    const cached = replays.find(r => r.program.id === pid);
+    const viewDb = cached ? cached.view : GZ.planView(rawDb, pid);
+    const rp = cached ? cached.rp : GZ.replay(viewDb);
+    const stats = GZ.buildStats(viewDb, rp);
     const isRounds = !!(viewDb.params && viewDb.params.__rounds);
+    const highlights = Character.planHighlights(stats);
+    const power = highlights.find(h => h.tab === 'power');
+    const records = power ? power.records.map(pr => ({
+      ...pr, src: recordThumbnail(pr.name, GZ.libFindIn(viewDb, pr.name))
+    })) : [];
 
     // Seg 1: Recap
-    const rev = GZ.buildReview(viewDb);
+    const rev = GZ.buildReview(viewDb, rp, stats);
     const recap = rev.recap || { status: null, metrics: [], actions: [], lifts: [], weekGroups: [], hasWarn: false, mainLabel: '主项' };
     const dayChips = ['全部'].concat((viewDb.days || []).map((d) => d.id));
     if (!this.expandedWeeks) this.expandedWeeks = {};
@@ -414,12 +427,13 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan', 'onSeg'], {
       ready: true,
       bootLoading: false,
       hasPlan: true,
-      programs,
+      programs, programIndex,
       viewPid: pid,
       viewPlanName: curProg ? curProg.name : '',
       readOnly,
       isRounds,
-      highlights: Character.planHighlights(GZ.buildStats(viewDb)),
+      planCards: ['quality', 'load'].map(tab => highlights.find(h => h.tab === tab)).filter(Boolean),
+      records,
       rev: { ruleTitle: rev.ruleTitle, ruleSummary: rev.ruleSummary, rules: rev.rules, generalRules: rev.generalRules },
       recap: { status: recap.status, actions: recap.actions, metrics: recap.metrics, lifts: recap.lifts, hasWarn: recap.hasWarn, mainLabel: recap.mainLabel },
       dayChips,

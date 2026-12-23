@@ -44,7 +44,7 @@ function verifyCatalog() {
       sets += logDay(db, day.id, `2026-06-${10 + i}`);
       if (!i) {
         assert.strictEqual(facts(db).sessions, 1, id);
-        assert.ok(!card(db, 'power').breakthrough, `${id} 首练不能声称增长`);
+        assert.ok(!card(db, 'power').records.some(p => p.gain), `${id} 首练不能声称增长`);
       }
     });
     const before = JSON.stringify(db);
@@ -55,8 +55,10 @@ function verifyCatalog() {
     assert.strictEqual(data.volume, kpi.volumeKg, id);
     assert.strictEqual(data.reps, kpi.reps, id);
     assert.strictEqual(data.regions.length, 8);
-    assert.strictEqual(data.radar.length, 6);
-    assert.strictEqual(data.radar.reduce((s, a) => s + a.sets, 0), sets, id);
+    assert.strictEqual(data.training.axes.length, 6);
+    assert.strictEqual(data.regions.reduce((s, a) => s + a.sets, 0), sets, id);
+    assert.strictEqual(data.training.axes[5].value, db.days.length);
+    assert.strictEqual(data.training.comparable, false, '首周不自比满格');
     assert.strictEqual(data.attendance.length, 84);
     assert.strictEqual(data.attendance[0].date, '2026-03-30');
     assert.strictEqual(data.attendance.filter(d => d.future).length, 4);
@@ -106,8 +108,8 @@ function verifyHistory() {
   const squat = () => G.buildStats(db).prs.find(pr => pr.name === '杠铃深蹲');
   assert.strictEqual(squat().wn, 45, '减载、跳过和零次组不更新纪录');
   assert.strictEqual(squat().previous, 40);
-  assert.strictEqual(card(db, 'power').breakthrough, true);
-  assert.strictEqual(Character.planHighlights(G.buildStats(db), '2026-06-18')[0].breakthrough, false);
+  assert.strictEqual(card(db, 'power').records[0].gain, '5 kg');
+  assert.strictEqual(Character.planHighlights(G.buildStats(db), '2026-06-18')[0].records[0].gain, '');
   const backfill = save('2026-04-01', { v: 5, w: 60, groups: groups(5, 60, 3) });
   assert.strictEqual(squat().previous, null);
   assert.strictEqual(facts(db).firstDate, backfill.date);
@@ -155,15 +157,16 @@ function verifyModalities() {
   G.startProgram(mixed, legacy('liss3'));
   logDay(mixed, mixed.days[0].id, today);
   assert.ok(facts(mixed).totalSets && facts(mixed).cardioMinutes);
-  assert.match(card(mixed, 'load').headline, /有氧/);
+  assert.match(card(mixed, 'load').sub, /有氧/);
   const cardio = custom([{ name: '固定单车', equip: '有氧', prog: 'cardio', role: 'cardio', cardioMin: 30 }]);
   for (const v of [25, 45]) G.saveRecord(cardio, { day: 'D', date: today, entries: { s0: { v } } });
   const endurance = facts(cardio);
   assert.strictEqual(endurance.totalSets, 0);
   assert.strictEqual(endurance.weeklyMinutes.at(-1), 70);
   assert.strictEqual(card(cardio, 'power').records[0].wn, 45);
-  assert.match(card(cardio, 'load').headline, /70 分钟/);
-  assert.ok(!Character.metrics(endurance).some(m => m.unit === 'kg'));
+  assert.strictEqual(card(cardio, 'load').value, 70);
+  assert.strictEqual(card(cardio, 'load').unit, '分钟');
+  assert.strictEqual(Character.primaryMetric(endurance).unit, '分钟');
   const body = custom([{ name: '引体向上', equip: '自重' }]);
   const log = bw => G.saveRecord(body, { day: 'D', date: today, bw, entries: { s0: { v: 8, sets: [10, 9, 8] } } });
   log(null);
@@ -173,7 +176,8 @@ function verifyModalities() {
   const last = G.recordMetric({ name: '引体向上', equip: '自重', role: 'main', input: 8, workReps: 27 }, { v: 8 });
   assert.strictEqual(last.basis, '末组');
   assert.strictEqual(last.value, 8);
-  assert.match(card(body, 'load').headline, /27 次/);
+  assert.strictEqual(card(body, 'load').value, 27);
+  assert.strictEqual(card(body, 'load').unit, '次');
   log(73);
   assert.strictEqual(facts(body).volume, 73 * 27);
   console.log('ok  同名三种重量单位、历史混合计划、有氧与纯自重（含未记体重）');
@@ -206,9 +210,7 @@ async function verifyPoster({ body, cardio }) {
     assert.doesNotMatch(canvas.texts.join(' '), /73 kg|1,971|体重|容量|累计吨位/);
   }
   const portrait = canvasSpy();
-  Art.drawPortrait(portrait.getContext(), 145, 210, lifetime, 'radar');
-  assert.ok(portrait.texts.includes('6 组'));
-  Art.drawPortrait(portrait.getContext(), 145, 210, facts(cardio), 'cardio');
+  Art.drawPoster(portrait, profile, Character.summary(facts(cardio), []), 'light', null);
   assert.ok(portrait.texts.includes('70 分钟'));
   let component, saves = 0, hidden = false;
   const pending = [], notices = [];

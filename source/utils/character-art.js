@@ -42,56 +42,6 @@ function figure(ctx, side, x, y, w, h, map, p) {
   ctx.restore();
 }
 
-// 每个轴从 0 组起，以组数最多的轴为外圈，不设置能力分或默认填充面积。
-function radar(ctx, w, h, axes) {
-  const peak = Math.max(0, ...axes.map(a => a.sets));
-  if (!peak || axes.length < 3) return empty(ctx, w, h, '暂无可分类组数', PAPER);
-  const cx = w / 2, cy = h / 2;
-  const counts = w >= 116 && h >= 160 && axes.length <= 6;
-  const radius = Math.max(1, Math.min(cx - 28, cy - (counts ? 50 : 36)));
-  const points = axes.map((a, i) => {
-    const angle = TAU * i / axes.length;
-    return { x: Math.sin(angle), y: -Math.cos(angle), ratio: a.sets / peak };
-  });
-  function polygon(ratio, stroke, fill) {
-    ctx.beginPath();
-    points.forEach((pt, i) => {
-      const r = radius * (ratio == null ? pt.ratio : ratio);
-      const x = cx + r * pt.x, y = cy + r * pt.y;
-      if (i) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    });
-    ctx.closePath();
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    ctx.strokeStyle = stroke;
-    ctx.stroke();
-  }
-  ctx.lineWidth = 1;
-  [1, 2 / 3, 1 / 3].forEach(r => polygon(r, PAPER.borderStrong));
-  points.forEach(pt => {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + radius * pt.x, cy + radius * pt.y);
-    ctx.stroke();
-  });
-  ctx.lineWidth = 1.5;
-  polygon(null, PAPER.mintBright, PAPER.chartFillTop);
-  points.forEach((pt, i) => {
-    if (pt.ratio > 0) {
-      ctx.beginPath();
-      ctx.arc(cx + pt.x * radius * pt.ratio, cy + pt.y * radius * pt.ratio, 2.5, 0, TAU);
-      ctx.fillStyle = PAPER.mintBright;
-      ctx.fill();
-    }
-    const x = cx + pt.x * (radius + (counts ? 10 : 14));
-    const y = cy + pt.y * (radius + (counts ? 36 : 17));
-    const maxWidth = 2 * Math.min(x, w - x, 24);
-    text(ctx, axes[i].label, x, counts ? y - 7 : y, 11, PAPER.ink, 500, 'center', maxWidth);
-    if (counts) text(ctx, `${axes[i].sets} 组`, x, y + 7, 11, PAPER.mintBright, 600, 'center', maxWidth);
-  });
-  if (!counts) text(ctx, `外圈 ${peak} 组`, cx, Math.min(h - 7, cy + radius + 42), 11, PAPER.sub, 500, 'center', w);
-}
-
 function cardio(ctx, w, h, lifetime, p) {
   if (!lifetime.cardioMinutes) return empty(ctx, w, h, '暂无有氧记录', p);
   const weekly = lifetime.weeklyMinutes || [];
@@ -111,27 +61,6 @@ function cardio(ctx, w, h, lifetime, p) {
   });
   text(ctx, lifetime.recent ? '29 天前' : '11 周前', 0, h - 8, 11, p.sub);
   text(ctx, '本周', w, h - 8, 11, p.sub, 500, 'right');
-}
-
-// 使用 getCtx 已完成 DPR 缩放的逻辑像素，不重置画布尺寸或累积变换。
-function drawPortrait(ctx, width, height, lifetime, mode) {
-  if (!ctx || !width || !height) return;
-  const data = lifetime || {};
-  ctx.save();
-  ctx.fillStyle = PAPER.card;
-  ctx.fillRect(0, 0, width, height);
-  if (mode === 'cardio') {
-    cardio(ctx, width, height, data, PAPER);
-  } else if (!data.totalSets) {
-    empty(ctx, width, height, '暂无已确认的力量组', PAPER);
-  } else if (mode === 'radar') {
-    radar(ctx, width, height, data.radar || []);
-  } else {
-    const map = muscleMap(data);
-    if (!Object.keys(map).length) empty(ctx, width, height, '暂无可分类组数', PAPER);
-    else figure(ctx, mode === 'back' ? 'back' : 'front', 0, 0, width, height, map, PAPER);
-  }
-  ctx.restore();
 }
 
 function identity(ctx, profile, date, avatar, p) {
@@ -242,4 +171,4 @@ function drawPoster(canvas, profile, lifetime, theme, avatar) {
   if (data.partial && data.totalSets) text(ctx, '仅统计已确认的组数', 340, 461, 11, p.sub, 500, 'right');
 }
 
-module.exports = { drawPortrait, drawPoster };
+module.exports = { drawPoster };

@@ -8,6 +8,15 @@
 
   <block wx:elif="{{ready && tab === 'muscle'}}">
     <!-- 部位来自整个档案。动作和课次始终带来源计划，不借用计划页签的 pid。 -->
+    <view class="card row between gap wrap" wx:if="{{attendance.length && hasPlan}}">
+      <view>
+        <text class="cap">近 12 周出勤</text>
+        <view><text class="kv num">{{trainedDays}}</text><text class="ku"> 天</text></view>
+      </view>
+      <view class="attendance-grid" aria-label="全部计划，每列为一周，绿色为训练日">
+        <view wx:for="{{attendance}}" wx:key="date" class="attendance-dot {{item.trained ? 'trained' : ''}} {{item.future ? 'future' : ''}}"></view>
+      </view>
+    </view>
     <view class="row between gap range-row">
       <view class="flex1">
         <text class="strong">全部计划</text>
@@ -222,9 +231,6 @@
           <view class="kv-row">
             <text class="kv num {{item.accent ? 'green' : ''}}">{{item.value == null ? '—' : item.value}}</text>
             <text class="ku" wx:if="{{item.unit}}">{{item.unit}}</text>
-          </view>
-          <view class="kpi-bar" wx:if="{{item.progress != null}}">
-            <view class="kpi-bar-fill" style="width: {{item.progress}}%"></view>
           </view>
           <text class="cap num" wx:if="{{item.sub}}">{{item.sub}}</text>
         </view>

@@ -2,9 +2,9 @@ const Guide = require('./exercise-guide');
 const Motion = require('./exercise-motion');
 
 // renderSvg 只输出 ASCII。用本地 data URI，不写用户文件，也不依赖网络。
-function picture(id, thumbnail) {
+function picture(id, thumbnail, phase = 0.7) {
   const svg = thumbnail
-    ? Motion.renderSvg(id, 0.7, { thumbnail: true })
+    ? Motion.renderSvg(id, phase, { thumbnail: true })
     : Motion.renderSvg(id, 1, { reducedMotion: true });
   if (!wx.arrayBufferToBase64) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   const bytes = new Uint8Array(svg.length);
@@ -42,4 +42,12 @@ function list(page, items) {
   return rows;
 }
 
-module.exports = { detail, list };
+// 纪录卡指向实际动作，未知动作不借用其他动作的示意图。
+function recordThumbnail(name, meta) {
+  const guide = Guide.get(name, meta);
+  if (guide.fallback) return '';
+  const phase = { barbell_back_squat: 0.03, barbell_rdl: 0.17, barbell_bench_press: 0.57, seated_dumbbell_press: 0.94 };
+  return picture(guide.motionId, true, phase[guide.motionId]);
+}
+
+module.exports = { detail, list, recordThumbnail };
