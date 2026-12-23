@@ -3635,6 +3635,28 @@
     return { sets: sets, reps: reps, volume: fix(volume) };
   }
 
+  // 训练档案与单计划统计使用同一日界、同一有效训练条件。不影响进阶回放。
+  function trainingAge(date, end) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return -1;
+    var time = Date.parse(date + 'T00:00:00Z');
+    if (!Number.isFinite(time) || time > end || new Date(time).toISOString().slice(0, 10) !== date) return -1;
+    return (end - time) / 86400000;
+  }
+
+  function recordActivity(it, rec) {
+    var entry = (rec.entries || {})[it.slotId];
+    if (!entry || entry.skip) return null;
+    if (it.inputMode === 'cardio' || equipOf(it.name, it.equip) === '有氧') {
+      var minutes = Number(it.minutes != null ? it.minutes : it.input);
+      return minutes > 0 && Number.isFinite(minutes) && it.judgment !== '跳过' ? { minutes: minutes } : null;
+    }
+    var work = recordWork(it, entry, rec.bw);
+    var judged = it.judgment !== '跳过' && entryHasData(entry, rec.deload);
+    if (work.sets === 0 || (work.sets === null && !judged)) return null;
+    work.judgment = judged ? classifyJudgment(it, rec.deload) : 'skip';
+    return work;
+  }
+
   // 同名动作的单只/总重、末组/总次数不具有可比性。榜单和动作详情共用这一口径。
   function recordMetric(it, entry) {
     var eq = equipOf(it.name, it.equip);
@@ -3656,9 +3678,12 @@
     return { kind: 'weight', basis: '最高重量', unit: unitOf(eq), value: weight };
   }
 
-  function buildStats(db) {
+  function buildStats(db, rp, asOf) {
     if (!db.days.length) return { profile: null, sessions: [], volume: { stacks: [] } };
-    var P = db.params || {}, rp = replay(db), S = rp.sessions;
+    rp = rp || replay(db);
+    var P = db.params || {}, S = rp.sessions;
+    var end = Date.parse((asOf || today()) + 'T00:00:00Z');
+    var sessions = 0, recentSessions = 0;
     var profile = derivePlanProfile(db, rp);
     var judged = { '加重': 0, '纪录': 0, '建议负重': 0, '完成': 0, '保持': 0, '减轻': 0, '减载': 0, '未完成': 0, '建议降阶': 0, '降阶': 0, '退阶': 0, '重置': 0 };
     var roleStat = { main: { n: 0, ok: 0 }, assist: { n: 0, ok: 0 }, accessory: { n: 0, ok: 0 }, cardio: { n: 0, ok: 0 } };
@@ -3666,6 +3691,8 @@
     var ups = 0, warns = 0, cardioMinutes = 0, cardioSessions = 0;
     var loads = {};
     S.forEach(function (s) {
+      var age = trainingAge(s.rec.date, end), trained = false;
+      if (age < 0) return;
       var load = loads[s.week] || (loads[s.week] = { main: 0, assist: 0, accessory: 0, cardio: 0 });
       var sessDeload = !!s.rec.deload;
       s.items.forEach(function (it) {
@@ -3674,11 +3701,13 @@
         if (sem === 'progress') ups += 1;
         if (sem === 'warn') warns += 1;
         var rk = it.inputMode === 'cardio' ? 'cardio' : normalizeRole(it.role, it.equip);
-        if (it.inputMode === 'cardio') {
-          var mins = Number(it.minutes != null ? it.minutes : it.input) || 0;
-          if (mins > 0 && it.judgment !== '跳过') { load.cardio += mins; cardioMinutes += mins; cardioSessions += 1; }
-        } else {
-          var work = recordWork(it, (s.rec.entries || {})[it.slotId], s.rec.bw);
+        var work = recordActivity(it, s.rec);
+        if (work) trained = true;
+        if (work && work.minutes) {
+          load.cardio += work.minutes;
+          cardioMinutes += work.minutes;
+          cardioSessions++;
+        } else if (work) {
           load[rk] += work.volume;
           totalVol += work.volume;
           reps += work.reps;
@@ -3694,6 +3723,10 @@
         }
         if (rk === 'accessory' && (it.judgment === '加重' || it.judgment === '建议负重')) accessoryAdd++;
       });
+      if (trained) {
+        sessions++;
+        if (age < 28) recentSessions++;
+      }
     });
     var pieSum = Object.keys(judged).reduce(function (a, k) { return a + judged[k]; }, 0);
     var pie = Object.keys(judged).filter(function (k) { return judged[k] > 0; }).map(function (k) {
@@ -3813,6 +3846,7 @@
     // 全模态个人最佳纪录（负重：最高重量+真实单位；自重：最佳次数；有氧：最长分钟）
     var prMap = Object.create(null), prs = [];
     S.forEach(function (s2) {
+      if (trainingAge(s2.rec.date, end) < 0) return;
       s2.items.forEach(function (it) {
         var entry = (s2.rec.entries || {})[it.slotId];
         if (!entryHasData(entry, s2.rec.deload) || it.deload || it.waveDeload || it.judgment === '跳过') return;
@@ -3849,8 +3883,6 @@
 
     // 指标汇总与 4 卡自适应 KPI 契约
     var round = P.__rounds ? roundInfo(db, rp) : null;
-    var planned = round ? null : Math.max(1, (Number(P.totalWeeks) || 8) * Math.max(1, (db.days || []).length));
-    var progress = round ? Math.round(round.done / round.total * 100) : Math.min(100, Math.round(S.length / planned * 100));
     var rateOf = function (st) { return st && st.n ? Math.round(st.ok / st.n * 100) : null; };
     var roleRates = {
       main: rateOf(roleStat.main),
@@ -3863,9 +3895,8 @@
     var avgCardio = cardioSessions ? Math.round(cardioMinutes / cardioSessions) : 0;
 
     var card1 = {
-      key: 'sessions', label: '训练次数', value: String(S.length), unit: round ? '次' : '/ ' + planned,
-      sub: round ? weekText(round.week, P) + ' · ' + round.done + '/' + round.total : (profile.continuous && S.length > planned ? ('已进行至第 ' + maxWeek + ' 周') : ''),
-      progress: progress
+      key: 'sessions', label: '训练次数', value: String(sessions), unit: '次',
+      sub: round ? weekText(round.week, P) + ' · ' + round.done + '/' + round.total : '近 4 周训练 ' + recentSessions + ' 次'
     };
     var card2;
     if (profile.mode === 'cardio') {
@@ -3936,7 +3967,7 @@
     return {
       profile: profile,
       kpi: {
-        sessions: S.length, planned: planned, progress: progress,
+        sessions: sessions, recentSessions: recentSessions,
         volume: volText, volumeKg: Math.round(totalVol), reps: reps,
         adds: judged['加重'], ups: ups, warns: warns,
         roleRates: roleRates, accessoryAdd: accessoryAdd,
@@ -3951,9 +3982,11 @@
   }
 
   // ---------- 视图模型：回顾 & 总结 ----------
-  function buildReview(db) {
+  function buildReview(db, rp, stats) {
     if (!db.days.length) return { progression: null, rules: [], logs: [], weekCards: [] };
-    var P = db.params, rp = replay(db), S = rp.sessions, stats = buildStats(db);
+    rp = rp || replay(db);
+    stats = stats || buildStats(db, rp);
+    var P = db.params, S = rp.sessions;
     var maxWeek = 0; S.forEach(function (s) { maxWeek = Math.max(maxWeek, s.week); });
     var weekCards = [], prevVol = null;
     for (var w = 1; w <= maxWeek; w++) {
@@ -4002,8 +4035,7 @@
     var firstDayName = (db.days[0] && db.days[0].name) || '第一次';
     if (!S.length) insights.push({ type: 'info', text: '还没有训练记录。去「训练」页完成' + firstDayName + '，数据会自动长出来。' });
     else {
-      var progressText = P.__rounds ? k.sessions + ' 次训练' : k.sessions + '/' + k.planned + ' 次训练（' + k.progress + '%）';
-      insights.push({ type: 'info', text: '已完成 ' + progressText + '，累计容量 ' + k.volume + '，共 ' + k.adds + ' 次加重。' + (k.warns ? '' : '目前没有预警，节奏正常。') });
+      insights.push({ type: 'info', text: '已完成 ' + k.sessions + ' 次训练，累计容量 ' + k.volume + '，共 ' + k.adds + ' 次加重。' + (k.warns ? '' : '目前没有预警，节奏正常。') });
       var lifts = liftSlots(db, rp);
       Object.keys(lifts).forEach(function (key) {
         var info = lifts[key], hist = [];
@@ -4148,7 +4180,7 @@
     var actPri = { warn: 0, tip: 1, up: 2, info: 3 };
     var rawActions = insights.filter(function (i) {
       if (i.type === 'trend') return false;
-      if (/^已完成 \d+\//.test(i.text)) return false;
+      if (/^已完成 \d+ 次训练/.test(i.text)) return false;
       if (/周容量 .*环比/.test(i.text)) return false;
       return true;
     }).map(function (i) { return { type: i.type, text: i.text }; });
@@ -5733,7 +5765,7 @@
     evaluate: evaluate, replay: replay, recommend: recommend, trainingPhase: trainingPhase, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     classifyJudgment: classifyJudgment, isHitOk: isHitOk, derivePlanProfile: derivePlanProfile,
-    recordMetric: recordMetric, recordWork: recordWork,
+    recordMetric: recordMetric, recordWork: recordWork, recordActivity: recordActivity, trainingAge: trainingAge,
     saveRecord: saveRecord, deleteRecord: deleteRecord, clearRecords: clearRecords, replaceDb: replaceDb, mergeDb: mergeDb, sameDb: sameDb, stampConfig: stampConfig, cfgPart: cfgPart, getRecord: getRecord, sessionResult: sessionResult, swapSlot: swapSlot, buildLibrary: buildLibrary, swapContext: swapContext, effectiveSlot: effectiveSlot,
     setBaseline: setBaseline, baselineList: baselineList, libValue: libValue, normalizeGoals: normalizeGoals, setPinnedGoal: setPinnedGoal, clearPinnedGoals: clearPinnedGoals, setPeriodChallenge: setPeriodChallenge, clearPeriodChallenge: clearPeriodChallenge,
     sessionTouched: sessionTouched, entryHasData: entryHasData, packOpenSession: packOpenSession, applyOpenSession: applyOpenSession, pickOpenSession: pickOpenSession,
