@@ -1466,6 +1466,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   },
   closeLog() {
     this.logOn = false;
+    this.logSlot = null;
     this.logScreen = null;
     this.logGateReps = '';
     this.setData({ logMoreOpen: false });
@@ -1612,42 +1613,45 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   armRest() {
     this.clearTimer();
     if (!this.restUntil) return;
-    this.timer = setInterval(() => {
-      const left = this.restUntil ? Math.ceil((this.restUntil - Date.now()) / 1000) : 0;
-      const inDetail = !!(this.logSlot && (!this.logScreen || this.logScreen === 'work') && (!this.restSlot || this.restSlot === this.logSlot));
-      if (left <= 0) {
-        this.restUntil = 0;
-        this.clearTimer();
-        wx.showToast({ title: '休息结束', icon: 'none' });
-        if (inDetail) this.refresh();
-        return;
+    this.timer = setInterval(() => this.tickRest(), 250);
+  },
+  tickRest() {
+    if (!this.restUntil) return;
+    const left = Math.ceil((this.restUntil - Date.now()) / 1000);
+    // 向 null 写入 'log.*' 会隐式创建只有倒计时的详情，导致列表被空页面替换。
+    const view = this.logOn ? this.data.log : this.data.qm;
+    const matches = view && view.slot && (!this.restSlot || view.slot === this.restSlot)
+      && (!this.logOn || (view.screen === 'work' && view.slot === this.logSlot));
+    if (left <= 0) {
+      this.restUntil = 0;
+      this.clearTimer();
+      wx.showToast({ title: '休息结束', icon: 'none' });
+      if (matches) this.refresh();
+      return;
+    }
+    if (!matches) return;
+    const urgent = left <= 10;
+    const text = fmtSec(left);
+    if (!this.logOn) {
+      this.setData({ 'qm.restActive': true, 'qm.restUrgent': urgent, 'qm.restText': text });
+      return;
+    }
+    const patch = {
+      'log.restActive': true,
+      'log.restUrgent': urgent,
+      'log.restText': text,
+      'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100))
+    };
+    if (urgent && !view.restUrgent && this.data.vm) {
+      const it = (this.data.vm.items || []).find((x) => x.slotId === view.slot);
+      if (it) {
+        const cue = MiniCompanion.buildRestCue(this.db(), this.data.vm, it, left, { date: this.date || GZ.today() });
+        patch['log.restCoachText'] = cue.text;
+        patch['log.restCoachMood'] = cue.mood;
+        patch['log.restCoachSrc'] = cue.src;
       }
-      if (inDetail) {
-        const urgent = left <= 10;
-        const patch = {
-          'log.restActive': true,
-          'log.restUrgent': urgent,
-          'log.restText': fmtSec(left),
-          'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100))
-        };
-        if (urgent && !(this.data.log && this.data.log.restUrgent) && this.data.vm) {
-          const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
-          if (it) {
-            const cue = MiniCompanion.buildRestCue(this.db(), this.data.vm, it, left, { date: this.date || GZ.today() });
-            patch['log.restCoachText'] = cue.text;
-            patch['log.restCoachMood'] = cue.mood;
-            patch['log.restCoachSrc'] = cue.src;
-          }
-        }
-        this.setData(patch);
-      } else if (!this.logOn && this.data.qm && (!this.restSlot || this.restSlot === this.data.qm.slot)) {
-        this.setData({
-          'qm.restActive': true,
-          'qm.restUrgent': left <= 10,
-          'qm.restText': fmtSec(left)
-        });
-      }
-    }, 250);
+    }
+    this.setData(patch);
   },
   logQuickEdit(e) {
     const k = e.currentTarget.dataset.k;
@@ -1979,12 +1983,11 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const left = Math.max(5, Math.ceil((this.restUntil - Date.now()) / 1000) + Number(e.currentTarget.dataset.d));
     this.restUntil = Date.now() + left * 1000;
     this.restTotal = Math.max(this.restTotal || 0, left);
-    this.setData({ 'log.restUrgent': left <= 10, 'log.restText': fmtSec(left), 'log.restPct': Math.max(0, Math.min(100, left / (this.restTotal || 1) * 100)) });
+    this.tickRest();
   },
   logSkipRest() {
     this.restUntil = 0;
     this.clearTimer();
-    this.logScreen = 'work';
     this.refresh();
   },
   openLogMore() {

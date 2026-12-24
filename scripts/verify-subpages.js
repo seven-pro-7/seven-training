@@ -189,7 +189,21 @@ function verifyMiniprogram() {
   trainReload.openLog(slotId);
   assert.strictEqual(trainReload.data.log.weight, steppedWeight, '小程序重进单动作页后重量应与列表一致');
   // 记一组 -> 更正该组重量 -> 返回列表同步
+  // 休息中返回列表后，旧的 logSlot 不能让计时器通过 setData('log.*') 重建空详情。
   trainReload.logSave();
+  assert.ok(trainReload.data.log.restActive);
+  trainReload.logBack();
+  trainReload.restUntil = Date.now() + 9000;
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log, null, '休息中返回后，下一帧必须仍在列表');
+  assert.ok(trainReload.data.qm.restUrgent);
+  trainReload.logRest({ currentTarget: { dataset: { d: 30 } } });
+  assert.strictEqual(trainReload.data.log, null, '列表调整休息时长不能打开详情');
+  assert.ok(!trainReload.data.qm.restUrgent);
+  trainReload.openLog(slotId);
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log.slot, slotId);
+  assert.ok(trainReload.data.log.restActive && trainReload.data.log.cta);
   trainReload.logSkipRest();
   trainReload.logFix({ currentTarget: { dataset: { i: '0' } } });
   trainReload.corStep({ currentTarget: { dataset: { k: 'w', d: '1' } } });
@@ -204,6 +218,23 @@ function verifyMiniprogram() {
   var listStepped = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0].weight;
   trainReload.openLog(slotId);
   assert.strictEqual(trainReload.data.log.weight, listStepped, '小程序列表改重后打开单动作页应立即同步');
+  trainReload.logBack();
+
+  // 2.6) 返回列表后从圆点记下一组，切动作、到期及重新进入详情。
+  trainReload.onQmDot({ currentTarget: { dataset: { slot: slotId, i: 1 } } });
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log, null, '从详情返回后在列表打卡不能重新打开详情');
+  assert.strictEqual(trainReload.data.qm.done, 2);
+  const otherSlot = trainReload.data.vm.items.find(it => it.slotId !== slotId).slotId;
+  trainReload.onRow({ currentTarget: { dataset: { slot: otherSlot } } });
+  trainReload.tickRest();
+  assert.ok(!trainReload.data.qm.restActive && !trainReload.data.log, '其他动作不显示本动作倒计时');
+  trainReload.onRow({ currentTarget: { dataset: { slot: slotId } } });
+  trainReload.restUntil = Date.now() - 1;
+  trainReload.tickRest();
+  assert.ok(!trainReload.data.qm.restActive && !trainReload.data.log, '列表倒计时到期后自动收起');
+  trainReload.openLog(slotId);
+  assert.strictEqual(trainReload.data.log.dots.filter(dot => dot.cls === 'done').length, 2);
   trainReload.logBack();
 
   // 3) plan -> session-detail -> openShare -> plan opens kept share-sheet without stacking
