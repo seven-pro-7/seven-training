@@ -7,13 +7,15 @@ const { getCtx, animateCanvas, cancelCanvasAnim } = require('../../utils/canvas.
 const Monthly = require('../../utils/monthly.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
+const authGate = require('../../utils/auth-gate.js');
 
 function comma(n) {
   return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-Page({
+Page(authGate.withGuestPrompts(['goPlan'], {
   data: {
+    authSheet: authGate.defaultData(),
     ready: false,
     bootLoading: false,
     hasPlan: false,
@@ -146,6 +148,9 @@ Page({
       focusKey: views.some(v => v.key === this.data.focusKey) ? this.data.focusKey : views[0].key
     };
   },
+
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   goPlan() {
     wx.switchTab({ url: '/pages/plan/plan' });
@@ -370,4 +375,4 @@ Page({
   closeShare() {
     this.setData({ shareOpen: false }, () => this.drawJourney());
   }
-});
+}));

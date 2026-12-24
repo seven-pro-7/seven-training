@@ -2,6 +2,7 @@ const GZ = require('../../utils/engine.js');
 const RecapCards = require('../../utils/recap-cards.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
+const authGate = require('../../utils/auth-gate.js');
 const { buildGoalsHub } = require('../../utils/stats-goals.js');
 
 const THEME_OPT = [
@@ -9,8 +10,9 @@ const THEME_OPT = [
   { id: 'light', label: '浅白' }
 ];
 
-Page({
+Page(authGate.withGuestPrompts(['goPlan'], {
   data: {
+    authSheet: authGate.defaultData(),
     ready: false,
     bootLoading: false,
     hasPlan: false,
@@ -53,6 +55,9 @@ Page({
   onUnload() {
     if (this._unsubCloud) this._unsubCloud();
   },
+
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   goPlan() {
     wx.switchTab({ url: '/pages/plan/plan' });
@@ -181,4 +186,4 @@ Page({
       fail: () => wx.showToast({ title: '生成图片失败', icon: 'none' })
     });
   }
-});
+}));

@@ -3,6 +3,7 @@ const Chart = require('../../utils/chart.js');
 const { buildLifetime, exerciseUrl } = require('../../utils/character');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
+const authGate = require('../../utils/auth-gate.js');
 const { getCtx, animateCanvas, cancelCanvasAnim, cancelAllCanvasAnims } = require('../../utils/canvas.js');
 
 const TITLES = {
@@ -110,8 +111,9 @@ function loadSummary(rp, isRounds, today) {
   return { volume: recent(volumes, 'kg'), cardio: recent(minutes, '分钟'), body: recent(bodyReps, '次') };
 }
 
-Page({
+Page(authGate.withGuestPrompts(['goPlan'], {
   data: {
+    authSheet: authGate.defaultData(),
     tab: 'muscle', range: 'all', region: '',
     ready: false, bootLoading: false, hasPlan: false, planMissing: false,
     regions: [], selectedRegion: null, days: [], attendance: [], weeks: [], trainedDays: 0,
@@ -154,6 +156,9 @@ Page({
     this.onHide();
     if (this._unsubCloud) this._unsubCloud();
   },
+
+  onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
+  onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   goPlan() {
     wx.switchTab({ url: '/pages/plan/plan' });
@@ -337,4 +342,4 @@ Page({
     if (tab !== 'power' || !this.data.chartsOpen || !hasWeightChart) return;
     this.drawChart('wt', (ctx, w, h, p) => Chart.presets.weight(ctx, w, h, vm.weightTrend[wtIdx], vm.totalWeeks, p));
   }
-});
+}));

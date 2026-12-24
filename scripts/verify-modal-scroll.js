@@ -9,6 +9,7 @@ const locks = {
   stats: ['characterOpen'],
   'stats-goals': ['periodSheetOpen', 'badgeOpen'],
   'stats-review': ['shareOpen'],
+  'trend-detail': [],
   'session-detail': ['shareOpen'],
   'session-edit': [], settings: [], library: ['detail'], onboarding: ['guideSheet']
 };
@@ -22,7 +23,11 @@ for (const route of require('../source/app.json').pages) {
   const meta = wxml.match(/^<page-meta page-style="{{\((.+)\) \? 'overflow: hidden; overscroll-behavior: none;' : ''}}" \/>/);
   assert.ok(meta, `${name} 的首节点须按弹层状态锁定或恢复页面滚动`);
   const fields = locks[name].slice();
-  if (wxml.includes('<auth-sheet')) fields.push('authSheet.show');
+  assert.match(wxml, /<auth-sheet\b[^>]*show="{{authSheet.show}}"/, `${name} 缺少登录弹层`);
+  if (wxml.includes('bindtap="goPlan"')) {
+    assert.match(wxml, /<auth-sheet\b[^>]*allow-guest="{{authSheet.allowGuest}}"[^>]*bind:success="onAuthSuccess"[^>]*bind:close="onAuthClose"/, `${name} 去选计划须支持游客续行`);
+  }
+  fields.push('authSheet.show');
   for (const field of fields) assert.ok(meta[1].includes(field), `${name} 漏锁 ${field}`);
   for (const mask of wxml.matchAll(/<view class="mask(?: action-mask)?"[^>]*>\s*<view [^>]*>/g)) {
     assert.match(mask[0], /class="mask-backdrop" catchtouchmove="noop"/, `${name} 只拦截遮罩，保留内部滚动`);
@@ -35,4 +40,4 @@ for (const route of require('../source/app.json').pages) {
 }
 assert.match(read('app.wxss'), /\.sheet \{[^}]*overflow-y: auto; overscroll-behavior: contain/);
 assert.match(read('components/auth-sheet/auth-sheet.wxml'), /class="as-backdrop" catchtouchmove="noop"/);
-console.log('ok  10 个页面弹层滚动锁、遮罩触摸隔离、嵌套图解与独立滚动区');
+console.log(`ok  ${Object.keys(locks).length} 个页面弹层滚动锁、遮罩触摸隔离、嵌套图解与独立滚动区`);

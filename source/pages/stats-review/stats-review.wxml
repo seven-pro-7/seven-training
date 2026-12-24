@@ -1,4 +1,4 @@
-<page-meta page-style="{{(shareOpen) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
+<page-meta page-style="{{(shareOpen || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page">
   <view class="card stats-boot" wx:if="{{bootLoading}}">
     <view class="stats-boot-bar"></view>
@@ -284,4 +284,5 @@
     program-id="{{viewPid}}"
     bind:close="closeShare"
   />
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" allow-guest="{{authSheet.allowGuest}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

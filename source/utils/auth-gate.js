@@ -21,26 +21,43 @@ function openSheet(pageInst, opts) {
   pageInst.setData({ authSheet: sheet });
 }
 
+// 只记在页面实例上；从「今天」主动进入首练时，沿用入口刚确认过的选择。
+function guestAllowed(page, version) {
+  if (page._guestVersion === version) return true;
+  if (page.route !== 'pages/onboarding/onboarding' || typeof getCurrentPages !== 'function') return false;
+  const stack = getCurrentPages();
+  const from = stack[stack.length - 2];
+  return stack[stack.length - 1] === page && from && from.route === 'pages/train/train' && from._guestVersion === version;
+}
+
+function browse(page, action, inputKey) {
+  if (page.data.authSheet.show) return;
+  const version = cloud.getSessionVersion();
+  if (cloud.isSignedIn() || guestAllowed(page, version)) return action && action();
+  // 输入值已经更新，取消也不回滚；同一输入框不逐字弹窗。
+  if (inputKey) {
+    const last = page._promptedInput;
+    if (last && last.version === version && last.key === inputKey) return;
+    page._promptedInput = { version, key: inputKey };
+    if (wx.hideKeyboard) wx.hideKeyboard();
+  }
+  page._authPending = { browse: action, version };
+  openSheet(page, { allowGuest: true });
+}
+
 // 只包装明确列出的浏览事件；生命周期、返回、关闭和写操作不走游客续行。
 function withGuestPrompts(actions, page) {
   actions.forEach((key) => {
     const action = page[key];
     page[key] = function (event) {
-      if (cloud.isSignedIn()) return action.call(this, event);
-      if (this.data.authSheet.show) return;
-      this._authPending = { browse: () => action.call(this, event) };
-      openSheet(this, { allowGuest: true });
+      return browse(this, () => action.call(this, event));
     };
   });
   return page;
 }
 
-// 输入时保留已填内容，同一输入框不逐字弹窗。
 function suggestOnInput(page, key) {
-  if (cloud.isSignedIn() || page.data.authSheet.show || page._promptedInput === key) return;
-  page._promptedInput = key;
-  if (wx.hideKeyboard) wx.hideKeyboard();
-  openSheet(page, { allowGuest: true });
+  browse(page, null, key);
 }
 
 function requireLogin(pageInst, onAuthed, opts) {
@@ -49,10 +66,11 @@ function requireLogin(pageInst, onAuthed, opts) {
   }
   if (!pageInst || typeof pageInst.setData !== 'function' || pageInst.data.authSheet.show) return false;
   pageInst._authPending = {
+    version: cloud.getSessionVersion(),
     fn: typeof onAuthed === 'function' ? onAuthed : null,
     opts: opts || {}
   };
-  openSheet(pageInst, opts);
+  openSheet(pageInst, { ...opts, allowGuest: false });
   return false;
 }
 
@@ -66,24 +84,26 @@ function handleSuccess(pageInst, detail) {
   if (typeof pageInst.refresh === 'function' && !(pending && pending.opts && pending.opts.skipRefreshBeforeResume)) {
     try { pageInst.refresh(); } catch (e) {}
   }
-  if (pending && pending.browse) return pending.browse();
-  if (pending && typeof pending.fn === 'function') {
+  if (!pending || pending.version !== cloud.getSessionVersion()) return;
+  if (pending.browse) return pending.browse();
+  if (typeof pending.fn === 'function') {
     return pending.fn(detail || {});
   }
 }
 
 function handleClose(pageInst, detail) {
-  if (!pageInst) return;
+  if (!pageInst || !pageInst.data.authSheet.show) return;
   const pending = pageInst._authPending;
   pageInst._authPending = null;
   if (typeof pageInst.setData === 'function') {
     pageInst.setData({ 'authSheet.show': false });
   }
-  // 若被拦截前 UI 控件（如 switch / input）已经乐观改变，取消后通过 refresh 还原未登录态显示
-  if (pending && pending.browse) {
-    if (detail && detail.continueAsGuest) return pending.browse();
-    return;
+  if (pending && 'browse' in pending) {
+    if (!detail || detail.continueAsGuest !== true || pending.version !== cloud.getSessionVersion()) return;
+    pageInst._guestVersion = pending.version;
+    return pending.browse && pending.browse();
   }
+  // 若被拦截前 UI 控件（如 switch / input）已经乐观改变，取消后通过 refresh 还原未登录态显示
   if (pending && typeof pageInst.refresh === 'function') {
     try { pageInst.refresh(); } catch (e) {}
   }
@@ -91,6 +111,7 @@ function handleClose(pageInst, detail) {
 
 module.exports = {
   defaultData,
+  browse,
   withGuestPrompts,
   suggestOnInput,
   openSheet,
