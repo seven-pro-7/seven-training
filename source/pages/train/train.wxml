@@ -10,6 +10,44 @@
     <view class="actual-chevron" aria-hidden="true"></view>
   </view>
 </template>
+<template name="last-effort">
+  <view class="qm-effort">
+    <view class="qm-eff-head"><text>末组还能做几次？</text><text class="hint">选填</text></view>
+    <view class="qm-eff-ops">
+      <view class="qm-eff-chip {{item.effort === 'easy' ? 'on' : ''}}" data-slot="{{item.slot}}" data-v="easy" bindtap="onQmEffort" aria-role="button">轻松<text>4 次以上</text></view>
+      <view class="qm-eff-chip {{item.effort === 'steady' ? 'on' : ''}}" data-slot="{{item.slot}}" data-v="steady" bindtap="onQmEffort" aria-role="button">刚好<text>2–3 次</text></view>
+      <view class="qm-eff-chip {{item.effort === 'hard' ? 'on' : ''}}" data-slot="{{item.slot}}" data-v="hard" bindtap="onQmEffort" aria-role="button">吃力<text>0–1 次</text></view>
+    </view>
+  </view>
+</template>
+<template name="trial-feedback">
+  <view class="trial-feedback">
+    <view class="trial-head">
+      <image wx:if="{{avatar}}" class="coach-avatar" src="{{avatar}}" mode="aspectFit" aria-hidden="true" />
+      <view>
+        <text class="trial-title">第一组感觉怎么样？</text>
+        <text class="trial-sub num">刚完成 {{f.firstWeight}} {{f.unit}} × {{f.reps}} 次</text>
+      </view>
+    </view>
+    <view class="trial-options">
+      <view class="trial-option {{f.feeling === 'light' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="light" bindtap="onTrialChoose" aria-role="button">太轻</view>
+      <view class="trial-option {{f.feeling === 'ok' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="ok" bindtap="onTrialChoose" aria-role="button">刚好</view>
+      <view class="trial-option {{f.feeling === 'heavy' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="heavy" bindtap="onTrialChoose" aria-role="button">太重</view>
+    </view>
+    <text class="trial-note">{{f.note}}</text>
+    <block wx:if="{{f.weight != null}}">
+      <view class="trial-step">
+        <view class="trial-btn" data-slot="{{f.slot}}" data-d="-1" bindtap="onTrialChoose" aria-role="button" aria-label="减轻剩余组重量">−</view>
+        <view class="trial-value num">{{f.weight}} <text class="trial-unit">{{f.unit}}</text></view>
+        <view class="trial-btn" data-slot="{{f.slot}}" data-d="1" bindtap="onTrialChoose" aria-role="button" aria-label="增加剩余组重量">+</view>
+      </view>
+      <text class="trial-sub num">第一组仍按 {{f.firstWeight}} {{f.unit}} 记录</text>
+      <button class="home-cta trial-apply" data-slot="{{f.slot}}" data-action="apply" bindtap="onTrialConfirm">接下来 {{f.remaining}} 组用 {{f.weight}} {{f.unit}}</button>
+    </block>
+    <button class="home-cta trial-apply" wx:elif="{{f.feeling}}" data-slot="{{f.slot}}" data-action="edit" bindtap="onTrialConfirm">手动调重</button>
+    <view class="text-link trial-keep" wx:if="{{f.weight !== f.current}}" data-slot="{{f.slot}}" data-action="keep" bindtap="onTrialConfirm" aria-role="button">{{f.weight != null ? '保持 ' + f.current + ' ' + f.unit : '暂不调整'}}</view>
+  </view>
+</template>
 <view class="page">
   <tab-state selected="{{0}}" blocked="{{!!(log || rest.show || closeConfirm || missSheet || celebrate || result || share.show || authSheet.show)}}" />
   <view class="set-screen screen-{{log.screen}} {{logMoreOpen || missSheet || closeConfirm || authSheet.show ? 'scroll-locked' : ''}}" wx:if="{{log}}">
@@ -32,6 +70,7 @@
       <view class="set-log">
         <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
       </view>
+      <template is="last-effort" wx:if="{{log.showEffort}}" data="{{item: log}}" />
       <view class="engine-card" wx:if="{{log.engineJudgment}}">
         <text class="engine-j">{{log.engineJudgment}}</text>
         <text class="engine-next">{{log.engineNext}}</text>
@@ -114,10 +153,12 @@
           <view class="detail-rest-btn is-skip" bindtap="logSkipRest">跳过</view>
         </view>
       </view>
-      <view class="coach-strip" wx:if="{{log.restActive && log.restCoachText}}">
+      <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback, avatar: companionEnabled ? companionSrc : ''}}" />
+      <view class="coach-strip" wx:elif="{{log.restActive && log.restCoachText}}">
         <image class="coach-avatar" src="{{log.restCoachSrc}}" mode="aspectFit" aria-label="训练伙伴" />
         <text class="coach-copy">{{log.restCoachText}}</text>
       </view>
+      <text wx:if="{{log.trialHint}}" class="trial-hint">{{log.trialHint}}</text>
       <view class="work-card is-amrap" wx:if="{{log.amrap}}">
         <view class="work-row" wx:if="{{!log.isCardio}}">
           <view class="work-label">
@@ -125,6 +166,7 @@
           </view>
           <view class="work-ctrl is-static {{log.canTapW ? 'is-tap' : ''}} {{log.quickEdit === 'weight' ? 'is-editing' : ''}}" data-k="weight" bindtap="{{log.canTapW ? 'logQuickEdit' : 'noop'}}">
             <text class="work-static num" wx:if="{{log.isBW}}">自重</text>
+            <text class="trial-onsite" wx:elif="{{log.needsWeight}}">现场试重 ✎</text>
             <block wx:else>
               <text class="work-static num {{log.manual ? 'is-custom' : ''}}">{{log.weight}}</text>
               <text class="work-static-u">{{log.unit}}</text>
@@ -142,7 +184,7 @@
           </view>
           <view class="work-qedit-ctrl">
             <view class="st-btn work-btn" data-k="w" data-d="-1" bindtap="logStep">−</view>
-            <input class="st-val work-val num" type="digit" value="{{log.weight}}" bindinput="onLogW" />
+            <input class="st-val work-val num" type="digit" value="{{log.weight}}" placeholder="重量" bindinput="onLogW" />
             <view class="st-btn work-btn" data-k="w" data-d="1" bindtap="logStep">+</view>
             <text class="work-static-u">{{log.unit}}</text>
           </view>
@@ -166,6 +208,7 @@
             </view>
             <view class="work-info-val">
               <text class="work-info-n" wx:if="{{log.isBW}}">自重</text>
+              <text class="trial-onsite" wx:elif="{{log.needsWeight}}">现场试重</text>
               <block wx:else>
                 <text class="work-info-n num {{log.manual ? 'is-custom' : ''}}">{{log.weight}}</text>
                 <text class="work-info-u">{{log.unit}}</text>
@@ -193,7 +236,7 @@
           </view>
           <view class="work-qedit-ctrl">
             <view class="st-btn work-btn" data-k="w" data-d="-1" bindtap="logStep">−</view>
-            <input class="st-val work-val num" type="digit" value="{{log.weight}}" bindinput="onLogW" />
+            <input class="st-val work-val num" type="digit" value="{{log.weight}}" placeholder="重量" bindinput="onLogW" />
             <view class="st-btn work-btn" data-k="w" data-d="1" bindtap="logStep">+</view>
             <text class="work-static-u">{{log.unit}}</text>
           </view>
@@ -217,6 +260,7 @@
         </view>
       </view>
       <text class="hint work-hint" wx:if="{{log.hint}}">{{log.hint}}</text>
+      <template is="last-effort" wx:if="{{log.showEffort}}" data="{{item: log}}" />
       <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row" data-i="{{log.collapsedIndex}}" bindtap="logFix"><text>{{log.collapsed}}</text><text class="fix">更正</text></view></view>
       <view class="set-log" wx:elif="{{log.rows.length}}">
         <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
@@ -309,6 +353,7 @@
                 <view class="wt">
                   <block wx:if="{{block.item.isCardio}}"><text class="kg num">{{block.item.weightText}}</text><text class="unit">{{block.item.weightUnit}}</text></block>
                   <block wx:elif="{{block.item.isBW}}"><text class="kg bw">自重</text><text class="unit is-empty"></text></block>
+                  <text wx:elif="{{block.item.needsWeight}}" class="trial-onsite">现场试重</text>
                   <block wx:else><text class="kg num {{block.item.manual ? 'manual' : ''}}">{{block.item.weightText}}</text><text class="unit">{{block.item.weightUnit}}</text></block>
                 </view>
               </view>
@@ -340,6 +385,7 @@
                 <block wx:elif="{{qm.isBW}}">
                   <text class="qm-head-kg bw">自重</text>
                 </block>
+                <text wx:elif="{{qm.needsWeight}}" class="trial-onsite">现场试重 ✎</text>
                 <block wx:else>
                   <text class="qm-head-kg num {{qm.manual ? 'is-custom' : ''}}">{{qm.weight}}</text>
                   <text class="qm-head-u">{{qm.unit}}</text>
@@ -349,10 +395,11 @@
             </view>
 
             <block wx:if="{{!qm.skipped}}">
+              <text wx:if="{{qm.trialHint}}" class="trial-hint">{{qm.trialHint}}</text>
               <view class="qm-wedit" wx:if="{{qm.editW && qm.canTapW}}">
                 <view class="qm-w-step">
                   <view class="qm-w-btn" data-slot="{{qm.slot}}" data-d="-1" bindtap="onWStep">−</view>
-                  <input class="qm-w-in num" type="digit" value="{{qm.weight}}" data-slot="{{qm.slot}}" bindinput="onWTyping" bindblur="onWInput" bindconfirm="onWInput" />
+                  <input class="qm-w-in num" type="digit" value="{{qm.needsWeight ? '' : qm.weight}}" placeholder="实际重量" data-slot="{{qm.slot}}" bindinput="onWTyping" bindblur="onWInput" bindconfirm="onWInput" />
                   <view class="qm-w-btn" data-slot="{{qm.slot}}" data-d="1" bindtap="onWStep">+</view>
                   <text class="qm-w-u">{{qm.unit}}</text>
                 </view>
@@ -419,14 +466,8 @@
                 </view>
               </view>
 
-              <view class="qm-effort" wx:if="{{qm.showEffort}}">
-                <text class="qm-eff-k">体感</text>
-                <view class="qm-eff-ops">
-                  <text class="qm-eff-chip {{qm.effort === '轻松' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="轻松" bindtap="onQmEffort">轻松</text>
-                  <text class="qm-eff-chip {{qm.effort === '刚好' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="刚好" bindtap="onQmEffort">刚好</text>
-                  <text class="qm-eff-chip {{qm.effort === '吃力' ? 'on' : ''}}" data-slot="{{qm.slot}}" data-v="吃力" bindtap="onQmEffort">吃力</text>
-                </view>
-              </view>
+              <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback, avatar: companionEnabled ? companionSrc : ''}}" />
+              <template is="last-effort" wx:if="{{qm.showEffort}}" data="{{item: qm}}" />
 
               <view class="qm-verdict" wx:if="{{qm.preview}}">
                 <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
@@ -434,7 +475,8 @@
               </view>
 
               <view class="qm-result" wx:if="{{!qm.allDone}}">
-                <text class="qm-act primary" wx:if="{{qm.hasAutoRemaining && !qm.gateOpen}}" data-slot="{{qm.slot}}" bindtap="onQmAll">{{qm.fillLabel || '按目标完成'}}</text>
+                <text class="qm-act primary trial-fill" wx:if="{{qm.needsWeight && !qm.editW}}" data-slot="{{qm.slot}}" data-k="weight" bindtap="onQmQuickEdit">填写实际重量</text>
+                <text class="qm-act primary" wx:elif="{{!qm.needsWeight && qm.hasAutoRemaining && !qm.gateOpen}}" data-slot="{{qm.slot}}" bindtap="onQmAll">{{qm.fillLabel || '按目标完成'}}</text>
                 <text class="qm-act primary" wx:elif="{{qm.isCardio && !qm.gateOpen}}" data-slot="{{qm.slot}}" bindtap="onQmAll">记录本次有氧</text>
                 <text class="qm-act" wx:if="{{!qm.isCardio}}" data-slot="{{qm.slot}}" bindtap="openMissSheet">未完成</text>
               </view>
@@ -610,7 +652,7 @@
     <view class="action-sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="as-group">
-        <view class="as-row" bindtap="onLogTargetComplete" aria-role="button">
+        <view class="as-row" wx:if="{{!log.needsWeight}}" bindtap="onLogTargetComplete" aria-role="button">
           <view class="as-copy">
             <text class="as-title">按目标完成</text>
             <text class="as-sub">{{log.targetSub}}</text>
