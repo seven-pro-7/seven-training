@@ -16,14 +16,14 @@
   overflow: hidden;
   padding: 0 28rpx;
   margin: 0;
-  background: radial-gradient(circle at 96rpx 58rpx, var(--mint-wash), var(--mint-soft) 190rpx, var(--card) 410rpx);
+  background: radial-gradient(circle at 96rpx 58rpx, var(--mint-wash), var(--mint-soft) 132rpx, var(--card) 340rpx);
 }
-.identity { min-height: 238rpx; }
+.identity { min-height: 184rpx; padding: 10rpx 0; }
 .portrait {
   position: relative;
   display: flex;
   justify-content: center;
-  width: 220rpx;
+  width: 152rpx;
   margin-right: 28rpx;
   flex-shrink: 0;
 }
@@ -32,30 +32,30 @@
   align-items: center;
   justify-content: center;
   position: relative;
-  width: 196rpx;
-  height: 196rpx;
+  width: 130rpx;
+  height: 130rpx;
   border: 2rpx solid var(--mint-border);
   border-top-color: var(--mint);
   border-bottom-color: var(--mint);
   border-radius: 50%;
-  box-shadow: 0 0 0 12rpx var(--mint-wash), 0 0 0 14rpx rgba(255,255,255,0.65), 0 0 0 28rpx var(--mint-soft), 0 0 0 30rpx rgba(255,255,255,0.55);
+  box-shadow: 0 0 0 8rpx var(--mint-wash), 0 0 0 10rpx rgba(255,255,255,0.65);
 }
 .orbit::before, .orbit::after {
   content: "";
   position: absolute;
-  top: 56rpx;
-  left: 2rpx;
-  width: 12rpx;
-  height: 12rpx;
+  top: 36rpx;
+  left: -2rpx;
+  width: 10rpx;
+  height: 10rpx;
   border: 2rpx solid var(--card);
   border-radius: 50%;
   background: var(--mint);
 }
-.orbit::after { top: 20rpx; left: 160rpx; }
+.orbit::after { top: 10rpx; left: 101rpx; }
 .avatar {
-  width: 176rpx;
-  height: 176rpx;
-  border: 6rpx solid var(--card);
+  width: 116rpx;
+  height: 116rpx;
+  border: 4rpx solid var(--card);
   border-radius: 50%;
 }
 .initial {
@@ -64,14 +64,15 @@
   justify-content: center;
   background: var(--mint-wash);
   color: var(--mint-deep);
-  font-size: 72rpx;
+  font-size: var(--fs-subpage);
   font-weight: 700;
 }
 .crest {
   position: absolute;
-  bottom: -14rpx;
-  gap: 6rpx;
-  padding: 4rpx 10rpx;
+  bottom: -20rpx;
+  white-space: nowrap;
+  gap: 4rpx;
+  padding: 4rpx 8rpx;
   font-size: var(--fs-meta);
   font-weight: 600;
   background: var(--mint-wash);
@@ -90,9 +91,9 @@
 .identity-name { margin-right: 44px; font-size: var(--fs-metric); font-weight: 700; }
 .identity-name image { flex-shrink: 0; width: 30rpx; height: 30rpx; margin-left: 12rpx; }
 .total { align-items: baseline; gap: 10rpx; flex-wrap: wrap; margin-top: 4rpx; font-weight: 600; }
-.total .num { font-size: 88rpx; line-height: 1.15; font-weight: 700; letter-spacing: -0.04em; }
+.total .num { font-size: var(--fs-page); line-height: 1.15; font-weight: 700; letter-spacing: -0.04em; }
 .total .cap { font-weight: 400; }
-.total.large-count .num { font-size: 72rpx; }
+.total.large-count .num { font-size: var(--fs-subpage); }
 .history-values {
   position: relative;
   display: grid;
@@ -108,7 +109,32 @@
 /* 中间的画布只绘制图形；各轴实绩与详情保留原生文字和独立触区。 */
 .radar-heading, .axis-detail, .traits { border-top: 1px solid var(--line); }
 .radar-heading { min-height: 44px; gap: 8rpx; }
-.radar-note { padding: 0 0 20rpx; text-align: center; }
+.radar-title { min-height: 44px; padding-right: 24rpx; gap: 12rpx; }
+.info-mark {
+  position: relative;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border: 1px solid currentColor;
+  color: var(--label2);
+  border-radius: 50%;
+}
+.info-mark.active { color: var(--mint-deep); background: var(--mint-soft); }
+.info-mark::before, .info-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: currentColor;
+  border-radius: 2px;
+  width: 2px;
+  top: 2px;
+  height: 2px;
+}
+.info-mark::after { top: 5px; height: 6px; }
+.radar-tip { padding: 18rpx 22rpx; background: var(--fill2); border-radius: var(--r-md); line-height: 1.55; margin-bottom: 16rpx; color: var(--label); }
+.radar-tip view + view { margin-top: 8rpx; }
+.radar-empty { padding-bottom: 20rpx; text-align: center; }
 .axes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -137,10 +163,18 @@
 .axis-value { font-size: var(--fs-title); font-weight: 700; }
 .axis-value.long { font-size: var(--fs-sub); }
 .axis-detail .flex1 { overflow-wrap: anywhere; }
-.axis-detail, .traits { min-height: 116rpx; padding: 12rpx 0; box-sizing: border-box; }
-.axis-detail { font-size: var(--fs-sub); }
-.axis-detail .sources { display: flex; flex-wrap: wrap; gap: 8rpx 20rpx; padding-bottom: 10rpx; }
-.sources text { flex: 1 0 45%; overflow-wrap: anywhere; }
+.traits { min-height: 116rpx; padding: 12rpx 0; box-sizing: border-box; }
+.axis-detail { font-size: var(--fs-sub); padding-bottom: 12rpx; }
+.axis-peak { margin-left: 16rpx; }
+.sources { padding-bottom: 8rpx; }
+.source-row { gap: 16rpx; min-height: 50rpx; font-size: var(--fs-meta); }
+.source-name { width: 33%; overflow-wrap: anywhere; }
+.source-value { text-align: right; min-width: 118rpx; font-weight: 600; }
+.bar-track, .bar-fill { height: 14rpx; border-radius: var(--r-pill); }
+.bar-track, .week-dot { background: var(--fill-active); }
+.bar-fill { background: var(--mint); min-width: 1px; }
+.source-row:first-child .bar-fill, .week-dot.trained { background: var(--mint-deep); }
+.week-dot { width: 22rpx; height: 22rpx; border-radius: 50%; }
 .trait .cap { margin-top: 4rpx; }
 .trait { min-height: 44px; gap: 12rpx; overflow-wrap: anywhere; }
 .trait + .trait { padding-left: 20rpx; border-left: 1px solid var(--line); }

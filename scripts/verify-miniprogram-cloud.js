@@ -1023,7 +1023,12 @@ async function runRuntimeChecks() {
   assert.strictEqual(lifetime.sessions, 34);
   assert.ok(lifetime.totalSets > 0 && !lifetime.days);
   const training = pages.stats.data.training;
-  assert.deepStrictEqual(training.axes.map(a => a.label), ['推力', '拉力', '臀腿', '进阶', '动作次数', '训练天数']);
+  assert.deepStrictEqual(training.axes.map(a => a.label), ['推力', '拉力', '蹲力', '进阶', '容量', '自律']);
+  assert.strictEqual(pages.stats.data.radarHelp, false);
+  pages.stats.toggleRadarHelp();
+  assert.strictEqual(pages.stats.data.radarHelp, true);
+  pages.stats.closeRadarHelp();
+  assert.strictEqual(pages.stats.data.radarHelp, false);
   assert.ok(training.comparable && training.traits.length > 0 && training.traits.length <= 2);
   for (const axis of training.axes) {
     pages.stats.onAxis({ currentTarget: { dataset: { id: axis.id } } });

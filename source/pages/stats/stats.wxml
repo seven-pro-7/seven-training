@@ -1,4 +1,4 @@
-<view class="page stats-page">
+<view class="page stats-page" bindtap="closeRadarHelp">
   <view class="card stats-boot" wx:if="{{bootLoading}}">
     <view class="stats-boot-bar"></view>
     <view class="stats-boot-bar is-short"></view>
@@ -59,8 +59,18 @@
     </view>
 
     <view class="radar-heading row between">
-      <text class="strong">近 4 周{{training.comparable ? '训练雷达' : '训练'}}</text>
+      <view class="row strong radar-title" catchtap="toggleRadarHelp" aria-role="button"
+        aria-expanded="{{radarHelp}}" aria-label="近 4 周训练指标的计算方式">
+        <text>近 4 周{{training.comparable ? '训练雷达' : '训练'}}</text>
+        <view class="info-mark {{radarHelp ? 'active' : ''}}"></view>
+      </view>
       <view wx:if="{{lifetime.totalSets || lifetime.partial}}" class="detail-link" bindtap="openTrend" data-tab="muscle" aria-role="button">部位分布 ›</view>
+    </view>
+    <view class="radar-tip cap" wx:if="{{radarHelp}}">
+      <view wx:if="{{training.comparable}}">外圈是各项近 12 周内连续 4 周的最高值。空心点表示仅本期有记录。</view>
+      <view wx:else>汇总所有计划近 28 天的记录。有往期训练且本期至少三项有数据时显示雷达。</view>
+      <view wx:if="{{selectedAxis}}">{{selectedAxis.help}}</view>
+      <view wx:else>点指标看明细。蹲力包括深蹲、硬拉等下肢训练，自律按训练天数计算。</view>
     </view>
     <view class="axes {{training.comparable ? 'with-chart' : training.axes.length <= 2 ? 'compact' : ''}}">
       <view wx:for="{{training.axes}}" wx:key="id" class="axis {{selectedAxis.id === item.id ? 'picked' : ''}}"
@@ -69,27 +79,41 @@
           <image src="/assets/stats/{{item.id === 'growth' ? 'growth-axis' : item.id}}.png" />
           <text>{{item.label}}</text>
         </view>
-        <view wx:if="{{item.value != null}}"><text class="num axis-value {{item.value >= 10000 || (item.unit === '分钟' && item.value >= 1000) ? 'long' : ''}}">{{item.value}}</text><text class="history-unit">{{item.unit}}</text></view>
+        <view wx:if="{{item.value != null}}"><text class="num axis-value {{item.display.compact ? 'long' : ''}}">{{item.display.number}}</text><text class="history-unit">{{item.display.unit}}</text></view>
         <text wx:else class="muted">—</text>
       </view>
       <view wx:if="{{training.comparable}}" class="radar-art" bindtap="replayRadar" aria-role="button" aria-label="重新展开训练雷达">
         <canvas wx:if="{{!characterOpen}}" id="c_radar" type="2d" class="radar-canvas"></canvas>
       </view>
     </view>
-    <view class="cap radar-note" wx:if="{{!selectedAxis}}">
-      <view>{{training.note}}</view>
-      <view wx:if="{{training.hasFirst}}">空心点表示只有本期记录</view>
-    </view>
+    <view class="cap radar-empty" wx:if="{{training.empty && !selectedAxis}}">近 4 周暂无训练记录</view>
     <view class="axis-detail" wx:if="{{selectedAxis}}">
       <view class="row between gap">
-        <view class="strong flex1">{{selectedAxis.label}} · {{selectedAxis.note}}</view>
+        <view class="flex1">
+          <text class="strong">{{selectedAxis.weeks ? '训练日历' : selectedAxis.id === 'growth' ? '进阶分布' : selectedAxis.id === 'lower' ? '下肢动作' : '动作分布'}}</text>
+          <text class="cap axis-peak">{{selectedAxis.note}}</text>
+        </view>
         <view class="icon-btn green" bindtap="onAxis" aria-role="button">收起</view>
       </view>
-      <view class="sources cap num">
-        <text wx:for="{{selectedAxis.detail}}" wx:key="*this" wx:if="{{index < 6 || sourcesOpen}}">{{item}}</text>
+      <view class="sources num">
+        <view wx:for="{{selectedAxis.weeks}}" wx:key="range" class="source-row row" aria-label="{{item.range}} 训练 {{item.count}} 天">
+          <text class="source-name">{{item.range}}</text>
+          <view class="week-dots flex1 row between">
+            <view wx:for="{{item.days}}" wx:for-item="day" wx:key="date" class="week-dot {{day.trained ? 'trained' : ''}}" aria-label="{{day.date}} {{day.trained ? '训练' : '休息'}}"></view>
+          </view>
+          <text class="source-value">{{item.count}} 天</text>
+        </view>
+        <block wx:for="{{selectedAxis.bars}}" wx:key="name">
+          <view class="source-row row" wx:if="{{index < 6 || sourcesOpen}}">
+            <text class="source-name">{{item.name}}</text>
+            <view class="bar-track flex1"><view class="bar-fill" style="width: {{item.percent}}%"></view></view>
+            <text class="source-value">{{item.value}} {{selectedAxis.unit}}</text>
+          </view>
+        </block>
+        <view wx:if="{{selectedAxis.value === 0 && !selectedAxis.weeks && selectedAxis.peak}}" class="cap">本期 0 {{selectedAxis.unit}}</view>
       </view>
-      <view wx:if="{{selectedAxis.detail.length > 6}}" class="detail-link green" bindtap="toggleSources" aria-role="button">
-        {{sourcesOpen ? '仅看前 6 项' : '查看全部 ' + selectedAxis.detail.length + ' 项'}}
+      <view wx:if="{{selectedAxis.bars.length > 6}}" class="detail-link green" bindtap="toggleSources" aria-role="button">
+        {{sourcesOpen ? '仅看前 6 项' : '查看全部 ' + selectedAxis.bars.length + ' 项'}}
       </view>
     </view>
     <view wx:if="{{!selectedAxis && training.traits.length}}" class="traits row">

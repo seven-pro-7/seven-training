@@ -85,7 +85,6 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
       if (!trained) return;
       if (bucket) {
         bucket.discipline = 1;
-        bucket.sessions++;
         bucket.minutes += minutes;
       }
       sessions++;
@@ -119,7 +118,7 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
   return {
     sessions, firstDate: days.length ? days[0].date : '', days, attendance, recent,
     weeklyMinutes: recent ? weeklyMinutes.slice(weekday === 0 ? -6 : -5) : weeklyMinutes,
-    ...(timeline ? { training: Training.build(timeline) } : {}),
+    ...(timeline ? { training: Training.build(timeline, today) } : {}),
     regions, totalSets, partial, focus: focus ? focus.id : '', headline,
     hasBodyweight, volume: Math.round(volume), reps, cardioMinutes, advances
   };

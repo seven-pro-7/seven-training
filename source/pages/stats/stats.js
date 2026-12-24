@@ -16,7 +16,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
     authSheet: authGate.defaultData(),
     ready: false, bootLoading: false, hasPlan: false,
     programs: [], viewPid: '', viewPlanName: '', readOnly: false,
-    profile: {}, lifetime: null, training: null, selectedAxis: null, sourcesOpen: false,
+    profile: {}, lifetime: null, training: null, selectedAxis: null, sourcesOpen: false, radarHelp: false,
     characterOpen: false, planCards: [], records: []
   },
 
@@ -43,6 +43,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
 
   onHide() {
     this._hidden = true;
+    this.closeRadarHelp();
     this.stopRadar();
   },
 
@@ -82,6 +83,14 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
 
   closeCharacter() {
     this.setData({ characterOpen: false }, () => this.drawRadar());
+  },
+
+  toggleRadarHelp() {
+    this.setData({ radarHelp: !this.data.radarHelp });
+  },
+
+  closeRadarHelp() {
+    if (this.data.radarHelp) this.setData({ radarHelp: false });
   },
 
   onAxis(e) {
@@ -164,7 +173,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
       const bootLoading = !!(cloud.isSignedIn() && cloud.isBootstrapping());
       this.setData({
         ready: true, bootLoading,
-        hasPlan: false, programs: [], profile, lifetime: null, training: null, selectedAxis: null, characterOpen: false,
+        hasPlan: false, programs: [], profile, lifetime: null, training: null, selectedAxis: null, characterOpen: false, radarHelp: false,
         viewPid: '', viewPlanName: '', readOnly: false, planCards: [], records: []
       });
       return;

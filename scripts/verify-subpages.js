@@ -271,8 +271,11 @@ function verifyMiniprogram() {
   const focus = stats.data.lifetime.focus;
   assert.ok(focus);
   stats.onAxis(event({ id: 'lower' }));
-  assert.ok(stats.data.selectedAxis.detail && stats.data.selectedAxis.note);
+  assert.ok(stats.data.selectedAxis.bars.length && stats.data.selectedAxis.note);
+  stats.toggleSources();
+  assert.ok(stats.data.sourcesOpen);
   stats.onAxis(event({ id: 'push' }));
+  assert.strictEqual(stats.data.sourcesOpen, false);
   assert.strictEqual(stats.data.selectedAxis.id, 'push');
   stats.onAxis(event({ id: 'push' }));
   assert.strictEqual(stats.data.selectedAxis, null);
