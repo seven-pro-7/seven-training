@@ -17,7 +17,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
     ready: false, bootLoading: false, hasPlan: false,
     programs: [], viewPid: '', viewPlanName: '', readOnly: false,
     profile: {}, lifetime: null, training: null, selectedAxis: null, sourcesOpen: false, radarHelp: false,
-    characterOpen: false, planCards: [], records: []
+    characterOpen: false, planSummary: null, records: []
   },
 
   onLoad() {
@@ -174,7 +174,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
       this.setData({
         ready: true, bootLoading,
         hasPlan: false, programs: [], profile, lifetime: null, training: null, selectedAxis: null, characterOpen: false, radarHelp: false,
-        viewPid: '', viewPlanName: '', readOnly: false, planCards: [], records: []
+        viewPid: '', viewPlanName: '', readOnly: false, planSummary: null, records: []
       });
       return;
     }
@@ -210,11 +210,9 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
     const viewDb = cached ? cached.view : GZ.planView(rawDb, pid);
     const rp = cached ? cached.rp : GZ.replay(viewDb);
     const stats = GZ.buildStats(viewDb, rp);
-    const highlights = Character.planHighlights(stats);
-    const power = highlights.find(h => h.tab === 'power');
-    const records = power ? power.records.map(pr => ({
+    const records = Character.bestRecords(stats).map(pr => ({
       ...pr, src: recordThumbnail(pr.name, GZ.libFindIn(viewDb, pr.name))
-    })) : [];
+    }));
 
     return {
       ready: true,
@@ -225,7 +223,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
       viewPlanName: curProg ? curProg.name : '',
       readOnly,
       planSessions: stats.kpi.sessions,
-      planCards: highlights.filter(h => h.tab !== 'power').reverse(),
+      planSummary: Character.planSummary(stats),
       records
     };
   }

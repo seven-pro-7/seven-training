@@ -33,7 +33,21 @@
       </view>
     </view>
 
+    <view class="card" wx:if="{{recap.actions && recap.actions.length}}">
+      <view class="card-title"><text class="t">下次训练建议</text></view>
+      <view class="rc-act-list">
+        <view class="rc-act-item tone-{{item.type}}" wx:for="{{recap.actions}}" wx:key="text">
+          <text class="rc-dot"></text>
+          <text class="rc-act-t">{{item.text}}</text>
+        </view>
+      </view>
+    </view>
+
     <view class="list">
+      <view wx:if="{{hasLoad}}" class="cell tap" bindtap="openLoad" aria-role="button">
+        <text class="rc-ln flex1">训练负荷走势</text>
+        <text class="chev">›</text>
+      </view>
       <view class="cell tap" bindtap="openQuality" aria-role="button">
         <text class="rc-ln flex1">动作达标情况</text>
         <text class="chev">›</text>
@@ -42,16 +56,6 @@
         <text class="rc-ln flex1">月度报告</text>
         <text class="cap">仅本计划</text>
         <text class="chev">›</text>
-      </view>
-    </view>
-
-    <view class="card" wx:if="{{recap.actions && recap.actions.length}}">
-      <view class="card-title"><text class="t">下步关注</text></view>
-      <view class="rc-act-list">
-        <view class="rc-act-item tone-{{item.type}}" wx:for="{{recap.actions}}" wx:key="text">
-          <text class="rc-dot"></text>
-          <text class="rc-act-t">{{item.text}}</text>
-        </view>
       </view>
     </view>
 

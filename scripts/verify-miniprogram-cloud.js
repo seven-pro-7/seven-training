@@ -1044,12 +1044,12 @@ async function runRuntimeChecks() {
   assert.equal(traitDetail.content, training.traits[0].desc);
   assert.equal(traitDetail.title, training.traits[0].title);
   assert.ok(!lifetime.training && !lifetime.planCounts, '分享摘要不含雷达或分计划计数');
-  assert.deepStrictEqual(pages.stats.data.planCards.map(h => h.tab), ['review', 'load']);
-  const count = pages.stats.data.planCards[0];
+  assert.ok(!pages.stats.data.planCards);
+  const planSummary = pages.stats.data.planSummary;
   assert.strictEqual(pages.stats.data.planSessions, 34);
-  assert.strictEqual(count.value, 14);
-  assert.strictEqual(count.unit, '次');
-  assert.ok(count.sub.includes('前 4 周') && !count.progress);
+  assert.match(planSummary.text, /近 4 周训练 14 次/);
+  assert.match(planSummary.title, /训练次数持平/);
+  assert.ok(!planSummary.progress);
   assert.ok(pages.stats.data.records.length && pages.stats.data.records.length <= 4);
   const current = pages.stats.data.programIndex;
   const other = pages.stats.data.programs.findIndex(p => p.id !== gzPid);
@@ -1058,7 +1058,7 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.stats.data.lifetime, lifetime, '选计划不重算终身履历');
   assert.strictEqual(pages.stats.data.training, training);
   assert.strictEqual(pages.stats.data.readOnly, true);
-  assert.strictEqual(pages.stats.data.planCards.length, 0);
+  assert.strictEqual(pages.stats.data.planSummary, null);
   assert.strictEqual(pages.stats.data.records.length, 0);
   pages.stats.onSwitchProgram({ detail: { value: current } });
   assert.strictEqual(pages.stats.data.viewPid, gzPid);

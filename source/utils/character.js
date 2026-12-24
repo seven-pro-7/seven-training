@@ -147,53 +147,51 @@ function primaryMetric(facts) {
 }
 
 function quantity(key, n) {
-  if (key === 'volumeKg' && n >= 1000) return { value: (n / 1000).toFixed(1), unit: '吨' };
-  return { value: Math.round(n), unit: key === 'volumeKg' ? 'kg' : key === 'cardioMinutes' ? '分钟' : '次' };
+  if (key === 'volumeKg' && n >= 1000) return `${(n / 1000).toFixed(1)} 吨`;
+  return `${GZ.fmtW(n)} ${{ volumeKg: 'kg', cardioMinutes: '分钟', reps: '次' }[key]}`;
 }
 
-function change(current, previous, key) {
-  const diff = Math.round(current[key]) - Math.round(previous[key]);
-  if (!diff) return '与前 4 周持平';
-  const { value, unit } = quantity(key, Math.abs(diff));
-  return `比前 4 周${diff > 0 ? '多' : '少'} ${value} ${unit}`;
-}
-
-function planHighlights(vm, today = GZ.today()) {
-  const { kpi, prs, profile } = vm;
-  if (!kpi || !kpi.sessions) return [];
-  const cards = [];
-  if (prs.length) {
-    // 纪录沿用近 30 天窗口；previous 已由引擎按动作、单位和口径分组，排除同一课次。
-    const since = dateAt(Date.parse(today + 'T00:00:00Z') - 29 * DAY);
-    const improved = p => {
-      if (!(Number.isFinite(p.previous) && p.previous > 0 && Number.isFinite(p.wn) && p.wn > p.previous)) return false;
-      const time = Date.parse(p.fullDate + 'T00:00:00Z');
-      return p.fullDate >= since && p.fullDate <= today && Number.isFinite(time) && dateAt(time) === p.fullDate;
-    };
-    const best = prs.reduce((top, p) =>
-      improved(p) && (!top || p.fullDate > top.fullDate) ? p : top, null) || prs[0];
-    const records = [best].concat(prs.filter(p => p !== best)).slice(0, 4).map(p => ({
-      ...p, gain: improved(p) ? `${GZ.fmtW(p.wn - p.previous)} ${p.kind === 'weight' ? 'kg' : p.unit}` : ''
-    }));
-    cards.push({ tab: 'power', records });
-  }
+// 只描述两个等长窗口内真实发生的变化。容量降低不等于退步，也可能是计划内减载。
+function planSummary({ kpi, profile }) {
+  if (!kpi || !kpi.sessions) return null;
   const [current, previous] = kpi.periods;
-  // 两期必须用同一单位口径。混合训练的分钟单列，不与发力次数或重量相加。
-  const basis = current.sessions ? current : previous.sessions ? previous : kpi;
-  const key = basis.volumeKg && profile.mode !== 'bodyweight' ? 'volumeKg'
-    : basis.reps ? 'reps' : basis.cardioMinutes ? 'cardioMinutes' : '';
-  if (key) {
-    const title = { volumeKg: '容量', reps: '动作次数', cardioMinutes: '有氧' }[key];
-    const mixed = key !== 'cardioMinutes' && current.cardioMinutes;
-    const sub = mixed ? `另有有氧 ${current.cardioMinutes} 分钟`
-      : previous[key] ? change(current, previous, key) : '';
-    cards.push({ tab: 'load', title: `近 4 周${title}`, ...quantity(key, current[key]), sub });
+  if (!current.sessions) {
+    return { title: '近 4 周没有训练记录', text: `这套计划累计练了 ${kpi.sessions} 次，可查看之前的训练表现。`, icon: 'calendar' };
   }
-  cards.push({
-    tab: 'review', title: '近 4 周训练', value: current.sessions, unit: '次',
-    sub: previous.sessions ? change(current, previous, 'sessions') : `周均 ${(current.sessions / 4).toFixed(1)} 次`
-  });
-  return cards;
+  const diff = current.sessions - previous.sessions;
+  let title = previous.sessions
+    ? diff ? `比前 4 周${diff > 0 ? '多' : '少'}练了 ${Math.abs(diff)} 次` : '训练次数持平'
+    : kpi.sessions === 1 ? '完成了这套计划的第一练' : `近 4 周平均每周练 ${(current.sessions / 4).toFixed(1)} 次`;
+  const key = current.volumeKg && profile.mode !== 'bodyweight' ? 'volumeKg'
+    : current.reps ? 'reps' : current.cardioMinutes ? 'cardioMinutes' : '';
+  let text = `近 4 周训练 ${current.sessions} 次`;
+  if (key) {
+    const label = { volumeKg: '容量', reps: '动作次数', cardioMinutes: '有氧时长' }[key];
+    text += `，${label} ${quantity(key, current[key])}`;
+    if (previous[key]) {
+      const delta = Math.round((current[key] - previous[key]) * 100) / 100;
+      if (!diff) title += `，${label}${delta > 0 ? '增加' : delta < 0 ? '减少' : '不变'}`;
+      if (delta) text += `，比前 4 周${delta > 0 ? '多' : '少'} ${quantity(key, Math.abs(delta))}`;
+    }
+    if (key !== 'cardioMinutes' && current.cardioMinutes) text += `，另有有氧 ${current.cardioMinutes} 分钟`;
+  }
+  return { title, text: text + '。', icon: key === 'volumeKg' ? 'weight' : 'calendar' };
+}
+
+function bestRecords({ kpi, prs }, today = GZ.today()) {
+  if (!kpi || !kpi.sessions || !prs.length) return [];
+  // 纪录沿用近 30 天窗口；previous 已由引擎按动作、单位和口径分组，排除同一课次。
+  const since = dateAt(Date.parse(today + 'T00:00:00Z') - 29 * DAY);
+  const improved = p => {
+    if (!(Number.isFinite(p.previous) && p.previous > 0 && Number.isFinite(p.wn) && p.wn > p.previous)) return false;
+    const time = Date.parse(p.fullDate + 'T00:00:00Z');
+    return p.fullDate >= since && p.fullDate <= today && Number.isFinite(time) && dateAt(time) === p.fullDate;
+  };
+  const best = prs.reduce((top, p) =>
+    improved(p) && (!top || p.fullDate > top.fullDate) ? p : top, null) || prs[0];
+  return [best].concat(prs.filter(p => p !== best)).slice(0, 4).map(p => ({
+    ...p, gain: improved(p) ? `${GZ.fmtW(p.wn - p.previous)} ${p.kind === 'weight' ? 'kg' : p.unit}` : ''
+  }));
 }
 
 function exerciseUrl({ name, pid, basis, unit, recordId }, planId) {
@@ -202,4 +200,4 @@ function exerciseUrl({ name, pid, basis, unit, recordId }, planId) {
     .filter(k => args[k]).map(k => `${k}=${encodeURIComponent(args[k])}`).join('&');
 }
 
-module.exports = { buildLifetime, summary, primaryMetric, planHighlights, exerciseUrl };
+module.exports = { buildLifetime, summary, primaryMetric, planSummary, bestRecords, exerciseUrl };

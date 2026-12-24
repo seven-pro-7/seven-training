@@ -212,11 +212,10 @@
   background: var(--card);
   overflow-wrap: anywhere;
 }
-.plan-stat:active, .record:active, .link-out:active { background: var(--fill2); }
-.plan-stat { min-height: 52px; padding: 12rpx 28rpx; gap: 20rpx; font-size: var(--fs-sub); }
-.plan-stat + .plan-stat { border-top: 1px solid var(--line); }
-.plan-icon { width: 76rpx; height: 76rpx; flex-shrink: 0; }
-.plan-label .num { font-size: var(--fs-title); margin-left: 6rpx; }
+.plan-summary:active, .record:active, .link-out:active { background: var(--fill2); }
+.plan-summary { margin-bottom: 0; padding: 28rpx; gap: 20rpx; }
+.plan-icon { width: 84rpx; height: 84rpx; flex-shrink: 0; }
+.summary-text { margin-top: 6rpx; font-size: var(--fs-sub); line-height: 1.55; }
 .record-name { font-size: var(--fs-sub); font-weight: 600; }
 .record { padding-top: 4rpx; padding-bottom: 14rpx; }
 .motion {
@@ -246,7 +245,7 @@
   .axis-label { gap: 4rpx; }
   .axis-label image { width: 24rpx; height: 24rpx; }
   .cap, .axis-label, .history-unit, .crest, .gain { font-size: 11px; }
-  .plan-stat, .record { padding-left: 22rpx; padding-right: 22rpx; }
+  .plan-summary, .record { padding-left: 22rpx; padding-right: 22rpx; }
 }
 
 

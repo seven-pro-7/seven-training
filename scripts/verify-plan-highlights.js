@@ -9,9 +9,7 @@ const today = G.today();
 const ago = n => new Date(Date.parse(today) - n * 86400000).toISOString().slice(0, 10);
 const db = G.normalize(G.defaults(false));
 const pid = G.activePid(db);
-const fields = ({ title, value, unit, sub }) => [title, value, unit, sub];
-
-assert.deepEqual(Character.planHighlights(G.buildStats(db)), []);
+assert.equal(Character.planSummary(G.buildStats(db)), null);
 for (let i = 33; i >= 0; i--) {
   const groups = i ? [{ weight: 50, reps: 14 }] : [{ weight: 55, reps: 20 }, { weight: 50, reps: 8 }];
   G.saveRecord(db, { day: 'A1', date: ago(2 * i), entries: { A1_1: { v: 5, groups } } });
@@ -20,12 +18,12 @@ const vm = G.buildStats(db, undefined, today);
 assert.deepEqual(G.buildStats(db, G.replay(db), today), vm, '复用回放不改变原有统计结果');
 assert.deepEqual([vm.kpi.sessions, vm.kpi.recentSessions], [34, 14]);
 assert.ok(!('planned' in vm.kpi) && !('progress' in vm.kpi));
-const [power, load, reviewCard] = Character.planHighlights(vm, today);
-assert.deepEqual([power.tab, load.tab, reviewCard.tab], ['power', 'load', 'review']);
-assert.deepEqual(fields(reviewCard), ['近 4 周训练', 14, '次', '与前 4 周持平']);
-assert.deepEqual(fields(load), ['近 4 周容量', '10.6', '吨', '比前 4 周多 800 kg']);
+assert.deepEqual(Character.planSummary(vm), {
+  title: '训练次数持平，容量增加', text: '近 4 周训练 14 次，容量 10.6 吨，比前 4 周多 800 kg。', icon: 'weight'
+});
+assert.match(Character.planSummary(G.buildStats(db, undefined, ago(-56))).text, /累计练了 34 次/);
 assert.deepEqual(vm.kpi.periods.map(p => p.volumeKg), [10600, 9800]);
-assert.deepEqual(power.records[0], { ...vm.prs[0], gain: '5 kg' });
+assert.deepEqual(Character.bestRecords(vm, today)[0], { ...vm.prs[0], gain: '5 kg' });
 const review = G.buildReview(db);
 assert.match(review.insights[0].text, /已完成 34 次训练/);
 assert.ok(review.recap.actions.every(a => !a.text.startsWith('已完成 34')));
@@ -38,24 +36,24 @@ assert.match(G.buildReview(cyclic).insights[0].text, /已完成 1 次训练，/)
 // 上一次纪录可早于窗口；不能用首次、过期、未来或持平的值宣称突破。
 const record = vm.prs[0];
 for (const change of [{ previous: null }, { previous: record.wn }, { fullDate: ago(30) }, { fullDate: ago(-1) }]) {
-  const [card] = Character.planHighlights({ ...vm, prs: [{ ...record, ...change }] }, today);
-  assert.equal(card.records[0].gain, '');
+  const [best] = Character.bestRecords({ ...vm, prs: [{ ...record, ...change }] }, today);
+  assert.equal(best.gain, '');
 }
-const mixed = Character.planHighlights({
+const mixed = {
   ...vm, prs: [{ ...record, previous: null }, { ...record, kind: 'cardio', unit: '分钟', fullDate: ago(29) }],
-  kpi: { ...vm.kpi, periods: [{ sessions: 1, volumeKg: 450, cardioMinutes: 55 }, {}] }
-}, today);
-assert.deepEqual(mixed[0].records.map(r => r.gain), ['5 分钟', '']);
-assert.equal(mixed[1].unit, 'kg');
-assert.match(mixed[1].sub, /有氧 55 分钟/);
-function loadFor(mode, volumeKg, reps, cardioMinutes) {
-  const [card] = Character.planHighlights({
-    profile: { mode }, prs: [], kpi: { ...vm.kpi, periods: [{ sessions: 1, volumeKg, reps, cardioMinutes }, {}] }
-  }, today);
-  return fields(card);
+  kpi: { ...vm.kpi, periods: [{ sessions: 1, volumeKg: 450, cardioMinutes: 55 }, { sessions: 2 }] }
+};
+assert.deepEqual(Character.bestRecords(mixed, today).map(r => r.gain), ['5 分钟', '']);
+assert.match(Character.planSummary(mixed).title, /少练了 1 次/);
+assert.match(Character.planSummary(mixed).text, /450 kg，另有有氧 55 分钟/);
+function firstSummary(mode, volumeKg, reps, cardioMinutes) {
+  return Character.planSummary({
+    profile: { mode }, kpi: { sessions: 1, periods: [{ sessions: 1, volumeKg, reps, cardioMinutes }, { sessions: 0 }] }
+  });
 }
-assert.deepEqual(loadFor('bodyweight', 0, 27, 0), ['近 4 周动作次数', 27, '次', '']);
-assert.deepEqual(loadFor('cardio', 0, 0, 70), ['近 4 周有氧', 70, '分钟', '']);
+assert.match(firstSummary('bodyweight', 0, 27, 0).text, /动作次数 27 次/);
+assert.match(firstSummary('cardio', 0, 0, 70).text, /有氧时长 70 分钟/);
+assert.match(firstSummary('strength', 2500, 50, 0).title, /第一练/);
 
 // 旧计划多一条跳过记录。新计划同日记下一个未完成整项的实记组。
 G.saveRecord(db, { day: 'A1', date: today, entries: { A1_1: { skip: true } } });
@@ -180,4 +178,4 @@ try {
   delete global.Page;
   delete global.wx;
 }
-console.log('ok  计划双卡、近期增长、历史计划、按需曲线、近 4 周部位与近 12 周出勤');
+console.log('ok  计划单卡解读、近期增长、历史计划、按需曲线、近 4 周部位与近 12 周出勤');

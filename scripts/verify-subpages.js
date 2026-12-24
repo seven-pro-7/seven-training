@@ -299,14 +299,12 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[1].data.selectedRegion, null);
   assert.strictEqual(stack[1].data.days[0].records[0].pid, planId);
   wx.navigateBack();
-  assert.deepStrictEqual(stats.data.planCards.map(c => c.tab), ['review', 'load']);
-  for (const item of [stats.data.planCards[1], { tab: 'power' }]) {
-    stats.openTrend(event(item));
-    assert.strictEqual(stack[1].data.tab, item.tab);
-    assert.strictEqual(stack[1].data.viewPid, planId);
-    wx.navigateBack();
-    assert.strictEqual(stats.data.viewPid, planId);
-  }
+  assert.ok(stats.data.planSummary.title && stats.data.planSummary.text);
+  stats.openTrend(event({ tab: 'power' }));
+  assert.strictEqual(stack[1].data.tab, 'power');
+  assert.strictEqual(stack[1].data.viewPid, planId);
+  wx.navigateBack();
+  assert.strictEqual(stats.data.viewPid, planId);
   const pr = stats.data.records[0];
   assert.match(pr.src, /^data:image\/svg\+xml/);
   stats.openExDetail(event(pr));
@@ -322,9 +320,14 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[1].data.gtab, 1);
   assert.strictEqual(stats.data.lifetime.honorCount, stack[1].data.honors.length);
   wx.navigateBack();
-  stats.openTrend(event(stats.data.planCards[0]));
+  stats.openTrend(event({ tab: 'review' }));
   assert.strictEqual(stack[1].route, 'pages/stats-review/stats-review');
   assert.strictEqual(stack[1].data.viewPid, planId);
+  assert.ok(stack[1].data.hasLoad && stack[1].data.recap.status);
+  stack[1].openLoad();
+  assert.strictEqual(stack[2].data.tab, 'load');
+  assert.strictEqual(stack[2].data.viewPid, planId);
+  wx.navigateBack();
   stack[1].openQuality();
   assert.strictEqual(stack[2].data.tab, 'quality');
   wx.navigateBack();

@@ -13,7 +13,8 @@ const plans = G.templateCatalog();
 const fresh = () => G.normalize(G.defaults(false));
 const event = dataset => ({ currentTarget: { dataset } });
 const groups = (n, weight, reps = 8) => Array.from({ length: n }, () => ({ reps, weight }));
-const card = (db, tab) => Character.planHighlights(G.buildStats(db, undefined, today), today).find(h => h.tab === tab);
+const best = db => Character.bestRecords(G.buildStats(db, undefined, today), today);
+const summary = db => Character.planSummary(G.buildStats(db, undefined, today));
 
 function logDay(db, day, date) {
   const entries = {};
@@ -38,13 +39,14 @@ function verifyCatalog() {
   for (const { id } of plans) {
     const db = fresh();
     G.startProgram(db, G.templateDef(db, id));
-    assert.deepStrictEqual(Character.planHighlights(G.buildStats(db)), []);
+    assert.strictEqual(summary(db), null);
     let sets = 0;
     db.days.forEach((day, i) => {
       sets += logDay(db, day.id, `2026-06-${10 + i}`);
       if (!i) {
         assert.strictEqual(facts(db).sessions, 1, id);
-        assert.ok(!card(db, 'power').records.some(p => p.gain), `${id} 首练不能声称增长`);
+        assert.ok(!best(db).some(p => p.gain), `${id} 首练不能声称增长`);
+        assert.match(summary(db).title, /第一练/, id);
       }
     });
     const before = JSON.stringify(db);
@@ -62,10 +64,10 @@ function verifyCatalog() {
     assert.strictEqual(data.attendance.length, 84);
     assert.strictEqual(data.attendance[0].date, '2026-03-30');
     assert.strictEqual(data.attendance.filter(d => d.future).length, 4);
-    const highlights = Character.planHighlights(G.buildStats(db));
-    assert.deepStrictEqual(highlights.map(h => h.tab), ['power', 'load', 'review'], id);
-    assert.ok(highlights[0].records.length <= 4);
-    for (const pr of highlights[0].records) {
+    const highlights = { summary: summary(db), records: best(db) };
+    assert.ok(highlights.summary.text.includes(`训练 ${db.days.length} 次`), id);
+    assert.ok(highlights.records.length > 0 && highlights.records.length <= 4);
+    for (const pr of highlights.records) {
       const detail = Insight.detail(db, pr.name, null, pr);
       assert.ok(detail.points.some(p => p.sid === pr.recordId && p.unit === pr.unit && p.basis === pr.basis), id);
     }
@@ -108,8 +110,8 @@ function verifyHistory() {
   const squat = () => G.buildStats(db).prs.find(pr => pr.name === '杠铃深蹲');
   assert.strictEqual(squat().wn, 45, '减载、跳过和零次组不更新纪录');
   assert.strictEqual(squat().previous, 40);
-  assert.strictEqual(card(db, 'power').records[0].gain, '5 kg');
-  assert.strictEqual(Character.planHighlights(G.buildStats(db), '2026-06-18')[0].records[0].gain, '');
+  assert.strictEqual(best(db)[0].gain, '5 kg');
+  assert.strictEqual(Character.bestRecords(G.buildStats(db), '2026-06-18')[0].gain, '');
   const backfill = save('2026-04-01', { v: 5, w: 60, groups: groups(5, 60, 3) });
   assert.strictEqual(squat().previous, null);
   assert.strictEqual(facts(db).firstDate, backfill.date);
@@ -126,8 +128,8 @@ function verifyHistory() {
   assert.strictEqual(G.buildStats(db).kpi.volumeKg, 210);
   const sources = all.regions.find(r => r.id === 'back').plans;
   assert.deepStrictEqual(sources.map(p => p.id).sort(), [oldId, G.activePid(db)].sort());
-  assert.strictEqual(card(G.planView(db, oldId), 'power').records[0].wn, 45);
-  assert.ok(!card(db, 'power'));
+  assert.strictEqual(best(G.planView(db, oldId))[0].wn, 45);
+  assert.deepStrictEqual(best(db), []);
   assert.strictEqual(all.days.at(-1).count, 3);
   console.log('ok  跨计划同名动作、部分完成、跳过、减载、换动作、补录与删除、30 天边界与同日出勤');
 }
@@ -157,27 +159,25 @@ function verifyModalities() {
   G.startProgram(mixed, legacy('liss3'));
   logDay(mixed, mixed.days[0].id, today);
   assert.ok(facts(mixed).totalSets && facts(mixed).cardioMinutes);
-  assert.match(card(mixed, 'load').sub, /有氧/);
+  assert.match(summary(mixed).text, /有氧/);
   const cardio = custom([{ name: '固定单车', equip: '有氧', prog: 'cardio', role: 'cardio', cardioMin: 30 }]);
   for (const v of [25, 45]) G.saveRecord(cardio, { day: 'D', date: today, entries: { s0: { v } } });
   const endurance = facts(cardio);
   assert.strictEqual(endurance.totalSets, 0);
   assert.strictEqual(endurance.weeklyMinutes.at(-1), 70);
-  assert.strictEqual(card(cardio, 'power').records[0].wn, 45);
-  assert.strictEqual(card(cardio, 'load').value, 70);
-  assert.strictEqual(card(cardio, 'load').unit, '分钟');
+  assert.strictEqual(best(cardio)[0].wn, 45);
+  assert.match(summary(cardio).text, /有氧时长 70 分钟/);
   assert.strictEqual(Character.primaryMetric(endurance).unit, '分钟');
   const body = custom([{ name: '引体向上', equip: '自重' }]);
   const log = bw => G.saveRecord(body, { day: 'D', date: today, bw, entries: { s0: { v: 8, sets: [10, 9, 8] } } });
   log(null);
   assert.strictEqual(facts(body).reps, 27);
   assert.strictEqual(facts(body).totalSets, 3);
-  assert.strictEqual(card(body, 'power').records[0].basis, '总次数');
+  assert.strictEqual(best(body)[0].basis, '总次数');
   const last = G.recordMetric({ name: '引体向上', equip: '自重', role: 'main', input: 8, workReps: 27 }, { v: 8 });
   assert.strictEqual(last.basis, '末组');
   assert.strictEqual(last.value, 8);
-  assert.strictEqual(card(body, 'load').value, 27);
-  assert.strictEqual(card(body, 'load').unit, '次');
+  assert.match(summary(body).text, /动作次数 27 次/);
   log(73);
   assert.strictEqual(facts(body).volume, 73 * 27);
   console.log('ok  同名三种重量单位、历史混合计划、有氧与纯自重（含未记体重）');

@@ -64,6 +64,10 @@ Page({
     wx.navigateTo({ url: `/pages/trend-detail/trend-detail?tab=quality&pid=${encodeURIComponent(this.data.viewPid)}` });
   },
 
+  openLoad() {
+    wx.navigateTo({ url: `/pages/trend-detail/trend-detail?tab=load&pid=${encodeURIComponent(this.data.viewPid)}` });
+  },
+
   openExDetail(e) {
     const data = e.currentTarget.dataset;
     if (data.name) wx.navigateTo({ url: Character.exerciseUrl(data, this.data.viewPid) });
@@ -108,6 +112,7 @@ Page({
       viewPlanName: (curProg && curProg.name) || '未命名计划',
       readOnly,
       isRounds,
+      hasLoad: !!(stats.kpi.volumeKg || stats.kpi.reps || stats.kpi.cardioMinutes),
       monthYm: Monthly.months(viewDb, rp)[0] || '',
       rev: { ruleTitle: rev.ruleTitle, ruleSummary: rev.ruleSummary, rules: rev.rules, generalRules: rev.generalRules },
       recap: { status: recap.status, actions: recap.actions, metrics: recap.metrics, lifts: recap.lifts, hasWarn: recap.hasWarn, mainLabel: recap.mainLabel },
