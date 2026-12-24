@@ -14,6 +14,10 @@ let inFlightPromise = null;
 let pendingFlush = false;
 let debounceTimer = null;
 let lastBootstrapAt = 0;
+// 退出时递增，即使马上重新登录同一账号，旧会话的回调也不能再提交。
+let sessionVersion = 0;
+function getSessionVersion() { return sessionVersion; }
+function cancelled() { return { ok: false, cancelled: true }; }
 const listeners = [];
 
 function notify(evt) {
@@ -87,6 +91,13 @@ function applyBootstrap(body) {
   if (!body || !body.openid) return { dataChanged: false, switchedAccount: false };
   const switchedAccount = store.setSignedIn(body.openid);
   loggedIn = true;
+
+  // 登录请求发自游客分区。绑定账号后才能看到上次离线留下的队列；
+  // 先展示本机最新档案，补传成功后再接收云端快照（包括草稿和资料）。
+  if (switchedAccount && store.loadOps().length) {
+    if (!store.loadUser() && body.user) store.saveUser(body.user);
+    return { dataChanged: true, switchedAccount, pendingLocal: true };
+  }
 
   if (body.user) {
     store.saveUser(body.user);
@@ -169,6 +180,16 @@ function hasSyncedInSession() {
   return !!(sessionSynced || lastBootstrapAt > 0);
 }
 
+// 仅在没有可展示的本地计划时调用。恢复失败不代表这是新账号。
+function restoreError() {
+  if (!isSignedIn() || isBootstrapping()) return '';
+  if (store.isReadFailed()) return '本机记录暂时无法读取，请重新打开小程序。';
+  if (!cloudReady) return '同步服务暂不可用，请稍后重试。';
+  const status = statusSummary();
+  if (status.state === 'offline') return '请检查网络连接后重试。';
+  return status.state === 'error' || status.state === 'setup' ? '同步暂未完成，请稍后重试。' : '';
+}
+
 function scheduleFlush() {
   if (!cloudReady || !isSignedIn()) return;
   if (debounceTimer) clearTimeout(debounceTimer);
@@ -180,6 +201,8 @@ function scheduleFlush() {
 
 function syncNow(opts) {
   opts = opts || {};
+  const version = sessionVersion;
+  if (!isSignedIn() && opts.reason !== 'login') return Promise.resolve(cancelled());
   if (!initialized) init();
   if (!cloudReady) {
     if (opts.reason === 'launch') launchBootstrapping = false;
@@ -189,11 +212,12 @@ function syncNow(opts) {
     if (opts.reason === 'launch') launchBootstrapping = false;
     return Promise.resolve({ ok: false, reason: 'local_read_failed', status: statusSummary() });
   }
-  if (syncing) {
+  if (syncing || inFlightPromise) {
     pendingFlush = true;
     const waitable = opts.reason === 'manual' || opts.reason === 'launch' || opts.reason === 'login' || opts.reason === 'flush' || opts.reason === 'profile';
     if (waitable && inFlightPromise) {
       return inFlightPromise.then(() => {
+        if (version !== sessionVersion) return cancelled();
         pendingFlush = false;
         if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
         return syncNow(opts);
@@ -212,7 +236,9 @@ function syncNow(opts) {
   store.saveCloudMeta({ state: 'syncing' });
   notify({ type: 'start', reason: opts.reason || 'manual' });
 
-  const rawQueuedOps = store.loadOps();
+  // 确认身份前只取账号信息，不把匿名缓存作为该账号的改动发送。
+  const fromGuest = !isSignedIn();
+  const rawQueuedOps = fromGuest ? [] : store.loadOps();
   let needStamp = false;
   const sentIdMap = Object.create(null);
   const queuedOps = rawQueuedOps.map((op, idx) => {
@@ -233,39 +259,42 @@ function syncNow(opts) {
     : callApi('auth.login', {});
 
   const run = request.then((body) => {
+    if (version !== sessionVersion) return cancelled();
+    if (!body.openid) throw { code: 'NO_OPENID' };
     // 按精确 _opId 移除已提交成功的那批操作，绝不用下标截断以免误删并发入队的 record.save / draft.save
     if (sentCount > 0) {
       store.removeOpsByIds(sentIdMap, sentCount);
     }
-    const stillDirty = store.loadOps().length > 0 || store.getWriteSeq() !== startSeq;
+    let stillDirty = !fromGuest && (store.loadOps().length > 0 || store.getWriteSeq() !== startSeq);
     let applied = { dataChanged: false, switchedAccount: false };
     if (stillDirty) {
       // 同步请求在途期间本地产生了新写入（例如刚记新一组或刚完成训练）：
       // 严禁用请求发出前的旧云端快照回滚覆盖本地数据，仅更新账号信息，并在 finally 里立即续推新增量。
-      if (body && body.openid) {
-        const switched = store.setSignedIn(body.openid);
-        loggedIn = true;
-        if (body.user) store.saveUser(body.user);
-        applied.switchedAccount = switched;
-      }
+      applied.switchedAccount = store.setSignedIn(body.openid);
+      loggedIn = true;
+      if (body.user && !store.loadOps().some(op => op.action === 'user.updateProfile')) store.saveUser(body.user);
     } else {
       applied = applyBootstrap(body);
+      stillDirty = !!applied.pendingLocal;
     }
     const now = Date.now();
     lastBootstrapAt = now;
     sessionSynced = true;
     if (opts.reason === 'launch') launchBootstrapping = false;
     store.saveCloudMeta({
-      state: stillDirty ? 'syncing' : 'synced',
+      state: 'synced',
       dirty: stillDirty,
       lastSyncAt: now,
       lastError: '',
       code: '',
       openid: body.openid || store.getAccountId() || ''
     });
+    // 订阅者收到完成事件时会立即读取状态，不应再看到“正在恢复”。
+    syncing = false;
     notify({ type: 'synced', dataChanged: applied.dataChanged, switchedAccount: applied.switchedAccount, reason: opts.reason || 'manual' });
     return { ok: true, openid: body.openid, user: body.user || null, dataChanged: applied.dataChanged, stillDirty: stillDirty, status: statusSummary() };
   }).catch((err) => {
+    if (version !== sessionVersion) return cancelled();
     const info = classifyError(err);
     if (opts.reason === 'launch') launchBootstrapping = false;
     store.saveCloudMeta({
@@ -273,9 +302,11 @@ function syncNow(opts) {
       code: info.code,
       lastError: info.text
     });
+    syncing = false;
     notify({ type: 'error', error: info, reason: opts.reason || 'manual' });
     return { ok: false, error: info, status: statusSummary() };
   }).finally(() => {
+    if (version !== sessionVersion) return;
     syncing = false;
     if (opts.reason === 'launch') launchBootstrapping = false;
     inFlightPromise = null;
@@ -334,10 +365,11 @@ function signInWithWeChat() {
 
 // 登录已完成，只补交用户主动选择的字段；上传期间切换账号时不跨区写入。
 async function saveLoginProfile(openid, nickName, tempAvatarPath) {
+  const version = sessionVersion;
   if (!openid || store.getAccountId() !== openid) return { ok: false };
   const name = (nickName || '').trim().slice(0, 18);
   const avatar = tempAvatarPath ? await uploadAvatar(tempAvatarPath) : '';
-  if (store.getAccountId() !== openid) return { ok: false };
+  if (version !== sessionVersion || store.getAccountId() !== openid) return cancelled();
   if (!name && !avatar) return { ok: true };
   const db = store.load();
   const profile = Share.profile(db.params.shareProfile);
@@ -353,6 +385,9 @@ async function saveLoginProfile(openid, nickName, tempAvatarPath) {
 }
 
 function logout() {
+  sessionVersion++;
+  syncing = false;
+  inFlightPromise = null;
   if (debounceTimer) {
     clearTimeout(debounceTimer);
     debounceTimer = null;
@@ -430,6 +465,7 @@ function uploadAvatar(tempFilePath) {
 }
 
 function updateProfile(patch) {
+  if (!isSignedIn()) return Promise.resolve(cancelled());
   const curUser = store.loadUser() || {};
   const nextUser = Object.assign({}, curUser, patch || {});
   store.saveUser(nextUser);
@@ -439,8 +475,11 @@ function updateProfile(patch) {
 }
 
 function clearRecords() {
+  if (!isSignedIn()) return Promise.resolve(cancelled());
+  const version = sessionVersion;
   store.clearOps();
   return callApi('account.clearRecords', {}).then((res) => {
+    if (version !== sessionVersion) return cancelled();
     const db = store.load();
     GZ.clearRecords(db);
     store.save(db, { fromCloud: true });
@@ -449,15 +488,19 @@ function clearRecords() {
     notify({ type: 'synced', dataChanged: true, reason: 'clearRecords' });
     return { ok: true, clearedRecords: res.clearedRecords || 0 };
   }).catch((err) => {
+    if (version !== sessionVersion) return cancelled();
     const info = classifyError(err);
     return { ok: false, error: info };
   });
 }
 
 function resetAccount(opts) {
+  if (!isSignedIn()) return Promise.resolve(cancelled());
+  const version = sessionVersion;
   opts = opts || {};
   store.clearOps();
   return callApi('account.resetAll', { clearProfile: !!opts.clearProfile }).then((res) => {
+    if (version !== sessionVersion) return cancelled();
     store.reset(false, { fromCloud: true });
     if (opts.clearProfile) {
       const u = store.loadUser();
@@ -475,6 +518,7 @@ function resetAccount(opts) {
     notify({ type: 'synced', dataChanged: true, reason: 'resetAccount' });
     return { ok: true, clearedRecords: res.clearedRecords || 0, clearedPrograms: res.clearedPrograms || 0 };
   }).catch((err) => {
+    if (version !== sessionVersion) return cancelled();
     const info = classifyError(err);
     return { ok: false, error: info };
   });
@@ -549,7 +593,7 @@ function statusSummary() {
       state: 'synced',
       signedIn: true,
       label: pendingCount ? ('待同步 ' + pendingCount + ' 项 · 上次 ' + formatAgo(meta.lastSyncAt)) : ('已同步 · ' + formatAgo(meta.lastSyncAt)),
-      detail: '训练数据已安全保存，换设备也能无缝续练',
+      detail: pendingCount ? '改动已保存在本机，换设备前请先完成同步。' : '训练数据已安全保存，换设备也能无缝续练',
       envId,
       openid,
       maskedOpenid: maskOpenid(openid),
@@ -573,8 +617,10 @@ function statusSummary() {
 
 module.exports = {
   init,
+  getSessionVersion,
   isSignedIn,
   isBootstrapping,
+  restoreError,
   hasSyncedInSession,
   loginAndBootstrap,
   signInWithWeChat,

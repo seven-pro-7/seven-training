@@ -1,3 +1,4 @@
+<page-meta page-style="{{(authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page trend-detail">
   <view class="card empty-tip" wx:if="{{bootLoading}}">正在恢复你的训练数据…</view>
 
@@ -247,4 +248,5 @@
       <view class="card empty-tip" wx:else>完成训练后就能查看判定分布。</view>
     </block>
   </block>
+  <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" allow-guest="{{authSheet.allowGuest}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

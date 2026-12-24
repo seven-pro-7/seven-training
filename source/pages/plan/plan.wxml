@@ -147,6 +147,11 @@
     <view class="plan-boot-bar is-short"></view>
     <text class="cap">正在恢复你的训练计划…</text>
   </view>
+  <view class="card plan-boot" wx:elif="{{restoreError}}">
+    <view class="section-title">暂时无法加载你的计划</view>
+    <text class="cap">{{restoreError}}</text>
+    <button class="btn-primary" bindtap="onRetrySync">重新加载</button>
+  </view>
 
   <!-- ==================== 计划库子视图（对齐 Web renderPlanLib） ==================== -->
   <block wx:elif="{{ready}}">

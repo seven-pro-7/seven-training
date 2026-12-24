@@ -3,6 +3,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const app = require('../source/app.json');
+const gate = require('../source/utils/auth-gate');
+const cloud = require('../source/utils/cloud');
+const store = require('../source/utils/store');
 const read = file => fs.readFileSync(path.join(__dirname, '../source', file), 'utf8');
 
 let definition;
@@ -44,12 +47,24 @@ bar.data.list.forEach(({ pagePath }, selected) => {
     state.observers['selected, blocked'].call(page);
     assert.strictEqual(nav.data.blocked, !!fields.length, `${pagePath}: ${fields}`);
   }
+  const host = {
+    route: pagePath,
+    data: { authSheet: gate.defaultData() },
+    setData(patch) {
+      if (patch.authSheet) this.data.authSheet = patch.authSheet;
+      else this.data.authSheet.show = patch['authSheet.show'];
+      if (this.data.authSheet.show) open('authSheet.show');
+      else open();
+    }
+  };
+  global.getCurrentPages = () => [host];
   state.lifetimes.ready.call(page);
   assert.strictEqual(nav.data.selected, selected);
   assert.strictEqual(nav.data.blocked, false);
   const tap = index => nav.switchTab({ currentTarget: { dataset: { index } } });
   const next = (selected + 1) % 3;
   tap(selected);
+  assert.strictEqual(host.data.authSheet.show, false);
   open('authSheet.show');
   for (const layer of layers[selected]) {
     open(layer, 'authSheet.show');
@@ -63,6 +78,13 @@ bar.data.list.forEach(({ pagePath }, selected) => {
   assert.strictEqual(calls.length, 0);
   open();
   tap(next);
+  assert.ok(host.data.authSheet.show && host.data.authSheet.allowGuest && nav.data.blocked);
+  gate.handleClose(host);
+  assert.ok(!nav.data.blocked && !calls.length, '取消不切换、不锁死导航');
+  tap(next);
+  tap((next + 1) % 3);
+  assert.strictEqual(calls.length, 0);
+  gate.handleClose(host, { continueAsGuest: true });
   tap(next);
   assert.strictEqual(calls.length, 1);
   assert.strictEqual(calls[0].url, '/' + bar.data.list[next].pagePath);
@@ -70,6 +92,20 @@ bar.data.list.forEach(({ pagePath }, selected) => {
   assert.strictEqual(nav.data.selected, selected);
   tap(next);
   calls.pop().complete({ errMsg: 'switchTab:ok' });
+
+  // 当前页已选择游客后不再提示；登录退出使旧选择失效。
+  store.setSignedIn('tab-test');
+  cloud.logout();
+  tap(next);
+  assert.ok(host.data.authSheet.show && !calls.length);
+  store.setSignedIn('tab-test');
+  gate.handleSuccess(host);
+  gate.handleSuccess(host);
+  assert.strictEqual(calls.length, 1);
+  calls.pop().complete();
+  tap(next);
+  calls.pop().complete();
+  cloud.logout();
 
   // 即使只有页面实例提供 getTabBar，也只同步当前路由。
   delete page.getTabBar;
@@ -84,4 +120,4 @@ bar.data.list.forEach(({ pagePath }, selected) => {
   delete global.getCurrentPages;
 });
 delete global.wx;
-console.log('ok  三页胶囊导航：选中、切换、重复点击、失败重试、多层遮挡与恢复');
+console.log('ok  三页胶囊导航：游客取消与续行、登录退出、重复点击、失败重试、多层遮挡与恢复');

@@ -550,15 +550,16 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.onboarding.data.goal, '', '关闭弹窗不执行挂起操作');
   browse(pages.onboarding, 'onPickGoal', { v: 'muscle' });
   assert.strictEqual(pages.onboarding.data.goal, 'muscle');
-  browse(pages.onboarding, 'onGoalNext');
-  browse(pages.onboarding, 'onAnswer', { k: 'place', v: '健身房' });
-  browse(pages.onboarding, 'onAnswer', { k: 'frequency', v: 3 });
-  browse(pages.onboarding, 'onAnswer', { k: 'experience', v: '零基础' });
-  browse(pages.onboarding, 'onMatch');
+  pages.onboarding.onGoalNext();
+  for (const [k, v] of [['place', '健身房'], ['frequency', 3], ['experience', '零基础']]) {
+    pages.onboarding.onAnswer({ currentTarget: { dataset: { k, v } } });
+  }
+  pages.onboarding.onMatch();
+  assert.strictEqual(pages.onboarding.data.authSheet.show, false, '首练选择继续浏览后不再逐步打断');
   pages.onboarding.onSkipHello();
   assert.strictEqual(pages.onboarding.data.screen, 'result');
   assert.ok(pages.onboarding.data.plan && pages.onboarding.data.planDays.length > 0);
-  browse(pages.onboarding, 'onOpenGuide', { name: pages.onboarding.data.planDays[0].slots[0].name });
+  pages.onboarding.onOpenGuide({ currentTarget: { dataset: { name: pages.onboarding.data.planDays[0].slots[0].name } } });
   assert.ok(pages.onboarding.data.guideSheet && pages.onboarding.data.guideSheet.src);
   pages.onboarding.onCloseGuide();
 
@@ -572,7 +573,12 @@ async function runRuntimeChecks() {
   startSheet.onSecondary();
   assert.strictEqual(pages.onboarding.data.authSheet.show, false);
 
-  pages.settings.onParam({ currentTarget: { dataset: { k: 'bodyWeight' } }, detail: { value: '75' } });
+  const blurParam = (k, value) => pages.settings.onParam({ currentTarget: { dataset: { k } }, detail: { value } });
+  for (const key of ['barWeight', 'rounding']) {
+    blurParam(key, Number(pages.settings.data.p[key]).toFixed(2));
+    assert.strictEqual(pages.settings.data.authSheet.show, false, '未编辑的默认参数不能挂起保存');
+  }
+  blurParam('bodyWeight', '75');
   assert.strictEqual(pages.settings.data.authSheet.show, true, '未登录修改底座参数应弹出 auth-sheet');
   assert.notStrictEqual(store.load().params.bodyWeight, 75, '未登录拦截后底座参数不得被改写');
   pages.settings.onAuthClose();
@@ -586,11 +592,12 @@ async function runRuntimeChecks() {
   assert.ok(!pages.stats.onSeg && !('seg' in pages.stats.data));
   browse(pages.plan, 'onWizPlace', { v: '健身房' });
   pages.plan.onQuery({ detail: { value: '器' } });
-  loginSheet(pages.plan).onSecondary();
+  assert.strictEqual(pages.plan.data.authSheet.show, false, '计划页继续浏览后搜索不重复弹窗');
   pages.plan.onQuery({ detail: { value: '器械' } });
   assert.strictEqual(pages.plan.data.authSheet.show, false, '同一次搜索不应逐字打断输入');
   pages.plan.onQuery({ detail: { value: '' } });
-  browse(pages.plan, 'openPreview', { id: 'machine_two' });
+  pages.plan.openPreview({ currentTarget: { dataset: { id: 'machine_two' } } });
+  assert.strictEqual(pages.plan.data.authSheet.show, false);
   assert.strictEqual(cloudServer.cols.users.size, 0, '游客浏览和取消均不创建账号');
 
   // 3.1 先登录，再选填头像昵称，最后自动续行一次开启计划
@@ -856,7 +863,28 @@ async function runRuntimeChecks() {
 
   // 3.7 设置页「退出登录」-> 保持云端 5 张集合与头像完整保留 -> 仅微信登录路径（账号 B）-> 重新登录账号 A 无损恢复
   pages.settings.onShow();
+  const syncGate = cloudServer.holdNextCall();
+  const oldSync = cloud.syncNow({ reason: 'manual' });
+  await syncGate.waitUntilEntered();
+  const waitingSync = cloud.flushPending();
+  const upload = mockWx.cloud.uploadFile;
+  let releaseAvatar;
+  mockWx.cloud.uploadFile = () => new Promise(resolve => {
+    releaseAvatar = () => resolve({ fileID: 'cloud://mock/old.jpg' });
+  });
+  const oldAvatar = pages.settings.onChooseAvatar({ detail: { avatarUrl: 'wxfile://old.jpg' } });
+  mockWx.cloud.uploadFile = upload;
+  pages.train.note = '上一账号的备注';
   pages.settings.onLogout();
+  syncGate.release();
+  releaseAvatar();
+  assert.ok((await oldSync).cancelled && (await waitingSync).cancelled);
+  await oldAvatar;
+  pages.train.onHide();
+  assert.strictEqual(pages.train.note, '');
+  assert.strictEqual(store.loadOpen(), null);
+  assert.strictEqual(store.loadOps().length, 0, '迟到的上传和页面隐藏不得写入游客队列');
+  assert.strictEqual(pages.settings.data.avatarUploading, false);
   assert.strictEqual(cloud.isSignedIn(), false, '退出登录后 cloud.isSignedIn() 应为 false');
   assert.strictEqual(pages.settings.data.signedIn, false, '退出登录后设置页应立即切换回未登录态');
   assert.strictEqual(store.getAccountId(), '', '退出登录后应解绑当前 openid 回到匿名分区');
@@ -1428,14 +1456,18 @@ async function runRuntimeChecks() {
     // C) 已登录冷缓存离线失败：应展示 sync_error 重试态而非把老用户踹进 onboarding
     mockWx._storage.delete('training_db_v2_oWeChatUser_Alpha_1001');
     cloudServer.setMode('offline');
-    await cloud.pullOnLaunch();
-    coldTrain.refresh();
+    const failedPull = cloud.pullOnLaunch();
+    coldTrain.onShow(); coldPlan.onShow(); coldStats.onShow();
+    await failedPull;
+    assert.ok(coldPlan.data.restoreError && coldStats.data.restoreError);
+    assert.ok(!coldPlan.data.bootLoading && !coldStats.data.bootLoading && !coldTrain.data.bootLoading);
     assert.ok(coldTrain.data.emptyState && coldTrain.data.emptyState.kind === 'sync_error', '已登录离线失败应展示 sync_error 重试态');
     assert.strictEqual(navCalls.filter((u) => u.includes('onboarding')).length, 0, '离线失败绝不得把已登录用户跳去 onboarding');
 
     // 恢复正常在线态并清理临时页面
     cloudServer.setMode('normal');
-    await cloud.pullOnLaunch();
+    await coldPlan.onRetrySync();
+    assert.ok(coldPlan.data.hasPlan && coldStats.data.hasPlan && coldTrain.data.vm);
     coldTrain.onUnload(); coldPlan.onUnload(); coldStats.onUnload();
     mockWx.navigateTo = savedNavTo;
     mockWx.switchTab = savedSwitchTab;
@@ -1455,6 +1487,76 @@ async function runRuntimeChecks() {
   assert.strictEqual(missingRes.ok, false);
   assert.strictEqual(cloud.statusSummary().state, 'setup');
   assert.strictEqual(cloud.statusSummary().code, 'COLLECTION_MISSING');
+
+  // 首次恢复失败：没有成功同步历史，也不手动 refresh 来掩盖通知顺序。
+  cloud.logout();
+  const offlineId = 'oWeChatUser_Offline_3003';
+  cloudServer.setUser(offlineId);
+  store.setSignedIn(offlineId);
+  cloudServer.setMode('offline');
+  const cold = cloud.pullOnLaunch();
+  mockApp.onShow();
+  assert.ok(pages.train.data.bootLoading && pages.plan.data.bootLoading && pages.stats.data.bootLoading);
+  await cold;
+  assert.strictEqual(pages.train.data.emptyState.kind, 'sync_error');
+  assert.ok(pages.plan.data.restoreError && pages.stats.data.restoreError);
+  assert.ok(!pages.plan.data.wizardOpen && !pages.plan.data.bootLoading && !pages.stats.data.bootLoading);
+  cloudServer.setMode('normal');
+  await pages.stats.onRetrySync();
+  assert.strictEqual(pages.train.data.emptyState.kind, 'none');
+  assert.ok(!pages.train.data.emptyState.sub.includes('登录微信'));
+  assert.ok(!pages.plan.data.restoreError && !pages.stats.data.restoreError);
+
+  // 离线新增计划和草稿，退出后重新登录同一账号。首次响应还没有这些数据。
+  cloudServer.setMode('offline');
+  const local = store.load();
+  GZ.startProgram(local, GZ.templateDef(local, 'machine_two'));
+  local.params.barWeight = 15;
+  store.save(local);
+  const draft = { day: local.days[0].id, programId: local.activeProgramId, note: '离线草稿', date: GZ.today() };
+  store.saveOpen(draft);
+  assert.ok(!(await cloud.flushPending()).ok && store.loadOps().length);
+  const savedModal = mockWx.showModal;
+  let warning;
+  mockWx.showModal = opts => { warning = opts.content; opts.success({ confirm: true }); };
+  pages.settings.onLogout();
+  mockWx.showModal = savedModal;
+  assert.ok(warning.includes('未确认同步'));
+  cloudServer.setMode('normal');
+  blurParam('barWeight', String(pages.settings.data.p.barWeight));
+  assert.strictEqual(pages.settings.data.authSheet.show, false);
+  const back = await cloud.signInWithWeChat();
+  assert.ok(back.stillDirty && store.loadOps().length);
+  assert.ok(back.status.detail.includes('本机'));
+  assert.strictEqual(store.load().activeProgramId, local.activeProgramId);
+  assert.strictEqual(store.load().params.barWeight, 15);
+  assert.strictEqual(store.loadOpen().note, draft.note);
+  assert.ok(pages.train.data.vm && pages.plan.data.hasPlan && pages.stats.data.hasPlan);
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('重新登录未自动补传')), (CLOUD_CFG.syncDebounceMs || 600) + 2000);
+    const stop = cloud.subscribe((_status, event) => {
+      if (event.type !== 'synced' || event.reason !== 'auto') return;
+      clearTimeout(timer);
+      stop();
+      resolve();
+    });
+  });
+  assert.strictEqual(store.loadOps().length, 0);
+  assert.strictEqual(store.load().activeProgramId, local.activeProgramId);
+  assert.strictEqual(cloudServer.cols.training_drafts.get(offlineId).draft.note, draft.note);
+  // 新账号登录不必等待旧请求；旧请求的返回不能重新绑定之前的账号。
+  const stale = cloudServer.holdNextCall();
+  const pull = cloud.syncNow({ reason: 'manual' });
+  await stale.waitUntilEntered();
+  cloud.logout();
+  cloudServer.setUser('oWeChatUser_Beta_2002', 'uUnion_Beta_2002');
+  const betaLogin = await cloud.signInWithWeChat();
+  assert.ok(betaLogin.signedIn);
+  stale.release();
+  assert.ok((await pull).cancelled);
+  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Beta_2002');
+  assert.notStrictEqual(store.load().activeProgramId, local.activeProgramId);
+  console.log('✓ 退出期间同步与头像回调隔离、首次离线重试、同账号重新登录保留待补传计划和草稿');
 
   Object.keys(pages).forEach((k) => { if (pages[k].onUnload) pages[k].onUnload(); });
   console.log('纯微信小程序 + 微信云开发 5 集合后端、多账号严格隔离、云存储与 18 套计划全链路验证通过');
