@@ -1442,7 +1442,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   openShare(e) {
     const id = e.currentTarget.dataset.id;
     this.clearCelTimer();
-    this.setData({ result: null, celebrate: null, share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
+    this.setData({ celebrate: null, share: { show: true, kind: 'day', recordId: id, week: 0, ym: '' } });
   },
   closeShare() { this.setData({ 'share.show': false }); },
 

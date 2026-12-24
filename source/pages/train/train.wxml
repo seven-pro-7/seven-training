@@ -489,7 +489,7 @@
     <text class="celebrate-line">{{celebrate.subline}}</text>
     <text class="celebrate-skip">轻点继续</text>
   </view>
-  <view class="finish-screen" wx:if="{{result}}" style="padding-top: {{topInset}}px;">
+  <view class="finish-screen {{share.show || authSheet.show ? 'scroll-locked' : ''}}" wx:if="{{result}}" style="padding-top: {{topInset}}px;">
     <view class="fin-top" wx:if="{{result.planTag}}">
       <text class="fin-plan-pill">{{result.planTag}}</text>
       <text class="fin-week-pill">{{result.weekTag}}</text>
@@ -574,7 +574,7 @@
         </view>
       </view>
     </view>
-    <button class="home-cta" data-id="{{result.logId}}" bindtap="openShare">生成小红书战报（3 张套图）</button>
+    <button class="home-cta" data-id="{{result.logId}}" bindtap="openShare">分享训练战报</button>
     <view class="finish-links">
       <text bindtap="closeResult">完成返回</text>
       <text bindtap="gotoStats">查看数据</text>
@@ -681,6 +681,6 @@
       </view>
     </view>
   </view>
-  <share-sheet show="{{share.show}}" kind="{{share.kind}}" record-id="{{share.recordId}}" week="{{share.week}}" ym="{{share.ym}}" bindclose="closeShare" />
+  <share-sheet show="{{share.show}}" top-inset="{{topInset}}" kind="{{share.kind}}" record-id="{{share.recordId}}" week="{{share.week}}" ym="{{share.ym}}" bindclose="closeShare" />
   <auth-sheet show="{{authSheet.show}}" title="{{authSheet.title}}" reason="{{authSheet.reason}}" allow-guest="{{authSheet.allowGuest}}" bind:success="onAuthSuccess" bind:close="onAuthClose" />
 </view>

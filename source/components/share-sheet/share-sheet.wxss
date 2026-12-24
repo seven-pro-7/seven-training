@@ -1,0 +1,13 @@
+@import "../poster/poster.wxss";
+
+.poster-scope { padding: 0 32rpx 8rpx; }
+.poster-scope .poster-tab { font-size: var(--fs-body); }
+.poster-period { display: flex; align-items: center; height: 44px; font-size: var(--fs-sub); font-weight: 600; }
+.poster-chevron {
+  width: 6px;
+  height: 6px;
+  margin: 0 4rpx 4px 16rpx;
+  border-right: 2px solid var(--label2);
+  border-bottom: 2px solid var(--label2);
+  transform: rotate(45deg);
+}

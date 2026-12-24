@@ -1,62 +1,36 @@
-<view class="mask share-mask" wx:if="{{show}}" bindtap="onClose">
-  <view class="sheet share-sheet" catchtap="noop">
-    <view class="share-head">
-      <view class="share-nav">
-        <view class="share-back" bindtap="onClose">‹</view>
-        <text class="share-title">{{title}}</text>
-        <view class="share-profile" bindtap="onProfile">名片</view>
-      </view>
-      <view class="share-kind-row">
-        <view class="share-kind-tabs">
-          <view class="share-kind-btn {{activeKind === 'day' ? 'on' : ''}}" data-kind="day" bindtap="onKind">这次</view>
-          <view class="share-kind-btn {{activeKind === 'week' ? 'on' : ''}}" data-kind="week" bindtap="onKind">周报</view>
-          <view class="share-kind-btn {{activeKind === 'month' ? 'on' : ''}}" data-kind="month" bindtap="onKind">月报</view>
-        </view>
-        <picker wx:if="{{periods.length}}" mode="selector" range="{{periods}}" value="{{periodIndex}}" bindchange="onPeriod">
-          <view class="share-period">{{periodLabel}} ▾</view>
-        </picker>
-        <view class="share-theme-seg">
-          <view
-            wx:for="{{themes}}"
-            wx:key="id"
-            class="share-theme-btn {{theme === item.id ? 'on' : ''}}"
-            data-theme="{{item.id}}"
-            bindtap="onTheme"
-          >{{item.label}}</view>
-        </view>
-      </view>
-      <view class="share-style-sec">
-        <view class="share-styles">
-          <view
-            wx:for="{{pages}}"
-            wx:key="id"
-            class="share-style-btn {{page === item.id ? 'on' : ''}}"
-            data-page="{{item.id}}"
-            bindtap="onPage"
-          >{{item.short}}</view>
-        </view>
-      </view>
+<view wx:if="{{show}}" class="mask" bindtap="onClose" catchtouchmove="noop">
+  <view class="sheet poster-sheet" style="max-height: calc(100vh - {{topInset}}px);" catchtap="noop">
+    <view class="poster-nav">
+      <text class="poster-title">分享训练战报</text>
+      <button class="poster-button" bindtap="onProfile" disabled="{{saving}}">编辑名片</button>
+      <button class="poster-button poster-close" bindtap="onClose">关闭</button>
     </view>
-    <view class="share-stage" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd">
-      <canvas
-        wx:if="{{hasData}}"
-        type="2d"
-        id="poster"
-        class="share-art-canvas"
-        style="width:{{artW}}px;height:{{artH}}px;"
-      ></canvas>
-      <view wx:else class="share-empty">{{emptyText}}</view>
-    </view>
-    <view class="share-foot">
-      <view class="share-foot-grabber"></view>
-      <view class="share-util-row">
-        <view class="share-util-btn {{!ready ? 'off' : ''}}" bindtap="onSaveAll">保存全套 3 张</view>
-        <view class="share-util-btn {{!hasData ? 'off' : ''}}" bindtap="onCopy">复制小红书配文</view>
+    <view class="poster-scope">
+      <view class="poster-tabs">
+        <button class="poster-button poster-tab {{activeKind === 'day' ? 'selected' : ''}}" data-kind="day" bindtap="onKind" disabled="{{saving}}">单次</button>
+        <button class="poster-button poster-tab {{activeKind === 'week' ? 'selected' : ''}}" data-kind="week" bindtap="onKind" disabled="{{saving}}">周报</button>
+        <button class="poster-button poster-tab {{activeKind === 'month' ? 'selected' : ''}}" data-kind="month" bindtap="onKind" disabled="{{saving}}">月报</button>
       </view>
-      <view class="share-actions">
-        <view class="share-btn share-save {{!ready ? 'off' : ''}}" bindtap="onSave">保存当前张</view>
-        <view class="share-btn share-main {{!ready ? 'off' : ''}}" bindtap="onShare">系统分享</view>
-      </view>
+      <picker wx:if="{{periods.length}}" mode="selector" range="{{periods}}" value="{{periodIndex}}" bindchange="onPeriod" disabled="{{saving}}">
+        <view class="poster-period">{{periodLabel}}<view class="poster-chevron"></view></view>
+      </picker>
+      <text wx:else class="poster-caption">{{periodLabel}}</text>
     </view>
+    <view class="poster-stage" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd">
+      <text wx:if="{{!hasData}}" class="poster-message">{{emptyText}}</text>
+      <block wx:else>
+        <canvas type="2d" id="poster" class="poster-canvas" aria-hidden="true"></canvas>
+        <image wx:if="{{image}}" class="poster-preview" mode="aspectFit" src="{{image}}" bindtap="onPreview"
+          aria-role="button" aria-label="放大查看训练战报"></image>
+        <view wx:elif="{{failed}}" class="poster-message">
+          <text>战报生成失败</text>
+          <button class="poster-button poster-retry" bindtap="onRetry">重新生成</button>
+        </view>
+        <text wx:else class="poster-message">正在生成战报…</text>
+      </block>
+    </view>
+    <block wx:if="{{hasData}}">
+      <include src="../poster/actions.wxml" />
+    </block>
   </view>
 </view>

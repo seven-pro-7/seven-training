@@ -1,0 +1,26 @@
+<view class="poster-tools">
+  <view wx:if="{{pages}}" class="poster-tabs">
+    <button wx:for="{{pages}}" wx:key="id" data-page="{{item.id}}" bindtap="onPage"
+      class="poster-button poster-tab {{page === item.id ? 'selected' : ''}}" disabled="{{saving}}"
+      aria-label="{{item.label}}{{page === item.id ? '，已选中' : ''}}">{{item.label}}</button>
+  </view>
+  <text wx:else class="poster-caption">海报主题</text>
+  <view class="poster-themes">
+    <button wx:for="{{themes}}" wx:key="id" data-theme="{{item.id}}" bindtap="onTheme"
+      class="poster-button poster-theme {{theme === item.id ? 'selected' : ''}}" disabled="{{saving}}"
+      aria-label="{{item.label}}{{theme === item.id ? '，已选中' : ''}}">{{item.label}}</button>
+  </view>
+</view>
+<view class="poster-footer">
+  <view class="poster-secondary" wx:if="{{pages}}">
+    <button class="poster-button" bindtap="onCopy">复制配文</button>
+    <button class="poster-button {{!image || saving ? 'poster-busy' : ''}}" bindtap="onSaveAll" disabled="{{!image || saving}}">保存全套 3 张</button>
+  </view>
+  <text wx:if="{{shareHint}}" class="poster-hint">{{shareHint}}</text>
+  <view class="poster-actions {{!image || saving ? 'poster-busy' : ''}}">
+    <button class="poster-button poster-save {{!shareLabel ? 'poster-primary' : ''}}" disabled="{{!image || saving}}"
+      bindtap="onSave">{{saving ? '保存中…' : '保存图片'}}</button>
+    <button wx:if="{{shareLabel}}" class="poster-button poster-primary" disabled="{{!image || saving}}"
+      bindtap="onShare">{{shareLabel}}</button>
+  </view>
+</view>

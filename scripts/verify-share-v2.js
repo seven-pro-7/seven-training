@@ -1,5 +1,5 @@
 /**
- * 验证训练完成正向激励与小红书 3 图战报体系（Web + 小程序）：
+ * 验证训练完成正向激励与微信小程序 3 图战报：
  * - 战报数据引擎（source/utils/recap.js）：
  *   - 绝不造假：首次训练不冒充 PR；多周训练正确计算同课次环比、加重跃迁与里程碑进度
  *   - 8 大部位热力聚合来自真实有效组；主项曲线严格按 slotId+动作名隔离
@@ -7,25 +7,15 @@
  * - 3 图 × 明暗双主题（source/utils/recap-cards.js）：
  *   - 曜黑（默认）/ 纸白 × P1 封面 / P2 部位负荷 / P3 周期走势，均 1080×1440 · 3:4
  *   - 周报 / 月报复用同一 3 图套组与主题，仅用引擎已有字段
- * - 训练完成页（finish-screen）：
- *   - 高光英雄卡 + 肌群热力/主项微折线 + 下一里程碑 + 「生成小红书战报」主链路
- * - 分享弹层（Web + 小程序）：
- *   - 居中真 3:4 object-fit: contain，主题持久化到 training_share_theme_v1
- *   - 多视口（390×844 / 360×640 / 320×568）无横向溢出、触控热区 >= 44px、主按钮薄荷 #5BB887 + 墨字 #141414
+ * - 分享弹层：微信图片菜单、取消与低版本回退、保存全套、异步导出与计划隔离
  *
- * 运行：node scripts/verify-share-v2.js [--shots /tmp/xhs-verify-shots]
+ * 运行：node scripts/verify-share-v2.js
  */
 var assert = require('assert');
 var fs = require('fs');
-var http = require('http');
 var path = require('path');
-var { spawn } = require('child_process');
 
 var ROOT = path.resolve(__dirname, '..');
-var PORT = 8785;
-var CDP_PORT = 9339;
-var shotsIdx = process.argv.indexOf('--shots');
-var SHOTS_DIR = shotsIdx >= 0 && process.argv[shotsIdx + 1] ? path.resolve(process.argv[shotsIdx + 1]) : null;
 
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -230,18 +220,26 @@ async function verifyNodeAndMiniProgram() {
   var tabBarHidden = false;
   var hideCalls = 0, showCalls = 0;
   var copiedText = '';
+  const menus = [], saved = [], notices = [], previews = [];
+  let exported = 0;
   global.Component = function (cfg) { compDef = cfg; };
   global.wx = {
     getStorageSync: function (k) { return storage[k]; },
     setStorageSync: function (k, v) { storage[k] = v; },
     removeStorageSync: function (k) { delete storage[k]; },
     setClipboardData: function (opts) { copiedText = opts.data; if (opts.success) opts.success(); },
-    showToast: function () {},
+    getAppBaseInfo: () => ({ SDKVersion: '3.8.2' }),
+    showShareImageMenu: o => menus.push(o),
+    previewImage: o => previews.push(o.urls),
+    showToast: o => notices.push(o.title),
     switchTab: function () {},
     hideTabBar: function () { tabBarHidden = true; hideCalls++; },
     showTabBar: function () { tabBarHidden = false; showCalls++; },
-    canvasToTempFilePath: function (opts) { if (opts.success) opts.success({ tempFilePath: '/tmp/mock.png' }); },
-    saveImageToPhotosAlbum: function (opts) { if (opts.success) opts.success(); }
+    canvasToTempFilePath(opts) {
+      assert.deepStrictEqual([opts.destWidth, opts.destHeight, opts.fileType], [1080, 1440, 'png']);
+      opts.success({ tempFilePath: `/tmp/mock-${++exported}.png` });
+    },
+    saveImageToPhotosAlbum(opts) { saved.push(opts.filePath); opts.success(); }
   };
   delete require.cache[require.resolve(path.join(ROOT, 'source/utils/store.js'))];
   delete require.cache[require.resolve(path.join(ROOT, 'source/components/share-sheet/share-sheet.js'))];
@@ -262,9 +260,8 @@ async function verifyNodeAndMiniProgram() {
     createSelectorQuery: function () {
       var q = {
         select: function () { return q; },
-        boundingClientRect: function () { return q; },
         fields: function () { return q; },
-        exec: function (cb) { cb([{ width: 350, height: 420 }, { node: mockNode, width: 300, height: 400 }]); }
+        exec: function (cb) { cb([{ node: mockNode }]); }
       };
       return q;
     }
@@ -278,7 +275,19 @@ async function verifyNodeAndMiniProgram() {
   assert.strictEqual(inst.data.page, 'cover', '小程序默认卡片应为 P1 cover');
   assert.strictEqual(mockNode.width, 1080);
   assert.strictEqual(mockNode.height, 1440);
-  assert.ok(Math.abs(inst.data.artW / inst.data.artH - 0.75) < 0.02, '小程序预览应锁定 3:4');
+  assert.strictEqual(inst.data.image, '/tmp/mock-1.png');
+  assert.match(inst.data.shareLabel, /微信好友.*朋友圈/);
+  inst.onPreview();
+  inst.onShare();
+  assert.deepStrictEqual(previews, [[menus[0].path]]);
+  assert.strictEqual(menus[0].path, inst.data.image);
+  assert.strictEqual(menus[0].entrancePath, 'pages/train/train', '入口不附带任何档案或记录参数');
+  menus[0].fail({ errMsg: 'showShareImageMenu:fail cancel' });
+  assert.deepStrictEqual(notices, []);
+  inst.onShare();
+  menus[1].fail({ errMsg: 'showShareImageMenu:fail unsupported' });
+  assert.match(notices.pop(), /保存图片/);
+  assert.deepStrictEqual(saved, [], '取消或失败均不得自动写入相册');
 
   // 切到纸白主题 -> 持久化到 training_share_theme_v1
   inst.onTheme({ currentTarget: { dataset: { theme: 'light' } } });
@@ -294,7 +303,18 @@ async function verifyNodeAndMiniProgram() {
   await sleep(30);
   assert.strictEqual(inst.data.page, 'cycle');
   inst.onCopy();
-  assert.ok(copiedText.indexOf('#力量训练') >= 0, '小程序复制小红书配文应成功');
+  assert.ok(copiedText.indexOf('#力量训练') >= 0, '复制配文应成功');
+  const selectedImage = inst.data.image;
+  assert.notStrictEqual(selectedImage, menus[0].path);
+  inst.onSaveAll();
+  inst.onSaveAll();
+  inst.onShare();
+  assert.strictEqual(menus.length, 2, '保存期间不可分享中间图');
+  await new Promise(setImmediate);
+  assert.strictEqual(saved.length, 3);
+  assert.strictEqual(saved[2], selectedImage);
+  inst.onShare();
+  assert.strictEqual(menus[2].path, selectedImage, '保存全套后仍分享原选中图');
 
   // 切到周报 / 月报 -> 保持主题
   inst.onKind({ currentTarget: { dataset: { kind: 'week' } } });
@@ -314,11 +334,59 @@ async function verifyNodeAndMiniProgram() {
   await sleep(30);
   assert.strictEqual(inst.data.theme, 'light', '小程序重开应记住上次选择的主题 light');
 
-  var wxml = fs.readFileSync(path.join(ROOT, 'source/components/share-sheet/share-sheet.wxml'), 'utf8');
-  assert.ok(wxml.indexOf('保存全套 3 张') >= 0, '小程序底栏应包含「保存全套 3 张」');
-  assert.ok(wxml.indexOf('复制小红书配文') >= 0, '小程序底栏应包含「复制小红书配文」');
-  assert.ok(wxml.indexOf('保存当前张') >= 0, '小程序底栏应包含「保存当前张」');
-  assert.ok(wxml.indexOf('系统分享') >= 0, '小程序底栏应包含「系统分享」');
+  const originalExport = wx.canvasToTempFilePath;
+  const pending = [];
+  wx.canvasToTempFilePath = opts => pending.push(opts);
+  inst.onPage({ currentTarget: { dataset: { page: 'body' } } });
+  await new Promise(setImmediate);
+  inst.onTouchStart({ touches: [{ clientX: 120, clientY: 40 }] });
+  inst.onTouchEnd({ changedTouches: [{ clientX: 10, clientY: 42 }] });
+  await new Promise(setImmediate);
+  assert.strictEqual(inst.data.page, 'cycle');
+  pending[1].success({ tempFilePath: 'cycle.png' });
+  pending[0].success({ tempFilePath: 'body.png' });
+  assert.strictEqual(inst.data.image, 'cycle.png');
+  inst.onTheme({ currentTarget: { dataset: { theme: 'dark' } } });
+  await new Promise(setImmediate);
+  pending[2].fail();
+  assert.ok(inst.data.failed && !inst.data.image);
+  inst.onShare();
+  assert.strictEqual(menus.length, 3);
+  inst.onRetry();
+  await new Promise(setImmediate);
+  pending[3].success({ tempFilePath: 'retry.png' });
+  assert.strictEqual(inst.data.image, 'retry.png');
+  inst.onSaveAll();
+  await new Promise(setImmediate);
+  inst.onClose();
+  pending[4].success({ tempFilePath: 'aborted.png' });
+  assert.strictEqual(saved.length, 3, '关闭后不再继续保存');
+  wx.canvasToTempFilePath = originalExport;
+
+  const oldPid = GZ.activePid(db);
+  GZ.startProgram(db, GZ.templateDef(db, 'greyskull'));
+  saveFullDay(db);
+  store.save(db, { fromCloud: true });
+  inst.properties.programId = oldPid;
+  compDef.observers['show, kind, recordId, week, ym'].call(inst, true);
+  assert.strictEqual(inst._payload.recordId, recap.recordId);
+  inst.onKind({ currentTarget: { dataset: { kind: 'week' } } });
+  inst.onKind({ currentTarget: { dataset: { kind: 'day' } } });
+  assert.strictEqual(inst._payload.recordId, recap.recordId, '切换周报回单次时仍是暂停计划的记录');
+  inst.properties.programId = 'removed-plan';
+  inst.rebuild();
+  assert.ok(!inst.data.hasData && !inst.data.image, '计划失效不得回退到当前计划');
+
+  const Poster = require('../source/utils/poster-share');
+  wx.getAppBaseInfo = () => ({ SDKVersion: '3.10.0' });
+  assert.match(Poster.options().shareLabel, /朋友圈/);
+  wx.getAppBaseInfo = () => ({ SDKVersion: '3.8.1' });
+  assert.doesNotMatch(Poster.options().shareLabel, /朋友圈/);
+  assert.match(Poster.options().shareHint, /保存图片/);
+  delete wx.showShareImageMenu;
+  assert.strictEqual(Poster.options().shareLabel, '');
+  const actions = fs.readFileSync(path.join(ROOT, 'source/components/poster/actions.wxml'), 'utf8');
+  for (const action of ['onSaveAll', 'onCopy', 'onSave', 'onShare']) assert.ok(actions.includes(`bindtap="${action}"`));
 
   console.log('ok  Node 战报洞察/3图双主题/诚实PR/非GZCLP防泄露 + 小程序 share-sheet 校验全部通过');
 }
