@@ -2,6 +2,7 @@ const GZ = require('../../utils/engine.js');
 const Home = require('../../utils/home-copy.js');
 const SL = require('../../utils/set-log.js');
 const FirstSession = require('../../utils/first-session.js');
+const FirstLoad = require('../../utils/first-load-reference.js');
 const Recap = require('../../utils/recap.js');
 const RecapCards = require('../../utils/recap-cards.js');
 const CompanionHistory = require('../../utils/companion-history.js');
@@ -15,8 +16,24 @@ const app = getApp();
 
 function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
 
+function positiveWeight(w) { return Number.isFinite(Number(w)) && Number(w) > 0; }
+
+// 现场试重的 0 只是占位。编辑中的空值也不能回退到上一次渲染的重量。
+function needsWeight(it, en) {
+  if (!it.trial) return false;
+  if (en.pending && en.pending.weightTouched && !positiveWeight(en.pending.weight)) return true;
+  return !positiveWeight(en.w != null ? en.w : it.trial.weight);
+}
+
+function nudge(it, weight, direction) {
+  return GZ.nudgeWeight(it.name, it.equip, weight, Number(direction), (it.trial && it.trial.step) || it.wStep);
+}
+
+const legacyEffort = { '轻松': 'easy', '刚好': 'steady', '吃力': 'hard' };
+
 Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   data: {
+    trialFeedback: null,
     vm: null, emptyState: null, bootLoading: false, qm: null, missSheet: null, logMoreOpen: false, todayRecId: '',
     companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
     topInset: 96, navTop: 50, navHeight: 32, menuRightInset: 100,
@@ -151,7 +168,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   openSnap() {
     // setData 是异步的，体重和备注以页面字段为准，避免切后台时把刚输入的内容写成空的
     return {
-      day: this.day, draft: this.draft, drafts: this.drafts, deloads: this.deloads,
+      programId: this.programId, day: this.day, draft: this.draft, drafts: this.drafts, deloads: this.deloads,
       focus: this.focus || null,
       open: !!this.expanded,
       date: this.recordId ? (this.date || this.data.date) : GZ.today(),
@@ -246,6 +263,16 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.syncToday();
     const db = this.db();
     const active = GZ.activeProgram(db);
+    const pid = GZ.activePid(db);
+    // 计划切换后，常驻的 tab 仍可能持有同模板、同 slotId 的旧训练。
+    if (pid && this.programId && this.programId !== pid) {
+      this.day = null; this.draft = null; this.drafts = {}; this.deloads = {}; this.deload = undefined;
+      this.focus = null; this.logOn = false; this.logSlot = null; this.logHold = null;
+      this.swapState = null; this._missBuffer = {}; this._qmGate = null;
+      this.pendingClose = null; this.restUntil = 0; this.clearTimer();
+      this.setData({ missSheet: null, closeConfirm: false, trialFeedback: null });
+    }
+    if (pid) this.programId = pid;
     if (!db.days || !db.days.length || !GZ.canTrain(db)) {
       this.day = null;
       this.draft = null;
@@ -313,6 +340,10 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (!this.drafts) this.drafts = {};
     if (!this.draft) this.draft = this.drafts[this.day] || GZ.blankDraft(db, this.day);
     this.drafts[this.day] = this.draft;
+    // 旧版在草稿中存了界面中文，进阶引擎只接受末组余力枚举。
+    Object.values(this.draft).forEach((en) => {
+      if (en && Object.prototype.hasOwnProperty.call(legacyEffort, en.effort)) en.effort = legacyEffort[en.effort];
+    });
     if (this.deload === undefined && this.deloads && this.deloads[this.day]) this.deload = true;
     const vm = GZ.buildTrain(db, { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
     const items = vm.items || [];
@@ -340,7 +371,12 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     items.forEach((it, i) => {
       it.schemeText = Home.listSchemeLine(it);
       it.headScheme = it.skip ? '已跳过' : (it.isCardio ? Home.schemeLine(it) : ((it.badge ? (it.badge + ' · ') : '') + (it.sets != null ? it.sets : '') + ' 组' + (Home.weightQualifier && Home.weightQualifier(it) ? (' · ' + Home.weightQualifier(it)) : '')));
-      it.weightUnit = Home.weightUnit(it);
+      it.needsWeight = needsWeight(it, this.entry(it.slotId));
+      it.weightUnit = it.needsWeight ? '' : Home.weightUnit(it);
+      // 两组动作在首组后已进入末组。先确认或略过试重，再单独询问末组余力。
+      it.showEffort = !it.skip && !it.sub && !vm.locked && !vm.deload &&
+        (it.askEffort || (it.logged && (it.inputType === 'sets' || it.inputType === 'linear'))) &&
+        !this.buildTrialFeedback(it);
       it.ord = (i < 9 ? '0' : '') + (i + 1);
       it.current = it.slotId === focus;
       it.doneLogged = !!(it.logged && it.value !== '未完成');
@@ -393,8 +429,12 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const log = this.logOn ? this.viewLog(vm) : null;
     if (this.logOn && !log) this.logOn = false;
     const qm = !vm.locked && curItem ? this.buildQuickMenu(vm, curItem, restLeft) : null;
+    const trialItem = log ? items.find((x) => x.slotId === log.slot) : curItem;
+    const trialFeedback = !vm.locked && !vm.editing && (!log || log.screen === 'work')
+      ? this.buildTrialFeedback(trialItem) : null;
+    if (!trialFeedback || !trialFeedback.feeling) this._trialChoice = null;
     const patch = {
-      vm, exBlocks, focus, goalStatus, home, log, qm, todayRecId,
+      vm, exBlocks, focus, goalStatus, home, log, qm, todayRecId, trialFeedback,
       companionGrowth: homeCue.growthTier,
       companionMood: this._companionTapTimer ? this.data.companionMood : homeCue.mood,
       companionSrc: this._companionTapTimer ? this.data.companionSrc : homeCue.src,
@@ -496,6 +536,90 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
     if (slot) this.openLog(slot);
   },
+  // 首页和详情共用首组反馈。未确认的建议只绑定当前首组对象，不进草稿或末组体感。
+  buildTrialFeedback(it) {
+    if (!it || !it.trial || it.trial.fixed || !it.canAdjust || it.skip || it.sets < 2) return null;
+    const en = this.entry(it.slotId);
+    if (en.trialDone || !en.groups || en.groups.length !== 1 || needsWeight(it, en)) return null;
+    const first = en.groups[0];
+    if (!positiveWeight(first.weight)) return null;
+    const choice = this._trialChoice && this._trialChoice.first === first ? this._trialChoice : null;
+    return {
+      slot: it.slotId, unit: it.trial.unit || it.unitText, remaining: it.sets - 1,
+      firstWeight: first.weight, reps: first.reps, current: SL.setWeight(it, en, 1),
+      feeling: choice ? choice.feeling : '', weight: choice ? choice.weight : null,
+      note: choice ? choice.note : '还能规范做 2–3 次就好，不用做到力竭。'
+    };
+  },
+  trialItem(slot) {
+    const vm = this.data.vm;
+    if (!vm || vm.locked || vm.editing || this._writing || this._saving || !cloud.isSignedIn()) return null;
+    if (slot !== (this.logOn ? this.logSlot : this.focus) || !this.data.trialFeedback) return null;
+    const it = vm.items.find((x) => x.slotId === slot);
+    return this.buildTrialFeedback(it) ? it : null;
+  },
+  onTrialChoose(e) {
+    const { slot, feeling, d } = e.currentTarget.dataset;
+    const it = this.trialItem(slot);
+    if (!it) return;
+    const first = this.entry(slot).groups[0];
+    if (feeling) {
+      const min = (it.scheme && it.scheme.repMin) || SL.prescribedReps(it, 0);
+      const rec = FirstLoad.suggest(it.trial, first.weight, feeling, first.reps, min, GZ.dumbbellNudge);
+      this._trialChoice = { first, feeling, note: rec.note, weight: positiveWeight(rec.weight) ? rec.weight : null };
+    } else {
+      const choice = this._trialChoice;
+      if (!choice || choice.first !== first || choice.weight == null) return;
+      const next = nudge(it, choice.weight, d);
+      if (!positiveWeight(next)) return;
+      choice.weight = next;
+      choice.note = '已手动调整，确认后只用于剩余组。';
+    }
+    this.setData({ trialFeedback: this.buildTrialFeedback(it) });
+  },
+  onTrialConfirm(e) {
+    const { slot, action } = e.currentTarget.dataset;
+    const it = this.trialItem(slot);
+    if (!it || !['apply', 'keep', 'edit'].includes(action)) return;
+    const en = this.entry(slot);
+    const feedback = this.buildTrialFeedback(it);
+    if (action === 'apply' && !positiveWeight(feedback.weight)) return;
+    const next = Object.assign({}, en, { trialDone: true });
+    if (action === 'apply') {
+      SL.syncWeight(next, it, feedback.weight);
+      next.pending = Object.assign({}, en.pending || SL.defaultPending(en, it), {
+        weight: feedback.weight, weightTouched: true
+      });
+    }
+    const prev = Object.assign({}, en);
+    this.replaceEntry(slot, next);
+    if (!this.persistOpen()) {
+      this.replaceEntry(slot, prev);
+      wx.showToast({ title: '调整未保存，请重试', icon: 'none' });
+      return;
+    }
+    this._logQuickEdit = this.logOn && action === 'edit' ? 'weight' : '';
+    this._qmEditW = !this.logOn && action === 'edit';
+    this._qmEditR = false;
+    this.refresh();
+  },
+  canLogWeight(it, additions) {
+    if (!it || it.skip) return false;
+    if (!it.trial || (!needsWeight(it, this.entry(it.slotId)) &&
+        (!additions || additions.every((g) => positiveWeight(g.weight))))) return true;
+    if (this.logOn) {
+      this.logScreen = 'work';
+      this._logQuickEdit = 'weight';
+    } else {
+      this.focus = it.slotId;
+      this.expanded = true;
+      this._qmEditW = true;
+      this._qmEditR = false;
+    }
+    wx.showToast({ title: '请先填写实际重量', icon: 'none' });
+    this.refresh();
+    return false;
+  },
   buildQuickMenu(vm, it, restLeft) {
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
@@ -565,9 +689,11 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       editW: !!(this._qmEditW && this.focus === it.slotId && !allDone),
       editR: !!(this._qmEditR && this.focus === it.slotId && !allDone && !isCurAmrap),
       weight: it.weightText,
+      needsWeight: it.needsWeight,
+      trialHint: it.trial && !done ? it.trial.note : '',
       unit: it.unitText || 'kg',
       manual: !!it.manual,
-      autoText: it.baseText || it.autoText || '',
+      autoText: it.trial && it.trial.weight == null ? '现场试重' : (it.baseText || it.autoText || ''),
       gateOpen: !!gate,
       gateIndex: gate ? gate.index : -1,
       gateTitle: gate ? ('第 ' + (gate.index + 1) + ' 组 · 目标 ' + gateTarget.text + (it.isCardio ? ' 分钟' : ' 次')) : '',
@@ -582,7 +708,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       hasAutoRemaining,
       fillLabel,
       effort: en.effort || '',
-      showEffort: allDone && !it.isCardio,
+      showEffort: it.showEffort,
       preview: it.preview || null
     };
   },
@@ -598,7 +724,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       reason: '登录微信后，每次训练组与加重进度都会自动保存'
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
-    if (!it || it.skip) return;
+    if (!this.canLogWeight(it)) return;
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
     const doneNow = (en.groups || []).length;
@@ -637,7 +763,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this._qmGate.slot);
-    if (!it) return;
+    if (!this.canLogWeight(it)) return;
     const raw = String(this._qmGate.reps == null ? '' : this._qmGate.reps).trim();
     if (raw === '') {
       wx.showToast({ title: it.isCardio ? '请选择实际分钟' : '请选择末组实际次数', icon: 'none' });
@@ -667,7 +793,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       reason: '登录微信后，每次训练组与加重进度都会自动保存'
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
-    if (!it || it.skip) return;
+    if (!this.canLogWeight(it)) return;
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
     const done = (en.groups || []).length;
@@ -691,7 +817,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.applyHomeBatch(it, additions);
   },
   applyHomeBatch(it, additions) {
-    if (this._writing || !it || !additions || !additions.length) return;
+    if (this._writing || !additions || !additions.length || !this.canLogWeight(it, additions)) return;
     const en = this.entry(it.slotId);
     const prev = JSON.parse(JSON.stringify(en));
     this._writing = true;
@@ -709,6 +835,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     }
     if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
     this._qmGate = null;
+    this._qmEditW = false;
+    this._qmEditR = false;
     if (result.last) {
       this.restUntil = 0;
       this.clearTimer();
@@ -814,7 +942,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   onQmEffort(e) {
     const slot = e.currentTarget.dataset.slot || this.focus;
     const val = e.currentTarget.dataset.v;
-    if (!slot || !val) return;
+    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    if (!it || !it.showEffort || !['easy', 'steady', 'hard'].includes(val)) return;
     const en = this.entry(slot);
     en.effort = en.effort === val ? '' : val;
     if (!en.effort) delete en.effort;
@@ -824,7 +953,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   openMissSheet(e) {
     const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.logSlot || this.focus;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
-    if (!it) return;
+    if (!it || it.skip) return;
     if (!this._missBuffer) this._missBuffer = {};
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
@@ -842,7 +971,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       const target = SL.targetOf(it, i);
       const repsStr = b ? String(b.reps == null ? '' : b.reps) : (g ? String(g.reps) : '');
       const defIdx = repsStr !== '' ? Math.max(0, Math.min(cap, Number(repsStr) || 0)) : Math.max(0, Math.min(cap, (Number(target.reps) || 1) - 1));
-      const wStr = b && b.weight != null ? String(b.weight) : (g ? String(g.weight) : String(SL.setWeight(it, en, i)));
+      const wStr = b && b.weight != null ? String(b.weight) : (g ? String(g.weight) : (it.needsWeight ? '' : String(SL.setWeight(it, en, i))));
       rows.push({
         i,
         label: '第 ' + (i + 1) + ' 组',
@@ -855,12 +984,13 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       });
     }
     this._missBuffer[it.slotId] = rows.map((r) => ({ reps: r.reps, weight: r.weight }));
-    const ready = rows.every((r) => String(r.reps).trim() !== '');
+    const ready = this.missReady(rows, it.trial);
     this.setData({
       logMoreOpen: false,
       missSheet: {
         slot: it.slotId,
         name: it.name,
+        trial: !!it.trial,
         isBW: !!it.isBW,
         isCardio: !!it.isCardio,
         unit: it.unitText || 'kg',
@@ -875,6 +1005,9 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     // 保留 _missBuffer 草稿，重新打开时自动恢复，直到保存或切换训练日
     this.setData({ missSheet: null });
   },
+  missReady(rows, trial) {
+    return rows.every((r) => String(r.reps).trim() !== '' && (!trial || positiveWeight(r.weight)));
+  },
   syncMissBuffer(slot, rows) {
     if (!slot || !Array.isArray(rows)) return;
     if (!this._missBuffer) this._missBuffer = {};
@@ -888,7 +1021,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const idxVal = Math.max(0, Number(val) || 0);
     const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: val, repIdx: idxVal, pickerIdx: idxVal }) : r);
     this.syncMissBuffer(ms.slot, rows);
-    const ready = rows.every((r) => String(r.reps).trim() !== '');
+    const ready = this.missReady(rows, ms.trial);
     this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
   onMissStep(e) {
@@ -900,7 +1033,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const next = Math.max(0, Math.min(ms.isCardio ? 300 : 60, cur + d));
     const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { reps: String(next), repIdx: next, pickerIdx: next }) : r);
     this.syncMissBuffer(ms.slot, rows);
-    const ready = rows.every((r) => String(r.reps).trim() !== '');
+    const ready = this.missReady(rows, ms.trial);
     this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
   onMissInput(e) {
@@ -910,7 +1043,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (!ms || !ms.rows[i]) return;
     const rows = ms.rows.map((r, idx) => idx === i ? Object.assign({}, r, { [k]: e.detail.value }) : r);
     this.syncMissBuffer(ms.slot, rows);
-    const ready = rows.every((r) => String(r.reps).trim() !== '');
+    const ready = this.missReady(rows, ms.trial);
     this.setData({ 'missSheet.rows': rows, 'missSheet.ready': ready });
   },
   onMissSave() {
@@ -922,7 +1055,11 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === ms.slot);
-    if (!it) return this.closeMissSheet();
+    if (!it || it.skip || it.name !== ms.name) return this.closeMissSheet();
+    if (it.trial && !this.missReady(ms.rows, true)) {
+      wx.showToast({ title: '请填写每组实际重量和次数', icon: 'none' });
+      return;
+    }
     const en = this.entry(it.slotId);
     const prev = JSON.parse(JSON.stringify(en));
     const nextGroups = ms.rows.map((r, i) => ({
@@ -930,6 +1067,10 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       weight: ms.isBW || ms.isCardio ? SL.setWeight(it, en, i) : (isNaN(Number(r.weight)) ? SL.setWeight(it, en, i) : Number(r.weight))
     }));
     const next = Object.assign({}, en, { groups: nextGroups });
+    if (it.trial) {
+      SL.syncWeight(next, it, nextGroups[nextGroups.length - 1].weight);
+      next.pending = null;
+    }
     SL.syncEngine(next, it);
     this.replaceEntry(it.slotId, next);
     if (!this.persistOpen()) {
@@ -1109,6 +1250,18 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const stashed = SL.holdForSwap(en, fromName);
     const back = SL.restoreHeld(stashed, toName);
     const keep = stashed.held;
+    if (keep[fromName] && en.trialDone) keep[fromName].trialDone = true;
+    if (keep[toName] && keep[toName].trialDone) back.trialDone = true;
+    else delete back.trialDone;
+    // 取回后以当前草稿为准，避免撤销首组后再次换回时复活旧记录。
+    delete keep[toName];
+    if (this._missBuffer && this.swapState) delete this._missBuffer[this.swapState.slotId];
+    this._qmGate = null;
+    this.logHold = null;
+    this.logScreen = null;
+    this._logQuickEdit = '';
+    this._qmEditW = false;
+    this._qmEditR = false;
     Object.keys(en).forEach((k) => { delete en[k]; });
     Object.assign(en, back, { held: keep });
   },
@@ -1153,7 +1306,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   syncWeightToPlan(it, en, weight, opts) {
     opts = opts || {};
     const vm = this.data.vm;
-    if (!vm || !it || !en || this.recordId || vm.editing || vm.deload || it.sub || en.ex || !it.canAdjust || it.inputType === 'wave') return;
+    // 首次试重只设本次未做组。不可通过 adjustSlot 改计划或同步到其他训练日。
+    if (!vm || !it || !en || this.recordId || vm.editing || vm.deload || it.sub || it.trial || en.ex || !it.canAdjust || it.inputType === 'wave') return;
     const db = this.db();
     const res = opts.reset
       ? GZ.clearSlotAdjust(db, this.day, it.slotId)
@@ -1174,10 +1328,19 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     }
   },
   onEditW(e) { const en = this.entry(e.currentTarget.dataset.slot); en.editW = !en.editW; this.expanded = true; this.moreOpen = false; this.refresh(); },
+  weightEdited(it, en) {
+    if (this._missBuffer) delete this._missBuffer[it.slotId];
+    if (it.trial && en.groups && en.groups.length === 1) {
+      en.trialDone = true;
+      this._trialChoice = null;
+      this.setData({ trialFeedback: null });
+    }
+  },
   onWStep(e) {
     const { slot, d } = e.currentTarget.dataset, en = this.entry(slot);
     const it = this.data.vm.items.find((x) => x.slotId === slot);
-    const next = GZ.nudgeWeight(it.name, it.equip, it.weight, Number(d), it.wStep);
+    const next = nudge(it, it.weight, d);
+    this.weightEdited(it, en);
     SL.syncWeight(en, it, next);
     this.syncWeightToPlan(it, en, next);
     if (en.pending) { en.pending.weight = next; en.pending.weightTouched = en.w != null; }
@@ -1187,6 +1350,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   applyWeight(e) {
     const en = this.entry(e.currentTarget.dataset.slot), raw = e.detail.value;
     const it = (this.data.vm.items || []).find((x) => x.slotId === e.currentTarget.dataset.slot);
+    if (!it) return;
+    this.weightEdited(it, en);
     const clean = SL.syncWeight(en, it, raw);
     if (clean != null) this.syncWeightToPlan(it, en, clean);
     if (en.pending) { en.pending.weight = clean != null ? clean : (it ? it.autoWeight : en.pending.weight); en.pending.weightTouched = en.w != null; }
@@ -1196,6 +1361,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   onWReset(e) {
     const slot = e.currentTarget.dataset.slot, en = this.entry(slot);
     const it = (this.data.vm.items || []).find((x) => x.slotId === slot);
+    this.weightEdited(it, en);
     delete en.w;
     this.syncWeightToPlan(it, en, null, { reset: true });
     if (en.pending) {
@@ -1227,6 +1393,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
         success: (r) => {
           if (!r.confirm) return;
           en.skip = true;
+          this._qmGate = null;
           this.logOn = false;
           this.logScreen = null;
           this.logHold = null;
@@ -1237,6 +1404,12 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       return;
     }
     en.skip = !en.skip;
+    this._qmGate = null;
+    if (en.skip && this.logSlot === slot) {
+      this.logOn = false;
+      this.logScreen = null;
+      this.logHold = null;
+    }
     this.refresh();
     this.finishIfReady();
   },
@@ -1244,6 +1417,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   onDot(e) {
     const { slot, i, rest, name } = e.currentTarget.dataset, en = this.entry(slot);
     const it = this.data.vm.items.find((x) => x.slotId === slot);
+    if (!this.canLogWeight(it)) return;
     en.done = en.done === i + 1 ? i : i + 1;
     this.refresh();
     if (en.done === i + 1 && en.done < it.sets) this.beginRest(rest, name);
@@ -1286,6 +1460,17 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const db = this.db();
+    // 旧草稿可能只有 done 前缀或占位重量，不能在恢复/跳过其他动作时自动结算。
+    const invalid = this.data.vm.items.find((it) => {
+      if (!it.trial || it.skip) return false;
+      const groups = this.entry(it.slotId).groups || [];
+      return groups.length < it.sets || groups.some((g) => !positiveWeight(g.weight));
+    });
+    if (invalid) {
+      this.openMissSheet({ currentTarget: { dataset: { slot: invalid.slotId } } });
+      wx.showToast({ title: '请核对每组实际重量和次数', icon: 'none' });
+      return;
+    }
     const bwRaw = this.bw != null ? this.bw : this.data.bw;
     const bw = bwRaw ? Number(bwRaw) : null;
     // 新建训练严格按用户实际完成保存时的当天日期落库；仅编辑历史记录时沿用原记录日期
@@ -1295,7 +1480,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       note: this.note != null ? this.note : this.data.note, bw, entries: this.draft,
       createdAt: this.recordId ? this.editCreatedAt : Date.now()
     });
-    if (bw > 0) db.params.bodyWeight = bw; // 负重动作推荐重量以最近体重为基准
+    if (!this.recordId && bw > 0) db.params.bodyWeight = bw; // 编辑历史训练不回滚当前档案体重
     if (!store.save(db)) {
       if (this.recordId) {
         wx.showToast({ title: '这次修改还没记到本机', icon: 'none' });
@@ -1449,12 +1634,20 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   closeShare() { this.setData({ 'share.show': false }); },
 
   replaceEntry(slot, next) {
+    // 旧的整组补记草稿不能覆盖这次新记/更正的实际组。
+    if (this._missBuffer) delete this._missBuffer[slot];
     const en = this.entry(slot);
     Object.keys(en).forEach((k) => { delete en[k]; });
     Object.assign(en, next);
   },
   toggleTips() { this.setData({ tipsOpen: !this.data.tipsOpen }); },
   openLog(slot) {
+    if (this.logSlot !== slot) {
+      this.logHold = null;
+      this.logHoldReps = '';
+      this.logIconHint = false;
+      this._logQuickEdit = '';
+    }
     this.logOn = true;
     this.logSlot = slot;
     this.logScreen = null;
@@ -1550,6 +1743,10 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       stamp: Home.sessionStamp(this.date || GZ.today(), vm.weekInCycle, vm.cycle, vm.day, { isNextWeek: !!vm.isNextWeek }),
       isNextWeek: !!vm.isNextWeek,
       showWeight: !it.isBW && !it.isCardio,
+      effort: en.effort || '',
+      showEffort: it.showEffort,
+      needsWeight: it.needsWeight,
+      trialHint: it.trial && !index ? it.trial.note : '',
       canTapW: canTapW,
       manual: !!it.manual,
       isBW: !!it.isBW,
@@ -1576,7 +1773,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       restCoachSrc: restCue ? restCue.src : '',
       targetVal: displayReps,
       targetEm: amrap ? target.text : String(target.reps),
-      weight: pending.weight, unit: it.unitText || 'kg',
+      weight: it.needsWeight && !pending.weightTouched ? '' : pending.weight, unit: it.unitText || 'kg',
       dots, pathCap: '第 ' + (cur + 1) + ' / ' + it.sets + ' 组' + (amrap ? ' · 末组' : ''),
       rows, collapsed: amrap && same && screen === 'work' ? ('第 1–' + index + ' 组均 ' + groups[0].weight + ' kg × ' + groups[0].reps) : '',
       collapsedIndex: index > 0 ? index - 1 : 0,
@@ -1586,8 +1783,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       hint: iconHint ? SL.ICON_HINT : (amrap ? ('至少 ' + target.reps + ' 次。按实际完成填写，多做如实记录。') : ''),
       iconHint: iconHint,
       reps: showReps, repOptions, repIdx, corRepIdx, repsUnit: it.isCardio ? '分钟' : '次', repsPh: it.isCardio ? '选择分钟' : '选择次数',
-      canSave: !amrap || (showReps != null && String(showReps).trim() !== ''),
-      cta: '记下第 ' + (cur + 1) + ' 组',
+      canSave: it.needsWeight || !amrap || (showReps != null && String(showReps).trim() !== ''),
+      cta: it.needsWeight ? '填写实际重量' : '记下第 ' + (cur + 1) + ' 组',
       restActive: restActive,
       restUrgent: left > 0 && left <= 10,
       restText: fmtSec(left),
@@ -1667,11 +1864,13 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const en = this.entry(this.logSlot);
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     if (!it) return;
+    this.weightEdited(it, en);
     en.pending = en.pending || SL.defaultPending(en, it);
     en.pending.weight = val;
     en.pending.weightTouched = true;
     const clean = SL.syncWeight(en, it, val);
     if (clean != null) this.syncWeightToPlan(it, en, clean);
+    if (it.trial) return this.refresh();
     this.setData({ 'log.weight': val });
     this.persistOpen();
   },
@@ -1679,6 +1878,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const en = this.entry(this.logSlot);
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     if (!it) return;
+    this.weightEdited(it, en);
     delete en.w;
     if (en.pending) { delete en.pending.weight; en.pending.weightTouched = false; }
     this.syncWeightToPlan(it, en, null, { reset: true });
@@ -1751,7 +1951,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
-    if (!it) return;
+    if (!this.canLogWeight(it)) return;
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
     const at = (en.groups || []).length;
@@ -1777,6 +1977,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     }
     if (plan.kind === 'confirm') {
       this.pendingClose = plan.additions;
+      this.pendingCloseSlot = it.slotId;
       this.setData({ closeConfirm: true });
       return;
     }
@@ -1795,7 +1996,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     else this.applyHomeBatch(it, additions);
   },
   applyBatch(it, additions) {
-    if (this._writing || !it || !additions) return;
+    if (this._writing || !additions || !this.canLogWeight(it, additions)) return;
     const en = this.entry(it.slotId);
     const prev = JSON.parse(JSON.stringify(en));
     this._writing = true;
@@ -1844,7 +2045,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (key === 'reps') { bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType); bag.touched = true; }
     else {
       const curW = bag.weight === '' || bag.weight == null || isNaN(Number(bag.weight)) ? it.weight : Number(bag.weight);
-      bag.weight = GZ.nudgeWeight(it.name, it.equip, curW, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep);
+      this.weightEdited(it, en);
+      bag.weight = nudge(it, curW, e.currentTarget.dataset.d);
       SL.syncWeight(en, it, bag.weight);
       this.syncWeightToPlan(it, en, bag.weight);
       bag.weightTouched = it.inputType === 'wave' ? true : (en.w != null);
@@ -1856,7 +2058,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
     const g = (en.groups || [])[this.logCorrect || 0] || { reps: 0, weight: it.weight };
     const bag = en.correctPending || (en.correctPending = { reps: g.reps, weight: g.weight });
-    if (e.currentTarget.dataset.k === 'w') { bag.weight = GZ.nudgeWeight(it.name, it.equip, Number(bag.weight) || 0, Number(e.currentTarget.dataset.d) < 0 ? -1 : 1, it.wStep); bag.weightTouched = true; }
+    if (e.currentTarget.dataset.k === 'w') { bag.weight = nudge(it, Number(bag.weight) || 0, e.currentTarget.dataset.d); bag.weightTouched = true; }
     else { bag.reps = SL.clampReps((Number(bag.reps) || 0) + Number(e.currentTarget.dataset.d), it.inputType); bag.touched = true; }
     this.refresh();
   },
@@ -1888,6 +2090,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
+    if (!this.canLogWeight(it)) return;
     const en = this.entry(this.logSlot);
     if (this.logHold != null) {
       const raw = this.logHoldReps;
@@ -1903,6 +2106,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       return;
     }
     const pending = en.pending || SL.defaultPending(en, it);
+    if (!this.canLogWeight(it, [pending])) return;
     this._writing = true;
     const result = SL.commitGroup(en, it, pending, (next) => {
       const prev = JSON.parse(JSON.stringify(en));
@@ -1940,6 +2144,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const en = this.entry(this.logSlot);
     const undone = SL.undoLast(en, it);
     if (!undone) return;
+    if (!undone.entry.groups.length) delete undone.entry.trialDone;
     const prev = JSON.parse(JSON.stringify(en));
     this.replaceEntry(this.logSlot, undone.entry);
     if (!this.persistOpen()) { this.replaceEntry(this.logSlot, prev); wx.showToast({ title: '这一组还没从本机撤下', icon: 'none' }); return; }
@@ -1958,8 +2163,17 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const bag = en.correctPending || {};
     const corIdx = this.logCorrect || 0;
     const g = (en.groups || [])[corIdx] || {};
+    if (it.trial && !positiveWeight(bag.weight != null ? bag.weight : g.weight)) {
+      wx.showToast({ title: '请填写实际重量', icon: 'none' });
+      return;
+    }
     const next = SL.correctGroup(en, it, corIdx, bag.reps != null ? bag.reps : g.reps, bag.weight != null ? bag.weight : g.weight);
     if (!next) { wx.showToast({ title: '填写本次次数', icon: 'none' }); return; }
+    // 更正首组不应撤销已为后续组确认的不同重量。
+    if (it.trial && corIdx === 0 && en.trialDone && en.groups.length === 1 && SL.setWeight(it, en, 1) !== g.weight) {
+      next.w = en.w;
+      next.pending = en.pending;
+    }
     this._writing = true;
     const prev = JSON.parse(JSON.stringify(en));
     this.replaceEntry(this.logSlot, next);
@@ -2005,7 +2219,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
-    if (!it || it.skip) return;
+    if (!this.canLogWeight(it)) return;
     const en = this.entry(it.slotId);
     SL.migrate(en, it);
     const done = (en.groups || []).length;
@@ -2047,7 +2261,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this.logSlot);
-    if (!it) return;
+    if (!this.canLogWeight(it)) return;
     const raw = String(this.logGateReps == null ? '' : this.logGateReps).trim();
     if (raw === '') {
       wx.showToast({ title: it.isCardio ? '请选择实际分钟' : '请选择末组实际次数', icon: 'none' });

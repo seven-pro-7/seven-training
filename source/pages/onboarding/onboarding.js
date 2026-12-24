@@ -45,8 +45,8 @@ const EXPS = [
 const TITLES = {
   goals: '训练目标',
   conditions: '训练安排',
-  hello: '训练伙伴',
-  result: '匹配结果',
+  weights: '起始重量',
+  result: '首练安排',
   related: '全身训练',
   preview: '计划详情',
   week: '一轮安排',
@@ -57,14 +57,48 @@ const TITLES = {
 
 function metadataOf(c) {
   const range = c.frequencyMin + (c.frequencyMin === c.frequencyMax ? '' : '–' + c.frequencyMax);
-  const eq = (c.equipment || []).map((e) => (e === '器械' ? '固定器械' : e)).join('、');
-  return '每轮 ' + c.frequency + ' 练 · 建议每周 ' + range + ' 次' + (eq ? ' · ' + eq : '');
+  return '每轮 ' + c.frequency + ' 练　·　每周 ' + range + ' 次' + (c.minutes ? '　·　约 ' + c.minutes + ' 分钟' : '');
+}
+
+function validWeight(value) {
+  return Number(value) >= 30 && Number(value) <= 300;
+}
+
+function storedProfile(db) {
+  const p = db.params;
+  const g = p.shareProfile && p.shareProfile.gender;
+  return {
+    bodyWeight: validWeight(p.bodyWeight) ? Number(p.bodyWeight) : null,
+    gender: g === 'male' || g === 'female' || g === 'undisclosed' ? g : ''
+  };
+}
+
+function weightPatch(text) {
+  const valid = /^\d{2,3}(\.\d?)?$/.test(text) && validWeight(text);
+  // 空白时 60 只是刻度尺的中心，不是用户的体重。只渲染视窗附近的刻度。
+  const center = valid ? Number(text) : 60;
+  const major = Math.floor(center / 5) * 5;
+  const ticks = [major - 10, major - 5, major, major + 5, major + 10]
+    .filter(kg => kg >= 30 && kg <= 300);
+  return { weightText: text, weightValid: valid, ticks, center };
+}
+
+function hasHistory(db) {
+  return !GZ.needsOnboarding(db) || !!store.loadOpen();
+}
+
+function previewLoads(db, id, trialProfile) {
+  const plan = trialProfile ? GZ.templatePreview(db, id, { trialProfile }) : GZ.templatePreview(db, id);
+  // 登录恢复的基线或 1RM 可以改变任一训练日的首重；同公斤数也可能从试重变为个人基线。
+  const loads = plan && plan.days.map(day => day.slots.map(slot =>
+    [slot.name, slot.weight, slot.trial && slot.trial.kind]));
+  return { plan, key: JSON.stringify([id, trialProfile, plan && plan.needsMax, loads]) };
 }
 
 Page(authGate.withGuestPrompts([
   'onPickGoal', 'onGoalNext', 'onGoalUnsure', 'onAnswer', 'onMatch', 'onAdjustFreq',
   'onOpenRelated', 'onAnother', 'onToggleWeek', 'onOpenList', 'onOpenFilters',
-  'onToggleFilter', 'onResetFilters', 'onPreviewCatalog', 'onOpenGuide'
+  'onToggleFilter', 'onResetFilters', 'onPreviewCatalog', 'onOpenGuide', 'onOpenTrial'
 ], {
   data: {
     topInset: 96,
@@ -86,8 +120,14 @@ Page(authGate.withGuestPrompts([
     missingText: '场地',
     summaryText: '',
     companionSrc: '',
-    meetTitle: '',
-    reasonText: '',
+    saved: {},
+    weightText: '',
+    weightValid: false,
+    gender: '',
+    ticks: [],
+    center: 60,
+    personalized: false,
+    hasEstimate: false,
     relatedNote: '',
     plan: null,
     planMeta: '',
@@ -97,8 +137,7 @@ Page(authGate.withGuestPrompts([
     oneRM: { squat: '', bench: '', deadlift: '', ohp: '' },
     authSheet: authGate.defaultData(),
     hasAnother: false,
-    matchCount: 0,
-    matchIndex: 0,
+    fromLibrary: false,
     gapAdjustments: [],
     gapRelated: null,
     gapExplain: '',
@@ -120,7 +159,11 @@ Page(authGate.withGuestPrompts([
     this._gap = null;
     this._directId = '';
     this._source = 'recommendation';
+    this._account = store.getAccountId();
+    this._session = cloud.getSessionVersion();
     const db = store.load();
+    // 主动进入计划库的新建操作不能跨账号、跨计划续行。
+    this._listProgram = isListMode && this._account ? GZ.activePid(db) : undefined;
     if (!isListMode && db && db.days && db.days.length && GZ.canTrain(db)) {
       if (app.globalData) app.globalData.onboardingDismissed = true;
       wx.switchTab({ url: '/pages/train/train' });
@@ -143,6 +186,7 @@ Page(authGate.withGuestPrompts([
     this.refreshCatalog();
     this.syncScreen();
     this._unsubCloud = cloud.subscribe((_st, evt) => {
+      if (evt && (evt.type === 'logout' || evt.switchedAccount)) this.checkSession();
       if (!evt || evt.type !== 'synced' || !evt.dataChanged) return;
       if (isListMode || (this.data && this.data.authSheet && this.data.authSheet.show)) return;
       if (evt.reason !== 'launch' && evt.reason !== 'show') return;
@@ -156,26 +200,41 @@ Page(authGate.withGuestPrompts([
 
   onUnload() {
     if (this._unsubCloud) this._unsubCloud();
-    this.clearHelloTimer();
+    this._authPending = null;
   },
 
-  clearHelloTimer() {
-    if (this._helloTimer) {
-      clearTimeout(this._helloTimer);
-      this._helloTimer = null;
-    }
+  checkSession() {
+    const id = store.getAccountId(), version = cloud.getSessionVersion();
+    if (this._account === id && this._session === version) return true;
+    // 只有本页发起并由同一会话完成的游客登录可携带临时输入。
+    const resume = !this._account && id && this._session === version &&
+      this._authPending && this._authPending.version === version;
+    this._account = id;
+    this._session = version;
+    if (resume) return true;
+    this._drag = null;
+    this._listProgram = undefined;
+    this._trial = null;
+    this._previewKey = null;
+    authGate.handleClose(this);
+    this.setData({
+      saved: {}, gender: '', weightText: '', weightValid: false, center: 60, ticks: [], planDays: [],
+      guideSheet: null, personalized: false, oneRM: { squat: '', bench: '', deadlift: '', ohp: '' }
+    });
+    if (this.data.screen === 'weights') this.onBack();
+    else if (this.data.plan) this.syncScreen();
+    return false;
   },
 
   pushScreen(next) {
-    this.clearHelloTimer();
     this._stack.push(next);
     this.syncScreen();
   },
 
   onBack() {
-    this.clearHelloTimer();
+    if (this.data.guideSheet) return this.onCloseGuide();
     if (this._stack.length > 1) {
-      this._stack.pop();
+      if (this._stack.pop() === 'list') this._source = this._previousSource;
       this.syncScreen();
       return;
     }
@@ -195,21 +254,13 @@ Page(authGate.withGuestPrompts([
     if (screen === 'result' || screen === 'related' || screen === 'preview' || screen === 'week') {
       Object.assign(patch, this.buildPlanScreenPatch(screen));
     }
-    if (screen === 'hello' && this._matches.length) {
-      patch.meetTitle = '今天，一起从「' + this._matches[0].name + '」开始吧';
-      patch.companionSrc = MiniCompanion.svgDataUri('happy', { size: 'L', growthTier: 0 });
+    if (screen === 'weights') {
+      // 从预览返回时可能已经登录并恢复资料，不能再显示过时的游客输入。
+      const saved = storedProfile(store.load());
+      if (saved.gender === 'undisclosed' || (saved.gender && saved.bodyWeight)) return this.onBack();
+      Object.assign(patch, { saved }, weightPatch(this.data.weightText));
     }
     this.setData(patch);
-    if (screen === 'hello') {
-      this.clearHelloTimer();
-      this._helloTimer = setTimeout(() => {
-        this._helloTimer = null;
-        if (this._stack[this._stack.length - 1] === 'hello') {
-          this._stack[this._stack.length - 1] = 'result';
-          this.syncScreen();
-        }
-      }, 1500);
-    }
   },
 
   missingText() {
@@ -289,15 +340,109 @@ Page(authGate.withGuestPrompts([
       this.pushScreen('empty');
       return;
     }
-    this.pushScreen('hello');
+    this.prepareTrial();
   },
 
-  onSkipHello() {
-    this.clearHelloTimer();
-    if (this._stack[this._stack.length - 1] === 'hello') {
-      this._stack[this._stack.length - 1] = 'result';
-      this.syncScreen();
+  prepareTrial() {
+    this.checkSession();
+    this._trial = null;
+    const saved = storedProfile(store.load());
+    if (this.data.experience === '有经验' || saved.gender === 'undisclosed') {
+      this.showResult();
+      return;
     }
+    if (saved.bodyWeight && saved.gender) {
+      this._trial = saved;
+      this.showResult();
+      return;
+    }
+    this.pushScreen('weights');
+  },
+
+  onWeightInput(e) {
+    this.setData(weightPatch(e.detail.value));
+  },
+
+  onWeightBlur() {
+    if (this.data.weightValid) this.setData({ weightText: Number(this.data.weightText).toFixed(1) });
+  },
+
+  onRulerStart(e) {
+    this._drag = { x: e.touches[0].clientX, kg: this.data.center };
+  },
+
+  onRulerMove(e) {
+    if (!this._drag) return;
+    const delta = this._drag.x - e.touches[0].clientX;
+    if (Math.abs(delta) < 2 && !this._drag.moved) return;
+    this._drag.moved = true;
+    const kg = Math.min(300, Math.max(30, this._drag.kg + delta / 20)).toFixed(1);
+    if (kg !== this.data.weightText) this.setData(weightPatch(kg));
+  },
+
+  onRulerEnd() {
+    this._drag = null;
+  },
+
+  onPickGender(e) {
+    const gender = e.currentTarget.dataset.v;
+    if (gender === 'female' || gender === 'male') this.setData({ gender });
+  },
+
+  showResult() {
+    this.pushScreen(this._source === 'related' ? 'related' : 'result');
+  },
+
+  onPreviewTrial() {
+    if (this.data.screen !== 'weights' || !this.checkSession()) return;
+    const { saved, gender, weightValid, weightText } = this.data;
+    const bodyWeight = saved.bodyWeight || (weightValid && Number(weightText));
+    if (!bodyWeight || !(saved.gender || gender)) return;
+    this._trial = { bodyWeight, gender: saved.gender || gender };
+    this.showResult();
+  },
+
+  onManualLoad() {
+    this._trial = null;
+    if (this.data.screen === 'weights') this.showResult();
+    else if (this.data.personalized) this.syncScreen();
+  },
+
+  trialFor(db) {
+    if (!this._trial || this._source === 'library') return null;
+    const saved = storedProfile(db);
+    if (saved.gender === 'undisclosed') return null;
+    return {
+      bodyWeight: saved.bodyWeight || this._trial.bodyWeight,
+      gender: saved.gender || this._trial.gender
+    };
+  },
+
+  onOpenTrial(e) {
+    const day = this.data.planDays[e.currentTarget.dataset.day];
+    if (!day) return;
+    const options = day.slots.filter(s => s.trial);
+    const index = options.findIndex(s => s.trial.kind !== 'onsite');
+    this.showTrial(options, Math.max(0, index));
+  },
+
+  onChangeTrial(e) {
+    const sheet = this.data.guideSheet;
+    if (sheet && sheet.trial) this.showTrial(sheet.options, Number(e.detail.value));
+  },
+
+  showTrial(options, index) {
+    const slot = options[index];
+    if (!slot) return;
+    const t = slot.trial;
+    const guide = Guide.detail(slot.name, GZ.libFindIn(store.load(), slot.name));
+    this.setData({
+      guideSheet: {
+        trial: t, name: slot.name, text: slot.text, src: guide.src, options, index,
+        title: t.kind === 'onsite' ? '为什么要现场试重？' :
+          t.kind === 'estimate' ? '试重是怎么估算的？' : '为什么先试 ' + slot.weight + '？'
+      }
+    });
   },
 
   onAdjustFreq(e) {
@@ -308,7 +453,7 @@ Page(authGate.withGuestPrompts([
   onOpenRelated() {
     if (!this._gap || !this._gap.related) return;
     this._source = 'related';
-    this.pushScreen('related');
+    this.prepareTrial();
   },
 
   onAnother() {
@@ -337,48 +482,43 @@ Page(authGate.withGuestPrompts([
     return this._matches[this._matchIndex] || null;
   },
 
-  reasonOf(c) {
-    const main = Catalog.intents[this.data.goal];
-    let text = main ? main.why : '先熟悉几个基本动作，再根据记录逐步调整重量。';
-    const f = this.data.frequency;
-    if (f > c.frequencyMax) text += ' 建议先每周练 ' + c.frequencyMax + ' 次，多出的时间留给恢复。';
-    else if (f && f < (c.preferredFrequency || c.frequency)) text += ' 没练完的部分下周接着练，不用补课。';
-    return text;
-  },
-
   buildPlanScreenPatch(screen) {
     const c = this.currentCandidate();
     if (!c) return { plan: null };
     const db = store.load();
-    const pv = GZ.templatePreview(db, c.id);
+    const trialProfile = this.trialFor(db);
+    const { plan: pv, key } = previewLoads(db, c.id, trialProfile);
+    this._previewKey = key;
     if (!pv) return { plan: null };
     const days = (pv.days || []).map((d, i) => ({
       id: d.id,
-      badge: i === 0 ? '今天 · 第 1 练' : ('第 ' + (i + 1) + ' 练'),
+      badge: '第' + ('一二三四五六七'[i] || (i + 1)) + '练',
       name: d.name,
+      hasTrial: d.slots.some(s => s.trial),
       slots: (d.slots || []).map((s) => ({
         name: s.name,
         role: s.role,
         badge: s.badge || GZ.roleLabel(pv.progression || 'dual', s.role),
-        text: s.text || '',
+        text: (s.text || '').replace(/^(\d+)×([\d–-]+)$/, '$1 组 × $2 次'),
         rest: s.rest || 0,
-        weight: s.weight || ''
+        trial: s.trial || null,
+        weight: s.trial && s.trial.kind === 'onsite' ? '现场试重' : s.weight || ''
       }))
     }));
     return {
-      plan: { id: c.id, name: pv.name, blurb: pv.blurb, gearNote: pv.gearNote || '', restNote: pv.restNote || '' },
+      plan: { id: c.id, name: pv.name, blurb: pv.blurb, gearNote: pv.gearNote || '', restNote: pv.restNote || c.recovery || '' },
       planMeta: metadataOf(c),
       planRequirement: c.requirement || '',
       planDays: screen === 'week' ? days : days.slice(0, 1),
       planTotalDays: days.length,
       planNeedsMax: !!pv.needsMax,
-      reasonText: this.reasonOf(c),
+      personalized: !!trialProfile,
+      hasEstimate: days.some(d => d.slots.some(s => s.trial && s.trial.kind === 'estimate')),
       relatedNote: this._source === 'related' && this._gap && this._gap.related
         ? ('这套全身训练包含' + this._gap.related.evidence + '，但不是' + (this.data.goal === 'hips' ? '臀腿' : '胸肩背') + '专项。')
         : '',
       hasAnother: this._source === 'recommendation' && this._matches.length > 1,
-      matchCount: this._matches.length,
-      matchIndex: this._matchIndex + 1,
+      fromLibrary: this._source === 'library',
       companionSrc: MiniCompanion.svgDataUri('idle', { size: 'S', growthTier: 0 })
     };
   },
@@ -394,9 +534,9 @@ Page(authGate.withGuestPrompts([
 
   onAuthSuccess(e) {
     // 游客可能是换机或退出后回来的老用户。优先恢复，不能用游客选择覆盖已有计划和草稿。
-    if (store.load().days.length) {
+    if (!this.checkSession()) return;
+    if (hasHistory(store.load())) {
       authGate.handleClose(this);
-      this.clearHelloTimer();
       wx.switchTab({ url: '/pages/train/train' });
       return;
     }
@@ -405,6 +545,7 @@ Page(authGate.withGuestPrompts([
   onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
   onStartPlan() {
+    if (!this.checkSession() && cloud.isSignedIn()) return;
     if (!authGate.requireLogin(this, () => this.onStartPlan(), {
       title: '开启训练计划前，请先微信登录',
       reason: '登录后自动保存计划和训练记录，换设备也能接着练。'
@@ -412,6 +553,26 @@ Page(authGate.withGuestPrompts([
     const c = this.currentCandidate();
     if (!c) return;
     const db = store.load();
+    const explicitNew = this._listProgram !== undefined && this._listProgram === GZ.activePid(db) && this._source === 'library';
+    if (hasHistory(db) && !explicitNew) {
+      wx.switchTab({ url: '/pages/train/train' });
+      return;
+    }
+    if (explicitNew && store.loadOpen()) {
+      wx.showToast({ title: '请先完成当前训练再新建计划', icon: 'none' });
+      return;
+    }
+    if (store.isReadFailed() || cloud.isBootstrapping() || (!cloud.hasSyncedInSession() && cloud.restoreError())) {
+      wx.showToast({ title: '请先恢复账号数据再开练', icon: 'none' });
+      return;
+    }
+    const trialProfile = this.trialFor(db);
+    if (previewLoads(db, c.id, trialProfile).key !== this._previewKey) {
+      if (this._source !== 'library') this._trial = trialProfile;
+      this.syncScreen();
+      wx.showToast({ title: '已按原档案更新重量，请再次确认', icon: 'none', duration: 2500 });
+      return;
+    }
     if (this.data.planNeedsMax) {
       const o = this.data.oneRM || {};
       const sq = Number(o.squat), bp = Number(o.bench), dl = Number(o.deadlift), oh = Number(o.ohp);
@@ -423,10 +584,14 @@ Page(authGate.withGuestPrompts([
       db.params.oneRMProfile = Object.assign({}, db.params.oneRMProfile || {}, { squat: sq, bench: bp, deadlift: dl, ohp: oh });
     }
     try {
-      const def = GZ.templateDef(db, c.id);
+      const def = trialProfile ? GZ.templateDef(db, c.id, { trialProfile }) : GZ.templateDef(db, c.id);
       GZ.startProgram(db, def);
-      store.save(db);
-      store.saveOpen(null);
+      if (trialProfile) {
+        const saved = storedProfile(db);
+        if (!saved.bodyWeight) db.params.bodyWeight = trialProfile.bodyWeight;
+        if (!saved.gender) db.params.shareProfile = Object.assign({}, db.params.shareProfile, { gender: trialProfile.gender });
+      }
+      if (!store.save(db)) throw new Error('保存失败，请稍后重试');
       if (app.globalData) {
         app.globalData.onboardingDismissed = false;
         app.globalData.autoStartFirst = true;
@@ -439,6 +604,7 @@ Page(authGate.withGuestPrompts([
   },
 
   onOpenList() {
+    this._previousSource = this._source;
     this.refreshCatalog();
     this.pushScreen('list');
   },

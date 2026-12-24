@@ -394,6 +394,17 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
 
   onParam(e) {
     const k = e.currentTarget.dataset.k;
+    if (k === 'heightCm') {
+      const raw = String(e.detail.value == null ? '' : e.detail.value).trim();
+      const cm = Number(raw);
+      if (raw && (!/^\d+(\.\d*)?$/.test(raw) || cm < 50 || cm > 260)) {
+        this.refresh();
+        return wx.showToast({ title: '请输入 50–260 cm 的身高', icon: 'none' });
+      }
+      const height = raw ? Math.round(cm * 10) / 10 : null;
+      if (height === this.data.p.heightCm) return;
+      return this.mutate((db) => { db.params.heightCm = height; });
+    }
     let v = parseFloat(e.detail.value);
     if (isNaN(v) || v < 0) return this.refresh();
     // 输入框失焦不等于用户编辑。先和屏幕原值比较，不能把游客默认值带到老账号。

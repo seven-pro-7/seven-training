@@ -2,7 +2,7 @@
  * 综合力量与体能训练计划引擎（小程序 / H5 共用）
  *
  * 架构边界：
- *  1. 共享用户基础数据底座（BASE_KEYS）：oneRM（四大项基础 1RM）、bodyWeight、barWeight、plates、rounding、shareProfile
+ *  1. 共享用户基础数据底座（BASE_KEYS）：oneRM（四大项基础 1RM）、bodyWeight、heightCm、barWeight、plates、rounding、shareProfile
  *     —— 全计划共用，切换计划保持不变，作为所有计划的统一换算基础。
  *  2. 底座通用换算层（weightFromBase / baseOneRM / repRangePct）：
  *     —— 完全脱离 GZCLP 与任何具体计划，按「基础 1RM × 动作生物力学系数 × 计划声明的目标强度」换算并按器材物理档位取整。
@@ -12,10 +12,11 @@
  *  4. 事件溯源：每次仅记录真实完成的重量与次数，所有下次目标与统计由该计划自己的记录回放得出。
  */
 (function (root, factory) {
-  var api = factory(typeof module !== 'undefined' && module.exports ? require('./plan-catalog') : root.PlanCatalog);
+  var api = factory(typeof module !== 'undefined' && module.exports ? require('./plan-catalog') : root.PlanCatalog,
+    typeof module !== 'undefined' && module.exports ? require('./first-load-reference') : null);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GZ = api;
-})(typeof window !== 'undefined' ? window : this, function (Catalog) {
+})(typeof window !== 'undefined' ? window : this, function (Catalog, FirstLoad) {
   'use strict';
 
   // ---------- 基础常量 ----------
@@ -427,6 +428,7 @@
       rounding: 2.5,
       barWeight: START_LOAD['杠铃'],
       bodyWeight: null,
+      heightCm: null,
       plates: [25, 20, 15, 10, 5, 2.5, 1.25],
       totalWeeks: 8,
       deloadEnabled: true,
@@ -877,6 +879,8 @@
   function normalize(db) {
     if (!usableDb(db)) return emptyProfile();
     normalizePrograms(db);
+    var cm = db.params.heightCm;
+    db.params.heightCm = Number.isFinite(cm) && cm >= 50 && cm <= 260 ? Math.round(cm * 10) / 10 : null;
     if (!db.programs.length) {
       var empty = emptyProfile();
       db.params = Object.assign({}, empty.params, pickKeys(db.params, BASE_KEYS));
@@ -931,8 +935,13 @@
     db.exerciseBaselines = normalizeBaselines(db, db.exerciseBaselines);
     db.goals = normalizeGoals(db.goals);
     migrateRolesInDb(db);
-    // 最近一次填写体重时，自动作为负重动作的推算体重
-    sortRecords(db.records).forEach(function (r) { if (Number(r.bw) > 0) db.params.bodyWeight = Number(r.bw); });
+    // 仅为缺失体重的旧档回填；历史训练日的读数不能覆盖后来更新的档案。
+    if (!(Number(db.params.bodyWeight) > 0)) {
+      sortRecords(db.records).forEach(function (r) {
+        var kg = Number(r.bw);
+        if (Number.isFinite(kg) && kg > 0) db.params.bodyWeight = kg;
+      });
+    }
     // 第 1 周样例如果还按槽位 id 挂在新模板上，先把当时的动作名写回记录，避免回放污染新槽位。
     stampKnownSeed(db);
     // 模板升级：未手动更换的槽位对齐最新编排。已经练过的位置保留原动作名，从下一次训练起换成新动作，避免把旧记录回放成另一个动作。
@@ -1734,7 +1743,7 @@
    *   oneRMProfile 仅作为跨计划 1RM 档案参考视图（展示底座 1RM 与各计划历史实测 e1RM），不再跨计划反向覆盖其他计划的起步换算。
    */
   var LEGACY_PID = 'p-gzclp-1';
-  var BASE_KEYS = ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
+  var BASE_KEYS = ['oneRM', 'bodyWeight', 'heightCm', 'barWeight', 'plates', 'rounding', 'shareProfile'];
   var PLAN_KEYS = ['tmRatio', 'steps', 't3Threshold', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
   var W531_PLAN_KEYS = ['tmRatio', 'totalWeeks', 'weeksPerCycle', 'progression'];
   var GENERIC_PLAN_KEYS = ['totalWeeks', 'weeksPerCycle', 'progression'];
@@ -2175,7 +2184,13 @@
     if (nums.some(function (n) { return n === null || isNaN(n); })) { r.judgment = '跳过'; r.workReps = 0; r.nextWeight = planned; return r; }
     r.input = nums.join('/');
     r.workReps = nums.reduce(function (a, n) { return a + n; }, 0);
-    r.volume = fix(w * r.workReps);
+    // 首组试重之后可能切档。容量按每一组实做重量计算，进阶仍只走原处方。
+    var calibrated = s.trialKind && !e.ex && Array.isArray(e.groups) && e.groups.length >= sc.sets;
+    r.volume = calibrated ? fix(r.loads.reduce(function (sum, load, index) {
+      var group = e.groups[index];
+      if (group && Number(group.weight) > 0) load.weight = Number(group.weight);
+      return sum + load.weight * load.value;
+    }, 0)) : fix(w * r.workReps);
     if (!isBW) {
       if (e && Array.isArray(e.groups) && e.groups.length >= sc.sets) {
         r.e1rm = bestSetE1RM(e.groups.slice(0, sc.sets).map(function (g) {
@@ -2893,7 +2908,7 @@
       targets.find(function (x) { return x.slot.equip !== '自重' && x.slot.prog !== 'cardio'; }) || targets[0];
     var s = focus.slot, st = focus.state, sc = s.scheme || {}, last = focus.last;
     var eq = equipOf(s.name, s.equip), fixed = sc.fixedDumbbells || eq === '自重' || sc.step === 0;
-    var load = weightPhrase({ name: s.name, equip: eq, weight: st.weight });
+    var load = s.trialKind === 'onsite' && !st.weight ? '现场试重' : weightPhrase({ name: s.name, equip: eq, weight: st.weight });
     var target = s.name + ' · ' + load + ' · ';
     function phase(stage, label, summary, advice) {
       return {
@@ -3017,16 +3032,17 @@
   function describeItem(it) {
     var equip = equipOf(it.name, it.equip);
     var unit = equip === '哑铃' ? 'kg 单只' : equip === '负重' ? 'kg 外加' : 'kg';
-    var parts = [weightPhrase(it)];
+    var mixed = it.inputMode === 'sets' && it.loads && it.loads.some(function (l) { return l.weight !== it.weight; });
+    var parts = [mixed ? it.loads.map(function (l) { return fmtW(l.weight) + ' × ' + l.value; }).join(' / ') + ' (' + unit + ' × 次)' : weightPhrase(it)];
     var side = sidePhrase(it);
     if (side) parts.push(side);
     if (it.inputMode !== 'cardio' && it.stage) parts.push(it.stage);
     var logged = loggedPhrase(it);
-    if (logged) parts.push(logged);
+    if (logged && !mixed) parts.push(logged);
     if (it.volume > 0) parts.push('容量 ' + Math.round(it.volume) + ' kg');
     var ctx = [];
     if (it.sub && it.origName) ctx.push('替换「' + it.origName + '」');
-    else if (it.manual && equip !== '自重') ctx.push('手动 · 计划 ' + fmtW(it.planned) + ' ' + unit);
+    else if (it.manual && equip !== '自重') ctx.push(it.planned === 0 && (equip === '器械' || equip === '哑铃') ? '现场定重' : '手动 · 计划 ' + fmtW(it.planned) + ' ' + unit);
     var nextW = it.barNext != null ? it.barNext : it.nextWeight;
     var next = '';
     if (it.judgment === '跳过') next = '';
@@ -3210,6 +3226,26 @@
     return prevInCal >= Math.ceil(db.days.length / 2) || curCalDone >= db.days.length;
   }
 
+  // Only the seed and its origin travel with a plan. Never persist profile values,
+  // calculation text, or a synthetic 1RM in an exercise or its history.
+  function pendingTrial(s, st, ef, hist) {
+    if (!s.trialKind || ef.change || st.adjusted || !s.scheme || !s.init || !hist.byPrescription ||
+        st.weight !== s.init.value) return null;
+    // 现场试重的 0 是空值，不因其他位置临时换练过同名动作就成为可提交的重量。
+    if (st.weight > 0 && (hist.byPrescription[prescriptionKey(s)] || {})[s.name] > 0) return null;
+    if (s.scheme.fixedDumbbells && st.weight > 0) return null;
+    return {
+      kind: s.trialKind, weight: st.weight || null, step: incOf(s), equip: s.equip, unit: unitOf(s.equip),
+      fixed: !!s.scheme.fixedDumbbells,
+      note: s.trialKind === 'onsite' ? FirstLoad.hint(s.name, s.equip) :
+        (s.trialKind === 'estimate' ? '单只估算重量' : '参考试重') + '，先热身，再按实际档位调整。'
+    };
+  }
+  function trialLabel(trial, weight) {
+    if (!trial) return weight;
+    if (trial.kind === 'onsite') return '现场试重';
+    return trial.kind === 'estimate' ? '约 ' + weight : weight;
+  }
   function buildTrain(db, opts) {
     if (!db.days.length) return { day: null, week: 0, items: [], locked: true };
     opts = opts || {};
@@ -3258,6 +3294,8 @@
       var equipNow = equipOf(res.name, res.equip);
       var recHit = !deload && !isPhatSpeed(s) && equipNow !== '有氧' && equipNow !== '自重' ? recommendWeight(db, res.name, rk, { preferLast: true, rp: full, e1rm: hist && hist.e1rm, slot: s }) : null;
       var recSourceLabel = recHit && recHit.sourceLabel && !shownManual && Math.abs(Number(showW) - Number(recHit.weight)) < 0.051 ? recHit.sourceLabel : '';
+      var trial = !opts.recordId && !locked && !deload && !res.sub && pendingTrial(s, st, run.eff, hist);
+      if (trial) recSourceLabel = shownManual ? '' : (trial.kind === 'estimate' ? '估算' : trial.kind === 'direct' ? '试重' : '');
       var showSets = deload && !isPhatSpeed(s) ? res.dSets : def.sets;
       var doneLog = logged(s, e);
       total += 1; if (doneLog || e.skip) filled += 1;
@@ -3285,7 +3323,8 @@
         planName: s.name, sub: !!res.sub, changed: !!run.eff.change, changeNew: !!run.eff.resetNow,
         autoNew: !!(run.eff.auto && run.eff.resetNow), autoPrev: run.eff.auto && run.eff.change ? run.eff.change.prev : '',
         stage: st.stage, sets: showSets, reps: def.reps, weight: showW, isCardio: res.inputMode === 'cardio',
-        weightText: res.inputMode === 'cardio' ? String(def.reps) : equipOf(res.name, res.equip) === '自重' ? '自重' : fmtW(showW),
+        trial: trial || null,
+        weightText: trial && !showW ? '现场试重' : res.inputMode === 'cardio' ? String(def.reps) : equipOf(res.name, res.equip) === '自重' ? '自重' : fmtW(showW),
         recSourceLabel: recSourceLabel, askEffort: askEffort, prescribedLoad: prescribedLoad(s, week, P),
         canAdjust: equipOf(res.name, res.equip) !== '自重' && res.inputMode !== 'wave' && res.inputMode !== 'cardio',
         plates: platesFor(showW, P, equipOf(res.name, res.equip)), fail: res.sub ? 0 : (st.fail || 0),
@@ -3396,10 +3435,11 @@
           if (isDeloadWeek(w, P)) proj = roundTo(proj * 0.5, P.rounding);
         }
         return { day: d.id, week: w, status: (d.id === rec.day && ahead === 0) ? 'next' : (ahead === 0 && w === rec.week ? 'ready' : 'todo'),
-          w: equipOf(efT1.slot.name, efT1.slot.equip) === '自重' ? '自重' : fmtW(fix(proj)), j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: isDeloadWeek(w, P) };
+          w: equipOf(efT1.slot.name, efT1.slot.equip) === '自重' ? '自重' : trialLabel(pendingTrial(t1, st, efT1, rp.hist), fmtW(fix(proj))), j: ahead === 0 ? '计划' : '理想', color: '#6C6C70', deload: isDeloadWeek(w, P) };
       });
       rows.push({ week: w, wc: i + 1, deload: isDeloadWeek(w, P), cells: cells });
     }
+    var loadMode = { fixedDumbbells: fixedDumbbellMode(db) };
     var overview = db.days.map(function (d) {
       var nw = (rp.counts[d.id] || 0) + 1;
       var snapW = snapWeightsForDay(db, d, rp.states, nw, rp.hist);
@@ -3422,7 +3462,8 @@
         }
         var eqOv = equipOf(s.name, s.equip), rkOv = slotRole(s);
         return { id: s.id, changed: !!ef.change, adjusted: !!st.adjusted, role: rkOv, badge: slotBadge(s), roleColor: ROLE_COLORS[rkOv], name: s.name, stage: st.stage, isCardio: s.prog === 'cardio', isBW: eqOv === '自重', unitText: unitOf(eqOv), weight: s.prog === 'cardio' ? st.stage : fmtW(showW),
-          gain: last && s.prog !== 'cardio' && st.weight - start > 0 ? '+' + fmtW(fix(st.weight - start)) : '', fail: st.fail,
+          trial: pendingTrial(loadSlot(db, s, loadMode), st, ef, rp.hist),
+          gain: last && s.prog !== 'cardio' && !(s.trialKind === 'onsite' && !start) && st.weight - start > 0 ? '+' + fmtW(fix(st.weight - start)) : '', fail: st.fail,
           last: last ? last.judgment : '—', lastColor: last ? JUDGE_COLORS[last.judgment] : '#C7C7CC' };
       }) };
     });
@@ -4300,6 +4341,7 @@
     s.changes = (s.changes || []).filter(function (c) { return c.fromWeek < fromWeek; });
     s.adjusts = (s.adjusts || []).filter(function (a) { return a.fromWeek < fromWeek; });
     if (fromWeek === 1 && !s.blocks) {
+      delete s.trialKind;
       s.name = name; s.equip = lib ? lib.equip : '';
       if (loadStep != null) s.scheme = Object.assign({}, s.scheme, { weight: w, step: loadStep });
       if (w !== null && w !== initWeight(s, db.params)) s.init = { type: 'fixed', value: w };
@@ -5688,6 +5730,7 @@
       var view = planView(db, inst.id);
       if (view) {
         var rp = replay(view), tplProgLive = progressionOf(view).id;
+        var mode = { fixedDumbbells: inst.fixedDumbbells };
         return {
           id: cat ? cat.id : key,
           name: inst.name || (cat ? cat.name : key),
@@ -5708,7 +5751,8 @@
               }
               var unit = unitOf(eq);
               var weight = s.prog === 'cardio' ? st.stage : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
-              return { role: slotRole(s), badge: slotBadge(s, tplProgLive), name: s.name, equip: eq, text: schemeText(s), rest: restForSlot(s, tplProgLive), weight: weight, adjusted: !!st.adjusted };
+              var trial = pendingTrial(loadSlot(view, s, mode), st, ef, rp.hist);
+              return { role: slotRole(s), badge: slotBadge(s, tplProgLive), name: s.name, equip: eq, text: schemeText(s), rest: restForSlot(s, tplProgLive), weight: trialLabel(trial, weight), adjusted: !!st.adjusted };
             }) };
           })
         };
@@ -5726,7 +5770,8 @@
         if (s.scheme && s.scheme.link && byId[s.scheme.link]) w = ceilTo(initWeight(byId[s.scheme.link], P) * (s.scheme.pct || 0.5), (s.scheme.inc) || 2.5);
         var unit = unitOf(eq);
         var weight = s.prog === 'cardio' ? ((s.scheme && s.scheme.minutes || 20) + ' 分钟') : bw ? '自重' : (s.prog === 'w531' && w > 0 ? 'TM ' + fmtW(w) + ' kg' : (w > 0 ? fmtW(w) + ' ' + unit : ''));
-        return { role: slotRole(s), badge: slotBadge(s, tplProg), name: s.name, equip: eq, text: schemeText(s), rest: restForSlot(s, tplProg), weight: weight };
+        var trial = s.trialKind ? FirstLoad.estimate(s, options.trialProfile, incOf(s, P), dumbbellSnap) : null;
+        return { role: slotRole(s), badge: slotBadge(s, tplProg), name: s.name, equip: eq, text: schemeText(s), rest: restForSlot(s, tplProg), weight: trialLabel(trial, weight), trial: trial };
       }) };
     }) };
   }
@@ -5751,9 +5796,13 @@
           if (fixed && s.prog === 'dual') { s.scheme.fixedDumbbells = true; s.scheme.step = 0; }
           if (s.equip === '自重') return;
           if (id === 'machine_two' && s.equip === '器械') s.scheme.relativeStep = true;
-          s.init.value = s.scheme.weight = recommendWeight(db, s.name, s.role, {
+          var seed = recommendWeight(db, s.name, s.role, {
             preferLast: false, slot: s, pct: slotTargetPct(s)
-          }).weight;
+          });
+          var trial = seed.source === 'lightest' && options && options.trialProfile &&
+            FirstLoad.estimate(s, options.trialProfile, seed.inc, dumbbellSnap);
+          if (trial) s.trialKind = trial.kind;
+          s.init.value = s.scheme.weight = trial ? (trial.weight || 0) : seed.weight;
         });
       });
       var prog = plan.progression || 'dual';
@@ -5800,7 +5849,7 @@
     emptyProfile: emptyProfile, defaults: defaults, defaultDays: defaultDays, defaultParams: defaultParams, excelSeedRecords: excelSeedRecords, normalize: normalize,
     roundTo: roundTo, tm: tm, recommendWeight: recommendWeight, equipOf: equipOf, unitOf: unitOf, incOf: incOf, stepOf: stepOf, EQUIP_NOTE: EQUIP_NOTE, EQUIP_RULE: EQUIP_RULE, normEquip: normEquip, initWeight: initWeight, fmtW: fmtW, platesFor: platesFor, linreg: linreg,
     E1RM_REP_CAP: E1RM_REP_CAP, E1RM_MAX_REPS: E1RM_MAX_REPS, estimateE1RM: estimateE1RM, bestSetE1RM: bestSetE1RM,
-    dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
+    dumbbellWeights: dumbbellWeights, dumbbellFineInc: dumbbellFineInc, dumbbellSnap: dumbbellSnap, dumbbellNudge: dumbbellNudge, nudgeWeight: nudgeWeight, weightStepView: weightStepView, dumbbellStepText: dumbbellStepText, advanceWeight: advanceWeight,
     evaluate: evaluate, replay: replay, recommend: recommend, trainingPhase: trainingPhase, isDeloadWeek: isDeloadWeek, dayById: dayById,
     blankDraft: blankDraft, editDraftFromRecord: editDraftFromRecord, syncEditEntry: syncEditEntry, buildTrain: buildTrain, buildPlan: buildPlan, buildStats: buildStats, buildReview: buildReview,
     classifyJudgment: classifyJudgment, isHitOk: isHitOk, derivePlanProfile: derivePlanProfile,

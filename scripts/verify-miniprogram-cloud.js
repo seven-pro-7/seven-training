@@ -64,6 +64,8 @@ walkFiles(SOURCE, new Set(['cloudfunctions', 'node_modules']), (file) => {
   const settingsJs = fs.readFileSync(path.join(SOURCE, 'pages/settings/settings.js'), 'utf8');
   assert.ok(settingsWxml.includes('open-type="chooseAvatar"'), '设置页应使用微信官方 open-type="chooseAvatar"');
   assert.ok(settingsWxml.includes('type="nickname"'), '设置页应使用微信官方 type="nickname"');
+  assert.match(settingsWxml, /<input[^>]*data-k="heightCm"[^>]*bindblur="onParam"/);
+  assert.ok(!fs.readFileSync(path.join(SOURCE, 'pages/onboarding/onboarding.wxml'), 'utf8').includes('heightCm'));
   assert.ok(settingsWxml.includes('退出登录'), '设置页应提供「退出登录」入口');
   assert.strictEqual(settingsWxml.includes('注销账号'), false, '设置页不得包含「注销账号」入口');
   assert.strictEqual(settingsJs.includes('注销账号'), false, '设置页 JS 不得包含「注销账号」逻辑');
@@ -556,8 +558,10 @@ async function runRuntimeChecks() {
   }
   pages.onboarding.onMatch();
   assert.strictEqual(pages.onboarding.data.authSheet.show, false, '首练选择继续浏览后不再逐步打断');
-  pages.onboarding.onSkipHello();
+  assert.strictEqual(pages.onboarding.data.screen, 'weights');
+  pages.onboarding.onManualLoad();
   assert.strictEqual(pages.onboarding.data.screen, 'result');
+  assert.strictEqual(pages.onboarding.data.personalized, false);
   assert.ok(pages.onboarding.data.plan && pages.onboarding.data.planDays.length > 0);
   pages.onboarding.onOpenGuide({ currentTarget: { dataset: { name: pages.onboarding.data.planDays[0].slots[0].name } } });
   assert.ok(pages.onboarding.data.guideSheet && pages.onboarding.data.guideSheet.src);
@@ -582,6 +586,12 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.settings.data.authSheet.show, true, '未登录修改底座参数应弹出 auth-sheet');
   assert.notStrictEqual(store.load().params.bodyWeight, 75, '未登录拦截后底座参数不得被改写');
   pages.settings.onAuthClose();
+  blurParam('heightCm', '');
+  assert.strictEqual(pages.settings.data.authSheet.show, false);
+  blurParam('heightCm', '172.5');
+  assert.strictEqual(pages.settings.data.authSheet.show, true);
+  pages.settings.onAuthClose();
+  assert.strictEqual(store.load().params.heightCm, null);
 
   assert.ok(pages.train.data.companionSrc.startsWith('data:image/svg+xml;base64,'));
   assert.ok(pages.train.data.topInset >= 103);
@@ -687,6 +697,7 @@ async function runRuntimeChecks() {
   assert.ok(cloudServer.cols.training_drafts.get('oWeChatUser_Alpha_1001').draft, 'training_drafts 应保存进行中草稿');
 
   // 完成第一练
+  pages.train.bw = '60';
   pages.train.data.vm.items.map((it) => it.slotId).forEach((sid) => {
     pages.train.onQmAll({ currentTarget: { dataset: { slot: sid } } });
   });
@@ -706,6 +717,41 @@ async function runRuntimeChecks() {
   exDetailPage.onLoad({ name: encodeURIComponent(pages.train.data.vm.items[0].name) });
   assert.strictEqual(exDetailPage.data.kpis.length, 4);
   assert.ok(exDetailPage.data.recent.length >= 1);
+
+  // 档案级身体资料：可清空，错误输入不覆盖原值，不写入名片或计划。
+  pages.settings.onShow();
+  blurParam('heightCm', '50');
+  assert.strictEqual(store.load().params.heightCm, 50);
+  blurParam('heightCm', '260');
+  await cloud.flushPending();
+  assert.strictEqual(store.load().params.heightCm, 260);
+  blurParam('heightCm', '');
+  await cloud.flushPending();
+  assert.strictEqual(cloudServer.cols.users.get(store.getAccountId()).baseParams.heightCm, null);
+  blurParam('bodyWeight', '68.5');
+  assert.strictEqual(store.load().params.bodyWeight, 68.5);
+  assert.strictEqual(store.load().records[0].bw, 60);
+  blurParam('heightCm', '172.56');
+  for (const invalid of ['49.9', '260.1', '170cm']) blurParam('heightCm', invalid);
+  assert.strictEqual(pages.settings.data.p.heightCm, 172.6);
+  cloudServer.setMode('offline');
+  await pages.settings.onProfileGender({ detail: { value: '2' } });
+  await cloud.updateProfile({ companionPrefs: { enabled: false, haptic: true } });
+  cloudServer.setMode('ok');
+  await cloud.flushPending();
+  const alphaBody = cloudServer.cols.users.get(store.getAccountId());
+  assert.strictEqual(alphaBody.baseParams.bodyWeight, 68.5);
+  assert.strictEqual(alphaBody.baseParams.heightCm, 172.6);
+  assert.strictEqual(alphaBody.gender, 'female', '离线修改其他偏好不能丢失待同步性别');
+  assert.strictEqual(alphaBody.showWeight, false);
+  assert.ok(!('heightCm' in alphaBody.baseParams.shareProfile));
+  for (const baseParams of [{}, { heightCm: 261 }]) {
+    const { result } = await cloudServer.callFunction({
+      name: CLOUD_CFG.functionName, data: { action: 'user.updateBaseParams', payload: { baseParams } }
+    });
+    assert.ok(result.ok);
+    assert.strictEqual(cloudServer.cols.users.get(store.getAccountId()).baseParams.heightCm, 172.6);
+  }
 
   // 3.4 微信头像云存储上传 + 更换自动删旧文件 + 昵称更新 + share.profile() 白名单校验
   pages.settings.onShow();
@@ -751,6 +797,10 @@ async function runRuntimeChecks() {
   pages.plan.startSelectedPlan();
   await cloud.flushPending();
   assert.strictEqual(cloudServer.cols.training_programs.size, 2, '用户 A 应在 training_programs 独立存储 2 套计划文档');
+  assert.strictEqual(store.load().params.heightCm, 172.6);
+  for (const doc of cloudServer.cols.training_programs.values()) {
+    assert.ok(!('heightCm' in doc.activeParams) && !(doc.program.snap && 'heightCm' in doc.program.snap.params));
+  }
   assert.strictEqual(cloudServer.cols.user_exercises.get('oWeChatUser_Alpha_1001').customLib.length, 1, '自定义动作应落库 user_exercises');
 
   // 3.6 弱网/地下室离线队列：断网期新增并删除一条记录，恢复网络后自动 flushOps 增量收敛
@@ -887,6 +937,9 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.settings.data.avatarUploading, false);
   assert.strictEqual(cloud.isSignedIn(), false, '退出登录后 cloud.isSignedIn() 应为 false');
   assert.strictEqual(pages.settings.data.signedIn, false, '退出登录后设置页应立即切换回未登录态');
+  assert.strictEqual(pages.settings.data.p.heightCm, null);
+  assert.strictEqual(pages.settings.data.p.bodyWeight, null);
+  assert.strictEqual(pages.settings.data.profile.gender, '');
   assert.strictEqual(store.getAccountId(), '', '退出登录后应解绑当前 openid 回到匿名分区');
   assert.strictEqual(store.load().programs.length, 0, '退出登录后本地匿名视图应清空');
   assert.strictEqual(pages.train.data.vm, null, '退出登录后训练页应自动刷新为空白只读态');
@@ -907,6 +960,9 @@ async function runRuntimeChecks() {
   firstVisit.onPickGoal({ currentTarget: { dataset: { v: 'strength' } } });
   const firstLogin = loginSheet(firstVisit);
   await firstLogin.onLogin();
+  assert.strictEqual(store.load().params.heightCm, null);
+  assert.strictEqual(store.load().params.bodyWeight, null);
+  assert.strictEqual(Share.profile(store.load().params.shareProfile).gender, '');
   assert.strictEqual(firstLogin.data.profileStep, true);
   assert.strictEqual(firstVisit.data.authSheet.show, true);
   firstLogin.onCancel();
@@ -968,6 +1024,13 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.onboarding.data.authSheet.show, false);
   assert.strictEqual(pages.onboarding._authPending, null, '恢复旧计划后应清除游客阶段的开练操作');
   const dbA2 = store.load();
+  assert.strictEqual(dbA2.params.heightCm, 172.6);
+  assert.strictEqual(dbA2.params.bodyWeight, 68.5);
+  assert.strictEqual(dbA2.records[0].bw, 60, '换账号恢复后仍保留训练日的实测体重');
+  assert.strictEqual(dbA2.params.shareProfile.gender, 'female');
+  assert.strictEqual(pages.settings.data.p.heightCm, 172.6);
+  assert.strictEqual(pages.settings.data.genderIdx, 2);
+  console.log('✓ 身体资料设置、云端同步、换计划与跨账号隔离恢复验收通过');
   assert.strictEqual(dbA2.programs.length, 2, '切回账号 A 应完整恢复 2 套计划');
   assert.strictEqual(dbA2.records.length, 1, '切回账号 A 应完整恢复 1 条有效记录');
   assert.strictEqual(dbA2.customLib.length, 1, '切回账号 A 应完整恢复自定义动作');
@@ -1442,6 +1505,8 @@ async function runRuntimeChecks() {
     releasePull();
     const pullRes = await launchPromise;
     assert.strictEqual(pullRes.ok, true);
+    assert.strictEqual(store.load().params.heightCm, 172.6);
+    assert.strictEqual(store.load().params.shareProfile.gender, 'female');
     assert.strictEqual(cloud.isBootstrapping(), false, '首拉完成后 cloud.isBootstrapping() 应复位为 false');
     assert.strictEqual(coldTrain.data.bootLoading, false);
     assert.strictEqual(coldTrain.data.emptyState, null);
@@ -1512,6 +1577,8 @@ async function runRuntimeChecks() {
   const local = store.load();
   GZ.startProgram(local, GZ.templateDef(local, 'machine_two'));
   local.params.barWeight = 15;
+  local.params.heightCm = 183.2;
+  local.params.bodyWeight = 75;
   store.save(local);
   const draft = { day: local.days[0].id, programId: local.activeProgramId, note: '离线草稿', date: GZ.today() };
   store.saveOpen(draft);
@@ -1530,6 +1597,7 @@ async function runRuntimeChecks() {
   assert.ok(back.status.detail.includes('本机'));
   assert.strictEqual(store.load().activeProgramId, local.activeProgramId);
   assert.strictEqual(store.load().params.barWeight, 15);
+  assert.strictEqual(store.load().params.heightCm, 183.2);
   assert.strictEqual(store.loadOpen().note, draft.note);
   assert.ok(pages.train.data.vm && pages.plan.data.hasPlan && pages.stats.data.hasPlan);
   await new Promise((resolve, reject) => {
@@ -1544,6 +1612,9 @@ async function runRuntimeChecks() {
   assert.strictEqual(store.loadOps().length, 0);
   assert.strictEqual(store.load().activeProgramId, local.activeProgramId);
   assert.strictEqual(cloudServer.cols.training_drafts.get(offlineId).draft.note, draft.note);
+  const uploaded = cloudServer.cols.users.get(offlineId);
+  assert.strictEqual(uploaded.baseParams.heightCm, 183.2);
+  assert.strictEqual(uploaded.baseParams.bodyWeight, 75);
   // 新账号登录不必等待旧请求；旧请求的返回不能重新绑定之前的账号。
   const stale = cloudServer.holdNextCall();
   const pull = cloud.syncNow({ reason: 'manual' });
@@ -1557,6 +1628,44 @@ async function runRuntimeChecks() {
   assert.strictEqual(store.getAccountId(), 'oWeChatUser_Beta_2002');
   assert.notStrictEqual(store.load().activeProgramId, local.activeProgramId);
   console.log('✓ 退出期间同步与头像回调隔离、首次离线重试、同账号重新登录保留待补传计划和草稿');
+
+  // 真实游客预览 → 微信登录 → 云端建档 → 换设备冷恢复，不能依赖预览页的临时资料。
+  cloud.logout();
+  const trialId = 'oWeChatUser_Trial_4004';
+  cloudServer.setUser(trialId);
+  const trialPage = instantiatePage('onboarding', 'pages/onboarding/onboarding.js');
+  trialPage.onLoad({});
+  browse(trialPage, 'onPickGoal', { v: 'muscle' });
+  trialPage.onGoalNext();
+  for (const [k, v] of [['place', '健身房'], ['frequency', 2], ['experience', '零基础']]) {
+    trialPage.onAnswer({ currentTarget: { dataset: { k, v } } });
+  }
+  trialPage.onMatch();
+  trialPage.onWeightInput({ detail: { value: '60' } });
+  trialPage.onPickGender({ currentTarget: { dataset: { v: 'female' } } });
+  trialPage.onPreviewTrial();
+  assert.strictEqual(trialPage.data.planDays[0].slots[1].weight, '15 kg');
+  assert.ok(!cloudServer.cols.users.has(trialId));
+  trialPage.onStartPlan();
+  const trialLogin = loginSheet(trialPage);
+  await trialLogin.onLogin();
+  trialLogin.onSecondary();
+  await cloud.flushPending();
+  const trialUser = cloudServer.cols.users.get(trialId);
+  assert.strictEqual(trialUser.baseParams.bodyWeight, 60);
+  assert.strictEqual(trialUser.gender, 'female');
+  assert.strictEqual(trialUser.showWeight, false);
+  const trialPlan = cloudServer.cols.training_programs.get(`${trialId}__${store.load().activeProgramId}`);
+  assert.doesNotMatch(JSON.stringify(trialPlan), /trialProfile|gender|heightCm|bodyWeight|calculation/);
+  trialPage.onUnload();
+  cloud.logout();
+  mockWx._storage.delete(`training_db_v2_${trialId}`);
+  await cloud.signInWithWeChat();
+  const restoredTrial = store.load();
+  assert.strictEqual(restoredTrial.params.shareProfile.gender, 'female');
+  assert.strictEqual(restoredTrial.params.bodyWeight, 60);
+  assert.deepStrictEqual(GZ.buildTrain(restoredTrial).items.map(it => it.weightText), ['现场试重', '15', '10', '现场试重']);
+  console.log('✓ 个性化试重游客预览、微信开练、云端分区保存与冷恢复通过');
 
   Object.keys(pages).forEach((k) => { if (pages[k].onUnload) pages[k].onUnload(); });
   console.log('纯微信小程序 + 微信云开发 5 集合后端、多账号严格隔离、云存储与 18 套计划全链路验证通过');

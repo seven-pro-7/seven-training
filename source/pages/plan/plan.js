@@ -441,7 +441,9 @@ Page(authGate.withGuestPrompts([
         badge: slot.badge || slot.role,
         stage: slot.stage || '',
         weight: slot.weight,
-        weightStr: slot.weight != null ? String(slot.weight) : '',
+        weightStr: slot.weight == null || (slot.trial && slot.trial.kind === 'onsite') ? '' : String(slot.weight),
+        unitText: slot.unitText,
+        trial: slot.trial,
         canAdjust,
         opts,
         optIdx: opts.indexOf(slot.name),
@@ -460,7 +462,8 @@ Page(authGate.withGuestPrompts([
     if (!sh || !sh.canAdjust) return;
     const d = Number(e.currentTarget.dataset.d);
     const eq = GZ.equipOf(sh.name);
-    const nw = GZ.nudgeWeight(sh.name, eq, Number(sh.weightStr) || Number(sh.weight) || 0, d);
+    const nw = GZ.nudgeWeight(sh.name, eq, Number(sh.weightStr) || Number(sh.weight) || 0, d, sh.trial && sh.trial.step);
+    if (sh.trial && !nw) return;
     this.setData({ 'slotSheet.weight': nw, 'slotSheet.weightStr': String(nw) });
   },
   onSlotWeightInput(e) {
@@ -478,7 +481,7 @@ Page(authGate.withGuestPrompts([
     const sh = this.data.slotSheet;
     if (!sh || !sh.canAdjust) return;
     const w = parseFloat(sh.weightStr);
-    if (isNaN(w) || w < 0) {
+    if (!Number.isFinite(w) || w < 0 || (sh.trial && !w)) {
       wx.showToast({ title: '请输入有效重量', icon: 'none' });
       return;
     }

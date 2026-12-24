@@ -132,7 +132,8 @@
           <text class="ov-sub">{{item.stage}}<text class="amber" wx:if="{{item.fail > 0}}"> · 预警 {{item.fail}}</text></text>
         </view>
         <view class="ov-right">
-          <text class="num ov-w">{{item.isBW ? '自重' : item.weight}}<text class="ov-u" wx:if="{{!item.isCardio && !item.isBW}}"> kg</text></text>
+          <text class="ov-w" wx:if="{{item.trial && item.trial.kind === 'onsite'}}">现场试重</text>
+          <text class="num ov-w" wx:else>{{item.trial && item.trial.kind === 'estimate' ? '约 ' : ''}}{{item.isBW ? '自重' : item.weight}}<text class="ov-u" wx:if="{{!item.isCardio && !item.isBW}}"> {{item.trial ? item.unitText : 'kg'}}</text></text>
           <text class="ov-last"><text style="color: {{item.lastColor}}">{{item.last}}</text><text class="green" wx:if="{{item.gain}}"> {{item.gain}}</text></text>
         </view>
         <text class="ov-adj-btn" data-si="{{index}}" catchtap="openSlotSheet" aria-label="调整 {{item.name}} 重量或动作">调重</text>
@@ -328,10 +329,10 @@
       <text class="cap" wx:if="{{slotSheet.stage}}">{{slotSheet.stage}}</text>
 
       <view class="slot-edit-box" wx:if="{{slotSheet.canAdjust}}">
-        <text class="slot-ek">下次建议重量（kg）</text>
+        <text class="slot-ek">下次建议重量（{{slotSheet.unitText || 'kg'}}）</text>
         <view class="slot-wrow">
           <view class="slot-step" data-d="-1" bindtap="onSlotWeightStep">−</view>
-          <input class="slot-win num" type="digit" value="{{slotSheet.weightStr}}" bindinput="onSlotWeightInput" />
+          <input class="slot-win num" type="digit" value="{{slotSheet.weightStr}}" placeholder="待定" bindinput="onSlotWeightInput" />
           <view class="slot-step" data-d="1" bindtap="onSlotWeightStep">+</view>
           <view class="slot-save" bindtap="saveSlotWeight">保存</view>
         </view>
