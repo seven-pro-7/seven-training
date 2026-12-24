@@ -14,7 +14,7 @@ const RADAR_ANIM = 'stats_radar';
 Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
   data: {
     authSheet: authGate.defaultData(),
-    ready: false, bootLoading: false, hasPlan: false,
+    ready: false, bootLoading: false, restoreError: '', hasPlan: false,
     programs: [], viewPid: '', viewPlanName: '', readOnly: false,
     profile: {}, lifetime: null, training: null, selectedAxis: null, sourcesOpen: false, radarHelp: false,
     characterOpen: false, planGuide: null, records: []
@@ -26,7 +26,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
     this._drawSeq = 0;
     this._unsubCloud = cloud.subscribe((_st, evt) => {
       if (!evt) return;
-      if (evt.dataChanged || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
+      if (evt.dataChanged || this.data.bootLoading || this.data.restoreError || (!this.data.hasPlan && evt.reason === 'launch')) {
         this.refresh();
       }
     });
@@ -62,6 +62,8 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
   goPlan() {
     wx.switchTab({ url: '/pages/plan/plan' });
   },
+
+  onRetrySync() { return cloud.pullOnLaunch(); },
 
   showHonors() {
     wx.navigateTo({ url: '/pages/stats-goals/stats-goals?gtab=1' });
@@ -172,7 +174,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
       this.viewPid = null;
       const bootLoading = !!(cloud.isSignedIn() && cloud.isBootstrapping());
       this.setData({
-        ready: true, bootLoading,
+        ready: true, bootLoading, restoreError: cloud.restoreError(),
         hasPlan: false, programs: [], profile, lifetime: null, training: null, selectedAxis: null, characterOpen: false, radarHelp: false,
         viewPid: '', viewPlanName: '', readOnly: false, planGuide: null, records: []
       });
@@ -228,6 +230,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
     return {
       ready: true,
       bootLoading: false,
+      restoreError: '',
       hasPlan: true,
       programs, programIndex,
       viewPid: pid,

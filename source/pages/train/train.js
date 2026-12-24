@@ -50,13 +50,19 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
         this.recordId = null; this.deload = undefined;
         this.logOn = false; this.logScreen = null; this.logHold = null; this.result = null;
         this.focus = null; this._qmGate = null; this._missBuffer = {}; this._autoOnboarded = false;
+        this.bw = ''; this.note = ''; this.swapState = null; this.restUntil = 0;
+        this.clearTimer();
         this.clearCelTimer();
-        this.setData({ result: null, celebrate: null, missSheet: null, closeConfirm: false, logMoreOpen: false, bootLoading: false });
+        this.setData({
+          bw: '', note: '', rest: { show: false }, swap: { show: false }, 'share.show': false,
+          result: null, celebrate: null, missSheet: null, closeConfirm: false, logMoreOpen: false, bootLoading: false
+        });
         this.refresh();
         return;
       }
+      if (evt && evt.type === 'start' && evt.reason === 'launch' && !this.data.vm) this.refresh();
       if (evt && (evt.type === 'synced' || evt.type === 'error')) {
-        if (this.data && this.data.bootLoading) {
+        if (this.data.bootLoading || evt.switchedAccount || (this.data.emptyState && this.data.emptyState.kind === 'sync_error')) {
           const remoteOpen = store.loadOpen();
           if (remoteOpen && GZ.sessionTouched(remoteOpen)) {
             this.restoreOpen();
@@ -167,7 +173,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     };
   },
   persistOpen() {
-    if (!this._openReady) return false;
+    if (!this._openReady || !cloud.isSignedIn()) return false;
     return store.saveOpen(GZ.packOpenSession(this.openSnap())) !== false;
   },
   restoreOpen() {
@@ -250,8 +256,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
         this.setData({ vm: null, log: null, emptyState: null, bootLoading: true });
         return;
       }
-      const st = cloud.statusSummary();
-      const syncFailed = !paused && !ended && cloud.isSignedIn() && (st.state === 'offline' || st.state === 'error' || st.state === 'setup');
+      const syncFailed = !paused && !ended && cloud.restoreError();
       const g = MiniCompanion.growthInfo(db);
       const emptyMood = paused ? 'comfort' : 'idle';
       const emptySrc = MiniCompanion.svgDataUri(emptyMood, { size: 'M', growthTier: g.tier });
@@ -276,19 +281,19 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
           title: '「' + active.name + '」已结束',
           sub: '这套计划的历史记录已归档，挑选下一套计划即可开始新阶段。',
           cta: '挑选下一套计划',
-          subAction: '去设置导入备份'
+          subAction: '个人设置'
         } : syncFailed ? {
           kind: 'sync_error',
           title: '暂时无法加载你的计划',
-          sub: st.detail || '当前网络不稳定，点击重试以恢复你的训练计划。',
+          sub: syncFailed,
           cta: '重新加载',
-          subAction: '浏览全部计划'
+          subAction: '个人设置'
         } : {
           kind: 'none',
           title: '先选一套训练计划',
-          sub: '两步按目标、场地与每周频次匹配，或自由浏览 18 套训练计划；登录微信后数据自动保存。',
+          sub: '两步按目标、场地与每周频次匹配，或自由浏览 18 套训练计划。' + (cloud.isSignedIn() ? '' : '登录微信后数据自动保存。'),
           cta: '两步帮我选计划',
-          subAction: '恢复已有记录'
+          subAction: cloud.isSignedIn() ? '同步训练记录' : '恢复已有记录'
         }
       });
       const confirmedNoPlan = !paused && !ended && !syncFailed && (!cloud.isSignedIn() || cloud.hasSyncedInSession());
@@ -969,15 +974,14 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     });
   },
   goChoosePlan() { app.globalData.openPlanPicker = true; wx.switchTab({ url: '/pages/plan/plan' }); },
-  goImportBackup() {
+  onRestoreRecords() {
     if (!authGate.requireLogin(this, () => {
       if (!this.db().days.length) wx.showToast({ title: '当前账号暂无历史计划', icon: 'none' });
     }, { title: '登录后恢复训练记录' })) return;
-    wx.navigateTo({ url: '/pages/settings/settings' });
+    return this.onRetrySync();
   },
   onRetrySync() {
-    this.setData({ bootLoading: true, emptyState: null });
-    cloud.syncNow({ reason: 'launch' });
+    return cloud.pullOnLaunch();
   },
   onResumePaused() {
     const st = this.data.emptyState;

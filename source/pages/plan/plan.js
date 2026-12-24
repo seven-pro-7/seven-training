@@ -98,6 +98,7 @@ Page(authGate.withGuestPrompts([
   data: {
     ready: false,
     bootLoading: false,
+    restoreError: '',
     mode: 'current',
     hasPlan: false,
     activeProgram: null,
@@ -147,7 +148,7 @@ Page(authGate.withGuestPrompts([
   onLoad() {
     this._unsubCloud = cloud.subscribe((_st, evt) => {
       if (!evt) return;
-      if (evt.dataChanged || evt.switchedAccount || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
+      if (evt.dataChanged || evt.switchedAccount || this.data.bootLoading || this.data.restoreError || (!this.data.hasPlan && evt.reason === 'launch')) {
         this.refresh();
       }
     });
@@ -224,14 +225,18 @@ Page(authGate.withGuestPrompts([
       })
     };
   },
+  onRetrySync() { return cloud.pullOnLaunch(); },
   refresh() {
     const db = store.load();
-    if (this.data.preview) this.refreshPreview(db);
     const hasPlan = !!(db.days && db.days.length);
-    if (!hasPlan && !this._forceCatalog && cloud.isSignedIn() && cloud.isBootstrapping()) {
-      this.setData({ ready: true, bootLoading: true, hasPlan: false, vm: null });
+    const bootLoading = !hasPlan && cloud.isBootstrapping();
+    const restoreError = hasPlan ? '' : cloud.restoreError();
+    if (bootLoading || restoreError) {
+      if (this.data.preview) this.closePreview();
+      this.setData({ ready: true, bootLoading, restoreError, hasPlan: false, vm: null, wizardOpen: false });
       return;
     }
+    if (this.data.preview) this.refreshPreview(db);
     const active = GZ.activeProgram(db);
     const programs = GZ.programList(db);
     const publishedIds = {};
@@ -278,6 +283,7 @@ Page(authGate.withGuestPrompts([
     this.setData({
       ready: true,
       bootLoading: false,
+      restoreError: '',
       mode,
       hasPlan,
       activeProgram: active,

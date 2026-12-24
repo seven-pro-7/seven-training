@@ -597,8 +597,9 @@
     <button class="btn-primary train-empty-cta" wx:elif="{{emptyState.kind === 'sync_error'}}" bindtap="onRetrySync">{{emptyState.cta}}</button>
     <button class="btn-primary train-empty-cta" wx:elif="{{emptyState.kind === 'none'}}" bindtap="onChooseFirstPlan">{{emptyState.cta}}</button>
     <button class="btn-primary train-empty-cta" wx:else bindtap="goChoosePlan">{{emptyState.cta}}</button>
-    <view class="train-empty-sub" wx:if="{{emptyState.kind === 'paused' || emptyState.kind === 'sync_error'}}" bindtap="goChoosePlan">{{emptyState.subAction}}</view>
-    <view class="train-empty-sub" wx:else bindtap="goImportBackup">{{emptyState.subAction}}</view>
+    <view class="train-empty-sub" wx:if="{{emptyState.kind === 'paused'}}" bindtap="goChoosePlan">{{emptyState.subAction}}</view>
+    <view class="train-empty-sub" wx:elif="{{emptyState.kind === 'none'}}" bindtap="onRestoreRecords">{{emptyState.subAction}}</view>
+    <view class="train-empty-sub" wx:else bindtap="goMe">{{emptyState.subAction}}</view>
   </view>
   <view class="mask action-mask" wx:if="{{log && logMoreOpen}}" bindtap="closeLogMore">
     <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>

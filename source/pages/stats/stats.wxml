@@ -6,6 +6,11 @@
     <view class="stats-boot-bar is-short"></view>
     <text class="cap">正在恢复你的训练数据…</text>
   </view>
+  <view class="card no-plan" wx:elif="{{restoreError}}">
+    <view class="section-title">暂时无法加载训练数据</view>
+    <view class="cap">{{restoreError}}</view>
+    <button class="btn-primary" bindtap="onRetrySync">重新加载</button>
+  </view>
   <view class="card no-plan" wx:elif="{{ready && !hasPlan}}">
     <view class="section-title">先选一套训练计划</view>
     <view class="cap">完成首练后，就能看到训练数据。</view>
