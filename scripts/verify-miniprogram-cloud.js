@@ -697,6 +697,7 @@ async function runRuntimeChecks() {
   assert.ok(cloudServer.cols.training_drafts.get('oWeChatUser_Alpha_1001').draft, 'training_drafts 应保存进行中草稿');
 
   // 完成第一练
+  pages.train.bw = '60';
   pages.train.data.vm.items.map((it) => it.slotId).forEach((sid) => {
     pages.train.onQmAll({ currentTarget: { dataset: { slot: sid } } });
   });
@@ -728,6 +729,8 @@ async function runRuntimeChecks() {
   await cloud.flushPending();
   assert.strictEqual(cloudServer.cols.users.get(store.getAccountId()).baseParams.heightCm, null);
   blurParam('bodyWeight', '68.5');
+  assert.strictEqual(store.load().params.bodyWeight, 68.5);
+  assert.strictEqual(store.load().records[0].bw, 60);
   blurParam('heightCm', '172.56');
   for (const invalid of ['49.9', '260.1', '170cm']) blurParam('heightCm', invalid);
   assert.strictEqual(pages.settings.data.p.heightCm, 172.6);
@@ -1023,6 +1026,7 @@ async function runRuntimeChecks() {
   const dbA2 = store.load();
   assert.strictEqual(dbA2.params.heightCm, 172.6);
   assert.strictEqual(dbA2.params.bodyWeight, 68.5);
+  assert.strictEqual(dbA2.records[0].bw, 60, '换账号恢复后仍保留训练日的实测体重');
   assert.strictEqual(dbA2.params.shareProfile.gender, 'female');
   assert.strictEqual(pages.settings.data.p.heightCm, 172.6);
   assert.strictEqual(pages.settings.data.genderIdx, 2);

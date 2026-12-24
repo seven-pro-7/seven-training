@@ -935,8 +935,13 @@
     db.exerciseBaselines = normalizeBaselines(db, db.exerciseBaselines);
     db.goals = normalizeGoals(db.goals);
     migrateRolesInDb(db);
-    // 最近一次填写体重时，自动作为负重动作的推算体重
-    sortRecords(db.records).forEach(function (r) { if (Number(r.bw) > 0) db.params.bodyWeight = Number(r.bw); });
+    // 仅为缺失体重的旧档回填；历史训练日的读数不能覆盖后来更新的档案。
+    if (!(Number(db.params.bodyWeight) > 0)) {
+      sortRecords(db.records).forEach(function (r) {
+        var kg = Number(r.bw);
+        if (Number.isFinite(kg) && kg > 0) db.params.bodyWeight = kg;
+      });
+    }
     // 第 1 周样例如果还按槽位 id 挂在新模板上，先把当时的动作名写回记录，避免回放污染新槽位。
     stampKnownSeed(db);
     // 模板升级：未手动更换的槽位对齐最新编排。已经练过的位置保留原动作名，从下一次训练起换成新动作，避免把旧记录回放成另一个动作。

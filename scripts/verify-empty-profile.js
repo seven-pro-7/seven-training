@@ -29,6 +29,14 @@ assert.equal(GZ.pickStoredDb({ ...db, cfgAt: Date.now() }, legacy), legacy);
 assert.equal(GZ.pickStoredDb(legacy, { ...db, cfgAt: Date.now() }), legacy);
 assert.equal(GZ.activePid(GZ.mergeDb(db, legacy)), GZ.LEGACY_PID);
 assert.equal(GZ.activePid(GZ.mergeDb(legacy, db)), GZ.LEGACY_PID);
+// 旧档缺少体重才按日期回填，不用训练日的旧读数覆盖后来在设置中修改的体重。
+const measured = GZ.normalize(GZ.defaults(true));
+measured.records[0].bw = 60;
+measured.params.bodyWeight = 68.5;
+assert.equal(GZ.normalize(measured).params.bodyWeight, 68.5);
+delete measured.params.bodyWeight;
+assert.equal(GZ.normalize(measured).params.bodyWeight, 60);
+assert.equal(measured.records[0].bw, 60);
 const selected = GZ.startProgram(db, GZ.templateDef(db, 'sl5x5'));
 assert.equal(db.programs.length, 1);
 assert.equal(GZ.activePid(db), selected.id);

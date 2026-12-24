@@ -99,6 +99,7 @@ function start(template = 'machine_two', opts = profile) {
   assert.equal(p.entry(chest).effort, undefined);
   assert.deepEqual(store.load().days, plan);
   p.logBack();
+  p.bw = '60';
   for (const it of p.data.vm.items) if (it.slotId !== chest) p.onSkip(event(it.slotId));
   const db = store.load();
   const rec = db.records[0];
@@ -106,6 +107,17 @@ function start(template = 'machine_two', opts = profile) {
   assert.equal(rec.entries[chest].effort, undefined);
   assert.equal(rec.entries[chest].trialDone, undefined);
   assert.equal(G.sessionResult(db, rec.id).items.find((it) => it.slotId === chest).volume, 330);
+  assert.equal(db.params.bodyWeight, 60);
+  db.params.bodyWeight = 68.5;
+  store.save(db);
+  p.recordId = rec.id;
+  p.day = rec.day;
+  p.bw = '59.5';
+  p.draft = G.editDraftFromRecord(db, rec);
+  p.data.vm = G.buildTrain(db, { day: p.day, recordId: p.recordId, draft: p.draft });
+  p.save();
+  assert.equal(store.load().records[0].bw, 59.5);
+  assert.equal(store.load().params.bodyWeight, 68.5);
   p.onUnload();
 }
 

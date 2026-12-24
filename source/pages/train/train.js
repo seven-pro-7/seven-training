@@ -1480,7 +1480,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       note: this.note != null ? this.note : this.data.note, bw, entries: this.draft,
       createdAt: this.recordId ? this.editCreatedAt : Date.now()
     });
-    if (bw > 0) db.params.bodyWeight = bw; // 负重动作推荐重量以最近体重为基准
+    if (!this.recordId && bw > 0) db.params.bodyWeight = bw; // 编辑历史训练不回滚当前档案体重
     if (!store.save(db)) {
       if (this.recordId) {
         wx.showToast({ title: '这次修改还没记到本机', icon: 'none' });
