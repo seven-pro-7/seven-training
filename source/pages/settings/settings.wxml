@@ -88,10 +88,15 @@
       <input class="f-in num" type="digit" value="{{p.bodyWeight}}" data-k="bodyWeight" placeholder="可选" placeholder-class="num-ph" bindblur="onParam" />
       <text class="f-u">kg</text>
     </view>
+    <view class="cell">
+      <text class="flex1">身高</text>
+      <input class="f-in num" type="digit" value="{{p.heightCm || ''}}" data-k="heightCm" placeholder="可选" placeholder-class="num-ph" bindblur="onParam" aria-label="身高，厘米，选填" />
+      <text class="f-u">cm</text>
+    </view>
     <view class="cell"><text class="flex1">取整档位</text><input class="f-in num" type="digit" value="{{p.rounding}}" data-k="rounding" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
     <view class="cell"><text class="flex1">杠铃杆重</text><input class="f-in num" type="digit" value="{{p.barWeight}}" data-k="barWeight" placeholder-class="num-ph" bindblur="onParam" /><text class="f-u">kg</text></view>
   </view>
-  <view class="sec-f">四大项 1RM、体重、器材参数与动作基线为个人基础数据，切换计划时保持不变。</view>
+  <view class="sec-f">切换计划时保留基础数据。身高仅自己可见，不影响训练推荐。</view>
   <view class="list">
     <view class="cell tap" bindtap="openBaselines"><text class="flex1">我的基线</text><text class="val">{{baselineText}}</text><text class="chev">›</text></view>
     <view class="cell tap" bindtap="openLib"><text class="flex1">动作库</text><text class="val">{{libCount}} 个</text><text class="chev">›</text></view>

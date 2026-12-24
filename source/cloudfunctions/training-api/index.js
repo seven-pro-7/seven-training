@@ -13,7 +13,7 @@ const COLS = {
 };
 
 const PAGE_LIMIT = 100;
-const BASE_KEYS = ['oneRM', 'oneRMProfile', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
+const BASE_KEYS = ['oneRM', 'oneRMProfile', 'bodyWeight', 'heightCm', 'barWeight', 'plates', 'rounding', 'shareProfile'];
 
 function isNotFoundError(err) {
   if (!err) return false;
@@ -76,6 +76,12 @@ function pickBaseParams(src) {
   BASE_KEYS.forEach((k) => {
     if (src[k] !== undefined) out[k] = src[k];
   });
+  // 只有显式 null 才清空；旧客户端漏传或错误输入不应覆盖已保存的身高。
+  const cm = out.heightCm;
+  if (cm != null) {
+    if (Number.isFinite(cm) && cm >= 50 && cm <= 260) out.heightCm = Math.round(cm * 10) / 10;
+    else delete out.heightCm;
+  }
   return out;
 }
 

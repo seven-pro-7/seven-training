@@ -352,7 +352,11 @@ function enqueueOps(newOps, opts) {
     } else if (stamped.action === 'user.updateBaseParams' || stamped.action === 'user.updateProfile' || stamped.action === 'exercise.save') {
       for (let i = queue.length - 1; i >= 0; i--) {
         if (protectedIds && queue[i]._opId && protectedIds[queue[i]._opId]) continue;
-        if (queue[i].action === stamped.action) queue.splice(i, 1);
+        if (queue[i].action !== stamped.action) continue;
+        // 资料更新可能只含头像或伙伴偏好；保留未被新请求覆盖的性别等字段及原有同步顺序。
+        if (stamped.action === 'user.updateProfile' &&
+            Object.keys(queue[i].payload || {}).some(k => stamped.payload[k] === undefined)) continue;
+        queue.splice(i, 1);
       }
     }
     queue.push(stamped);
