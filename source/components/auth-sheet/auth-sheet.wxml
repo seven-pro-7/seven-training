@@ -1,4 +1,5 @@
-<view class="as-mask" wx:if="{{show}}" catchtap="onCancel" catchtouchmove="noop">
+<view class="as-mask" wx:if="{{show}}" catchtap="onCancel">
+  <view class="as-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
   <view class="as-sheet" catchtap="noop">
     <view class="as-grip"></view>
     <view class="as-head">

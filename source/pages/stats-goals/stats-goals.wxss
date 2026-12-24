@@ -134,6 +134,12 @@
 .h-share { font-size: 22rpx; font-weight: 600; color: var(--mint-deep); margin-top: 4rpx; }
 
 /* Period challenge switcher sheet */
+.period-sheet, .badge-modal {
+  max-height: 86vh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .period-sheet {
   position: fixed;
   left: 0;

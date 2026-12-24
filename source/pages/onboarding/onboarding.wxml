@@ -1,3 +1,4 @@
+<page-meta page-style="{{(guideSheet || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <import src="../exercise-guide.wxml" />
 <view class="ob-page">
   <view class="ob-nav" style="padding-top: {{navTop}}px; padding-right: {{menuRightInset}}px; min-height: {{navHeight}}px;">
@@ -8,7 +9,7 @@
   </view>
 
   <!-- 第 1 步：训练目标 -->
-  <scroll-view scroll-y class="ob-scroll" wx:if="{{screen === 'goals'}}">
+  <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:if="{{screen === 'goals'}}">
     <view class="ob-wrap">
       <view class="ob-progress"><view class="ob-bar on"></view><view class="ob-bar"></view></view>
       <text class="ob-h1">最近，你最想实现什么改变？</text>
@@ -34,7 +35,7 @@
   </view>
 
   <!-- 第 2 步：场地 / 频次 / 经验 -->
-  <scroll-view scroll-y class="ob-scroll" wx:elif="{{screen === 'conditions'}}">
+  <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'conditions'}}">
     <view class="ob-wrap">
       <view class="ob-progress"><view class="ob-bar on"></view><view class="ob-bar on"></view></view>
       <text class="ob-h1">平时怎么安排训练？</text>
@@ -79,7 +80,7 @@
   </view>
 
   <!-- 无完全匹配 -->
-  <scroll-view scroll-y class="ob-scroll" wx:elif="{{screen === 'empty'}}">
+  <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'empty'}}">
     <view class="ob-wrap">
       <text class="ob-h1">暂时没有完全匹配的计划</text>
       <view class="card ob-gap-card">
@@ -108,7 +109,7 @@
   </view>
 
   <!-- 匹配结果 / 计划详情 / 完整一轮 -->
-  <scroll-view scroll-y class="ob-scroll" wx:elif="{{screen === 'result' || screen === 'related' || screen === 'preview' || screen === 'week'}}">
+  <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'result' || screen === 'related' || screen === 'preview' || screen === 'week'}}">
     <view class="ob-wrap" wx:if="{{plan}}">
       <view class="ob-reveal" wx:if="{{screen === 'result'}}">
         <image class="ob-reveal-img" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
@@ -174,7 +175,7 @@
   </view>
 
   <!-- 全部 18 套计划库 -->
-  <scroll-view scroll-y class="ob-scroll" wx:elif="{{screen === 'list'}}">
+  <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'list'}}">
     <view class="ob-wrap">
       <view class="ob-search-row">
         <view class="ob-search-box">
@@ -202,7 +203,7 @@
   </scroll-view>
 
   <!-- 多维筛选面板 -->
-  <scroll-view scroll-y class="ob-scroll" wx:elif="{{screen === 'filters'}}">
+  <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'filters'}}">
     <view class="ob-wrap">
       <view class="ob-f-group" wx:for="{{filterFields}}" wx:key="key">
         <text class="ob-q-t">{{item.label}}</text>
@@ -223,6 +224,7 @@
 
   <!-- 动作图解弹层 -->
   <view class="mask" wx:if="{{guideSheet}}" bindtap="onCloseGuide">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="sheet-title">{{guideSheet.name}}</view>

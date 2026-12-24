@@ -1,3 +1,4 @@
+<page-meta page-style="{{(slotSheet || preview || guideSheet || share.show || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <import src="../exercise-guide.wxml" />
 <view class="page tab-page">
   <tab-state selected="{{1}}" blocked="{{!!(slotSheet || preview || guideSheet || share.show || authSheet.show)}}" />
@@ -311,6 +312,7 @@
 
   <!-- 计划内槽位调整面板 -->
   <view class="mask" wx:if="{{slotSheet}}" bindtap="closeSlotSheet">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="row between">
@@ -357,7 +359,8 @@
 
   <!-- 计划详情预览与开始弹层（补齐全部元信息 + 实例操作 + needsMax 直跳设置） -->
   <view class="mask" wx:if="{{preview}}" bindtap="closePreview">
-    <view class="sheet" catchtap="noop">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
+    <view class="sheet {{guideSheet || authSheet.show ? 'scroll-locked' : ''}}" catchtap="noop">
       <view class="grabber"></view>
       <text class="sheet-cap">{{preview.daysLabel}}{{preview.minutesText ? ' · ' + preview.minutesText : ''}}{{preview.easier ? ' · ' + preview.easier : ''}}</text>
       <view class="sheet-title">{{preview.name}}</view>
@@ -399,6 +402,7 @@
 
   <!-- 预览动作图解弹层 -->
   <view class="mask" wx:if="{{guideSheet}}" bindtap="closeGuideSheet">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="sheet-title">{{guideSheet.name}}</view>

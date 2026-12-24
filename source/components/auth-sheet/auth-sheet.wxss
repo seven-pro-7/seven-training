@@ -13,6 +13,7 @@
   justify-content: flex-end;
 }
 
+.as-backdrop { flex: 1; }
 .as-sheet {
   background: #FFFFFF;
   border-radius: 36rpx 36rpx 0 0;
@@ -21,6 +22,7 @@
   width: 100%;
   max-height: 92vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .as-grip {

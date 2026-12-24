@@ -1,7 +1,8 @@
+<page-meta page-style="{{((rest.show && !log) || closeConfirm || (log && logMoreOpen) || missSheet || celebrate || result || share.show || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <import src="../exercise-guide.wxml" />
 <view class="page">
   <tab-state selected="{{0}}" blocked="{{!!(log || rest.show || closeConfirm || missSheet || celebrate || result || share.show || authSheet.show)}}" />
-  <view class="set-screen screen-{{log.screen}}" wx:if="{{log}}">
+  <view class="set-screen screen-{{log.screen}} {{logMoreOpen || missSheet || closeConfirm || authSheet.show ? 'scroll-locked' : ''}}" wx:if="{{log}}">
     <view class="set-wash"></view>
     <view class="set-top" style="padding-top: {{navTop}}px; padding-right: {{menuRightInset}}px; min-height: {{navHeight}}px;">
       <view class="back-btn" bindtap="logBack" aria-role="button" aria-label="{{log.backLabel}}">‹</view>
@@ -453,7 +454,7 @@
   </view>
 
   <!-- 组间休息 -->
-  <view class="mask center rest-mask" wx:if="{{rest.show && !log}}">
+  <view class="mask center rest-mask" catchtouchmove="noop" wx:if="{{rest.show && !log}}">
     <view class="rest-box">
       <text class="rest-name">{{rest.name}} · 组间休息</text>
       <text class="rest-num num">{{rest.text}}</text>
@@ -467,6 +468,7 @@
   </view>
 
   <view class="mask" wx:if="{{closeConfirm}}" bindtap="onCloseConfirmNo">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet close-confirm" catchtap="noop">
       <view class="sheet-title">记下后将完成本次训练</view>
       <view class="hint">这是本节最后一项的最后一组。确认后会写入本机，并进入「训练完成」。</view>
@@ -475,7 +477,7 @@
     </view>
   </view>
   <!-- 完成训练过渡庆祝屏（1.6s 自动进入战报，或轻点跳过） -->
-  <view class="finish-celebrate" wx:if="{{celebrate}}" bindtap="onCelebrateSkip" aria-role="button" aria-label="继续查看本次训练总结">
+  <view class="finish-celebrate" catchtouchmove="noop" wx:if="{{celebrate}}" bindtap="onCelebrateSkip" aria-role="button" aria-label="继续查看本次训练总结">
     <view class="celebrate-particles">
       <view class="cel-dot" wx:for="{{celebrate.particles}}" wx:key="index" style="--dx: {{item.dx}}px; --dy: {{item.dy}}px; animation-delay: {{item.d}}ms;"></view>
     </view>
@@ -599,6 +601,7 @@
     <view class="train-empty-sub" wx:else bindtap="goImportBackup">{{emptyState.subAction}}</view>
   </view>
   <view class="mask action-mask" wx:if="{{log && logMoreOpen}}" bindtap="closeLogMore">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="action-sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="as-group">
@@ -643,6 +646,7 @@
     </view>
   </view>
   <view class="mask" wx:if="{{missSheet}}" bindtap="closeMissSheet">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet miss-sheet" catchtap="noop">
       <view class="grabber"></view>
       <text class="sheet-cap">按实际完成如实补记</text>

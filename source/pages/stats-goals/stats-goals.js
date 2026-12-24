@@ -31,6 +31,8 @@ Page({
     badgeDrawing: false
   },
 
+  noop() {},
+
   onLoad(opts = {}) {
     this.setData({ gtab: Number(opts.gtab) === 1 ? 1 : 0 });
     this._firstShow = true;

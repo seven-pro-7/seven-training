@@ -1,3 +1,4 @@
+<page-meta page-style="{{(characterOpen || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page stats-page tab-page" bindtap="closeRadarHelp">
   <tab-state selected="{{2}}" blocked="{{!!(characterOpen || authSheet.show)}}" />
   <view class="card stats-boot" wx:if="{{bootLoading}}">
