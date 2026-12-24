@@ -201,7 +201,7 @@
     <view class="list logout-list">
       <view class="cell tap logout-cell" bindtap="onLogout"><text class="logout-txt">退出登录</text></view>
     </view>
-    <view class="sec-f">退出登录不会丢失任何数据，下次微信登录自动恢复你的计划与记录。</view>
+    <view class="sec-f">换设备前请先完成同步。未同步的改动只保留在本机。</view>
   </block>
   <view class="sec-f" wx:else>登录后可自动保存个人资料、训练计划与历史记录，换设备也不丢数据。</view>
 

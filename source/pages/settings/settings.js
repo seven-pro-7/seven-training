@@ -122,6 +122,7 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
 
   onLoad() {
     this._unsubCloud = cloud.subscribe((st, evt) => {
+      if (evt && evt.switchedAccount) this.setData({ avatarUploading: false });
       if (evt && (evt.dataChanged || evt.switchedAccount || evt.type === 'logout')) this.refresh();
       else this.setData({ cloudStatus: st, signedIn: cloud.isSignedIn() });
     });
@@ -230,8 +231,8 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
     });
   },
 
-  mutate(fn, tip) {
-    if (!authGate.requireLogin(this, () => this.mutate(fn, tip), {
+  mutate(fn, tip, afterSave) {
+    if (!authGate.requireLogin(this, () => this.mutate(fn, tip, afterSave), {
       title: '修改训练参数前，请先微信登录',
       reason: '登录后你的参数调整会自动保存，换设备也能无缝续练'
     })) {
@@ -240,8 +241,10 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
     }
     const db = store.load();
     fn(db);
-    store.save(db);
+    const saved = store.save(db);
     this.refresh();
+    if (!saved) return wx.showToast({ title: '未能保存，请重试', icon: 'none' });
+    if (afterSave) afterSave();
     if (tip !== false) wx.showToast({ title: tip || '已保存', icon: 'none' });
   },
 
@@ -253,6 +256,7 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
       return;
     }
     cloud.syncNow({ reason: 'manual' }).then((res) => {
+      if (res.cancelled) return;
       this.refresh();
       if (res && res.ok) {
         wx.showToast({ title: res.dataChanged ? '已更新最新数据' : '已是最新数据', icon: 'success' });
@@ -337,14 +341,19 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
       title: '设置头像前，请先微信登录',
       reason: '登录后即可设置并保存你的微信头像'
     })) return Promise.resolve();
+    const version = cloud.getSessionVersion();
+    const account = store.getAccountId();
+    const current = () => version === cloud.getSessionVersion() && account === store.getAccountId();
     this.setData({ avatarUploading: true });
     return cloud.uploadAvatar(tempUrl).then((fileID) => {
+      if (!current()) return;
       const db = store.load();
       const pp = Share.profile(db.params.shareProfile);
       pp.avatar = fileID;
       this.setData({ avatarUploading: false });
       return this.persistProfileToCloud(pp, '头像已更新');
     }).catch((err) => {
+      if (!current()) return;
       this.setData({ avatarUploading: false });
       wx.showToast({ title: (err && err.message && !/errCode|bucket|http/i.test(err.message)) ? err.message : '头像更新失败，请稍后重试', icon: 'none' });
     });
@@ -387,9 +396,14 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
     const k = e.currentTarget.dataset.k;
     let v = parseFloat(e.detail.value);
     if (isNaN(v) || v < 0) return this.refresh();
+    // 输入框失焦不等于用户编辑。先和屏幕原值比较，不能把游客默认值带到老账号。
+    const shown = e.currentTarget.dataset.pct ? this.data.tmPct
+      : k.split('.').reduce((obj, key) => obj && obj[key], this.data.p);
+    if (shown != null && shown !== '' && Number(shown) === v) return;
     if (e.currentTarget.dataset.pct) v = v / 100;
-    this.mutate((db) => setPath(db.params, k, v));
-    if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(k || '')) syncOpenTargets(null, { allParams: true });
+    this.mutate((db) => setPath(db.params, k, v), undefined, () => {
+      if (/^(oneRM\.|tmRatio$|rounding$|barWeight$)/.test(k)) syncOpenTargets(null, { allParams: true });
+    });
   },
 
   onDeload(e) { this.mutate((db) => { db.params.deloadEnabled = e.detail.value; }); },
@@ -493,6 +507,7 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
       success: (r) => {
         if (!r.confirm) return;
         cloud.clearRecords().then((res) => {
+          if (res.cancelled) return;
           this.refresh();
           if (res && res.ok) wx.showToast({ title: '已清空训练记录', icon: 'none' });
           else wx.showToast({ title: (res && res.error && res.error.text) || '操作失败，请检查网络', icon: 'none' });
@@ -513,6 +528,7 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
       success: (r) => {
         if (!r.confirm) return;
         cloud.resetAccount({ clearProfile: false }).then((res) => {
+          if (res.cancelled) return;
           this.refresh();
           if (res && res.ok) wx.showToast({ title: '已重置训练数据', icon: 'none' });
           else wx.showToast({ title: (res && res.error && res.error.text) || '操作失败，请检查网络', icon: 'none' });
@@ -523,9 +539,12 @@ Page(authGate.withGuestPrompts(['goPlans', 'openLib', 'openBaselines'], {
 
   onLogout() {
     if (!cloud.isSignedIn()) return;
+    const pending = store.loadOps().length;
     wx.showModal({
       title: '退出登录？',
-      content: '退出登录不会丢失任何数据，下次微信登录会自动恢复你的训练计划、历史记录与头像。',
+      content: (pending ? `还有 ${pending} 项改动未确认同步。退出后会保留在本机，用同一微信账号登录后继续同步。`
+        : '下次用同一微信账号登录，即可恢复已同步的计划和记录。')
+        + (this.data.avatarUploading ? '正在上传的头像可能不会保存。' : ''),
       confirmText: '退出登录',
       confirmColor: '#141414',
       success: (r) => {
