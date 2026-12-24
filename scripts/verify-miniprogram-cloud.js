@@ -1527,14 +1527,35 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.settings.data.authSheet.show, false);
   const back = await cloud.signInWithWeChat();
   assert.ok(back.stillDirty && store.loadOps().length);
+  assert.ok(back.status.detail.includes('本机'));
   assert.strictEqual(store.load().activeProgramId, local.activeProgramId);
   assert.strictEqual(store.load().params.barWeight, 15);
   assert.strictEqual(store.loadOpen().note, draft.note);
   assert.ok(pages.train.data.vm && pages.plan.data.hasPlan && pages.stats.data.hasPlan);
-  await cloud.flushPending();
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('重新登录未自动补传')), (CLOUD_CFG.syncDebounceMs || 600) + 2000);
+    const stop = cloud.subscribe((_status, event) => {
+      if (event.type !== 'synced' || event.reason !== 'auto') return;
+      clearTimeout(timer);
+      stop();
+      resolve();
+    });
+  });
   assert.strictEqual(store.loadOps().length, 0);
   assert.strictEqual(store.load().activeProgramId, local.activeProgramId);
   assert.strictEqual(cloudServer.cols.training_drafts.get(offlineId).draft.note, draft.note);
+  // 新账号登录不必等待旧请求；旧请求的返回不能重新绑定之前的账号。
+  const stale = cloudServer.holdNextCall();
+  const pull = cloud.syncNow({ reason: 'manual' });
+  await stale.waitUntilEntered();
+  cloud.logout();
+  cloudServer.setUser('oWeChatUser_Beta_2002', 'uUnion_Beta_2002');
+  const betaLogin = await cloud.signInWithWeChat();
+  assert.ok(betaLogin.signedIn);
+  stale.release();
+  assert.ok((await pull).cancelled);
+  assert.strictEqual(store.getAccountId(), 'oWeChatUser_Beta_2002');
+  assert.notStrictEqual(store.load().activeProgramId, local.activeProgramId);
   console.log('✓ 退出期间同步与头像回调隔离、首次离线重试、同账号重新登录保留待补传计划和草稿');
 
   Object.keys(pages).forEach((k) => { if (pages[k].onUnload) pages[k].onUnload(); });

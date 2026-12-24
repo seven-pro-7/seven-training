@@ -187,7 +187,7 @@ function restoreError() {
   if (!cloudReady) return '同步服务暂不可用，请稍后重试。';
   const status = statusSummary();
   if (status.state === 'offline') return '请检查网络连接后重试。';
-  return status.state === 'error' || status.state === 'setup' ? status.detail : '';
+  return status.state === 'error' || status.state === 'setup' ? '同步暂未完成，请稍后重试。' : '';
 }
 
 function scheduleFlush() {
@@ -593,7 +593,7 @@ function statusSummary() {
       state: 'synced',
       signedIn: true,
       label: pendingCount ? ('待同步 ' + pendingCount + ' 项 · 上次 ' + formatAgo(meta.lastSyncAt)) : ('已同步 · ' + formatAgo(meta.lastSyncAt)),
-      detail: '训练数据已安全保存，换设备也能无缝续练',
+      detail: pendingCount ? '改动已保存在本机，换设备前请先完成同步。' : '训练数据已安全保存，换设备也能无缝续练',
       envId,
       openid,
       maskedOpenid: maskOpenid(openid),
