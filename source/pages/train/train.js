@@ -281,13 +281,12 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
           title: '「' + active.name + '」已结束',
           sub: '这套计划的历史记录已归档，挑选下一套计划即可开始新阶段。',
           cta: '挑选下一套计划',
-          subAction: '个人设置'
+          subAction: '查看训练数据'
         } : syncFailed ? {
           kind: 'sync_error',
           title: '暂时无法加载你的计划',
           sub: syncFailed,
-          cta: '重新加载',
-          subAction: '个人设置'
+          cta: '重新加载'
         } : {
           kind: 'none',
           title: '先选一套训练计划',
@@ -1000,7 +999,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       wx.showToast({ title: (err && err.message) || '恢复失败', icon: 'none' });
     }
   },
-  goMe() { this.moreOpen = false; this.persistOpen(); wx.navigateTo({ url: '/pages/settings/settings' }); },
   onEditLocked(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
