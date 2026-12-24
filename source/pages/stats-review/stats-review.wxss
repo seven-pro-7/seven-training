@@ -25,7 +25,7 @@
 .rc-badge.tone-up { background: var(--mint-soft); color: var(--mint-deep); }
 .rc-badge.tone-warn { background: var(--rust-soft); color: var(--rust); }
 .rc-badge.tone-tip { background: var(--amber-soft); color: var(--amber); }
-.rc-act-link { font-size: var(--fs-sub); font-weight: 600; color: var(--mint-deep); }
+.rc-act-link { line-height: 44px; margin: -12rpx 0; font-size: var(--fs-sub); font-weight: 600; color: var(--mint-deep); }
 .rc-status-text {
   display: block;
   margin-top: 16rpx;
@@ -46,7 +46,7 @@
 .rc-mv { font-size: 36rpx; font-weight: 700; color: var(--ink); }
 .rc-ms { font-size: 20rpx; color: var(--label2); line-height: 1.35; }
 
-.rc-act-list { display: flex; flex-direction: column; gap: 14rpx; }
+.rc-act-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 20rpx; }
 .rc-act-item { display: flex; align-items: flex-start; gap: 14rpx; font-size: var(--fs-sub); line-height: 1.5; color: var(--label); }
 .rc-dot { width: 12rpx; height: 12rpx; border-radius: 50%; margin-top: 14rpx; flex-shrink: 0; background: var(--mint); }
 .rc-act-item.tone-warn .rc-dot { background: var(--rust); }

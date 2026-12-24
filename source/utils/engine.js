@@ -4177,7 +4177,7 @@
     var recapMetrics = !S.length ? [] : [
       { label: hasRecordUp ? '近期推进' : '近期加重', value: upRate === null ? '—' : upRate + '%', sub: '近 ' + recent.sessions + ' 次 · ' + (hasRecordUp ? '推进 ' + recent.ups : '加重 ' + recent.adds) + ' · 保持 ' + recent.holds + (recent.warns ? ' · 预警 ' + recent.warns : '') },
       { label: '训练节奏', value: lastWeekCard ? lastWeekCard.sessions + '/' + lastWeekCard.total : '—', sub: lastWeekCard && lastWeekCard.deload ? '第 ' + lastWeekCard.week + ' 周减载' : (fullStreak > 0 ? '连续完整 ' + fullStreak + ' 周' : '第 ' + lastWeekCard.week + ' 周进行中' + (prevStreak ? ' · 前连续 ' + prevStreak + ' 周' : ' · 周均 ' + avgPerWeek + ' 次')) },
-      { label: '负荷趋势', value: loadVal, sub: loadSub }
+      { label: P.__rounds ? '本轮负荷' : '本周负荷', value: loadVal, sub: loadSub }
     ];
 
     if (P.__rounds && S.length) {

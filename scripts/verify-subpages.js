@@ -323,6 +323,8 @@ function verifyMiniprogram() {
   stats.openTrend(event({ tab: 'review' }));
   assert.strictEqual(stack[1].route, 'pages/stats-review/stats-review');
   assert.strictEqual(stack[1].data.viewPid, planId);
+  assert.strictEqual(stack[1].data.overview, stats.data.planSummary.overview);
+  assert.strictEqual(stack[1].data.planSessions, stats.data.planSessions);
   assert.ok(stack[1].data.hasLoad && stack[1].data.recap.status);
   stack[1].openLoad();
   assert.strictEqual(stack[2].data.tab, 'load');

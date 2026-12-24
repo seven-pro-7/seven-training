@@ -19,12 +19,14 @@ assert.deepEqual(G.buildStats(db, G.replay(db), today), vm, '复用回放不改�
 assert.deepEqual([vm.kpi.sessions, vm.kpi.recentSessions], [34, 14]);
 assert.ok(!('planned' in vm.kpi) && !('progress' in vm.kpi));
 assert.deepEqual(Character.planSummary(vm), {
-  title: '训练次数持平，容量增加', text: '近 4 周训练 14 次，容量 10.6 吨，比前 4 周多 800 kg。', icon: 'weight'
+  title: '训练次数持平，容量增加', text: '近 4 周训练 14 次，容量 10.6 吨，比前 4 周多 800 kg。',
+  overview: '近 4 周平均每周训练 3.5 次，单次平均容量从前 4 周的 700 kg 变为 757.14 kg。', icon: 'weight'
 });
 assert.match(Character.planSummary(G.buildStats(db, undefined, ago(-56))).text, /累计练了 34 次/);
 assert.deepEqual(vm.kpi.periods.map(p => p.volumeKg), [10600, 9800]);
 assert.deepEqual(Character.bestRecords(vm, today)[0], { ...vm.prs[0], gain: '5 kg' });
 const review = G.buildReview(db);
+assert.match(review.recap.metrics[2].label, /^本[周轮]负荷$/);
 assert.match(review.insights[0].text, /已完成 34 次训练/);
 assert.ok(review.recap.actions.every(a => !a.text.startsWith('已完成 34')));
 const cyclic = G.emptyProfile();

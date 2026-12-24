@@ -1265,7 +1265,7 @@ check('复盘 recap：零记录、预警口径、多周进行中负荷趋势与�
   assert.ok(rv.recap.weekGroups[0].warns >= 1, 'T2 退阶应计入周预警');
   assert.strictEqual(rv.recap.hasWarn, true);
   assert.strictEqual(rv.recap.weekGroups[0].logs[0].summary.type, 'warn');
-  var loadM = rv.recap.metrics.filter(function (m) { return m.label === '负荷趋势'; })[0];
+  var loadM = rv.recap.metrics.find(function (m) { return m.label === (db.params.__rounds ? '本轮负荷' : '本周负荷'); });
   assert.ok(loadM && loadM.sub.indexOf('首周基准') < 0, '第 2 周进行中不得误标首周基准');
   // actions 剔除了累计 KPI 与 e1RM 回归复读
   rv.recap.actions.forEach(function (a) {

@@ -11,18 +11,17 @@
   </view>
 
   <block wx:if="{{recap}}">
-    <view class="plan-title row">
-      <text class="section-title">{{viewPlanName}}</text>
+    <view class="plan-title row between gap">
+      <text class="section-title flex1">{{viewPlanName}}</text>
+      <text wx:if="{{planSessions}}" class="cap num">累计训练 {{planSessions}} 次</text>
     </view>
     <view class="st-ro-bar" wx:if="{{readOnly}}">只读查看，修改与删除已锁定</view>
     <view class="card" wx:if="{{recap.status}}">
       <view class="row between">
-        <text class="rc-badge tone-{{recap.status.tone}}">{{recap.status.label}}</text>
-        <view class="row" style="gap: 16rpx">
-          <text class="rc-act-link" bindtap="copyRecapText">复制复盘</text>
-        </view>
+        <text class="section-title">训练总结</text>
+        <text class="rc-act-link" bindtap="copyRecapText" aria-role="button">复制复盘</text>
       </view>
-      <text class="rc-status-text">{{recap.status.text}}</text>
+      <text wx:if="{{overview}}" class="rc-status-text">{{overview}}</text>
 
       <view class="rc-metrics" wx:if="{{recap.metrics && recap.metrics.length}}">
         <view class="rc-m" wx:for="{{recap.metrics}}" wx:key="label">
@@ -33,9 +32,13 @@
       </view>
     </view>
 
-    <view class="card" wx:if="{{recap.actions && recap.actions.length}}">
-      <view class="card-title"><text class="t">下次训练建议</text></view>
-      <view class="rc-act-list">
+    <view class="card" wx:if="{{recap.status || recap.actions.length}}">
+      <view class="row between gap">
+        <text class="section-title">下次训练建议</text>
+        <text wx:if="{{recap.status}}" class="rc-badge tone-{{recap.status.tone}}">{{recap.status.label}}</text>
+      </view>
+      <text wx:if="{{recap.status}}" class="rc-status-text">{{recap.status.text}}</text>
+      <view class="rc-act-list" wx:if="{{recap.actions.length}}">
         <view class="rc-act-item tone-{{item.type}}" wx:for="{{recap.actions}}" wx:key="text">
           <text class="rc-dot"></text>
           <text class="rc-act-t">{{item.text}}</text>

@@ -156,7 +156,8 @@ function planSummary({ kpi, profile }) {
   if (!kpi || !kpi.sessions) return null;
   const [current, previous] = kpi.periods;
   if (!current.sessions) {
-    return { title: '近 4 周没有训练记录', text: `这套计划累计练了 ${kpi.sessions} 次，可查看之前的训练表现。`, icon: 'calendar' };
+    return { title: '近 4 周没有训练记录', text: `这套计划累计练了 ${kpi.sessions} 次，可查看之前的训练表现。`,
+      overview: '近 4 周没有训练记录。以下是上次训练时的计划进度。', icon: 'calendar' };
   }
   const diff = current.sessions - previous.sessions;
   let title = previous.sessions
@@ -165,9 +166,13 @@ function planSummary({ kpi, profile }) {
   const key = current.volumeKg && profile.mode !== 'bodyweight' ? 'volumeKg'
     : current.reps ? 'reps' : current.cardioMinutes ? 'cardioMinutes' : '';
   let text = `近 4 周训练 ${current.sessions} 次`;
+  let overview = current.sessions === 1 ? '近 4 周训练 1 次' : `近 4 周平均每周训练 ${(current.sessions / 4).toFixed(1)} 次`;
   if (key) {
     const label = { volumeKg: '容量', reps: '动作次数', cardioMinutes: '有氧时长' }[key];
     text += `，${label} ${quantity(key, current[key])}`;
+    const perSession = quantity(key, current[key] / current.sessions);
+    const prior = previous.sessions && previous[key] ? quantity(key, previous[key] / previous.sessions) : '';
+    overview += `，单次平均${label}` + (prior && prior !== perSession ? `从前 4 周的 ${prior} 变为 ${perSession}` : `为 ${perSession}`);
     if (previous[key]) {
       const delta = Math.round((current[key] - previous[key]) * 100) / 100;
       if (!diff) title += `，${label}${delta > 0 ? '增加' : delta < 0 ? '减少' : '不变'}`;
@@ -175,7 +180,7 @@ function planSummary({ kpi, profile }) {
     }
     if (key !== 'cardioMinutes' && current.cardioMinutes) text += `，另有有氧 ${current.cardioMinutes} 分钟`;
   }
-  return { title, text: text + '。', icon: key === 'volumeKg' ? 'weight' : 'calendar' };
+  return { title, text: text + '。', overview: overview + '。', icon: key === 'volumeKg' ? 'weight' : 'calendar' };
 }
 
 function bestRecords({ kpi, prs }, today = GZ.today()) {
