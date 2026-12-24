@@ -17,11 +17,11 @@
     </view>
     <view class="st-ro-bar" wx:if="{{readOnly}}">只读查看，修改与删除已锁定</view>
     <view class="card" wx:if="{{recap.status}}">
-      <view class="row between">
-        <text class="section-title">训练总结</text>
+      <view class="row between gap">
+        <text class="section-title flex1">{{summary ? summary.title : '训练总结'}}</text>
         <text class="rc-act-link" bindtap="copyRecapText" aria-role="button">复制复盘</text>
       </view>
-      <text wx:if="{{overview}}" class="rc-status-text">{{overview}}</text>
+      <text wx:if="{{summary}}" class="rc-status-text">{{summary.text}}</text>
 
       <view class="rc-metrics" wx:if="{{recap.metrics && recap.metrics.length}}">
         <view class="rc-m" wx:for="{{recap.metrics}}" wx:key="label">
@@ -53,6 +53,7 @@
       </view>
       <view class="cell tap" bindtap="openQuality" aria-role="button">
         <text class="rc-ln flex1">动作达标情况</text>
+        <text wx:if="{{overallRate != null}}" class="cap num">累计达标率 {{overallRate}}%</text>
         <text class="chev">›</text>
       </view>
       <view class="cell tap" bindtap="shareMonth" aria-role="button">

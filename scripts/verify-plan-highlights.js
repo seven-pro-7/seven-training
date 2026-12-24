@@ -19,10 +19,16 @@ assert.deepEqual(G.buildStats(db, G.replay(db), today), vm, '复用回放不改�
 assert.deepEqual([vm.kpi.sessions, vm.kpi.recentSessions], [34, 14]);
 assert.ok(!('planned' in vm.kpi) && !('progress' in vm.kpi));
 assert.deepEqual(Character.planSummary(vm), {
-  title: '训练次数持平，容量增加', text: '近 4 周训练 14 次，容量 10.6 吨，比前 4 周多 800 kg。',
-  overview: '近 4 周平均每周训练 3.5 次，单次平均容量从前 4 周的 700 kg 变为 757.14 kg。', icon: 'weight'
+  title: '训练次数持平，容量增加',
+  text: '近 4 周训练 14 次，容量 10.6 吨，比前 4 周多 800 kg。平均每周训练 3.5 次，单次平均容量从 700 kg 变为 757.14 kg。'
 });
-assert.match(Character.planSummary(G.buildStats(db, undefined, ago(-56))).text, /累计练了 34 次/);
+assert.match(Character.planSummary(G.buildStats(db, undefined, ago(-56))).title, /近 4 周没有训练记录/);
+assert.equal(vm.kpi.lastTrainingDate, today);
+const old = G.normalize(G.defaults(false));
+G.saveRecord(old, { day: 'A1', date: ago(32), entries: { A1_1: { v: 5 } } });
+G.saveRecord(old, { day: 'A1', date: ago(1), entries: { A1_1: { skip: true } } });
+G.saveRecord(old, { day: 'A1', date: ago(-1), entries: { A1_1: { v: 5 } } });
+assert.equal(G.buildStats(old, undefined, today).kpi.lastTrainingDate, ago(32), '跳过和未来记录不改变上次训练日期');
 assert.deepEqual(vm.kpi.periods.map(p => p.volumeKg), [10600, 9800]);
 assert.deepEqual(Character.bestRecords(vm, today)[0], { ...vm.prs[0], gain: '5 kg' });
 const review = G.buildReview(db);
@@ -96,6 +102,28 @@ try {
     navigateTo(opts) { url = opts.url; }
   };
   global.Page = def => { definition = def; };
+  require('../source/pages/stats/stats');
+  const guide = (raw, viewPid) => definition.planData.call({ viewPid }, raw).planGuide;
+  assert.equal(guide(db, pid).position, `上次训练 ${today.replace(/-/g, '.')}`, '历史计划不提示下一轮');
+  assert.equal(guide(db, pid).sessions, 34);
+  assert.equal(guide(db).sessions, 1);
+  assert.equal(guide(old).recentSessions, 0);
+  for (const { id } of G.templateCatalog()) {
+    const plan = G.normalize(G.defaults(false));
+    G.startProgram(plan, G.templateDef(plan, id));
+    assert.equal(guide(plan), null, id);
+    for (const [i, d] of plan.days.entries()) {
+      const s = d.slots[0];
+      G.saveRecord(plan, { day: d.id, date: today, entries: {
+        [s.id]: { v: 8, groups: [{ weight: 20, reps: 8 }] }
+      } });
+      const card = guide(plan);
+      const left = plan.days.length - i - 1;
+      assert.equal(card.position, `第 ${left ? 1 : 2} 轮 · 剩余 ${left || plan.days.length} 个训练日`, id);
+      assert.equal(card.sessions, i + 1, id);
+      assert.equal(card.recentSessions, i + 1, id);
+    }
+  }
   require('../source/pages/trend-detail/trend-detail');
   const { vm: detail, readOnly, roleRates } = open({ tab: 'quality', pid });
   assert.equal(title, '训练达标');
@@ -180,4 +208,4 @@ try {
   delete global.Page;
   delete global.wx;
 }
-console.log('ok  计划单卡解读、近期增长、历史计划、按需曲线、近 4 周部位与近 12 周出勤');
+console.log('ok  计划导览与跨轮、复盘解读、历史计划、按需曲线、近 4 周部位与近 12 周出勤');

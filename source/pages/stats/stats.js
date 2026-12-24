@@ -17,7 +17,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
     ready: false, bootLoading: false, hasPlan: false,
     programs: [], viewPid: '', viewPlanName: '', readOnly: false,
     profile: {}, lifetime: null, training: null, selectedAxis: null, sourcesOpen: false, radarHelp: false,
-    characterOpen: false, planSummary: null, records: []
+    characterOpen: false, planGuide: null, records: []
   },
 
   onLoad() {
@@ -174,7 +174,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
       this.setData({
         ready: true, bootLoading,
         hasPlan: false, programs: [], profile, lifetime: null, training: null, selectedAxis: null, characterOpen: false, radarHelp: false,
-        viewPid: '', viewPlanName: '', readOnly: false, planSummary: null, records: []
+        viewPid: '', viewPlanName: '', readOnly: false, planGuide: null, records: []
       });
       return;
     }
@@ -210,6 +210,17 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
     const viewDb = cached ? cached.view : GZ.planView(rawDb, pid);
     const rp = cached ? cached.rp : GZ.replay(viewDb);
     const stats = GZ.buildStats(viewDb, rp);
+    const { sessions, recentSessions, overallRate, lastTrainingDate } = stats.kpi;
+    let planGuide = null;
+    if (sessions) {
+      // 训练日位置跟随「今天」的排程；累计练次只计有效训练，不用计划总次数作分母。
+      const round = !readOnly && GZ.roundInfo(viewDb, rp);
+      planGuide = {
+        position: readOnly ? `上次训练 ${lastTrainingDate.replace(/-/g, '.')}`
+          : `${GZ.weekText(round.week, viewDb.params)} · 剩余 ${round.left.length} 个训练日`,
+        sessions, recentSessions, rate: overallRate == null ? '—' : `${overallRate}%`
+      };
+    }
     const records = Character.bestRecords(stats).map(pr => ({
       ...pr, src: recordThumbnail(pr.name, GZ.libFindIn(viewDb, pr.name))
     }));
@@ -222,8 +233,7 @@ Page(authGate.withGuestPrompts(['goMe', 'goPlan'], {
       viewPid: pid,
       viewPlanName: curProg ? curProg.name : '',
       readOnly,
-      planSessions: stats.kpi.sessions,
-      planSummary: Character.planSummary(stats),
+      planGuide,
       records
     };
   }

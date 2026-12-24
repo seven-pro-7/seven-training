@@ -1045,11 +1045,12 @@ async function runRuntimeChecks() {
   assert.equal(traitDetail.title, training.traits[0].title);
   assert.ok(!lifetime.training && !lifetime.planCounts, '分享摘要不含雷达或分计划计数');
   assert.ok(!pages.stats.data.planCards);
-  const planSummary = pages.stats.data.planSummary;
-  assert.strictEqual(pages.stats.data.planSessions, 34);
-  assert.match(planSummary.text, /近 4 周训练 14 次/);
-  assert.match(planSummary.title, /训练次数持平/);
-  assert.ok(!planSummary.progress);
+  const planGuide = pages.stats.data.planGuide;
+  assert.deepStrictEqual(planGuide, {
+    position: '第 9 轮 · 剩余 2 个训练日', sessions: 34, recentSessions: 14,
+    rate: `${GZ.buildStats(db34).kpi.overallRate}%`
+  });
+  assert.ok(!pages.stats.data.planSummary, '首页只提供快速导览，不展示复盘结论');
   assert.ok(pages.stats.data.records.length && pages.stats.data.records.length <= 4);
   const current = pages.stats.data.programIndex;
   const other = pages.stats.data.programs.findIndex(p => p.id !== gzPid);
@@ -1058,7 +1059,7 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.stats.data.lifetime, lifetime, '选计划不重算终身履历');
   assert.strictEqual(pages.stats.data.training, training);
   assert.strictEqual(pages.stats.data.readOnly, true);
-  assert.strictEqual(pages.stats.data.planSummary, null);
+  assert.strictEqual(pages.stats.data.planGuide, null);
   assert.strictEqual(pages.stats.data.records.length, 0);
   pages.stats.onSwitchProgram({ detail: { value: current } });
   assert.strictEqual(pages.stats.data.viewPid, gzPid);
@@ -1107,6 +1108,9 @@ async function runRuntimeChecks() {
   const review = instantiatePage('stats-review', 'pages/stats-review/stats-review.js');
   review.onLoad({ pid: gzPid });
   review.onShow();
+  assert.match(review.data.summary.title, /训练次数持平/);
+  assert.match(review.data.summary.text, /近 4 周训练 14 次/);
+  assert.strictEqual(`${review.data.overallRate}%`, planGuide.rate);
   assert.ok(review.data.weekGroups.length >= 2, 'M1: 复盘页应按周/轮分组展示 34 条记录');
   assert.ok(Array.isArray(review.data.weekGroups[0].dflags) && review.data.weekGroups[0].dflags.length > 0, 'M1: 周卡片应包含训练日完成标记 dflags');
   const firstLogId = review.data.weekGroups[0].filteredLogs[0].id;

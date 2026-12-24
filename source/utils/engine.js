@@ -3683,7 +3683,7 @@
     rp = rp || replay(db);
     var P = db.params || {}, S = rp.sessions;
     var end = Date.parse((asOf || today()) + 'T00:00:00Z');
-    var sessions = 0;
+    var sessions = 0, lastTrainingDate = '';
     // 计划切换只读所选回放。两个等长窗口按实际日期分组，不按训练轮次推算。
     var periods = [0, 1].map(function () {
       return { sessions: 0, volumeKg: 0, reps: 0, cardioMinutes: 0 };
@@ -3735,6 +3735,7 @@
       });
       if (trained) {
         sessions++;
+        lastTrainingDate = s.rec.date;
         if (period) period.sessions++;
       }
     });
@@ -3978,7 +3979,7 @@
     return {
       profile: profile,
       kpi: {
-        sessions: sessions, recentSessions: recentSessions, periods: periods,
+        sessions: sessions, lastTrainingDate: lastTrainingDate, recentSessions: recentSessions, periods: periods,
         volume: volText, volumeKg: Math.round(totalVol), reps: reps,
         adds: judged['加重'], ups: ups, warns: warns,
         roleRates: roleRates, accessoryAdd: accessoryAdd,

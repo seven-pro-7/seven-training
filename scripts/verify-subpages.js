@@ -299,7 +299,9 @@ function verifyMiniprogram() {
   assert.strictEqual(stack[1].data.selectedRegion, null);
   assert.strictEqual(stack[1].data.days[0].records[0].pid, planId);
   wx.navigateBack();
-  assert.ok(stats.data.planSummary.title && stats.data.planSummary.text);
+  const guide = stats.data.planGuide;
+  assert.ok(guide.position && guide.sessions && guide.rate);
+  assert.ok(!stats.data.planSummary, '首页不下发计划解读');
   stats.openTrend(event({ tab: 'power' }));
   assert.strictEqual(stack[1].data.tab, 'power');
   assert.strictEqual(stack[1].data.viewPid, planId);
@@ -323,8 +325,10 @@ function verifyMiniprogram() {
   stats.openTrend(event({ tab: 'review' }));
   assert.strictEqual(stack[1].route, 'pages/stats-review/stats-review');
   assert.strictEqual(stack[1].data.viewPid, planId);
-  assert.strictEqual(stack[1].data.overview, stats.data.planSummary.overview);
-  assert.strictEqual(stack[1].data.planSessions, stats.data.planSessions);
+  assert.ok(stack[1].data.summary.title && stack[1].data.summary.text);
+  assert.strictEqual(stack[1].data.planSessions, guide.sessions);
+  const rate = stack[1].data.overallRate;
+  assert.strictEqual(guide.rate, rate == null ? '—' : `${rate}%`);
   assert.ok(stack[1].data.hasLoad && stack[1].data.recap.status);
   stack[1].openLoad();
   assert.strictEqual(stack[2].data.tab, 'load');

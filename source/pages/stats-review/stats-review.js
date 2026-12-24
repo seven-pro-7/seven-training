@@ -96,7 +96,6 @@ Page({
     const readOnly = pid !== activePid || !!(curProg && curProg.status !== 'active');
     const rp = GZ.replay(viewDb);
     const stats = GZ.buildStats(viewDb, rp);
-    const summary = Character.planSummary(stats);
     const isRounds = !!(viewDb.params && viewDb.params.__rounds);
     const rev = GZ.buildReview(viewDb, rp, stats);
     const recap = rev.recap || { status: null, metrics: [], actions: [], lifts: [], weekGroups: [], hasWarn: false, mainLabel: '主项' };
@@ -112,7 +111,8 @@ Page({
       viewPid: pid,
       viewPlanName: (curProg && curProg.name) || '未命名计划',
       planSessions: stats.kpi.sessions,
-      overview: summary ? summary.overview : '',
+      summary: Character.planSummary(stats),
+      overallRate: stats.kpi.overallRate,
       readOnly,
       isRounds,
       hasLoad: !!(stats.kpi.volumeKg || stats.kpi.reps || stats.kpi.cardioMinutes),
@@ -230,7 +230,7 @@ Page({
     if (!r) return;
     const lines = [];
     if (this.data.viewPlanName) lines.push('【' + this.data.viewPlanName + ' · 阶段复盘】');
-    if (this.data.overview) lines.push(this.data.overview);
+    if (this.data.summary) lines.push(this.data.summary.title, this.data.summary.text);
     if (r.status) lines.push(r.status.label + '：' + r.status.text);
     (r.metrics || []).forEach((m) => lines.push(m.label + '：' + m.value + '（' + m.sub + '）'));
     if (r.actions && r.actions.length) {
