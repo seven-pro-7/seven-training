@@ -65,8 +65,8 @@ function estimate(slot, profile, step, snap) {
 // One suggested step only. The caller must obtain confirmation before changing an unlogged set.
 function suggest(trial, currentWeight, feeling, reps, minReps, nudgeDumbbell) {
   const w = Number(currentWeight);
-  if (!trial || !(trial.step > 0) || !Number.isFinite(w) || !(w > 0) ||
-      !['light', 'ok', 'heavy'].includes(feeling) || !(reps >= 0) || !(minReps > 0)) {
+  if (!trial || trial.fixed || !(trial.step > 0) || !Number.isFinite(w) || !(w > 0) ||
+      !['light', 'ok', 'heavy'].includes(feeling) || !Number.isFinite(reps) || reps < 0 || !(minReps > 0)) {
     return { weight: null, note: '请先确认实际重量和次数。' };
   }
   const down = feeling === 'heavy' || reps < minReps;
@@ -76,7 +76,7 @@ function suggest(trial, currentWeight, feeling, reps, minReps, nudgeDumbbell) {
     ? nudgeDumbbell(w, dir, trial.step)
     : Number((w + dir * trial.step).toFixed(2));
   if (!(next > 0)) return { weight: null, note: '没有更轻的可用档位时，先停下或换个动作。' };
-  return { weight: next, note: down ? '建议减一档，动作不稳就先停下。' : '动作稳定且明显轻松，再试重一档。' };
+  return { weight: next, note: down ? '建议减一档，动作不稳就先停下。' : '动作稳定且明显轻松，可以再加一档。' };
 }
 
 module.exports = { estimate, eligible, hint, suggest };
