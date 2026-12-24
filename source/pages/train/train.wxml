@@ -1,5 +1,15 @@
 <page-meta page-style="{{((rest.show && !log) || closeConfirm || (log && logMoreOpen) || missSheet || celebrate || result || share.show || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <import src="../exercise-guide.wxml" />
+<template name="actual-reps">
+  <view class="actual-value">
+    <text wx:if="{{value === ''}}" class="actual-placeholder">{{placeholder}}</text>
+    <block wx:else>
+      <text class="num">{{value}}</text>
+      <text class="work-static-u">{{unit}}</text>
+    </block>
+    <view class="actual-chevron" aria-hidden="true"></view>
+  </view>
+</template>
 <view class="page">
   <tab-state selected="{{0}}" blocked="{{!!(log || rest.show || closeConfirm || missSheet || celebrate || result || share.show || authSheet.show)}}" />
   <view class="set-screen screen-{{log.screen}} {{logMoreOpen || missSheet || closeConfirm || authSheet.show ? 'scroll-locked' : ''}}" wx:if="{{log}}">
@@ -70,15 +80,12 @@
         <text class="gate-sub">前面未记的组会按目标补齐，这一组需填你实际完成的{{log.isCardio ? '分钟' : '次数'}}。</text>
         <view class="work-row gate-row">
           <view class="work-label">
-            <text class="work-k">实际{{log.repsUnit}}</text>
+            <text class="work-k">{{log.isCardio ? '实际时长' : '实际次数'}}</text>
             <text class="work-sub">{{log.gateLabel}}</text>
           </view>
-          <view class="work-ctrl">
-            <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.gatePickerIdx}}" bindchange="onLogGateReps">
-              <view class="st-val st-select work-val num {{log.gateReps === '' ? 'is-empty' : ''}}">{{log.gateReps === '' ? ('选择' + log.repsUnit) : log.gateReps}}<text class="st-chev">▾</text></view>
-            </picker>
-            <text class="work-static-u">{{log.repsUnit}}</text>
-          </view>
+          <picker class="actual-picker" mode="selector" range="{{log.repOptions}}" value="{{log.gatePickerIdx}}" bindchange="onLogGateReps">
+            <template is="actual-reps" data="{{value: log.gateReps, placeholder: log.repsPh, unit: log.repsUnit}}" />
+          </picker>
         </view>
       </view>
     </view>
@@ -142,15 +149,12 @@
         </view>
         <view class="work-row">
           <view class="work-label">
-            <text class="work-k">实际次数</text>
+            <text class="work-k">{{log.isCardio ? '实际时长' : '实际次数'}}</text>
             <text class="work-sub">{{log.target}}</text>
           </view>
-          <view class="work-ctrl">
-            <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
-              <view class="st-val st-select work-val num {{log.reps === '' ? 'is-empty' : ''}}">{{log.reps === '' ? log.repsPh : log.reps}}<text class="st-chev">▾</text></view>
-            </picker>
-            <text class="work-static-u">{{log.repsUnit}}</text>
-          </view>
+          <picker class="actual-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
+            <template is="actual-reps" data="{{value: log.reps, placeholder: log.repsPh, unit: log.repsUnit}}" />
+          </picker>
         </view>
       </view>
       <view class="work-card is-readonly" wx:else>

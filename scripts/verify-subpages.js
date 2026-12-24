@@ -189,7 +189,21 @@ function verifyMiniprogram() {
   trainReload.openLog(slotId);
   assert.strictEqual(trainReload.data.log.weight, steppedWeight, '小程序重进单动作页后重量应与列表一致');
   // 记一组 -> 更正该组重量 -> 返回列表同步
+  // 休息中返回列表后，旧的 logSlot 不能让计时器通过 setData('log.*') 重建空详情。
   trainReload.logSave();
+  assert.ok(trainReload.data.log.restActive);
+  trainReload.logBack();
+  trainReload.restUntil = Date.now() + 9000;
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log, null, '休息中返回后，下一帧必须仍在列表');
+  assert.ok(trainReload.data.qm.restUrgent);
+  trainReload.logRest({ currentTarget: { dataset: { d: 30 } } });
+  assert.strictEqual(trainReload.data.log, null, '列表调整休息时长不能打开详情');
+  assert.ok(!trainReload.data.qm.restUrgent);
+  trainReload.openLog(slotId);
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log.slot, slotId);
+  assert.ok(trainReload.data.log.restActive && trainReload.data.log.cta);
   trainReload.logSkipRest();
   trainReload.logFix({ currentTarget: { dataset: { i: '0' } } });
   trainReload.corStep({ currentTarget: { dataset: { k: 'w', d: '1' } } });
@@ -204,6 +218,47 @@ function verifyMiniprogram() {
   var listStepped = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0].weight;
   trainReload.openLog(slotId);
   assert.strictEqual(trainReload.data.log.weight, listStepped, '小程序列表改重后打开单动作页应立即同步');
+  trainReload.logBack();
+
+  // 2.6) 返回列表后从圆点记下一组，切动作、到期及重新进入详情。
+  trainReload.onQmDot({ currentTarget: { dataset: { slot: slotId, i: 1 } } });
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log, null, '从详情返回后在列表打卡不能重新打开详情');
+  assert.strictEqual(trainReload.data.qm.done, 2);
+  const otherSlot = trainReload.data.vm.items.find(it => it.slotId !== slotId).slotId;
+  trainReload.onRow({ currentTarget: { dataset: { slot: otherSlot } } });
+  trainReload.tickRest();
+  assert.ok(!trainReload.data.qm.restActive && !trainReload.data.log, '其他动作不显示本动作倒计时');
+  trainReload.onRow({ currentTarget: { dataset: { slot: slotId } } });
+  trainReload.restUntil = Date.now() - 1;
+  trainReload.tickRest();
+  assert.ok(!trainReload.data.qm.restActive && !trainReload.data.log, '列表倒计时到期后自动收起');
+  trainReload.openLog(slotId);
+  assert.strictEqual(trainReload.data.log.dots.filter(dot => dot.cls === 'done').length, 2);
+
+  // 2.7) 按目标补齐和逐组进入末组共用选择器，空白与实际完成 0 次不能混淆。
+  const actualPickers = trainWxml.match(/<picker class="actual-picker"[^>]*>\s*<template is="actual-reps"[^>]*\/>\s*<\/picker>/g) || [];
+  assert.strictEqual(actualPickers.length, 2, '两个末组入口均使用独立选择框，不套用步进器的宽度限制');
+  assert.match(trainWxml, /<text wx:if="{{value === ''}}" class="actual-placeholder">{{placeholder}}<\/text>\s*<block wx:else>/);
+  trainReload.onLogTargetComplete();
+  assert.strictEqual(trainReload.data.log.screen, 'gate');
+  assert.strictEqual(trainReload.data.log.gateReps, '');
+  assert.strictEqual(trainReload.data.log.gateCanSave, false);
+  trainReload.onLogGateReps({ detail: { value: 0 } });
+  assert.strictEqual(trainReload.data.log.gateReps, '0');
+  assert.strictEqual(trainReload.data.log.gateCanSave, true);
+  trainReload.onLogGateCancel();
+  const penultimate = trainReload.data.log.dots.length - 2;
+  trainReload.onLogDot({ currentTarget: { dataset: { i: penultimate } } });
+  assert.ok(trainReload.data.log.amrap && trainReload.data.log.restActive);
+  assert.strictEqual(trainReload.data.log.reps, '');
+  assert.strictEqual(trainReload.data.log.repsPh, '选择次数');
+  assert.strictEqual(trainReload.data.log.canSave, false);
+  trainReload.onLogReps({ detail: { value: 5 } });
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log.reps, '5');
+  assert.strictEqual(trainReload.data.log.canSave, true);
+  trainReload.logSkipRest();
   trainReload.logBack();
 
   // 3) plan -> session-detail -> openShare -> plan opens kept share-sheet without stacking
