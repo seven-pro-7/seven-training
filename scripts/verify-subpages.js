@@ -375,6 +375,7 @@ function verifyMiniprogram() {
   stats.showHonors();
   assert.strictEqual(stack[1].route, 'pages/stats-goals/stats-goals');
   assert.strictEqual(stack[1].data.gtab, 1);
+  assert.match(stack[1].data.goals.trivia.text, /\d+(?:\.\d+)? 吨/, '已获荣誉的累计举起卡片应收到含吨位的文本');
   assert.strictEqual(stats.data.lifetime.honorCount, stack[1].data.honors.length);
   wx.navigateBack();
   stats.openTrend(event({ tab: 'review' }));
