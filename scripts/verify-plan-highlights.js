@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const G = require('../source/utils/engine');
 const Character = require('../source/utils/character');
+const Chart = require('../source/utils/chart');
 const store = require('../source/utils/store');
 const legacy = require('./legacy-program');
 const today = G.today();
@@ -29,6 +30,46 @@ G.saveRecord(old, { day: 'A1', date: ago(32), entries: { A1_1: { v: 5 } } });
 G.saveRecord(old, { day: 'A1', date: ago(1), entries: { A1_1: { skip: true } } });
 G.saveRecord(old, { day: 'A1', date: ago(-1), entries: { A1_1: { v: 5 } } });
 assert.equal(G.buildStats(old, undefined, today).kpi.lastTrainingDate, ago(32), '跳过和未来记录不改变上次训练日期');
+assert.ok(!vm.timeline, '首页统计无需生成时间轴');
+const history = raw => Character.planJourney(G.buildStats(raw, undefined, today, { timeline: true }));
+assert.deepEqual(history(old).points.map(p => p.date), [ago(32)]);
+const missed = G.normalize(G.defaults(false));
+G.saveRecord(missed, { day: 'A1', date: ago(7), entries: { A1_1: { v: 5 } } });
+G.saveRecord(missed, { day: 'A1', date: today, entries: { A1_1: { v: 0, groups: [{ weight: 50, reps: 0 }] } } });
+const attempt = history(missed);
+assert.equal(attempt.longest, 1, '只有零次未完成不能延续活跃周');
+assert.equal(attempt.points.at(-1).judgedOnly, true);
+assert.equal(attempt.points.at(-1).sessions, 1);
+assert.equal(attempt.points.at(-1).rate, 50, '末次未完成的判定仍与导览达标率一致');
+const journey = history(db);
+assert.equal(journey.points.at(-1).sessions, 34);
+assert.equal(journey.metrics[1].divisor, 1000);
+assert.equal(journey.metrics[1].value, '24.6', '34 次总量 33 × 700 + 1500 kg，不能用近 4 周的 10.6 吨替代');
+assert.equal(journey.metrics[1].peakDate, today);
+assert.equal(journey.notes.volumeKg.title, '单日最高容量 1.5 吨');
+assert.equal(journey.notes.rate.title, `${vm.kpi.judgedCount} 项动作记录中，${vm.kpi.hitCount} 项达标`);
+const gap = Character.planJourney({
+  ...vm, timeline: ['2025-12-28', '2025-12-29', '2026-01-05', '2026-01-26'].map((date, i) => ({ date, sessions: i + 1 }))
+});
+assert.equal(gap.longest, 3, '跨年按周一换周，断练后不续接');
+function plot(data, metric) {
+  const labels = [], lines = [];
+  const ctx = new Proxy({
+    createLinearGradient: () => ({ addColorStop() {} }),
+    lineTo(x, y) { assert.ok(Number.isFinite(x) && Number.isFinite(y)); lines.push([x, y]); },
+    fillText(t, x, y) { assert.ok(x >= 0 && x <= 244 && y >= 0 && y <= 144); labels.push(t); }
+  }, { get: (target, key) => target[key] || (() => {}) });
+  Chart.presets.journey(ctx, 244, 144, data.points, metric, 1);
+  return { labels, lines };
+}
+assert.ok(plot(journey, journey.metrics[0]).labels.includes('第 10 练'));
+for (const metric of journey.metrics) plot(journey, metric);
+const gapPlot = plot(gap, gap.metrics[0]);
+assert.ok(gapPlot.labels.includes('2026/01/26'));
+const steps = gapPlot.lines.slice(-8);
+assert.ok(steps[4][0] - steps[2][0] > 2 * (steps[2][0] - steps[0][0]), '横轴保留真实的训练间隔');
+assert.equal(steps[3][1], steps[4][1], '休息时不插值增长');
+assert.equal(plot(history(old), journey.metrics[0]).labels.filter(t => t.includes('/')).length, 1);
 assert.deepEqual(vm.kpi.periods.map(p => p.volumeKg), [10600, 9800]);
 assert.deepEqual(Character.bestRecords(vm, today)[0], { ...vm.prs[0], gain: '5 kg' });
 const review = G.buildReview(db);

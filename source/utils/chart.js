@@ -64,7 +64,7 @@
       var y = pad.t + (H - pad.t - pad.b) * (1 - (v - r.lo) / (r.hi - r.lo));
       ctx.strokeStyle = THEME.grid; ctx.lineWidth = 0.5; dash(ctx, v === r.lo ? [] : [2, 3]);
       ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-      ctx.fillStyle = THEME.axis; ctx.fillText(fmt(v), W - pad.r + 6, y);
+      ctx.fillStyle = THEME.axis; ctx.fillText(fmt(v) + (r.suffix || ''), W - pad.r + 6, y);
     }
     dash(ctx, []);
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -199,7 +199,76 @@
     var s = start > 0 ? start : 0, e = end > s ? end : arr.length;
     return arr.slice(s, e);
   }
+
+  // 按实际日期间隔绘制累计值。休息日保持水平，不在没有训练时插值增长。
+  function journey(ctx, W, H, points, metric, progress) {
+    clear(ctx, W, H);
+    if (!points.length) return;
+    var first = points[0], last = points[points.length - 1], key = metric.key;
+    var divisor = metric.divisor || 1, total = last[key] / divisor;
+    var range = key === 'rate' ? { lo: 0, hi: 100, step: 25, suffix: '%' } : niceRange(0, total, 4);
+    if (key === 'sessions' && total < 4) range = { lo: 0, hi: total, step: 1 };
+    var pad = { l: 8, r: 36, t: 14, b: 25 }, base = H - pad.b, right = W - pad.r - 6;
+    var span = last.day - first.day;
+    function xAt(day) { return pad.l + (right - pad.l) * (span ? (day - first.day) / span : 0.5); }
+    function yAt(value) { return base - (base - pad.t) * value / divisor / range.hi; }
+    axes(ctx, W, H, pad, range, [], xAt);
+    var crossYear = first.date.slice(0, 4) !== last.date.slice(0, 4);
+    function stamp(day, align) {
+      var date = new Date(day * 86400000).toISOString().slice(crossYear ? 0 : 5, 10).replace(/-/g, '/');
+      ctx.textAlign = align; ctx.fillStyle = THEME.axis;
+      ctx.fillText(date, xAt(day), base + 8);
+    }
+    stamp(first.day, span ? 'left' : 'center');
+    if (span >= 4 && !crossYear) stamp(first.day + Math.round(span / 2), 'center');
+    if (span) stamp(last.day, 'right');
+
+    ctx.save();
+    if (progress < 1) {
+      ctx.beginPath(); ctx.rect(0, 0, W * progress, H); ctx.clip();
+    }
+    var start = null, prevY, marks = [], prevCount = 0;
+    var stride = total < 20 ? 5 : total < 50 ? 10 : total < 100 ? 25 : Math.max(50, range.step);
+    ctx.beginPath();
+    points.forEach(function (row) {
+      if (row[key] == null) return;
+      var x = xAt(row.day), y = yAt(row[key]);
+      if (start === null) { start = x; ctx.moveTo(x, y); }
+      else { ctx.lineTo(x, prevY); ctx.lineTo(x, y); }
+      if (key === 'sessions') {
+        var mark = Math.floor(row.sessions / stride) * stride;
+        if (mark > prevCount && x < right - 18 && x > pad.l + 23 && y > 22 &&
+            (!marks.length || x - marks[marks.length - 1].x > 60)) {
+          marks.push({ x: x, y: y, label: '第 ' + mark + ' 练' });
+        }
+        prevCount = row.sessions;
+      } else if (metric.peakDate === row.date && x < right - 18 && y > 22) {
+        marks.push({ x: x, y: y, label: '单日最高' });
+      }
+      prevY = y;
+    });
+    if (start !== null) {
+      ctx.lineJoin = 'round'; ctx.strokeStyle = ACCENT; ctx.lineWidth = 2.2; ctx.stroke();
+      var g = ctx.createLinearGradient(0, pad.t, 0, base);
+      g.addColorStop(0, COLORS.mainFill); g.addColorStop(1, 'rgba(91,184,135,0)');
+      ctx.lineTo(xAt(last.day), base); ctx.lineTo(start, base); ctx.closePath();
+      ctx.fillStyle = g; ctx.fill();
+      function dot(x, y, radius, color) {
+        ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+      }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      marks.forEach(function (m) {
+        dot(m.x, m.y, 5, THEME.hole); dot(m.x, m.y, 3.5, REG);
+        ctx.fillStyle = THEME.label; ctx.fillText(m.label, Math.min(right - 36, Math.max(32, m.x - 10)), m.y - 8);
+      });
+      dot(xAt(last.day), prevY, 9, COLORS.mainFill);
+      dot(xAt(last.day), prevY, 6, THEME.hole);
+      dot(xAt(last.day), prevY, 4, ACCENT);
+    }
+    ctx.restore();
+  }
   var presets = {
+    journey: journey,
     e1rm: function (ctx, W, H, e, weeks, progress) {
       if (!e) return empty(ctx, W, H, '完成主项记录后生成');
       var series = [];

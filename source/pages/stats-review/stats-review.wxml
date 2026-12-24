@@ -13,16 +13,33 @@
   <block wx:if="{{recap}}">
     <view class="plan-title row between gap">
       <text class="section-title flex1">{{viewPlanName}}</text>
-      <text wx:if="{{planSessions}}" class="cap num">累计训练 {{planSessions}} 次</text>
+      <text wx:if="{{journey}}" class="rc-act-link" bindtap="copyRecapText" aria-role="button">复制复盘</text>
     </view>
     <view class="st-ro-bar" wx:if="{{readOnly}}">只读查看，修改与删除已锁定</view>
-    <view class="card" wx:if="{{recap.status}}">
+    <view class="card" wx:if="{{journey}}">
       <view class="row between gap">
-        <text class="section-title flex1">{{summary ? summary.title : '训练总结'}}</text>
-        <text class="rc-act-link" bindtap="copyRecapText" aria-role="button">复制复盘</text>
+        <text class="section-title">训练历程</text>
+        <view class="row journey-streak" wx:if="{{journey.longest > 1}}">
+          <image src="/assets/stats/laurel.png" mode="aspectFit" />
+          <text>最长连续训练 {{journey.longest}} 周</text>
+          <image class="mirror" src="/assets/stats/laurel.png" mode="aspectFit" />
+        </view>
       </view>
-      <text wx:if="{{summary}}" class="rc-status-text">{{summary.text}}</text>
-
+      <view class="journey-tabs {{journey.metrics.length > 3 ? 'compact' : ''}}">
+        <view wx:for="{{journey.metrics}}" wx:key="key" class="journey-tab {{item.key === metricKey ? 'selected' : ''}}"
+          data-key="{{item.key}}" bindtap="selectMetric" aria-role="button" aria-selected="{{item.key === metricKey}}"
+          aria-label="{{item.label}} {{item.value}}{{item.unit}}，查看走势">
+          <view><text class="num">{{item.value}}</text><text class="journey-unit">{{item.unit}}</text></view>
+          <text class="journey-label">{{item.label}}</text>
+        </view>
+      </view>
+      <view class="journey-plot">
+        <canvas wx:if="{{!shareOpen}}" type="2d" id="c_journey" class="journey-canvas"></canvas>
+      </view>
+      <view class="journey-summary">
+        <view class="strong">{{journey.notes[metricKey].title}}</view>
+        <text class="rc-status-text">{{journey.notes[metricKey].text}}</text>
+      </view>
       <view class="rc-metrics" wx:if="{{recap.metrics && recap.metrics.length}}">
         <view class="rc-m" wx:for="{{recap.metrics}}" wx:key="label">
           <text class="rc-ml">{{item.label}}</text>
@@ -53,7 +70,6 @@
       </view>
       <view class="cell tap" bindtap="openQuality" aria-role="button">
         <text class="rc-ln flex1">动作达标情况</text>
-        <text wx:if="{{overallRate != null}}" class="cap num">累计达标率 {{overallRate}}%</text>
         <text class="chev">›</text>
       </view>
       <view class="cell tap" bindtap="shareMonth" aria-role="button">

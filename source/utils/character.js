@@ -146,9 +146,61 @@ function primaryMetric(facts) {
   return { label: '动作推进', value: facts.advances, unit: '次' };
 }
 
+function loadMetric(key, n) {
+  if (key === 'volumeKg' && n >= 1000) return { value: (n / 1000).toFixed(1), unit: '吨', divisor: 1000 };
+  return { value: GZ.fmtW(n), unit: { volumeKg: 'kg', cardioMinutes: '分钟', reps: '次' }[key] };
+}
+
 function quantity(key, n) {
-  if (key === 'volumeKg' && n >= 1000) return `${(n / 1000).toFixed(1)} 吨`;
-  return `${GZ.fmtW(n)} ${{ volumeKg: 'kg', cardioMinutes: '分钟', reps: '次' }[key]}`;
+  const { value, unit } = loadMetric(key, n);
+  return `${value} ${unit}`;
+}
+
+// 时间轴点留在复盘页实例上，只把可见的指标和连续训练周数传到视图层。
+function planJourney({ timeline, profile, kpi }) {
+  if (!timeline || !timeline.length || !kpi.sessions) return null;
+  let prevWeek, streak = 0, longest = 0;
+  const points = timeline.map(row => {
+    const day = Date.parse(row.date + 'T00:00:00Z') / DAY;
+    const week = Math.floor((day + 3) / 7); // 1970-01-01 是周四，周一开始新一周
+    if (!row.judgedOnly && week !== prevWeek) {
+      streak = week === prevWeek + 1 ? streak + 1 : 1;
+      longest = Math.max(longest, streak);
+      prevWeek = week;
+    }
+    return { ...row, day };
+  });
+  const metrics = [{ key: 'sessions', label: '累计训练', value: kpi.sessions, unit: '次' }];
+  const notes = { sessions: planSummary({ kpi, profile }) };
+  function addLoad(key, label) {
+    let peak = 0, peakDate, days = 0, previous = 0;
+    for (const row of points) {
+      const amount = Math.round((row[key] - previous) * 100) / 100;
+      previous = row[key];
+      if (amount > 0) days++;
+      if (amount > peak) {
+        peak = amount;
+        peakDate = row.date;
+      }
+    }
+    if (!days) return;
+    metrics.push({ key, label, ...loadMetric(key, kpi[key]), peakDate });
+    notes[key] = {
+      title: `单日最高${key === 'volumeKg' ? '容量' : label} ${quantity(key, peak)}`,
+      text: `${peakDate.replace(/-/g, '/')} 创下这项纪录。共 ${days} 天有记录，平均每天 ${quantity(key, previous / days)}。`
+    };
+  }
+  if (kpi.volumeKg && profile.mode !== 'bodyweight') addLoad('volumeKg', '累计容量');
+  else if (kpi.reps) addLoad('reps', '动作次数');
+  if (kpi.cardioMinutes) addLoad('cardioMinutes', '有氧时长');
+  if (kpi.overallRate != null) {
+    metrics.push({ key: 'rate', label: '累计达标率', value: kpi.overallRate, unit: '%' });
+    notes.rate = {
+      title: `${kpi.judgedCount} 项动作记录中，${kpi.hitCount} 项达标`,
+      text: '每个点统计截至当天的全部可判定动作。跳过和计划减载不计入达标率。'
+    };
+  }
+  return { points, metrics, longest, notes };
 }
 
 // 只描述两个等长窗口内真实发生的变化。容量降低不等于退步，也可能是计划内减载。
@@ -208,4 +260,4 @@ function exerciseUrl({ name, pid, basis, unit, recordId }, planId) {
     .filter(k => args[k]).map(k => `${k}=${encodeURIComponent(args[k])}`).join('&');
 }
 
-module.exports = { buildLifetime, summary, primaryMetric, planSummary, bestRecords, exerciseUrl };
+module.exports = { buildLifetime, summary, primaryMetric, planJourney, planSummary, bestRecords, exerciseUrl };

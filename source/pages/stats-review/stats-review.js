@@ -1,5 +1,7 @@
 const GZ = require('../../utils/engine.js');
 const Character = require('../../utils/character.js');
+const Chart = require('../../utils/chart.js');
+const { getCtx, animateCanvas, cancelCanvasAnim } = require('../../utils/canvas.js');
 const Monthly = require('../../utils/monthly.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
@@ -19,6 +21,8 @@ Page({
     isRounds: false,
     rev: null,
     recap: null,
+    journey: null,
+    metricKey: 'sessions',
     dayFilter: '全部',
     dayChips: ['全部'],
     warnOnly: false,
@@ -38,6 +42,8 @@ Page({
     try { this.viewPid = decodeURIComponent(opts.pid || ''); }
     catch (e) { this.viewPid = opts.pid; }
     this._firstShow = true;
+    this._hidden = true;
+    this._drawSeq = 0;
     this._unsubCloud = cloud.subscribe((_st, evt) => {
       if (!evt) return;
       if (evt.dataChanged || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
@@ -48,12 +54,46 @@ Page({
   },
 
   onShow() {
-    if (this._firstShow) this._firstShow = false;
-    else this.refresh();
+    this._hidden = false;
+    if (this._firstShow) {
+      this._firstShow = false;
+      this.drawJourney();
+    } else this.refresh();
+  },
+
+  onHide() {
+    this._hidden = true;
+    this.stopJourney();
   },
 
   onUnload() {
+    this.onHide();
     if (this._unsubCloud) this._unsubCloud();
+  },
+
+  stopJourney() {
+    this._drawSeq++;
+    cancelCanvasAnim('review_journey');
+  },
+
+  async drawJourney() {
+    this.stopJourney();
+    const seq = this._drawSeq;
+    const { journey, metricKey, shareOpen } = this.data;
+    if (!journey || this._hidden || shareOpen) return;
+    const metric = journey.metrics.find(m => m.key === metricKey);
+    const c = await getCtx(this, 'c_journey');
+    if (!c || seq !== this._drawSeq) return;
+    const points = metricKey === 'rate' ? this._points : this._points.filter(row => !row.judgedOnly);
+    animateCanvas(c.node, p => Chart.presets.journey(c.ctx, c.w, c.h, points, metric, p),
+      { key: 'review_journey', duration: 600 });
+  },
+
+  selectMetric(e) {
+    const metricKey = e.currentTarget.dataset.key;
+    const { journey } = this.data;
+    if (!journey || metricKey === this.data.metricKey || !journey.metrics.some(m => m.key === metricKey)) return;
+    this.setData({ metricKey }, () => this.drawJourney());
   },
 
   goPlan() {
@@ -74,6 +114,7 @@ Page({
   },
 
   refresh() {
+    this.stopJourney();
     const rawDb = store.load();
     const activePid = GZ.activePid(rawDb);
     // 固定进入时的计划；同步后计划失效时不能改看另一套计划。
@@ -81,11 +122,12 @@ Page({
     const viewDb = pid && GZ.planView(rawDb, pid);
     if (!viewDb || !viewDb.days || !viewDb.days.length) {
       this._recap = null;
+      this._points = null;
       this.expandedWeeks = {};
       const bootLoading = !!(cloud.isSignedIn() && cloud.isBootstrapping());
       this.setData({
         ready: true, bootLoading, hasPlan: false, readOnly: true,
-        viewPid: '', viewPlanName: '', rev: null, recap: null, weekGroups: [],
+        viewPid: '', viewPlanName: '', rev: null, recap: null, journey: null, weekGroups: [],
         dayFilter: '全部', dayChips: ['全部'], warnOnly: false, expandedLogId: '',
         rulesOpen: false, monthYm: '', shareOpen: false
       });
@@ -95,7 +137,9 @@ Page({
     const curProg = GZ.programList(rawDb).find(p => p.id === pid);
     const readOnly = pid !== activePid || !!(curProg && curProg.status !== 'active');
     const rp = GZ.replay(viewDb);
-    const stats = GZ.buildStats(viewDb, rp);
+    const stats = GZ.buildStats(viewDb, rp, undefined, { timeline: true });
+    const journey = Character.planJourney(stats);
+    this._points = journey && journey.points;
     const isRounds = !!(viewDb.params && viewDb.params.__rounds);
     const rev = GZ.buildReview(viewDb, rp, stats);
     const recap = rev.recap || { status: null, metrics: [], actions: [], lifts: [], weekGroups: [], hasWarn: false, mainLabel: '主项' };
@@ -110,9 +154,8 @@ Page({
       hasPlan: true,
       viewPid: pid,
       viewPlanName: (curProg && curProg.name) || '未命名计划',
-      planSessions: stats.kpi.sessions,
-      summary: Character.planSummary(stats),
-      overallRate: stats.kpi.overallRate,
+      journey: journey && { metrics: journey.metrics, longest: journey.longest, notes: journey.notes },
+      metricKey: journey && journey.metrics.some(m => m.key === this.data.metricKey) ? this.data.metricKey : 'sessions',
       readOnly,
       isRounds,
       hasLoad: !!(stats.kpi.volumeKg || stats.kpi.reps || stats.kpi.cardioMinutes),
@@ -121,7 +164,7 @@ Page({
       recap: { status: recap.status, actions: recap.actions, metrics: recap.metrics, lifts: recap.lifts, hasWarn: recap.hasWarn, mainLabel: recap.mainLabel },
       dayChips,
       weekGroups
-    });
+    }, () => this.drawJourney());
   },
 
   buildWeekGroups(rawGroups, dayFilter, warnOnly, isRounds) {
@@ -198,6 +241,7 @@ Page({
   shareSession(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
+    this.stopJourney();
     this.setData({ shareOpen: true, shareKind: 'session', shareRecordId: id, shareWeek: 0, shareYm: '' });
   },
 
@@ -230,7 +274,12 @@ Page({
     if (!r) return;
     const lines = [];
     if (this.data.viewPlanName) lines.push('【' + this.data.viewPlanName + ' · 阶段复盘】');
-    if (this.data.summary) lines.push(this.data.summary.title, this.data.summary.text);
+    if (this.data.journey) {
+      const { metrics, notes } = this.data.journey;
+      lines.push(metrics.map(m => `${m.label} ${m.value}${m.unit}`).join(' · '));
+      lines.push(notes.sessions.title, notes.sessions.text);
+      if (this.data.metricKey !== 'sessions') lines.push(notes[this.data.metricKey].title);
+    }
     if (r.status) lines.push(r.status.label + '：' + r.status.text);
     (r.metrics || []).forEach((m) => lines.push(m.label + '：' + m.value + '（' + m.sub + '）'));
     if (r.actions && r.actions.length) {
@@ -245,6 +294,7 @@ Page({
 
   shareWeek(e) {
     const week = Number(e.currentTarget.dataset.week) || 0;
+    this.stopJourney();
     this.setData({ shareOpen: true, shareKind: 'week', shareWeek: week, shareRecordId: '', shareYm: '' });
   },
 
@@ -254,10 +304,11 @@ Page({
       wx.showToast({ title: '完成一次训练后生成月报', icon: 'none' });
       return;
     }
+    this.stopJourney();
     this.setData({ shareOpen: true, shareKind: 'month', shareYm: ym, shareRecordId: '', shareWeek: 0 });
   },
 
   closeShare() {
-    this.setData({ shareOpen: false });
+    this.setData({ shareOpen: false }, () => this.drawJourney());
   }
 });
