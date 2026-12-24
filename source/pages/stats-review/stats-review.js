@@ -1,5 +1,7 @@
 const GZ = require('../../utils/engine.js');
 const Character = require('../../utils/character.js');
+const { buildFocus } = require('../../utils/review-focus.js');
+const { recordThumbnail } = require('../../utils/mini-exercise-guide.js');
 const Chart = require('../../utils/chart.js');
 const { getCtx, animateCanvas, cancelCanvasAnim } = require('../../utils/canvas.js');
 const Monthly = require('../../utils/monthly.js');
@@ -23,6 +25,10 @@ Page({
     recap: null,
     journey: null,
     metricKey: 'sessions',
+    focusKey: '',
+    rowsOpen: false,
+    loadIndex: 0,
+    barIndex: 0,
     dayFilter: '全部',
     dayChips: ['全部'],
     warnOnly: false,
@@ -80,7 +86,7 @@ Page({
     this.stopJourney();
     const seq = this._drawSeq;
     const { journey, metricKey, shareOpen } = this.data;
-    if (!journey || this._hidden || shareOpen) return;
+    if (!journey || this._hidden || shareOpen || this.data.focusKey !== 'history') return;
     const metric = journey.metrics.find(m => m.key === metricKey);
     const c = await getCtx(this, 'c_journey');
     if (!c || seq !== this._drawSeq) return;
@@ -94,6 +100,51 @@ Page({
     const { journey } = this.data;
     if (!journey || metricKey === this.data.metricKey || !journey.metrics.some(m => m.key === metricKey)) return;
     this.setData({ metricKey }, () => this.drawJourney());
+  },
+
+  selectFocus(e) {
+    const focusKey = e.currentTarget.dataset.key;
+    if (focusKey === this.data.focusKey || !this.data.views.some(v => v.key === focusKey)) return;
+    this.stopJourney();
+    this.setData({ focusKey }, () => this.drawJourney());
+  },
+
+  toggleMovements() {
+    this.setData({ rowsOpen: !this.data.rowsOpen });
+  },
+
+  selectLoad(e) {
+    const loadIndex = Number(e.detail.value);
+    const load = this.data.loads[loadIndex];
+    if (load) this.setData({ loadIndex, barIndex: load.bars.length - 1 });
+  },
+
+  selectBar(e) {
+    const barIndex = Number(e.currentTarget.dataset.index);
+    const load = this.data.loads[this.data.loadIndex];
+    if (load && load.bars[barIndex]) this.setData({ barIndex });
+  },
+
+  focusData(viewDb, rp, profile) {
+    const { rows, loads } = buildFocus(rp, profile);
+    const views = [];
+    if (rows.length) views.push({ key: 'movements', label: '动作表现' });
+    if (loads.length) views.push({ key: 'load', label: '单次负荷' });
+    views.push({ key: 'history', label: '累计历程' });
+    // 只给首屏的五项生成动作图，展开长列表时不重复发送整套 SVG。
+    rows.slice(0, 5).forEach(row => {
+      row.src = recordThumbnail(row.name, GZ.libFindIn(viewDb, row.name));
+    });
+    const prev = (this.data.loads || [])[this.data.loadIndex];
+    const selected = prev && prev.bars[this.data.barIndex];
+    const loadIndex = Math.max(0, loads.findIndex(l => prev && l.key === prev.key));
+    const bars = loads.length ? loads[loadIndex].bars : [];
+    const kept = bars.findIndex(b => selected && b.id === selected.id);
+    return {
+      views, rows, loads, loadIndex,
+      barIndex: kept >= 0 ? kept : Math.max(0, bars.length - 1),
+      focusKey: views.some(v => v.key === this.data.focusKey) ? this.data.focusKey : views[0].key
+    };
   },
 
   goPlan() {
@@ -128,6 +179,7 @@ Page({
       this.setData({
         ready: true, bootLoading, hasPlan: false, readOnly: true,
         viewPid: '', viewPlanName: '', rev: null, recap: null, journey: null, weekGroups: [],
+        focusKey: '', views: [], rows: [], loads: [], rowsOpen: false,
         dayFilter: '全部', dayChips: ['全部'], warnOnly: false, expandedLogId: '',
         rulesOpen: false, monthYm: '', shareOpen: false
       });
@@ -154,6 +206,7 @@ Page({
       hasPlan: true,
       viewPid: pid,
       viewPlanName: (curProg && curProg.name) || '未命名计划',
+      ...this.focusData(viewDb, rp, stats.profile),
       journey: journey && { metrics: journey.metrics, longest: journey.longest, notes: journey.notes },
       metricKey: journey && journey.metrics.some(m => m.key === this.data.metricKey) ? this.data.metricKey : 'sessions',
       readOnly,
@@ -278,7 +331,13 @@ Page({
       const { metrics, notes } = this.data.journey;
       lines.push(metrics.map(m => `${m.label} ${m.value}${m.unit}`).join(' · '));
       lines.push(notes.sessions.title, notes.sessions.text);
-      if (this.data.metricKey !== 'sessions') lines.push(notes[this.data.metricKey].title);
+      const { focusKey, rows, loads, loadIndex, barIndex, metricKey } = this.data;
+      if (focusKey === 'movements') {
+        for (const row of rows.slice(0, 5)) lines.push(`${row.day} ${row.name}：${row.caption}`);
+      } else if (focusKey === 'load') {
+        const bar = loads[loadIndex].bars[barIndex];
+        lines.push(`${bar.date} ${bar.day} ${loads[loadIndex].label} ${bar.value}，${bar.comparison} ${bar.delta}`.trim());
+      } else if (metricKey !== 'sessions') lines.push(notes[metricKey].title);
     }
     if (r.status) lines.push(r.status.label + '：' + r.status.text);
     (r.metrics || []).forEach((m) => lines.push(m.label + '：' + m.value + '（' + m.sub + '）'));

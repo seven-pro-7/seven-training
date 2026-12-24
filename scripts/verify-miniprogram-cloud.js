@@ -1115,6 +1115,18 @@ async function runRuntimeChecks() {
   assert.strictEqual(review._points.length, 34);
   assert.strictEqual(review._points.at(-1).sessions, planGuide.sessions);
   assert.ok(!review.data.journey.points, '全量曲线不经 setData 下发');
+  assert.strictEqual(review.data.focusKey, 'movements');
+  assert.ok(review.data.rows.length > 5);
+  review.toggleMovements();
+  assert.ok(review.data.rowsOpen);
+  review.selectFocus({ currentTarget: { dataset: { key: 'load' } } });
+  assert.strictEqual(review.data.loads[0].bars.length, 6);
+  assert.strictEqual(review.data.barIndex, 5);
+  review.selectBar({ currentTarget: { dataset: { index: 2 } } });
+  const selectedId = review.data.loads[0].bars[2].id;
+  review.refresh();
+  assert.strictEqual(review.data.loads[0].bars[review.data.barIndex].id, selectedId);
+  review.selectFocus({ currentTarget: { dataset: { key: 'history' } } });
   review.selectMetric({ currentTarget: { dataset: { key: 'volumeKg' } } });
   assert.match(review.data.journey.notes[review.data.metricKey].title, /单日最高容量/);
   review.shareWeek({ currentTarget: { dataset: { week: 1 } } });

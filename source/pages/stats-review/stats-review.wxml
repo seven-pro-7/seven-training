@@ -12,11 +12,81 @@
 
   <block wx:if="{{recap}}">
     <view class="plan-title row between gap">
-      <text class="section-title flex1">{{viewPlanName}}</text>
+      <view class="flex1">
+        <text class="section-title">{{viewPlanName}}</text>
+        <text class="cap review-count" wx:if="{{journey}}">已练 {{journey.metrics[0].value}} 次</text>
+      </view>
       <text wx:if="{{journey}}" class="rc-act-link" bindtap="copyRecapText" aria-role="button">复制复盘</text>
     </view>
     <view class="st-ro-bar" wx:if="{{readOnly}}">只读查看，修改与删除已锁定</view>
-    <view class="card" wx:if="{{journey}}">
+    <view class="seg focus-switch" wx:if="{{journey && views.length > 1}}">
+      <view class="seg-i {{focusKey === item.key ? 'on' : ''}}" wx:for="{{views}}" wx:key="key"
+        bindtap="selectFocus" data-key="{{item.key}}" aria-role="button" aria-selected="{{focusKey === item.key}}">{{item.label}}</view>
+    </view>
+    <view class="card movement-card" wx:if="{{journey && focusKey === 'movements'}}">
+      <view class="row between gap">
+        <text class="section-title">动作近况</text>
+        <text class="cap">每项近 5 次 · 最新在右</text>
+      </view>
+      <view class="row result-legend cap">
+        <view class="row"><view class="result progress"></view>进阶</view>
+        <view class="row"><view class="result steady"></view>达标</view>
+        <view class="row"><view class="result warn"></view>未达标</view>
+      </view>
+      <block wx:for="{{rows}}" wx:key="key">
+        <view wx:if="{{index < 5 || rowsOpen}}" class="movement row tap" data-name="{{item.name}}" bindtap="openExDetail"
+          aria-role="button" aria-label="{{item.day}} {{item.name}}，从早到晚：{{item.description}}。查看动作记录">
+          <image wx:if="{{item.src}}" class="movement-thumb" mode="aspectFit" src="{{item.src}}" />
+          <view class="flex1">
+            <view class="movement-name">{{item.name}}</view>
+            <view class="cap">{{item.day}} · {{item.caption}}</view>
+          </view>
+          <view class="row results">
+            <view wx:for="{{item.results}}" wx:for-item="result" wx:key="index" class="result {{result.state}}"></view>
+          </view>
+          <text class="chev">›</text>
+        </view>
+      </block>
+      <view class="more-movements green" wx:if="{{rows.length > 5}}" bindtap="toggleMovements" aria-role="button">
+        {{rowsOpen ? '收起' : '查看全部 ' + rows.length + ' 项'}}
+      </view>
+    </view>
+    <view class="card" wx:elif="{{journey && focusKey === 'load'}}">
+      <view class="row between gap">
+        <text class="section-title">最近 {{loads[loadIndex].bars.length}} 练</text>
+        <picker range="{{loads}}" range-key="label" value="{{loadIndex}}" disabled="{{loads.length < 2}}" bindchange="selectLoad">
+          <view class="load-unit {{loads.length > 1 ? 'green' : 'muted'}}">{{loads[loadIndex].label}}（{{loads[loadIndex].unit}}）{{loads.length > 1 ? '切换' : ''}}</view>
+        </picker>
+      </view>
+      <view class="row load-legend cap" wx:if="{{loads[loadIndex].hasReference}}"><view class="ref-key"></view>同一训练日、同组动作的历史中位数</view>
+      <view class="load-legend cap" wx:else>同一训练日再练相同动作后，可对比上次。</view>
+      <view class="row load-bars num">
+        <view wx:for="{{loads[loadIndex].bars}}" wx:key="id" class="load-column {{barIndex === index ? 'selected' : ''}}"
+          data-index="{{index}}" bindtap="selectBar" aria-role="button" aria-selected="{{barIndex === index}}"
+          aria-label="{{item.date}} {{item.day}} {{item.value}}，{{item.comparison}}">
+          <view class="load-value">{{item.label}}</view>
+          <view class="load-track">
+            <view class="load-bar" style="height: {{item.height}}%"></view>
+            <view class="load-marker" wx:if="{{item.reference}}" style="bottom: {{item.reference}}%"></view>
+          </view>
+          <view class="load-date">{{item.stamp}}</view>
+          <view class="load-day">{{item.day}}</view>
+        </view>
+      </view>
+      <block wx:for="{{loads[loadIndex].bars}}" wx:key="id">
+        <view wx:if="{{index === barIndex}}" class="load-info row tap" bindtap="openSession" data-id="{{item.id}}" aria-role="button">
+          <view class="flex1">
+            <view class="strong">{{item.stamp}} · {{item.name || item.day}} ›</view>
+            <view class="cap">{{item.comparison}}</view>
+          </view>
+          <view class="load-actual num">
+            <view class="strong">{{item.value}}</view>
+            <view wx:if="{{item.delta}}" class="cap">{{item.delta}}</view>
+          </view>
+        </view>
+      </block>
+    </view>
+    <view class="card" wx:elif="{{journey && focusKey === 'history'}}">
       <view class="row between gap">
         <text class="section-title">训练历程</text>
         <view class="row journey-streak" wx:if="{{journey.longest > 1}}">
