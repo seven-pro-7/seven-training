@@ -323,10 +323,18 @@ async function testCycleAndRecap() {
 
 // 7. 小程序目标与成就界面契约检查
 (function () {
-  var mpStats = fs.readFileSync(path.join(ROOT, 'source/pages/stats/stats.wxml'), 'utf8');
+  var mpStats = fs.readFileSync(path.join(ROOT, 'source/pages/stats-goals/stats-goals.wxml'), 'utf8');
   assert.strictEqual(mpStats.indexOf('{{bento.badges}}'), -1, '小程序成就卡已去除分母压迫感');
-  assert.ok(mpStats.indexOf('目标挑战') >= 0 && mpStats.indexOf('已点亮') >= 0 && mpStats.indexOf('openPeriodSheet') >= 0 && mpStats.indexOf('openBadgeCard') >= 0, '小程序已同步 Web 目标两栏、周期挑战切换与成就纪念卡');
+  assert.ok(mpStats.includes('目标挑战') && /已获荣誉|已点亮/.test(mpStats) && mpStats.includes('openPeriodSheet') && mpStats.includes('openBadgeCard'), '独立目标页保留两栏、周期挑战切换与成就纪念卡');
   assert.strictEqual(mpStats.indexOf('长期标杆'), -1, '小程序已移除手动长期标杆卡片');
+
+  var db = GZ.normalize(GZ.defaults(false));
+  db.params.bodyWeight = 80;
+  GZ.saveRecord(db, { day: 'A1', date: GZ.today(), entries: { A1_1: { v: 5, w: 100 } } });
+  var hub = require('../source/utils/stats-goals').buildGoalsHub(db);
+  var squat = hub.nextTargets.find(t => t.id === 'bw-squat-1.5');
+  assert.strictEqual(squat.sub, '1.25 / 1.5 倍体重', '相对体重的目标倍数不能取整');
+  assert.strictEqual(squat.pct, 83);
 
   var mpTrain = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
   assert.ok(mpTrain.indexOf('result.socialStamp') >= 0 && mpTrain.indexOf('gotoGoals') >= 0, '小程序完成页已接入单一焦点纪念/目标卡直达');

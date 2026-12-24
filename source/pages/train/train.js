@@ -52,7 +52,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
         this.focus = null; this._qmGate = null; this._missBuffer = {}; this._autoOnboarded = false;
         this.clearCelTimer();
         this.setData({ result: null, celebrate: null, missSheet: null, closeConfirm: false, logMoreOpen: false, bootLoading: false });
-        if (wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
         this.refresh();
         return;
       }
@@ -86,7 +85,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   onShow() {
     this._hidden = false;
     if (this.restUntil) this.armRest();
-    if (this.logOn && wx.hideTabBar) wx.hideTabBar({ animation: false });
     if (!this._openReady) { this.restoreOpen(); this._openReady = true; }
     this.syncToday();
     const g = app.globalData;
@@ -246,7 +244,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       this.day = null;
       this.draft = null;
       this.logOn = false;
-      if (!this._hidden && !this.data.authSheet.show && wx.showTabBar) wx.showTabBar({ animation: false, fail() {} });
       const paused = active && active.status === 'paused';
       const ended = active && active.status === 'ended';
       if (!paused && !ended && cloud.isSignedIn() && cloud.isBootstrapping()) {
@@ -1307,7 +1304,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       this.logOn = false;
       this.logScreen = null;
       this.result = null;
-      if (wx.showTabBar) wx.showTabBar({ animation: false });
       wx.showToast({ title: '这次训练还没记到本机', icon: 'none' });
       this.refresh();
       return;
@@ -1396,7 +1392,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.swapState = null;
     // 新增记录的 record.save 已附带 clearDraft: true 在服务端原子清草稿；这里静默清本地草稿，避免并发 draft.clear 队列竞态
     store.saveOpen(null, { fromCloud: true, savedAt: Date.now() });
-    if (wx.hideTabBar) wx.hideTabBar({ animation: false });
     const celParticles = [
       { dx: -72, dy: -88, d: 0 }, { dx: -42, dy: -118, d: 60 }, { dx: -12, dy: -96, d: 110 },
       { dx: 22, dy: -124, d: 40 }, { dx: 58, dy: -92, d: 90 }, { dx: 84, dy: -62, d: 130 },
@@ -1427,24 +1422,22 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (!FirstSession.summary({ entries: this.draft || {} }).valid) return;
     this.save();
   },
-  closeResult() {
+  dismissResult() {
     this.clearCelTimer();
     this.setData({ result: null, celebrate: null });
-    if (wx.showTabBar) wx.showTabBar({ animation: false });
+  },
+  closeResult() {
+    this.dismissResult();
     this.refresh();
   },
-  gotoStats() { this.clearCelTimer(); this.setData({ result: null, celebrate: null }); wx.switchTab({ url: '/pages/stats/stats' }); },
+  gotoStats() {
+    this.dismissResult();
+    wx.switchTab({ url: '/pages/stats/stats' });
+  },
   gotoGoals(e) {
     const gtab = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gtab) === 1 ? 1 : 0;
-    const appInst = getApp();
-    if (appInst && appInst.globalData) {
-      appInst.globalData.statsSeg = 2;
-      appInst.globalData.statsGtab = gtab;
-    }
-    this.clearCelTimer();
-    this.setData({ result: null, celebrate: null });
-    if (wx.showTabBar) wx.showTabBar({ animation: false });
-    wx.switchTab({ url: '/pages/stats/stats' });
+    this.dismissResult();
+    wx.navigateTo({ url: `/pages/stats-goals/stats-goals?gtab=${gtab}` });
   },
   openShare(e) {
     const id = e.currentTarget.dataset.id;
@@ -1467,7 +1460,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.focus = slot;
     this.moreOpen = false;
     this.setData({ logMoreOpen: false });
-    if (wx.hideTabBar) wx.hideTabBar({ animation: false });
     this.refresh();
   },
   closeLog() {
@@ -1475,7 +1467,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.logScreen = null;
     this.logGateReps = '';
     this.setData({ logMoreOpen: false });
-    if (wx.showTabBar) wx.showTabBar({ animation: false });
     this.refresh();
   },
   viewLog(vm) {

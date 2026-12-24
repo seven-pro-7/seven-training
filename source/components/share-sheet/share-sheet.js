@@ -46,7 +46,7 @@ Component({
         }
         return;
       }
-      if (!this._tabBarHidden && typeof wx !== 'undefined' && wx.hideTabBar) {
+      if (!this.getTabBar && !this._tabBarHidden && typeof wx !== 'undefined' && wx.hideTabBar) {
         this._tabBarHidden = true;
         wx.hideTabBar({ animation: false, fail() {} });
       }

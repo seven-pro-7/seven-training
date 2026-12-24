@@ -36,7 +36,8 @@ function topAction(region) {
 }
 
 function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), today = GZ.today()) {
-  const recent = String(range) === '30';
+  const windowDays = ['28', '30'].includes(String(range)) ? Number(range) : 0;
+  const recent = windowDays > 0;
   const end = Date.parse(today + 'T00:00:00Z');
   const weekday = (new Date(end).getUTCDay() + 6) % 7;
   const firstMonday = end - (weekday + 77) * DAY;
@@ -52,7 +53,7 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
   lifetime.replays.forEach(({ program, rp }) => {
     rp.sessions.forEach(({ rec, items }) => {
       const age = GZ.trainingAge(rec.date, end);
-      if (age < 0 || (recent && age >= 30)) return;
+      if (age < 0 || (recent && age >= windowDays)) return;
       const bucket = timeline && timeline.days[age];
       let trained = false, minutes = 0;
       items.forEach(it => {
@@ -84,7 +85,6 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
       if (!trained) return;
       if (bucket) {
         bucket.discipline = 1;
-        bucket.sessions++;
         bucket.minutes += minutes;
       }
       sessions++;
@@ -111,14 +111,14 @@ function buildLifetime(db, range = 'all', lifetime = Goals.collectLifetime(db), 
     r.volume = Math.round(r.volume);
     r.plans.forEach(p => p.actions.sort(bySets));
   });
-  let headline = recent ? '近 30 天没有训练记录' : '完成首次训练后生成个人画像';
+  let headline = recent ? `近 ${windowDays} 天没有训练记录` : '完成首次训练后生成个人画像';
   if (focus) headline = `${focus.label}练了 ${focus.sets} 组，最多的是${topAction(focus)}`;
   else if (cardioMinutes) headline = `有氧 ${cardioMinutes} 分钟 · 共训练 ${days.length} 天`;
   else if (sessions) headline = '已有训练记录，暂无可确认的部位组数';
   return {
     sessions, firstDate: days.length ? days[0].date : '', days, attendance, recent,
     weeklyMinutes: recent ? weeklyMinutes.slice(weekday === 0 ? -6 : -5) : weeklyMinutes,
-    ...(timeline ? { training: Training.build(timeline) } : {}),
+    ...(timeline ? { training: Training.build(timeline, today) } : {}),
     regions, totalSets, partial, focus: focus ? focus.id : '', headline,
     hasBodyweight, volume: Math.round(volume), reps, cardioMinutes, advances
   };
@@ -146,50 +146,112 @@ function primaryMetric(facts) {
   return { label: '动作推进', value: facts.advances, unit: '次' };
 }
 
-function planHighlights(vm, today = GZ.today()) {
-  const { kpi, prs, profile } = vm;
-  if (!kpi || !kpi.sessions) return [];
-  const cards = [];
-  if (prs.length) {
-    // 纪录沿用近 30 天窗口；previous 已由引擎按动作、单位和口径分组，排除同一课次。
-    const since = dateAt(Date.parse(today + 'T00:00:00Z') - 29 * DAY);
-    const improved = p => {
-      if (!(Number.isFinite(p.previous) && p.previous > 0 && Number.isFinite(p.wn) && p.wn > p.previous)) return false;
-      const time = Date.parse(p.fullDate + 'T00:00:00Z');
-      return p.fullDate >= since && p.fullDate <= today && Number.isFinite(time) && dateAt(time) === p.fullDate;
+function loadMetric(key, n) {
+  if (key === 'volumeKg' && n >= 1000) return { value: (n / 1000).toFixed(1), unit: '吨', divisor: 1000 };
+  return { value: GZ.fmtW(n), unit: { volumeKg: 'kg', cardioMinutes: '分钟', reps: '次' }[key] };
+}
+
+function quantity(key, n) {
+  const { value, unit } = loadMetric(key, n);
+  return `${value} ${unit}`;
+}
+
+// 时间轴点留在复盘页实例上，只把可见的指标和连续训练周数传到视图层。
+function planJourney({ timeline, profile, kpi }) {
+  if (!timeline || !timeline.length || !kpi.sessions) return null;
+  let prevWeek, streak = 0, longest = 0;
+  const points = timeline.map(row => {
+    const day = Date.parse(row.date + 'T00:00:00Z') / DAY;
+    const week = Math.floor((day + 3) / 7); // 1970-01-01 是周四，周一开始新一周
+    if (!row.judgedOnly && week !== prevWeek) {
+      streak = week === prevWeek + 1 ? streak + 1 : 1;
+      longest = Math.max(longest, streak);
+      prevWeek = week;
+    }
+    return { ...row, day };
+  });
+  const metrics = [{ key: 'sessions', label: '累计训练', value: kpi.sessions, unit: '次' }];
+  const notes = { sessions: planSummary({ kpi, profile }) };
+  function addLoad(key, label) {
+    let peak = 0, peakDate, days = 0, previous = 0;
+    for (const row of points) {
+      const amount = Math.round((row[key] - previous) * 100) / 100;
+      previous = row[key];
+      if (amount > 0) days++;
+      if (amount > peak) {
+        peak = amount;
+        peakDate = row.date;
+      }
+    }
+    if (!days) return;
+    metrics.push({ key, label, ...loadMetric(key, kpi[key]), peakDate });
+    notes[key] = {
+      title: `单日最高${key === 'volumeKg' ? '容量' : label} ${quantity(key, peak)}`,
+      text: `${peakDate.replace(/-/g, '/')} 创下这项纪录。共 ${days} 天有记录，平均每天 ${quantity(key, previous / days)}。`
     };
-    const best = prs.reduce((top, p) =>
-      improved(p) && (!top || p.fullDate > top.fullDate) ? p : top, null) || prs[0];
-    const records = [best].concat(prs.filter(p => p !== best)).slice(0, 4).map(p => ({
-      ...p, gain: improved(p) ? `${GZ.fmtW(p.wn - p.previous)} ${p.kind === 'weight' ? 'kg' : p.unit}` : ''
-    }));
-    cards.push({ tab: 'power', records });
   }
-  const { volumeKg, reps, cardioMinutes } = kpi;
-  let value = '—', unit = '', label = '';
-  if (volumeKg && !(profile && profile.mode === 'bodyweight' && reps)) {
-    value = volumeKg >= 1000 ? (volumeKg / 1000).toFixed(1) : volumeKg;
-    unit = volumeKg >= 1000 ? '吨' : 'kg';
-    label = '容量';
-  } else if (reps) {
-    value = reps;
-    unit = '次';
-    label = '发力';
-  } else if (cardioMinutes) {
-    value = cardioMinutes;
-    unit = '分钟';
-    label = '有氧';
+  if (kpi.volumeKg && profile.mode !== 'bodyweight') addLoad('volumeKg', '累计容量');
+  else if (kpi.reps) addLoad('reps', '动作次数');
+  if (kpi.cardioMinutes) addLoad('cardioMinutes', '有氧时长');
+  if (kpi.overallRate != null) {
+    metrics.push({ key: 'rate', label: '累计达标率', value: kpi.overallRate, unit: '%' });
+    notes.rate = {
+      title: `${kpi.judgedCount} 项动作记录中，${kpi.hitCount} 项达标`,
+      text: '每个点统计截至当天的全部可判定动作。跳过和计划减载不计入达标率。'
+    };
   }
-  const extra = cardioMinutes && unit !== '分钟' ? ` · 有氧 ${cardioMinutes} 分钟` : '';
-  cards.push({
-    tab: 'load', title: '训练负荷', value, unit,
-    sub: label ? `计划累计${label}${extra}` : '暂无可统计的负荷'
-  });
-  cards.push({
-    tab: 'quality', title: '训练次数', value: kpi.sessions, unit: '次',
-    sub: `近 4 周 · 周均 ${(kpi.recentSessions / 4).toFixed(1)} 次`
-  });
-  return cards;
+  return { points, metrics, longest, notes };
+}
+
+// 只描述两个等长窗口内真实发生的变化。容量降低不等于退步，也可能是计划内减载。
+function planSummary({ kpi, profile }) {
+  if (!kpi || !kpi.sessions) return null;
+  const [current, previous] = kpi.periods;
+  if (!current.sessions) {
+    return { title: '近 4 周没有训练记录', text: '以下是上次训练时的计划进度。' };
+  }
+  const diff = current.sessions - previous.sessions;
+  let title = previous.sessions
+    ? diff ? `比前 4 周${diff > 0 ? '多' : '少'}练了 ${Math.abs(diff)} 次` : '训练次数持平'
+    : kpi.sessions === 1 ? '完成了这套计划的第一练' : `近 4 周平均每周练 ${(current.sessions / 4).toFixed(1)} 次`;
+  const key = current.volumeKg && profile.mode !== 'bodyweight' ? 'volumeKg'
+    : current.reps ? 'reps' : current.cardioMinutes ? 'cardioMinutes' : '';
+  let text = `近 4 周训练 ${current.sessions} 次`;
+  let average = '';
+  if (key) {
+    const label = { volumeKg: '容量', reps: '动作次数', cardioMinutes: '有氧时长' }[key];
+    text += `，${label} ${quantity(key, current[key])}`;
+    if (current.sessions > 1 || previous.sessions > 1) {
+      const perSession = quantity(key, current[key] / current.sessions);
+      const prior = previous.sessions && previous[key] ? quantity(key, previous[key] / previous.sessions) : '';
+      average = `单次平均${label}` + (prior && prior !== perSession ? `从 ${prior} 变为 ${perSession}` : `为 ${perSession}`);
+    }
+    if (previous[key]) {
+      const delta = Math.round((current[key] - previous[key]) * 100) / 100;
+      if (!diff) title += `，${label}${delta > 0 ? '增加' : delta < 0 ? '减少' : '不变'}`;
+      if (delta) text += `，比前 4 周${delta > 0 ? '多' : '少'} ${quantity(key, Math.abs(delta))}`;
+    }
+    if (key !== 'cardioMinutes' && current.cardioMinutes) text += `，另有有氧 ${current.cardioMinutes} 分钟`;
+  }
+  const frequency = previous.sessions && current.sessions > 1 ? `平均每周训练 ${(current.sessions / 4).toFixed(1)} 次` : '';
+  const detail = [frequency, average].filter(Boolean).join('，');
+  return { title, text: text + '。' + (detail ? detail + '。' : '') };
+}
+
+function bestRecords({ kpi, prs }, today = GZ.today()) {
+  if (!kpi || !kpi.sessions || !prs.length) return [];
+  // 纪录沿用近 30 天窗口；previous 已由引擎按动作、单位和口径分组，排除同一课次。
+  const since = dateAt(Date.parse(today + 'T00:00:00Z') - 29 * DAY);
+  const improved = p => {
+    if (!(Number.isFinite(p.previous) && p.previous > 0 && Number.isFinite(p.wn) && p.wn > p.previous)) return false;
+    const time = Date.parse(p.fullDate + 'T00:00:00Z');
+    return p.fullDate >= since && p.fullDate <= today && Number.isFinite(time) && dateAt(time) === p.fullDate;
+  };
+  const best = prs.reduce((top, p) =>
+    improved(p) && (!top || p.fullDate > top.fullDate) ? p : top, null) || prs[0];
+  return [best].concat(prs.filter(p => p !== best)).slice(0, 4).map(p => ({
+    ...p, gain: improved(p) ? `${GZ.fmtW(p.wn - p.previous)} ${p.kind === 'weight' ? 'kg' : p.unit}` : ''
+  }));
 }
 
 function exerciseUrl({ name, pid, basis, unit, recordId }, planId) {
@@ -198,4 +260,4 @@ function exerciseUrl({ name, pid, basis, unit, recordId }, planId) {
     .filter(k => args[k]).map(k => `${k}=${encodeURIComponent(args[k])}`).join('&');
 }
 
-module.exports = { buildLifetime, summary, primaryMetric, planHighlights, exerciseUrl };
+module.exports = { buildLifetime, summary, primaryMetric, planJourney, planSummary, bestRecords, exerciseUrl };

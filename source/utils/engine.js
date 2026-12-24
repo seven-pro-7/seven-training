@@ -3678,12 +3678,18 @@
     return { kind: 'weight', basis: '最高重量', unit: unitOf(eq), value: weight };
   }
 
-  function buildStats(db, rp, asOf) {
+  function buildStats(db, rp, asOf, options) {
     if (!db.days.length) return { profile: null, sessions: [], volume: { stacks: [] } };
     rp = rp || replay(db);
     var P = db.params || {}, S = rp.sessions;
     var end = Date.parse((asOf || today()) + 'T00:00:00Z');
-    var sessions = 0, recentSessions = 0;
+    var sessions = 0, lastTrainingDate = '';
+    // 仅复盘页需要完整时间轴。复用同一轮有效训练、容量和达标判定，不逐日重放档案。
+    var timeline = options && options.timeline ? [] : null;
+    // 计划切换只读所选回放。两个等长窗口按实际日期分组，不按训练轮次推算。
+    var periods = [0, 1].map(function () {
+      return { sessions: 0, volumeKg: 0, reps: 0, cardioMinutes: 0 };
+    });
     var profile = derivePlanProfile(db, rp);
     var judged = { '加重': 0, '纪录': 0, '建议负重': 0, '完成': 0, '保持': 0, '减轻': 0, '减载': 0, '未完成': 0, '建议降阶': 0, '降阶': 0, '退阶': 0, '重置': 0 };
     var roleStat = { main: { n: 0, ok: 0 }, assist: { n: 0, ok: 0 }, accessory: { n: 0, ok: 0 }, cardio: { n: 0, ok: 0 } };
@@ -3693,6 +3699,8 @@
     S.forEach(function (s) {
       var age = trainingAge(s.rec.date, end), trained = false;
       if (age < 0) return;
+      var judgedBefore = allHitN;
+      var period = periods[Math.floor(age / 28)];
       var load = loads[s.week] || (loads[s.week] = { main: 0, assist: 0, accessory: 0, cardio: 0 });
       var sessDeload = !!s.rec.deload;
       s.items.forEach(function (it) {
@@ -3704,10 +3712,15 @@
         var work = recordActivity(it, s.rec);
         if (work) trained = true;
         if (work && work.minutes) {
+          if (period) period.cardioMinutes += work.minutes;
           load.cardio += work.minutes;
           cardioMinutes += work.minutes;
           cardioSessions++;
         } else if (work) {
+          if (period) {
+            period.volumeKg += work.volume;
+            period.reps += work.reps;
+          }
           load[rk] += work.volume;
           totalVol += work.volume;
           reps += work.reps;
@@ -3725,9 +3738,22 @@
       });
       if (trained) {
         sessions++;
-        if (age < 28) recentSessions++;
+        lastTrainingDate = s.rec.date;
+        if (period) period.sessions++;
+      }
+      // 零次未完成可能参与判定，但不能多算一次训练或一次出勤。
+      if (timeline && (trained || allHitN > judgedBefore)) {
+        var snapshot = {
+          date: s.rec.date, sessions: sessions, volumeKg: fix(totalVol), reps: reps, cardioMinutes: cardioMinutes,
+          judgedOnly: lastTrainingDate !== s.rec.date,
+          rate: allHitN ? Math.round(allHitOk / allHitN * 100) : null
+        };
+        var last = timeline[timeline.length - 1];
+        if (last && last.date === snapshot.date) timeline[timeline.length - 1] = snapshot;
+        else timeline.push(snapshot);
       }
     });
+    var recentSessions = periods[0].sessions;
     var pieSum = Object.keys(judged).reduce(function (a, k) { return a + judged[k]; }, 0);
     var pie = Object.keys(judged).filter(function (k) { return judged[k] > 0; }).map(function (k) {
       return { label: k, value: judged[k], color: JUDGE_COLORS[k], pct: Math.round(judged[k] / pieSum * 100) };
@@ -3964,14 +3990,15 @@
       windowEnd: windowEnd
     } : null;
 
-    return {
+    var stats = {
       profile: profile,
       kpi: {
-        sessions: sessions, recentSessions: recentSessions,
+        sessions: sessions, lastTrainingDate: lastTrainingDate, recentSessions: recentSessions, periods: periods,
         volume: volText, volumeKg: Math.round(totalVol), reps: reps,
         adds: judged['加重'], ups: ups, warns: warns,
         roleRates: roleRates, accessoryAdd: accessoryAdd,
-        overallRate: overallRate, cardioMinutes: Math.round(cardioMinutes), cardioRate: roleRates.cardio,
+        overallRate: overallRate, hitCount: allHitOk, judgedCount: allHitN,
+        cardioMinutes: Math.round(cardioMinutes), cardioRate: roleRates.cardio,
         cards: [card1, card2, card3, card4]
       },
       pie: pie, pieTotal: pieSum,
@@ -3979,6 +4006,8 @@
       cardio: cardio,
       e1rm: e1, weightTrend: weightTrend, bw: bw, prs: prs, totalWeeks: totalWeeks
     };
+    if (timeline) stats.timeline = timeline;
+    return stats;
   }
 
   // ---------- 视图模型：回顾 & 总结 ----------
@@ -4166,7 +4195,7 @@
     var recapMetrics = !S.length ? [] : [
       { label: hasRecordUp ? '近期推进' : '近期加重', value: upRate === null ? '—' : upRate + '%', sub: '近 ' + recent.sessions + ' 次 · ' + (hasRecordUp ? '推进 ' + recent.ups : '加重 ' + recent.adds) + ' · 保持 ' + recent.holds + (recent.warns ? ' · 预警 ' + recent.warns : '') },
       { label: '训练节奏', value: lastWeekCard ? lastWeekCard.sessions + '/' + lastWeekCard.total : '—', sub: lastWeekCard && lastWeekCard.deload ? '第 ' + lastWeekCard.week + ' 周减载' : (fullStreak > 0 ? '连续完整 ' + fullStreak + ' 周' : '第 ' + lastWeekCard.week + ' 周进行中' + (prevStreak ? ' · 前连续 ' + prevStreak + ' 周' : ' · 周均 ' + avgPerWeek + ' 次')) },
-      { label: '负荷趋势', value: loadVal, sub: loadSub }
+      { label: P.__rounds ? '本轮负荷' : '本周负荷', value: loadVal, sub: loadSub }
     ];
 
     if (P.__rounds && S.length) {

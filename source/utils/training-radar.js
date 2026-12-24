@@ -3,13 +3,23 @@ const Goals = require('./goals');
 // 下标是距今天数；自然周出勤表会包含未来日期，不能用作滚动窗口。
 const WINDOW = 28;
 const HISTORY = 84;
+const HELP = {
+  push: '推力：胸、肩推举和伸肘等推类动作的有效组数。',
+  pull: '拉力：背部、肩后束和屈肘等拉类动作的有效组数。',
+  lower: '蹲力：深蹲、硬拉、提踵等下肢动作的有效组数，不是深蹲最大重量。',
+  growth: '进阶：动作判定为加重、纪录或建议负重的次数。',
+  volume: '容量：按各组重量 × 次数累加。自重动作按当次记录的体重计算，无法计重的组不计入。',
+  reps: '本期没有可计算重量的训练，容量按实际完成次数统计。',
+  minutes: '纯有氧训练的容量按实际训练分钟数统计。',
+  discipline: '自律：近 28 天里有训练的天数。同一天练多次也只计一天。'
+};
 
 function createTimeline() {
   const days = Array.from({ length: HISTORY }, () => ({
-    push: 0, pull: 0, lower: 0, growth: 0, judged: 0, reps: 0, minutes: 0, sessions: 0, discipline: 0
+    push: 0, pull: 0, lower: 0, growth: 0, judged: 0, reps: 0, volume: 0, minutes: 0, discipline: 0
   }));
   const sources = {};
-  for (const key of ['push', 'pull', 'lower', 'growth', 'reps', 'minutes']) sources[key] = Object.create(null);
+  for (const key of ['push', 'pull', 'lower', 'growth', 'reps', 'volume', 'minutes']) sources[key] = Object.create(null);
   return { days, sources };
 }
 
@@ -35,6 +45,12 @@ function addStrength({ days, sources }, age, dir, item, work, judgment) {
     day.reps += work.reps;
     if (age < WINDOW) addSource(sources.reps, item.name, work.reps);
   }
+  // 以百分之一 kg 累加，滑窗移出小数重量后不会残留一个伪峰值。
+  if (work.volume > 0 && Number.isFinite(work.volume)) {
+    const volume = Math.round(work.volume * 100);
+    day.volume += volume;
+    if (age < WINDOW) addSource(sources.volume, item.name, volume);
+  }
   if (judgment !== 'skip') day.judged++;
   if (judgment === 'progress') {
     day.growth++;
@@ -42,17 +58,30 @@ function addStrength({ days, sources }, age, dir, item, work, judgment) {
   }
 }
 
-function breakdown(map, unit, limit) {
-  const names = Object.keys(map).sort((a, b) => map[b] - map[a] || a.localeCompare(b));
-  const parts = names.slice(0, limit).map(name => `${name} ${map[name]} ${unit}`);
-  if (names.length > limit) {
-    const rest = names.slice(limit).reduce((sum, name) => sum + map[name], 0);
-    parts.push(`其他 ${rest} ${unit}`);
-  }
-  return parts.join('，');
+function display(value, unit) {
+  if (unit === 'kg' && value >= 1000) return { number: (value / 1000).toFixed(1), unit: '吨', compact: value >= 100000 };
+  return { number: value, unit, compact: String(value).length + unit.length > 5 };
 }
 
-// 包括本期在内共 57 个完整窗口。仅有本期记录时不把自己当作满分参照。
+function breakdown(map, unit, scale) {
+  const names = Object.keys(map).sort((a, b) => map[b] - map[a] || a.localeCompare(b));
+  return names.map(name => ({
+    name, value: map[name] / scale,
+    percent: Math.round(map[name] / map[names[0]] * 1000) / 10
+  }));
+}
+
+// 与雷达完全一致的 28 天，按时间从左到右排，不借用跨自然周的 12 周点阵。
+function attendanceRows(recent, today) {
+  const end = Date.parse(today + 'T00:00:00Z');
+  const md = age => new Date(end - age * 86400000).toISOString().slice(5, 10).replace('-', '/');
+  return [27, 20, 13, 6].map(age => {
+    const days = recent.slice(age - 6, age + 1).reverse().map((d, i) => ({ date: md(age - i), trained: !!d.discipline }));
+    return { range: `${days[0].date} – ${days[6].date}`, days, count: days.filter(d => d.trained).length };
+  });
+}
+
+// 包括本期在内共 57 个完整窗口。是否有以往参照与本期实绩是否能画点是两件事。
 function axis({ days, sources }, id, label, unit, key = id) {
   let sum = 0, value = 0, peak = 0, prior = false;
   for (let i = 0; i < days.length; i++) {
@@ -64,19 +93,18 @@ function axis({ days, sources }, id, label, unit, key = id) {
     if (i === WINDOW - 1) value = sum;
     if (i >= WINDOW - 1) peak = Math.max(peak, sum);
   }
-  const ratio = prior && peak ? value / peak : null;
   // 有判定但没有推进是 0 次；只有有氧或无法判定的部分组则没有推进数据。
   if (!peak && !(id === 'growth' && days.some(d => d.judged))) value = null;
-  let detail;
-  if (value == null) detail = `暂无可统计的${label}记录`;
-  else if (!value) detail = `近 28 天${label} 0 ${unit}`;
-  else if (id === 'discipline') {
-    const sessions = days.slice(0, WINDOW).reduce((n, d) => n + d.sessions, 0);
-    detail = `共训练 ${sessions} 次，同日去重后出勤 ${value} 天`;
-  } else detail = breakdown(sources[key], unit, id === 'growth' ? 3 : 2);
-  const note = ratio !== null ? `近 84 天内，连续 28 天最高 ${peak} ${unit}`
-    : peak ? '仅有近 28 天记录，暂不比较' : '近 84 天暂无可比峰值';
-  return { id, label, value, unit, peak, ratio, detail, note };
+  const scale = key === 'volume' ? 100 : 1;
+  if (value != null) value /= scale;
+  peak /= scale;
+  const ratio = value == null ? null : peak ? value / peak : 0;
+  const first = value > 0 && !prior;
+  const bars = sources[key] ? breakdown(sources[key], unit, scale) : [];
+  const best = display(peak, unit);
+  const note = value == null ? '暂无可统计的记录' : first ? '仅本期有记录'
+    : peak ? `最高 ${best.number} ${best.unit}` : '本期暂无进阶';
+  return { id, label, value, unit, display: display(value, unit), peak, ratio, first, bars, note, help: HELP[key] };
 }
 
 function titleFor(recent, directions) {
@@ -108,26 +136,30 @@ function recentTraits(recent, growth, discipline) {
   return traits.slice(0, 2);
 }
 
-function build(timeline) {
+function build(timeline, today) {
   const { days } = timeline;
   const recent = days.slice(0, WINDOW);
   const directions = [
     axis(timeline, 'push', '推力', '组'),
     axis(timeline, 'pull', '拉力', '组'),
-    axis(timeline, 'lower', '下盘', '组')
+    axis(timeline, 'lower', '蹲力', '组')
   ];
-  const growth = axis(timeline, 'growth', '推进', '次');
-  // 力量与有氧不折算。混合训练优先发力；本期为空时沿用历史模态。
+  const growth = axis(timeline, 'growth', '进阶', '次');
+  // 优先使用实际容量。未记录体重等无法计重的训练用次数，纯有氧用分钟，峰值不混用。
   const mode = recent.some(d => d.discipline) ? recent : days;
-  const cardio = mode.some(d => d.minutes) && !mode.some(d => d.reps);
-  const stamina = cardio ? axis(timeline, 'stamina', '续航', '分钟', 'minutes')
-    : axis(timeline, 'stamina', '续航', '次', 'reps');
-  const discipline = axis(timeline, 'discipline', '纪律', '天');
+  const stamina = mode.some(d => d.volume) ? axis(timeline, 'stamina', '容量', 'kg', 'volume')
+    : mode.some(d => d.reps) ? axis(timeline, 'stamina', '容量', '次', 'reps')
+      : axis(timeline, 'stamina', '容量', '分钟', 'minutes');
+  const discipline = axis(timeline, 'discipline', '自律', '天');
+  discipline.weeks = attendanceRows(recent, today);
+  const axes = [...directions, growth, stamina, discipline];
+  // 仅有两个可用方向（例如纯有氧）不绘制缺失大半的雷达。
+  const comparable = discipline.value > 0 && !discipline.first && axes.filter(a => a.value > 0).length >= 3;
   return {
-    axes: [...directions, growth, stamina, discipline],
+    axes,
     title: titleFor(recent, directions),
-    comparable: discipline.ratio !== null && discipline.value > 0,
-    note: !discipline.value ? '近 4 周暂无训练记录' : '先展示实绩，有往期记录后再比较个人峰值。',
+    comparable,
+    empty: !discipline.value,
     traits: recentTraits(recent, growth, discipline)
   };
 }

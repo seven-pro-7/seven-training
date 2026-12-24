@@ -37,14 +37,18 @@
 }
 
 /* 档案范围与来源 */
-.attendance-grid {
+.attendance-grid, .weekly-counts {
   display: grid;
-  grid-template-rows: repeat(7, 16rpx);
-  grid-auto-flow: column;
-  grid-auto-columns: 16rpx;
-  gap: 8rpx 14rpx;
+  grid-template-columns: repeat(12, 1fr);
+  justify-items: center;
 }
-.attendance-dot { background: var(--fill-active); border-radius: 4rpx; }
+.attendance-grid {
+  grid-template-rows: repeat(7, 24rpx);
+  grid-auto-flow: column;
+  row-gap: 8rpx;
+}
+.weekly-counts { margin: 16rpx 0; }
+.attendance-dot { width: 24rpx; height: 24rpx; background: var(--fill-active); border-radius: var(--r-pill); }
 .attendance-dot.trained { background: var(--mint-deep); }
 .attendance-dot.future { background: transparent; }
 .range-row { margin-bottom: 24rpx; }
@@ -58,21 +62,11 @@
 .more, .st-drill { font-size: var(--fs-sub); font-weight: 600; color: var(--mint-deep); }
 .st-drill { margin-top: 24rpx; border-top: 1rpx solid var(--sep); }
 
-/* 与原趋势卡片共用的指标、曲线与图例 */
-.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; margin-bottom: 24rpx; }
-.kpi {
-  min-width: 0;
-  background: var(--card);
-  border: 2rpx solid var(--line);
-  border-radius: var(--r-lg);
-  padding: 24rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-.kl, .ku { font-size: var(--fs-meta); font-weight: 600; color: var(--label2); }
-.kv-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8rpx; }
-.kv, .pr-v { font-size: var(--fs-metric); font-weight: 700; line-height: 1.2; }
+/* 计划内的纪录、曲线与图例 */
+.pr-v { font-size: var(--fs-metric); font-weight: 700; line-height: 1.2; }
+.charts-toggle { padding: 0 8rpx; margin-bottom: 16rpx; }
+.load-values { font-size: var(--fs-sub); font-weight: 500; }
+.load-values + .cv, .load-values + .cap { display: block; margin-top: 16rpx; }
 
 .ch-legend, .e1-meta {
   display: flex;

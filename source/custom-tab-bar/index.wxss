@@ -1,0 +1,44 @@
+.tabbar {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: var(--tabbottom, calc(12px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  display: flex;
+  box-sizing: border-box;
+  width: 200px;
+  height: var(--tabh, 52px);
+  padding: 4px;
+  border-radius: 26px;
+  background: var(--card, #FFFFFF);
+  box-shadow: 0 8px 28px rgba(20, 20, 20, 0.08);
+}
+.tb-pill {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 64px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--fill, #F3F3F4);
+  pointer-events: none;
+  transition: transform 300ms var(--ease-spring, cubic-bezier(0.22, 1.35, 0.36, 1));
+}
+.tb-item {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  line-height: 44px;
+  text-align: center;
+  color: var(--ink-2, #6B7280);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+  transition: transform 150ms ease;
+}
+.tb-item.on { color: var(--ink, #141414); font-weight: 700; }
+.tb-pressed { transform: scale(0.95); }
+@media (prefers-reduced-motion: reduce) {
+  .tb-pill, .tb-item { transition: none; }
+  .tb-pressed { transform: none; }
+}

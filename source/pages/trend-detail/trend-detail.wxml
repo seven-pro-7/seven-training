@@ -1,32 +1,51 @@
 <view class="page trend-detail">
-  <view class="seg">
-    <view wx:for="{{tabs}}" wx:key="id" class="seg-i {{tab === item.id ? 'on' : ''}}"
-      aria-role="button" aria-selected="{{tab === item.id}}" bindtap="onTab" data-tab="{{item.id}}">{{item.label}}</view>
-  </view>
-
   <view class="card empty-tip" wx:if="{{bootLoading}}">正在恢复你的训练数据…</view>
 
-  <block wx:elif="{{ready && tab === 'muscle'}}">
-    <!-- 部位来自整个档案。动作和课次始终带来源计划，不借用计划页签的 pid。 -->
-    <view class="card row between gap wrap" wx:if="{{attendance.length && hasPlan}}">
-      <view>
-        <text class="cap">近 12 周出勤</text>
-        <view><text class="kv num">{{trainedDays}}</text><text class="ku"> 天</text></view>
+  <block wx:elif="{{ready && tab === 'attendance'}}">
+    <view class="card">
+      <view class="card-title">
+        <text class="t num">全部计划 · {{trainedDays}} 天</text>
+        <text class="s num">{{weeks[0].start}} 至 {{weeks[11].end}}</text>
       </view>
-      <view class="attendance-grid" aria-label="全部计划，每列为一周，绿色为训练日">
+      <view class="attendance-grid" aria-label="每列一周，从周一到周日，绿色为训练日">
         <view wx:for="{{attendance}}" wx:key="date" class="attendance-dot {{item.trained ? 'trained' : ''}} {{item.future ? 'future' : ''}}"></view>
       </view>
-    </view>
-    <view class="row between gap range-row">
-      <view class="flex1">
-        <text class="strong">全部计划</text>
-        <view class="cap num">训练 {{sessions}} 次{{cardioMinutes ? ' · 有氧 ' + cardioMinutes + ' 分钟' : ''}}</view>
+      <view class="weekly-counts cap num">
+        <text wx:for="{{weeks}}" wx:key="start" aria-label="{{item.start}} 至 {{item.end}} 训练 {{item.count}} 天">{{item.count}}</text>
       </view>
+      <view class="cap">每列从周一到周日，数字为当周训练天数。</view>
+    </view>
+    <block wx:if="{{days.length}}">
+      <view class="sec-h">训练日</view>
+      <view class="list">
+        <view class="day" wx:for="{{days}}" wx:key="date" wx:for-item="day">
+          <view class="row between gap cap num">
+            <text>{{day.date}}</text>
+            <text>{{day.count}} 次{{day.minutes ? ' · 有氧 ' + day.minutes + ' 分钟' : ''}}</text>
+          </view>
+          <view class="row tap" wx:for="{{day.records}}" wx:key="id" aria-role="button"
+            bindtap="openSession" data-id="{{item.id}}" data-pid="{{item.pid}}">
+            <text class="flex1">{{item.name}}</text><text class="chev">›</text>
+          </view>
+        </view>
+        <view wx:if="{{hasMoreDays}}" class="more" aria-role="button" bindtap="moreDays">查看更早的训练</view>
+      </view>
+    </block>
+    <view wx:else class="card empty-tip">
+      近 12 周没有训练记录。
+      <button wx:if="{{!hasPlan}}" class="btn-primary" bindtap="goPlan">去选计划</button>
+    </view>
+  </block>
+
+  <block wx:elif="{{ready && tab === 'muscle'}}">
+    <!-- 动作和课次始终带来源计划。 -->
+    <view class="row between gap range-row">
+      <text class="strong">全部计划</text>
       <view class="seg range">
         <view class="seg-i {{range === 'all' ? 'on' : ''}}" aria-role="button" aria-selected="{{range === 'all'}}"
           bindtap="onRange" data-range="all">全部</view>
-        <view class="seg-i {{range === '30' ? 'on' : ''}}" aria-role="button" aria-selected="{{range === '30'}}"
-          bindtap="onRange" data-range="30">近 30 天</view>
+        <view class="seg-i {{range === '28' ? 'on' : ''}}" aria-role="button" aria-selected="{{range === '28'}}"
+          bindtap="onRange" data-range="28">近 4 周</view>
       </view>
     </view>
     <view class="st-ro-bar" wx:if="{{partial}}">部分记录缺少逐组数据或部位信息，未计入部位统计。</view>
@@ -65,47 +84,48 @@
     <view wx:else class="card">
       <view wx:if="{{cardioMinutes}}">有氧训练按分钟统计，不计入部位组数。</view>
       <view wx:elif="{{sessions}}">这段时间没有可确认的部位组数。</view>
-      <view wx:elif="{{range === '30'}}">近 30 天没有训练记录，切换到「全部」查看历史。</view>
+      <view wx:elif="{{range === '28'}}">近 4 周没有训练记录，切换到「全部」查看历史。</view>
       <view wx:else>记录训练后，这里会按部位汇总实际完成的组数。</view>
       <button wx:if="{{!hasPlan}}" class="btn-primary" bindtap="goPlan">去选计划</button>
     </view>
-    <block wx:if="{{days.length}}">
-      <view class="sec-h">{{range === '30' ? '近 30 天的训练' : '全部训练日'}}</view>
-      <view class="list">
-        <view class="day" wx:for="{{days}}" wx:key="date" wx:for-item="day">
-          <view class="row between gap cap num">
-            <text>{{day.date}}</text>
-            <text>{{day.count}} 次{{day.minutes ? ' · 有氧 ' + day.minutes + ' 分钟' : ''}}</text>
-          </view>
-          <view class="row tap" wx:for="{{day.records}}" wx:key="id" aria-role="button"
-            bindtap="openSession" data-id="{{item.id}}" data-pid="{{item.pid}}">
-            <text class="flex1">{{item.name}}</text><text class="chev">›</text>
-          </view>
-        </view>
-        <view wx:if="{{hasMoreDays}}" class="more" aria-role="button" bindtap="moreDays">查看更早的训练</view>
-      </view>
-    </block>
   </block>
 
+  <view class="card empty-tip" wx:elif="{{planMissing}}">找不到这套计划，请返回查看其他计划。</view>
   <view class="card" wx:elif="{{ready && !hasPlan}}">
-    <text>先选一套训练计划，完成训练后就能查看趋势。</text>
+    <text>先选一套训练计划，完成训练后就能查看数据。</text>
     <button class="btn-primary" bindtap="goPlan">去选计划</button>
   </view>
 
   <block wx:elif="{{vm}}">
-    <scroll-view class="lift-pills" scroll-x="{{true}}" wx:if="{{programs.length > 1}}" scroll-into-view="program-{{programIndex}}">
-      <view class="lift-pills-row">
-        <view wx:for="{{programs}}" wx:key="id" id="program-{{index}}" class="pill {{item.id === viewPid ? 'on' : ''}}"
-          aria-role="button" aria-selected="{{item.id === viewPid}}" bindtap="onSwitchProgram" data-id="{{item.id}}">
-          {{item.name}} · {{item.statusText}}
-        </view>
-      </view>
-    </scroll-view>
-    <view class="scope-name" wx:elif="{{!readOnly}}">{{viewPlanName}}</view>
+    <view class="scope-name" wx:if="{{!readOnly}}">{{viewPlanName}}</view>
     <view class="st-ro-bar" wx:if="{{readOnly}}">正在只读查看历史计划「{{viewPlanName}}」</view>
 
     <block wx:if="{{tab === 'power'}}">
-      <view class="card" wx:if="{{vm.e1rm.length}}">
+      <view class="list" wx:if="{{vm.prs.length}}">
+        <view class="cell tap pr-row" wx:for="{{vm.prs}}" wx:key="key" aria-role="button" bindtap="openExDetail"
+          data-name="{{item.name}}" data-unit="{{item.unit}}" data-basis="{{item.basis}}" data-record-id="{{item.recordId}}">
+          <view class="flex1">
+            <view class="row wrap gap">
+              <text class="pr-badge" style="color: {{item.roleColor}}">{{item.badge}}</text>
+              <text class="strong">{{item.name}}</text>
+            </view>
+            <text class="cap num">{{item.basis}} · {{item.day}} · {{item.fullDate || item.date}}</text>
+          </view>
+          <view class="pr-r">
+            <view class="pr-v num">{{item.w}}</view>
+            <text class="cap">{{item.unit}}</text>
+          </view>
+          <text class="chev">›</text>
+        </view>
+      </view>
+      <view class="card empty-tip" wx:else>完成训练后，这里会列出各动作的最佳纪录。</view>
+
+      <view wx:if="{{vm.e1rm.length || vm.weightTrend.length}}" class="row tap between charts-toggle"
+        aria-role="button" aria-expanded="{{chartsOpen}}" bindtap="togglePowerCharts">
+        <text class="strong">e1RM 与重量走势</text>
+        <text class="cap">{{chartsOpen ? '收起' : '展开'}}</text>
+      </view>
+      <view class="card" wx:if="{{chartsOpen && vm.e1rm.length}}">
         <view class="card-title">
           <text class="t">e1RM 走势</text>
           <text class="s">每{{isRounds ? '轮' : '周'}}取最高估算值</text>
@@ -141,7 +161,7 @@
         </view>
       </view>
 
-      <view class="card" wx:if="{{vm.weightTrend.length}}">
+      <view class="card" wx:if="{{chartsOpen && vm.weightTrend.length}}">
         <view class="card-title">
           <text class="t">重量走势</text>
           <text class="s" wx:if="{{hasWeightChart}}">空心点为下次计划</text>
@@ -163,57 +183,30 @@
         </block>
         <view class="st-empty-chart" wx:else>完成该训练日后自动绘制各动作重量曲线</view>
       </view>
-
-      <view class="sec-h">个人最佳</view>
-      <view class="list" wx:if="{{vm.prs.length}}">
-        <view class="cell tap pr-row" wx:for="{{vm.prs}}" wx:key="key" aria-role="button" bindtap="openExDetail"
-          data-name="{{item.name}}" data-unit="{{item.unit}}" data-basis="{{item.basis}}" data-record-id="{{item.recordId}}">
-          <view class="flex1">
-            <view class="row wrap gap">
-              <text class="pr-badge" style="color: {{item.roleColor}}">{{item.badge}}</text>
-              <text class="strong">{{item.name}}</text>
-            </view>
-            <text class="cap num">{{item.basis}} · {{item.day}} · {{item.fullDate || item.date}}</text>
-          </view>
-          <view class="pr-r">
-            <view class="pr-v num">{{item.w}}</view>
-            <text class="cap">{{item.unit}}</text>
-          </view>
-          <text class="chev">›</text>
-        </view>
-      </view>
-      <view class="card empty-tip" wx:else>完成训练后，这里会列出各动作的最佳纪录。</view>
     </block>
 
     <block wx:elif="{{tab === 'load'}}">
-      <view class="card" wx:if="{{hasVolChart}}">
-        <view class="card-title">
-          <text class="t">每{{isRounds ? '轮' : '周'}}容量</text>
-          <text class="s num">累计 {{vm.kpi.volumeKg}} kg</text>
-        </view>
-        <canvas type="2d" id="c_vol" class="cv short"></canvas>
-        <view class="ch-legend">
+      <view class="card" wx:if="{{load.volume}}">
+        <view class="card-title"><text class="t">每{{isRounds ? '轮' : '周'}}容量</text></view>
+        <view class="load-values num">{{load.volume}}</view>
+        <canvas wx:if="{{hasVolChart}}" type="2d" id="c_vol" class="cv short"></canvas>
+        <view wx:if="{{hasVolChart}}" class="ch-legend">
           <view class="ch-lg-item" wx:for="{{vm.volume.stacks}}" wx:key="key">
             <text class="ch-sq" style="background: {{item.color}}"></text>
             <text>{{item.name}}</text>
           </view>
         </view>
       </view>
-      <view class="card" wx:elif="{{vm.kpi.volumeKg || vm.kpi.reps}}">
-        <view wx:if="{{vm.kpi.volumeKg}}" class="strong num">累计容量 {{vm.kpi.volumeKg}} kg</view>
-        <block wx:else>
-          <view class="strong num">累计完成 {{vm.kpi.reps}} 次</view>
-          <text class="cap" wx:if="{{vm.profile.hasBodyweight}}">记录体重后，可计算自重训练容量。</text>
-        </block>
+      <view class="card" wx:if="{{load.body}}">
+        <view class="card-title"><text class="t">每{{isRounds ? '轮' : '周'}}自重次数</text></view>
+        <view class="load-values num">{{load.body}}</view>
+        <text class="cap" wx:if="{{!load.volume}}">记录体重后，可计算自重训练容量。</text>
       </view>
-      <view class="card" wx:if="{{hasCardioChart}}">
-        <view class="card-title">
-          <text class="t">每{{isRounds ? '轮' : '周'}}有氧时长</text>
-          <text class="s num">累计 {{vm.cardio.totalMinutes}} 分钟 · 均 {{vm.cardio.avgMinutes}} 分钟</text>
-        </view>
-        <canvas type="2d" id="c_cardio" class="cv short"></canvas>
+      <view class="card" wx:if="{{load.cardio}}">
+        <view class="card-title"><text class="t">每{{isRounds ? '轮' : '周'}}有氧时长</text></view>
+        <view class="load-values num">{{load.cardio}}</view>
+        <canvas wx:if="{{hasCardioChart}}" type="2d" id="c_cardio" class="cv short"></canvas>
       </view>
-      <view class="card strong num" wx:elif="{{vm.kpi.cardioMinutes}}">累计有氧 {{vm.kpi.cardioMinutes}} 分钟</view>
       <view class="card" wx:if="{{hasBwChart}}">
         <view class="card-title">
           <text class="t">体重变化</text>
@@ -221,24 +214,13 @@
         </view>
         <canvas type="2d" id="c_bw" class="cv short"></canvas>
       </view>
-      <view class="card empty-tip" wx:if="{{!vm.kpi.volumeKg && !vm.kpi.reps && !vm.kpi.cardioMinutes && !hasBwChart}}">完成训练后就能查看负荷走势。</view>
+      <view class="card empty-tip" wx:if="{{!load.volume && !load.body && !load.cardio && !hasBwChart}}">完成训练后就能查看负荷走势。</view>
     </block>
 
     <block wx:elif="{{tab === 'quality'}}">
-      <view class="kpis">
-        <view class="kpi" wx:for="{{kpiCards}}" wx:key="key">
-          <text class="kl">{{item.label}}</text>
-          <view class="kv-row">
-            <text class="kv num {{item.accent ? 'green' : ''}}">{{item.value == null ? '—' : item.value}}</text>
-            <text class="ku" wx:if="{{item.unit}}">{{item.unit}}</text>
-          </view>
-          <text class="cap num" wx:if="{{item.sub}}">{{item.sub}}</text>
-        </view>
-      </view>
       <view class="card" wx:if="{{roleRates.length}}">
         <view class="card-title">
           <text class="t">分项达标率</text>
-          <text class="s num" wx:if="{{vm.kpi.overallRate != null}}">全项 {{vm.kpi.overallRate}}%</text>
         </view>
         <view class="row between rate" wx:for="{{roleRates}}" wx:key="key">
           <text>{{item.label}}</text>

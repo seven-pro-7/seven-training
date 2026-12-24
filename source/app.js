@@ -10,8 +10,6 @@ App({
     openPlanPicker: false,
     autoStartFirst: false,
     onboardingDismissed: false,
-    statsSeg: null,
-    statsGtab: 0,
     viewPid: null
   },
   onLaunch() {

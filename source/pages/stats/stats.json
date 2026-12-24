@@ -4,7 +4,6 @@
   "navigationBarTextStyle": "black",
   "backgroundColor": "#F8F8F8",
   "usingComponents": {
-    "character-sheet": "/components/character-sheet/character-sheet",
-    "share-sheet": "/components/share-sheet/share-sheet"
+    "character-sheet": "/components/character-sheet/character-sheet"
   }
 }
