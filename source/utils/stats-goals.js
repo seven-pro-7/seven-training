@@ -134,7 +134,7 @@ function buildGoalsHub(db, history = Goals.collectLifetime(db)) {
   return {
     periodCards: [weekCard, monthCard].filter(Boolean),
     nextTargets,
-    trivia: curated.volumeTrivia ? { text: curated.volumeTrivia } : null,
+    trivia: curated.volumeTrivia,
     honors,
     litCount: honors.length
   };
