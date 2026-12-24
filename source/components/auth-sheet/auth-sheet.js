@@ -37,6 +37,8 @@ Component({
     noop() {},
 
     _hideTabBar() {
+      // 自定义导航由页面的 tab-state 统一管理，旧基础库才操作系统底栏。
+      if (this.getTabBar) return;
       if (this._tabBarHidden || typeof wx === 'undefined' || !wx.hideTabBar) return;
       this._tabBarHidden = true;
       wx.hideTabBar({ animation: false, fail: () => { this._tabBarHidden = false; } });

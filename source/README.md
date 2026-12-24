@@ -34,6 +34,7 @@
 
 ```text
 app.js / app.json / app.wxss     全局入口、3 Tab 架构与样式令牌
+custom-tab-bar / components/tab-state   居中悬浮导航，按页面同步选中项；记组、结算、登录和分享等浮层打开时隐藏
 config/cloud.js                  云开发环境与 5 张集合配置
 cloudfunctions/training-api/     微信云函数（auth.login / 5 集合增量 CRUD / 离线队列重放 / 账号清理）
 utils/engine.js                  训练进阶计算引擎（多计划独立快照 + 通用角色 + 18 套公开模板）

@@ -1,4 +1,5 @@
-<view class="page stats-page" bindtap="closeRadarHelp">
+<view class="page stats-page tab-page" bindtap="closeRadarHelp">
+  <tab-state selected="{{2}}" blocked="{{!!(characterOpen || authSheet.show)}}" />
   <view class="card stats-boot" wx:if="{{bootLoading}}">
     <view class="stats-boot-bar"></view>
     <view class="stats-boot-bar is-short"></view>

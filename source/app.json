@@ -22,6 +22,7 @@
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
+    "custom": true,
     "color": "#6B7280",
     "selectedColor": "#141414",
     "backgroundColor": "#FFFFFF",
@@ -49,6 +50,7 @@
   },
   "style": "v2",
   "usingComponents": {
+    "tab-state": "/components/tab-state/tab-state",
     "auth-sheet": "/components/auth-sheet/auth-sheet",
     "exercise-stage": "/components/exercise-stage/exercise-stage"
   },

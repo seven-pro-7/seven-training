@@ -1,5 +1,6 @@
 <import src="../exercise-guide.wxml" />
-<view class="page">
+<view class="page tab-page">
+  <tab-state selected="{{1}}" blocked="{{!!(slotSheet || preview || guideSheet || share.show || authSheet.show)}}" />
   <!-- ==================== 当前计划主视图（对齐 Web renderPlan） ==================== -->
   <block wx:if="{{ready && !bootLoading && mode === 'current' && hasPlan && vm && vm.next}}">
     <!-- 顶部精简状态卡 -->
@@ -397,7 +398,7 @@
   </view>
 
   <!-- 预览动作图解弹层 -->
-  <view class="mask" style="z-index: 95" wx:if="{{guideSheet}}" bindtap="closeGuideSheet">
+  <view class="mask" wx:if="{{guideSheet}}" bindtap="closeGuideSheet">
     <view class="sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="sheet-title">{{guideSheet.name}}</view>

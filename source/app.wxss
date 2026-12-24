@@ -72,6 +72,11 @@ page {
   --shadow-card: 0 2rpx 4rpx rgba(20, 20, 20, 0.04), 0 16rpx 40rpx rgba(20, 20, 20, 0.05);
   --shadow-float: 0 16rpx 56rpx rgba(20, 20, 20, 0.08);
 
+  /* 三个 Tab 页共用；内容和固定操作区均从胶囊顶边留白。 */
+  --tabh: 52px;
+  --tabbottom: calc(12px + env(safe-area-inset-bottom));
+  --tab-reserve: calc(var(--tabh) + var(--tabbottom));
+
   /* 动效曲线与时长令牌（与 Web 最新版对齐） */
   --duration-press: 90ms;
   --duration-fast: 120ms;
@@ -96,6 +101,7 @@ page {
   -webkit-font-smoothing: antialiased;
 }
 .page { padding: 16rpx 40rpx 64rpx; box-sizing: border-box; }
+.tab-page { padding-bottom: calc(var(--tab-reserve) + 24px); }
 .num { font-family: Inter, "Noto Sans SC", -apple-system, "Helvetica Neue", sans-serif; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; letter-spacing: -0.5rpx; }
 .flex1 { flex: 1; min-width: 0; }
 .row { display: flex; align-items: center; }

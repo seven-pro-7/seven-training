@@ -148,14 +148,14 @@
 .ex-done { width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; background: var(--mint-soft); position: relative; flex-shrink: 0; }
 .ex-done::after { content: ""; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px; border-right: 1.6px solid var(--mint-deep); border-bottom: 1.6px solid var(--mint-deep); transform: rotate(40deg); }
 
-/* 首页锁定稿。小程序没有网页那条浮动三栏，底栏仍是系统 tabBar。 */
+/* 仅首页给悬浮导航留位，记组和结算仍铺满视口。 */
 .page { min-height: 100vh; display: flex; flex-direction: column; padding: 0; background: #F8F8F8; }
 .muse-home { flex: 1; display: flex; flex-direction: column; position: relative; background: #F8F8F8; min-height: 100vh; }
 .home-wash { position: absolute; left: 0; right: 0; top: 0; height: 420px; pointer-events: none; }
 .session-ready .home-wash { background: radial-gradient(90% 80% at 50% 18%, rgba(216,240,228,0.55) 0%, #F8F8F8 78%); }
 .session-live .home-wash { background: radial-gradient(90% 80% at 50% 18%, #D8F0E4 0%, #F8F8F8 78%); }
-.home-scroll { position: relative; z-index: 1; padding: calc(env(safe-area-inset-top) + 48px) 20px 104px; box-sizing: border-box; }
-.home-scroll.has-links { padding-bottom: 136px; }
+.home-scroll { position: relative; z-index: 1; padding: calc(env(safe-area-inset-top) + 48px) 20px calc(var(--tab-reserve) + 28px); box-sizing: border-box; }
+.home-scroll.has-foot { padding-bottom: calc(var(--tab-reserve) + 132px); }
 .session-guide { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 0 12px; gap: 6px; }
 .pedestal { position: relative; width: 108px; height: 92px; margin: 0 auto; display: flex; align-items: center; justify-content: center; transition: transform 160ms var(--ease-spring, cubic-bezier(0.22, 1.35, 0.36, 1)); }
 .pedestal:active { transform: scale(0.95); }
@@ -195,7 +195,7 @@
 .ex-log { padding: 0 14px 14px 42px; }
 .log-tool { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 8px; padding: 0 12px; border-radius: 999px; background: #F3F3F4; font-size: 14px; font-weight: 600; }
 .t1-open .dot, .ex-log .st-btn, .ex-log .rest-btn { min-width: 44px; min-height: 44px; }
-.home-action { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 14px 20px 12px; background: linear-gradient(to bottom, rgba(248, 248, 248, 0), #F8F8F8 28%); box-sizing: border-box; }
+.home-action { position: fixed; left: 0; right: 0; bottom: var(--tab-reserve); z-index: 40; padding: 14px 20px 12px; background: linear-gradient(to bottom, rgba(248, 248, 248, 0), #F8F8F8 28%); box-sizing: border-box; }
 .home-cta { display: flex; align-items: center; justify-content: center; width: 100% !important; min-height: 52px; height: 52px; line-height: 1.2; padding: 0 24px; margin: 0; border-radius: 999px; background: #5BB887; color: #141414; font-size: 17px; font-weight: 700; box-sizing: border-box; transition: transform var(--duration-press, 90ms) var(--ease-out, ease-out), opacity var(--duration-press, 90ms) var(--ease-out, ease-out); }
 .home-cta::after { border: none; }
 .home-cta:active { transform: scale(0.985); opacity: 0.9; }
@@ -383,7 +383,7 @@
 .rest-skip { padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px #141414; }
 .text-link { color: #6B7280; }
 .screen-fail { background: #F8F8F8; }
-.train-empty { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(env(safe-area-inset-top) + 48px) 24px calc(32px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.train-empty { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(env(safe-area-inset-top) + 48px) 24px calc(var(--tab-reserve) + 32px); box-sizing: border-box; }
 .train-empty-t { font-size: 44rpx; font-weight: 700; color: var(--label); margin-top: 28rpx; letter-spacing: -0.6rpx; }
 .train-empty-s { font-size: 28rpx; color: var(--label2); line-height: 1.6; margin: 16rpx 0 40rpx; max-width: 560rpx; }
 .train-empty-cta { width: 100%; max-width: 520rpx; }
@@ -517,8 +517,6 @@
 .fin-advice { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid #F0F0F4; font-size: 13px; color: var(--mint-deep); line-height: 1.5; font-weight: 500; }
 
 /* 完成训练过渡庆祝屏（对齐 Web .finish-celebrate） */
-.home-scroll { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
-.home-scroll.has-foot { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .finish-celebrate {
   position: fixed;
   inset: 0;
@@ -577,7 +575,8 @@
 }
 .train-boot {
   min-height: 72vh;
-  padding: 0 24px 32px;
+  padding: 0 24px calc(var(--tab-reserve) + 32px);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;

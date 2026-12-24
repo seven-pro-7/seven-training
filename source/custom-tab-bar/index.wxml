@@ -1,0 +1,6 @@
+<view wx:if="{{!blocked}}" class="tabbar">
+  <view class="tb-pill" style="transform: translateX({{selected * 100}}%);" aria-hidden="true"></view>
+  <view wx:for="{{list}}" wx:key="pagePath" class="tb-item {{selected === index ? 'on' : ''}}"
+    data-index="{{index}}" bindtap="switchTab" hover-class="tb-pressed" hover-stay-time="90"
+    aria-role="button" aria-label="{{item.text}}{{selected === index ? '，已选中' : ''}}">{{item.text}}</view>
+</view>

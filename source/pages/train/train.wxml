@@ -1,5 +1,6 @@
 <import src="../exercise-guide.wxml" />
 <view class="page">
+  <tab-state selected="{{0}}" blocked="{{!!(log || rest.show || closeConfirm || missSheet || celebrate || result || share.show || authSheet.show)}}" />
   <view class="set-screen screen-{{log.screen}}" wx:if="{{log}}">
     <view class="set-wash"></view>
     <view class="set-top" style="padding-top: {{navTop}}px; padding-right: {{menuRightInset}}px; min-height: {{navHeight}}px;">

@@ -80,7 +80,7 @@ Component({
     onRetry() { this.render(); },
     render(theme = this.data.theme) {
       if (!this.properties.show) return;
-      if (!this._hiddenTabBar && wx.hideTabBar) {
+      if (!this.getTabBar && !this._hiddenTabBar && wx.hideTabBar) {
         this._hiddenTabBar = true;
         wx.hideTabBar({ animation: false, fail() {} });
       }
