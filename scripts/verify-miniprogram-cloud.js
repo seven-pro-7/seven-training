@@ -1625,6 +1625,44 @@ async function runRuntimeChecks() {
   assert.notStrictEqual(store.load().activeProgramId, local.activeProgramId);
   console.log('✓ 退出期间同步与头像回调隔离、首次离线重试、同账号重新登录保留待补传计划和草稿');
 
+  // 真实游客预览 → 微信登录 → 云端建档 → 换设备冷恢复，不能依赖预览页的临时资料。
+  cloud.logout();
+  const trialId = 'oWeChatUser_Trial_4004';
+  cloudServer.setUser(trialId);
+  const trialPage = instantiatePage('onboarding', 'pages/onboarding/onboarding.js');
+  trialPage.onLoad({});
+  browse(trialPage, 'onPickGoal', { v: 'muscle' });
+  trialPage.onGoalNext();
+  for (const [k, v] of [['place', '健身房'], ['frequency', 2], ['experience', '零基础']]) {
+    trialPage.onAnswer({ currentTarget: { dataset: { k, v } } });
+  }
+  trialPage.onMatch();
+  trialPage.onWeightInput({ detail: { value: '60' } });
+  trialPage.onPickGender({ currentTarget: { dataset: { v: 'female' } } });
+  trialPage.onPreviewTrial();
+  assert.strictEqual(trialPage.data.planDays[0].slots[1].weight, '15 kg');
+  assert.ok(!cloudServer.cols.users.has(trialId));
+  trialPage.onStartPlan();
+  const trialLogin = loginSheet(trialPage);
+  await trialLogin.onLogin();
+  trialLogin.onSecondary();
+  await cloud.flushPending();
+  const trialUser = cloudServer.cols.users.get(trialId);
+  assert.strictEqual(trialUser.baseParams.bodyWeight, 60);
+  assert.strictEqual(trialUser.gender, 'female');
+  assert.strictEqual(trialUser.showWeight, false);
+  const trialPlan = cloudServer.cols.training_programs.get(`${trialId}__${store.load().activeProgramId}`);
+  assert.doesNotMatch(JSON.stringify(trialPlan), /trialProfile|gender|heightCm|bodyWeight|calculation/);
+  trialPage.onUnload();
+  cloud.logout();
+  mockWx._storage.delete(`training_db_v2_${trialId}`);
+  await cloud.signInWithWeChat();
+  const restoredTrial = store.load();
+  assert.strictEqual(restoredTrial.params.shareProfile.gender, 'female');
+  assert.strictEqual(restoredTrial.params.bodyWeight, 60);
+  assert.deepStrictEqual(GZ.buildTrain(restoredTrial).items.map(it => it.weightText), ['现场试重', '15', '10', '现场试重']);
+  console.log('✓ 个性化试重游客预览、微信开练、云端分区保存与冷恢复通过');
+
   Object.keys(pages).forEach((k) => { if (pages[k].onUnload) pages[k].onUnload(); });
   console.log('纯微信小程序 + 微信云开发 5 集合后端、多账号严格隔离、云存储与 18 套计划全链路验证通过');
 }

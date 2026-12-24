@@ -11,7 +11,7 @@
   <!-- 第 1 步：训练目标 -->
   <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:if="{{screen === 'goals'}}">
     <view class="ob-wrap">
-      <view class="ob-progress"><view class="ob-bar on"></view><view class="ob-bar"></view></view>
+      <view class="ob-progress" aria-label="第 1 步，共 3 步"><view class="ob-bar on"></view><view class="ob-bar"></view><view class="ob-bar"></view></view>
       <text class="ob-h1">最近，你最想实现什么改变？</text>
       <view class="ob-goals">
         <view wx:for="{{goals}}" wx:key="key" class="ob-goal {{goal === item.key ? 'on' : ''}}" data-v="{{item.key}}" bindtap="onPickGoal">
@@ -37,20 +37,20 @@
   <!-- 第 2 步：场地 / 频次 / 经验 -->
   <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'conditions'}}">
     <view class="ob-wrap">
-      <view class="ob-progress"><view class="ob-bar on"></view><view class="ob-bar on"></view></view>
+      <view class="ob-progress" aria-label="第 2 步，共 3 步"><view class="ob-bar on"></view><view class="ob-bar on"></view><view class="ob-bar"></view></view>
       <text class="ob-h1">平时怎么安排训练？</text>
       <text class="ob-target">目标：{{goalLabel}}</text>
 
       <view class="ob-q">
         <text class="ob-q-t">通常在哪里练？</text>
-        <view class="ob-opts">
+        <view class="ob-opts ob-split">
           <view wx:for="{{places}}" wx:key="v" class="ob-opt {{place === item.v ? 'on' : ''}}" data-k="place" data-v="{{item.v}}" bindtap="onAnswer">{{item.label}}</view>
         </view>
       </view>
 
       <view class="ob-q">
         <text class="ob-q-t">每周大概练几次？</text>
-        <view class="ob-opts">
+        <view class="ob-opts ob-freq">
           <view wx:for="{{freqs}}" wx:key="v" class="ob-opt {{frequency === item.v ? 'on' : ''}}" data-k="frequency" data-v="{{item.v}}" bindtap="onAnswer">{{item.label}}</view>
         </view>
       </view>
@@ -59,8 +59,11 @@
         <text class="ob-q-t">你的力量训练经验？</text>
         <view class="ob-opts col">
           <view wx:for="{{exps}}" wx:key="v" class="ob-opt wide {{experience === item.v ? 'on' : ''}}" data-k="experience" data-v="{{item.v}}" bindtap="onAnswer">
-            <text class="ob-opt-t">{{item.label}}</text>
-            <text class="ob-opt-s">{{item.note}}</text>
+            <view class="ob-goal-main">
+              <text class="ob-opt-t">{{item.label}}</text>
+              <text class="ob-opt-s">{{item.note}}</text>
+            </view>
+            <text class="ob-check" wx:if="{{experience === item.v}}">✓</text>
           </view>
         </view>
       </view>
@@ -68,15 +71,52 @@
   </scroll-view>
   <view class="ob-foot" wx:if="{{screen === 'conditions'}}">
     <text class="ob-hint" wx:if="{{missingText}}">请选择{{missingText}}</text>
-    <button class="btn-primary ob-cta" disabled="{{!!missingText}}" bindtap="onMatch">召唤我的训练伙伴</button>
+    <button class="btn-primary ob-cta" disabled="{{!!missingText}}" bindtap="onMatch">下一步<view class="ob-arrow"></view></button>
   </view>
 
-  <!-- 第 3 步：伙伴见面过渡 -->
-  <view class="ob-meet" wx:elif="{{screen === 'hello'}}">
-    <image class="ob-meet-img" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
-    <text class="ob-meet-h1">{{meetTitle}}</text>
-    <text class="ob-meet-sub">{{summaryText}}</text>
-    <view class="ob-skip" bindtap="onSkipHello">跳过 ›</view>
+  <!-- 第 3 步：仅补充试重所缺的资料，手动定重可跳过。 -->
+  <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'weights'}}">
+    <view class="ob-wrap ob-weights">
+      <view class="ob-progress" aria-label="第 3 步，共 3 步"><view class="ob-bar on"></view><view class="ob-bar on"></view><view class="ob-bar on"></view></view>
+      <text class="ob-h1">第一组，先试多重？</text>
+      <text class="ob-target">根据体重和性别估算，仅供健康的成年初学者参考。</text>
+      <view wx:if="{{!saved.bodyWeight}}" class="card ob-weight-card">
+        <text class="ob-weight-title">当前体重</text>
+        <view class="ob-measure">
+          <input class="num ob-weight-in" type="digit" value="{{weightText}}" placeholder="—" placeholder-class="ph"
+            aria-label="当前体重，单位千克" confirm-type="done" cursor-spacing="100"
+            bindinput="onWeightInput" bindblur="onWeightBlur" />
+          <text class="ob-kg">kg</text>
+        </view>
+        <view class="ob-ruler" aria-hidden="true" bindtouchstart="onRulerStart" catchtouchmove="onRulerMove" bindtouchend="onRulerEnd" bindtouchcancel="onRulerEnd">
+          <view wx:for="{{ticks}}" wx:key="*this" class="ob-mark" style="transform:translateX({{(item - center) * 20}}px);">
+            <view class="ob-minor" wx:if="{{item < 300}}"></view>
+            <text class="num ob-mark-num {{weightValid && center === item ? 'on' : ''}}">{{item}}</text>
+          </view>
+          <view class="ob-index"></view>
+        </view>
+        <text class="ob-hint ob-error" wx:if="{{weightText && !weightValid}}">请输入 30–300 kg，最多一位小数</text>
+        <text class="ob-hint" wx:else>左右滑动，或点数字输入</text>
+      </view>
+      <text class="ob-saved" wx:else>已使用档案体重：{{saved.bodyWeight}} kg</text>
+      <view wx:if="{{!saved.gender}}" class="ob-gender">
+        <text class="ob-q-t">性别</text>
+        <view class="ob-opts ob-split">
+          <view class="ob-opt {{gender === 'male' ? 'on' : ''}}" data-v="male" bindtap="onPickGender" aria-role="button" aria-label="{{gender === 'male' ? '男，已选中' : '男'}}">男<text wx:if="{{gender === 'male'}}"> ✓</text></view>
+          <view class="ob-opt {{gender === 'female' ? 'on' : ''}}" data-v="female" bindtap="onPickGender" aria-role="button" aria-label="{{gender === 'female' ? '女，已选中' : '女'}}">女<text wx:if="{{gender === 'female'}}"> ✓</text></view>
+        </view>
+      </view>
+      <text class="ob-saved" wx:else>已使用档案性别：{{saved.gender === 'female' ? '女' : '男'}}</text>
+      <view class="ob-privacy"><view class="ob-lock"></view>不影响计划推荐，登录并开练后才保存</view>
+      <view class="ob-reveal">
+        <image class="ob-reveal-img" src="{{companionSrc}}" mode="aspectFit" aria-hidden="true" />
+        <text class="ob-reveal-copy">先试一组，再按感受调整。已完成的组数和重量都会保留。</text>
+      </view>
+    </view>
+  </scroll-view>
+  <view class="ob-foot" wx:if="{{screen === 'weights'}}">
+    <button class="btn-primary ob-cta" disabled="{{(!saved.bodyWeight && !weightValid) || (!saved.gender && !gender)}}" bindtap="onPreviewTrial">查看我的首练安排<view class="ob-arrow"></view></button>
+    <view class="ob-links"><text bindtap="onManualLoad" aria-role="button">自己定重量</text></view>
   </view>
 
   <!-- 无完全匹配 -->
@@ -111,46 +151,45 @@
   <!-- 匹配结果 / 计划详情 / 完整一轮 -->
   <scroll-view scroll-y="{{!guideSheet && !authSheet.show}}" class="ob-scroll" wx:elif="{{screen === 'result' || screen === 'related' || screen === 'preview' || screen === 'week'}}">
     <view class="ob-wrap" wx:if="{{plan}}">
-      <view class="ob-reveal" wx:if="{{screen === 'result'}}">
+      <view class="ob-reveal" wx:if="{{screen === 'result' || screen === 'related'}}">
         <image class="ob-reveal-img" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
-        <text class="ob-reveal-copy">{{reasonText}}</text>
+        <text class="ob-reveal-copy">{{personalized ? '重量只是起点。先轻松热身，试做时留点力气，不用做到力竭。' : '开练后可以手动定重。先轻松热身，选择能稳定完成动作的重量。'}}</text>
       </view>
 
       <view class="card ob-plan-card">
-        <view class="row between">
-          <text class="ob-plan-name">{{plan.name}}</text>
-          <text class="ob-match-pill" wx:if="{{hasAnother}}">{{matchIndex}} / {{matchCount}}</text>
-        </view>
+        <text class="ob-plan-name">{{plan.name}}</text>
         <text class="ob-plan-meta">{{planMeta}}</text>
         <text class="ob-warn" wx:if="{{relatedNote}}">{{relatedNote}}</text>
-        <text class="ob-plan-blurb">{{plan.blurb}}</text>
-        <text class="cap" wx:if="{{planRequirement}}">{{planRequirement}}</text>
-        <view class="ob-notes" wx:if="{{plan.gearNote || plan.restNote}}">
+        <text class="ob-plan-blurb" wx:if="{{plan.restNote}}">{{plan.restNote}}</text>
+        <block wx:if="{{screen === 'week' || screen === 'preview'}}">
+          <text class="ob-plan-blurb">{{plan.blurb}}</text>
+          <text class="cap" wx:if="{{planRequirement}}">{{planRequirement}}</text>
           <text class="ob-note-line" wx:if="{{plan.gearNote}}">器材前提：{{plan.gearNote}}</text>
-          <text class="ob-note-line" wx:if="{{plan.restNote}}">休息安排：{{plan.restNote}}</text>
-        </view>
+        </block>
       </view>
 
       <view class="card ob-day-card" wx:for="{{planDays}}" wx:key="id">
         <view class="ob-day-head">
           <text class="ob-day-tag">{{item.badge}}</text>
           <text class="ob-day-name">{{item.name}}</text>
+          <view wx:if="{{item.hasTrial}}" class="ob-basis" data-day="{{index}}" bindtap="onOpenTrial" aria-role="button">试重依据<text class="ob-info">i</text></view>
         </view>
         <view class="ob-slot-row" wx:for="{{item.slots}}" wx:for-item="slot" wx:key="name" data-name="{{slot.name}}" bindtap="onOpenGuide">
           <text class="tier r-{{slot.role}}">{{slot.badge}}</text>
           <view class="ob-slot-main">
             <text class="ob-slot-name">{{slot.name}}</text>
-            <text class="cap">{{slot.text}}{{slot.rest ? ' · 休 ' + slot.rest + 's' : ''}}</text>
+            <text class="cap">{{slot.text}}{{slot.rest ? ' · 休 ' + slot.rest + ' 秒' : ''}}</text>
           </view>
           <view class="ob-slot-r">
-            <text class="num ob-slot-w" wx:if="{{slot.weight}}">{{slot.weight}}</text>
+            <text class="num ob-slot-w {{slot.trial && slot.trial.kind === 'onsite' ? 'onsite' : ''}}" wx:if="{{slot.weight}}">{{slot.weight}}</text>
             <text class="ob-guide-link">图解 ›</text>
           </view>
         </view>
       </view>
 
-      <view class="ob-week-toggle" wx:if="{{planTotalDays > 1}}" bindtap="onToggleWeek">
-        <text>{{screen === 'week' ? '只看第一练' : '查看完整一轮（共 ' + planTotalDays + ' 练）'}}</text>
+      <view wx:if="{{personalized}}" class="ob-trial-note">
+        <text wx:if="{{hasEstimate}}">标「约」的重量由相近动作估算。</text>仅供健康的成年初学者参考，档距以现场为准。
+        <view class="ob-manual" bindtap="onManualLoad" aria-role="button">手动定重</view>
       </view>
 
       <!-- 5/3/1 等需要四项 1RM 时内联快速填写 -->
@@ -166,11 +205,12 @@
     </view>
   </scroll-view>
   <view class="ob-foot" wx:if="{{screen === 'result' || screen === 'related' || screen === 'preview' || screen === 'week'}}">
-    <button class="btn-primary ob-cta" bindtap="onStartPlan">开始第一练</button>
+    <button class="btn-primary ob-cta" bindtap="onStartPlan">开始第一练<view class="ob-arrow"></view></button>
     <view class="ob-links">
+      <text wx:if="{{planTotalDays > 1}}" bindtap="onToggleWeek">{{screen === 'week' ? '只看第一练' : '查看完整安排'}}</text>
+      <text class="ob-sep" wx:if="{{planTotalDays > 1 && !fromLibrary}}">·</text>
       <text wx:if="{{hasAnother}}" bindtap="onAnother">换一套推荐</text>
-      <text class="ob-sep" wx:if="{{hasAnother}}">·</text>
-      <text bindtap="onOpenList">浏览全部 {{catalogTotal}} 套</text>
+      <text wx:elif="{{!fromLibrary}}" bindtap="onOpenList">浏览全部 {{catalogTotal}} 套</text>
     </view>
   </view>
 
@@ -222,10 +262,43 @@
     </view>
   </view>
 
-  <!-- 动作图解弹层 -->
+  <!-- 动作图解 / 试重依据共用一个遮罩，切换动作不叠加弹层 -->
   <view class="mask" wx:if="{{guideSheet}}" bindtap="onCloseGuide">
     <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
-    <view class="sheet" catchtap="noop">
+    <view class="sheet ob-trial-sheet" wx:if="{{guideSheet.trial}}" catchtap="noop">
+      <view class="grabber"></view>
+      <view class="row between">
+        <text class="sheet-title">{{guideSheet.title}}</text>
+        <view class="ob-close" bindtap="onCloseGuide" aria-role="button" aria-label="关闭"><text>×</text></view>
+      </view>
+      <picker mode="selector" range="{{guideSheet.options}}" range-key="name" value="{{guideSheet.index}}" bindchange="onChangeTrial" disabled="{{guideSheet.options.length < 2}}">
+        <view class="ob-switch" aria-label="切换动作，当前为{{guideSheet.name}}">{{guideSheet.name}}{{guideSheet.options.length > 1 ? ' ›' : ''}}</view>
+      </picker>
+      <view class="ob-trial-hero">
+        <image src="{{guideSheet.src}}" mode="aspectFit" aria-label="{{guideSheet.name}}示意图" />
+        <view class="flex1">
+          <text wx:if="{{guideSheet.trial.kind === 'onsite'}}" class="ob-onsite">现场试重</text>
+          <block wx:else>
+            <text class="ob-trial-label">{{guideSheet.trial.kind === 'estimate' ? '估算试重' : '建议试做'}}</text>
+            <view class="num ob-trial-value">{{guideSheet.trial.weight}} <text>{{guideSheet.trial.unit}}</text></view>
+          </block>
+          <text class="ob-trial-label">{{guideSheet.text}}</text>
+        </view>
+      </view>
+      <view wx:if="{{guideSheet.trial.kind !== 'onsite'}}" class="ob-math">
+        <text wx:if="{{guideSheet.trial.kind === 'estimate' && guideSheet.trial.refName}}">相近动作：{{guideSheet.trial.refName}}</text>
+        <text class="num" wx:if="{{guideSheet.trial.calculation}}">{{guideSheet.trial.calculation}}</text>
+        <view class="row between">
+          <text>建议试做</text>
+          <text class="num ob-rounded">{{guideSheet.trial.weight}} {{guideSheet.trial.unit}}</text>
+        </view>
+      </view>
+      <text wx:if="{{guideSheet.trial.note}}" class="ob-plan-blurb">{{guideSheet.trial.note}}</text>
+      <text wx:if="{{guideSheet.trial.kind === 'onsite'}}" class="ob-plan-blurb">档距以现场为准。试做时留出还能规范做 2–3 次的余力。</text>
+      <text wx:if="{{guideSheet.trial.source}}" class="ob-source">参考：{{guideSheet.trial.source}}</text>
+      <view class="sheet-btns"><button class="btn-primary ob-cta" bindtap="onCloseGuide">知道了</button></view>
+    </view>
+    <view class="sheet" wx:else catchtap="noop">
       <view class="grabber"></view>
       <view class="sheet-title">{{guideSheet.name}}</view>
       <exercise-stage guide="{{guideSheet}}" />
