@@ -1515,45 +1515,54 @@
    */
   var ADAPT = { damp: 0.5, repCap: 15, maxSteps: 3, t3Extra: 10, t3MaxSteps: 2 };
   /**
-   * 3×6 失败后回到 3×10 的重量。
-   * 优先用上一轮真正完成过的 3×10（没有完成记录时用这一轮 3×10 的起始重量）加 2 档，
-   * 加 2 档会碰到或超过这次失败重量时退回加 1 档；两者都必须低于失败重量。
-   * 填了 new10RM 时直接采用该重量。都没有时退到失败重量的 85%。
+   * 3×6 失败后回到 3×10 的重量（原版 Cody LeFever GZCLP 口径）。
+   * - 填了 new10RM 时直接采用该重量。
+   * - 以本轮首次真正完成的 3×10 为基准（从未完成过的起步重不计入）：
+   *   - 哑铃为单只重量，+1 档即对应双手 +4～5 kg（≈ +9～11 lb）；
+   *   - 杠铃/器械按 +1～2 档递增，且总增幅不超过原版上限 9 kg（20 lb）；
+   *   - 全程封顶不超过失败重量的 85%（向下取档，且严格低于失败重量）。
+   * - 若本轮从未完成过 3×10，回落到失败重量的 80%（向下取档）。
    */
-  function t2ResetWeight(s, w, step, inc, last, e) {
+  var T2_RESET_MAX_ADD = 9;
+  function t2ResetWeight(s, w, step, inc, base3x10, e) {
     var manual = e && e.new10RM !== undefined && e.new10RM !== null && e.new10RM !== '' ? Number(e.new10RM) : NaN;
     if (s && equipOf(s.name, s.equip) === '哑铃') {
       var fine = dumbbellFineInc(s.name, s.equip, inc);
       if (!isNaN(manual) && manual > 0) return dumbbellSnap(manual, fine, 'round');
-      if (!(last > 0)) {
-        var scaled0 = dumbbellSnap(w * 0.85, fine, 'floor');
-        if (scaled0 > 0 && scaled0 < w - 1e-9) return scaled0;
-        return dumbbellNudge(w, -1, fine);
+      if (!(w > 0)) return 0;
+      var capDb = dumbbellSnap(w * 0.85, fine, 'floor');
+      if (!(capDb > 0) || !(capDb < w - 1e-9)) capDb = dumbbellNudge(w, -1, fine);
+      if (!(base3x10 > 0)) {
+        var scaled0 = dumbbellSnap(w * 0.80, fine, 'floor');
+        if (scaled0 > 0 && scaled0 < w - 1e-9) return Math.min(scaled0, capDb);
+        return capDb;
       }
-      var plus1 = dumbbellMove(last, 1, fine);
-      var plus2 = dumbbellMove(last, 2, fine);
-      if (step > 0 && plus2 > plus1 && plus2 < w - 1e-9) return plus2;
-      if (plus1 > 0 && plus1 < w - 1e-9) return plus1;
-      if (last < w - 1e-9) return dumbbellSnap(last, fine, 'floor');
-      var fallbackDb = dumbbellSnap(w * 0.85, fine, 'floor');
-      if (fallbackDb > 0 && fallbackDb < w - 1e-9) return fallbackDb;
-      return dumbbellNudge(w, -1, fine);
+      var dbPlus1 = dumbbellMove(base3x10, 1, fine);
+      if (dbPlus1 > 0 && dbPlus1 <= capDb + 1e-9) return dbPlus1;
+      var dbBase = dumbbellSnap(base3x10, fine, 'floor');
+      if (dbBase > 0 && dbBase <= capDb + 1e-9) return dbBase;
+      return capDb;
     }
     if (!isNaN(manual) && manual > 0) return alignTo(manual, inc);
+    if (!(w > 0)) return 0;
     var bump = step > 0 ? step : (inc > 0 ? inc : 0);
-    if (!(last > 0)) {
-      var scaled = alignTo(w * 0.85, inc);
-      if (scaled > 0 && scaled < w - 1e-9) return scaled;
-      return Math.max(0, alignTo(fix(w - bump), inc));
+    var cap = floorTo(w * 0.85, inc);
+    if (!(cap > 0) || !(cap < w - 1e-9)) cap = Math.max(0, floorTo(fix(w - bump), inc));
+    if (!(base3x10 > 0)) {
+      var scaled = floorTo(w * 0.80, inc);
+      if (scaled > 0 && scaled < w - 1e-9) return Math.min(scaled, cap);
+      return cap;
     }
-    var plus1 = alignTo(fix(last + (step || 0)), inc);
-    var plus2 = alignTo(fix(last + 2 * (step || 0)), inc);
-    if (step > 0 && plus2 > plus1 && plus2 < w - 1e-9) return plus2;
-    if (plus1 > 0 && plus1 < w - 1e-9) return plus1;
-    if (last < w - 1e-9) return alignTo(last, inc);
-    var fallback = alignTo(w * 0.85, inc);
-    if (fallback > 0 && fallback < w - 1e-9) return fallback;
-    return Math.max(0, alignTo(fix(w - bump), inc));
+    var maxAdd = inc > 0 ? floorTo(T2_RESET_MAX_ADD, inc) : T2_RESET_MAX_ADD;
+    var add2 = step > 0 ? Math.min(2 * step, maxAdd > 0 ? maxAdd : 2 * step) : 0;
+    var add1 = step > 0 ? Math.min(step, maxAdd > 0 ? maxAdd : step) : 0;
+    var plus2 = add2 > 0 ? floorTo(fix(base3x10 + add2), inc) : 0;
+    var plus1 = add1 > 0 ? floorTo(fix(base3x10 + add1), inc) : 0;
+    if (plus2 > plus1 && plus2 <= cap + 1e-9) return plus2;
+    if (plus1 > 0 && plus1 <= cap + 1e-9) return plus1;
+    var baseAligned = floorTo(base3x10, inc);
+    if (baseAligned > 0 && baseAligned <= cap + 1e-9) return baseAligned;
+    return cap;
   }
   function adaptiveUp(P, w, a, add, step, inc) {
     var out = { up: step, boost: false, note: '' };
@@ -1672,8 +1681,9 @@
       r.repsKnown = actual != null;
       r.volume = actual == null ? 0 : fix(w * actual);
       var bw2 = equipOf(s.name, s.equip) === '自重';
-      if (done && st.stage === '3×10' && w > 0) r.nextLast3x10 = w;
-      // 原版 GZCLP T2：完成留在当前组次并加重；3×10 → 3×8 → 3×6 退阶重量不变；3×6 失败重置回 3×10（上次完成的 3×10 + 1～2 档，且低于失败重量）。
+      if (done && st.stage === '3×10' && w > 0 && !(st.last3x10 > 0)) r.nextLast3x10 = w;
+      // 原版 GZCLP T2：完成留在当前组次并加重；3×10 → 3×8 → 3×6 退阶重量不变；
+      // 3×6 失败重置回 3×10（以本轮首次完成的 3×10 为基准小幅上调，哑铃 +1 档、杠铃/器械 +1～2 档且 ≤ 9 kg，封顶 ≤ 失败重量 85%，无完成记录回落 80%）。
       if (done && bw2 && st.stage === '3×10') {
         r.judgment = '建议负重'; r.nextStage = '3×10'; r.nextWeight = w;
       } else if (done) {
@@ -1684,7 +1694,7 @@
         r.nextStage = '3×10';
         r.judgment = '重置';
         r.nextWeight = t2ResetWeight(s, w, step, inc, r.nextLast3x10, e);
-        r.nextLast3x10 = r.nextWeight;
+        r.nextLast3x10 = 0;
       } else { r.judgment = '退阶'; r.nextStage = def.next; r.nextWeight = w; }
     } else {
       var t = Number(e.v);
@@ -1988,11 +1998,11 @@
     stageDef: gzStageDef,
     initState: function (s, P) {
       var rk = slotRole(s), w = initWeight(s, P);
-      return { stage: FIRST_STAGE[rk] || '3×15+', weight: w, fail: 0, last3x10: rk === 'assist' ? w : 0 };
+      return { stage: FIRST_STAGE[rk] || '3×15+', weight: w, fail: 0, last3x10: 0 };
     },
     freshState: function (s, weight) {
       var rk = slotRole(s);
-      return { stage: FIRST_STAGE[rk] || '3×15+', weight: weight, fail: 0, last3x10: rk === 'assist' ? weight : 0 };
+      return { stage: FIRST_STAGE[rk] || '3×15+', weight: weight, fail: 0, last3x10: 0 };
     },
     evaluate: gzEvaluate,
     amrapLast: function (role) { return normalizeRole(role) !== 'assist'; }
@@ -5035,7 +5045,7 @@
         { title: 'T2 · 退阶重置', rows: [
           ['3×10 / 3×8 / 3×6', '全部完成', '加重，留在当前组次'],
           ['3×10', '无法完成', '降为 3×8，重量不变'], ['3×8', '无法完成', '降为 3×6，重量不变'],
-          ['3×6', '无法完成', '重置回 3×10。重量 = 上次完成的 3×10 + 1～2 档，且低于这次失败重量'],
+          ['3×6', '无法完成', '重置回 3×10。以本轮首次完成的 3×10 为基准小幅上调（哑铃 +1 档，杠铃/器械 +1～2 档且 ≤ 9 kg，封顶不超过失败重量的 85%）；若本轮未完成过 3×10，按失败重量的 80% 重新起步'],
           ['自重 3×10', '全部完成', '建议改做负重版本，不再显示加重 +0kg']] },
         { title: 'T3', rows: [
           ['3×15+', '末组 AMRAP ≥ 阈值(25)', '加重'], ['3×15+', '末组 AMRAP < 阈值(25)', '重量保持不变'],

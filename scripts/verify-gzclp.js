@@ -116,22 +116,46 @@ check('T2 full：完成留在当前组次并加重', function () {
   assert.strictEqual(to6.nextWeight, 40);
 });
 
-check('T2 full：3×6 失败重置到上次 3×10 + 1～2 档，且低于失败重量', function () {
+check('T2 原版 Cody 口径：3×6 失败以本轮首次完成的 3×10 为基准重置（杠铃 ≤9kg、哑铃 +1 档、无记录 80%、封顶 85%）', function () {
   var db = GZ.defaults(false), s = slotOf(db, 'A1_2');
+  // 杠铃下肢（步幅 5、档位 2.5）：加幅受原版 9 kg 上限约束（向下取 2.5 档 = +7.5 kg），42.5 + 7.5 = 50 <= 62.5*0.85(52.5)
   var two = ev(s, { stage: '3×6', weight: 62.5, fail: 0, last3x10: 42.5 }, { v: '未完成' });
   assert.strictEqual(two.judgment, '重置');
   assert.strictEqual(two.nextStage, '3×10');
-  assert.strictEqual(two.nextWeight, 52.5);
-  assert.ok(two.nextWeight < 62.5);
-  var one = ev(s, { stage: '3×6', weight: 50, fail: 0, last3x10: 40 }, { v: '未完成' });
-  assert.strictEqual(one.nextWeight, 45);
+  assert.strictEqual(two.nextWeight, 50);
+  assert.strictEqual(two.nextLast3x10, 0);
+  // 杠铃下肢：40 + 5 = 45 > cap(50*0.85=42.5)，退回基准 40 <= 42.5
+  var cappedBar = ev(s, { stage: '3×6', weight: 50, fail: 0, last3x10: 40 }, { v: '未完成' });
+  assert.strictEqual(cappedBar.nextWeight, 40);
+  // 杠铃上肢（步幅 2.5、档位 2.5）：+2 档 = +5 kg（≤9 kg），且受 85% 封顶保护
+  var upper = { id: 'u1', role: 'assist', name: '上斜卧推', equip: '杠铃', step: 't2u' };
+  var upTwo = ev(upper, { stage: '3×6', weight: 57.5, fail: 0, last3x10: 40 }, { v: '未完成' });
+  assert.strictEqual(upTwo.nextWeight, 45);
+  var upOne = ev(upper, { stage: '3×6', weight: 50, fail: 0, last3x10: 40 }, { v: '未完成' });
+  assert.strictEqual(upOne.nextWeight, 42.5);
+  // 基准等于失败重量：强制回落到 85% 封顶以下
   var same = ev(s, { stage: '3×6', weight: 42.5, fail: 0, last3x10: 42.5 }, { v: '未完成' });
+  assert.strictEqual(same.nextWeight, 35);
   assert.ok(same.nextWeight < 42.5, String(same.nextWeight));
+  // 手动填写 new10RM 优先采纳
   var manual = ev(s, { stage: '3×6', weight: 60, fail: 0, last3x10: 40 }, { v: '未完成', new10RM: 50 });
   assert.strictEqual(manual.nextWeight, 50);
+  // 本轮从未完成过 3×10：回落到失败重量的 80%（向下取档）
   var none = ev(s, { stage: '3×6', weight: 60, fail: 0, last3x10: 0 }, { v: '未完成' });
-  assert.strictEqual(none.nextWeight, 50);
+  assert.strictEqual(none.nextWeight, 47.5);
   assert.ok(none.nextWeight < 60);
+  // 哑铃单只：+1 档即对应双手 +4~5 kg（≈+9~11 lb），不叠加 2 档；封顶 ≤ 85%；无完成记录回落 80%
+  var dbPress = slotOf(db, 'A2_2'); // 坐姿哑铃推肩
+  assert.strictEqual(dbPress.name, '坐姿哑铃推肩');
+  var dbNoBase = ev(dbPress, { stage: '3×6', weight: 27.5, fail: 0, last3x10: 0 }, { v: '未完成' });
+  assert.strictEqual(dbNoBase.nextWeight, 20);
+  assert.strictEqual(dbNoBase.nextLast3x10, 0);
+  var dbPlus1 = ev(dbPress, { stage: '3×6', weight: 30, fail: 0, last3x10: 20 }, { v: '未完成' });
+  assert.strictEqual(dbPlus1.nextWeight, 22.5);
+  var dbCapped = ev(dbPress, { stage: '3×6', weight: 27.5, fail: 0, last3x10: 22.5 }, { v: '未完成' });
+  assert.strictEqual(dbCapped.nextWeight, 22.5);
+  var dbManual = ev(dbPress, { stage: '3×6', weight: 27.5, fail: 0, last3x10: 0 }, { v: '未完成', new10RM: 22.5 });
+  assert.strictEqual(dbManual.nextWeight, 22.5);
 });
 
 check('T2 自重完成 3×10 建议负重', function () {
@@ -162,7 +186,7 @@ check('T3 原版：未达阈值保持原重（不自动减轻），达到阈值�
   assert.ok(curl);
 });
 
-check('回放记住上次完成的 3×10，并在 3×6 失败时用它重置', function () {
+check('回放只记本轮首次完成的 3×10，未完成起步重与重置起点都不污染 last3x10', function () {
   var db = GZ.defaults(false);
   var steps = ['完成', '未完成', '完成', '完成', '未完成', '完成', '未完成'];
   db.records = steps.map(function (v, i) {
@@ -172,11 +196,39 @@ check('回放记住上次完成的 3×10，并在 3×6 失败时用它重置', f
   var rp = GZ.replay(GZ.normalize(db));
   var st = rp.states.B2_2;
   assert.strictEqual(st.stage, '3×10');
-  assert.strictEqual(st.weight, 52.5);
-  assert.strictEqual(st.last3x10, 52.5);
+  assert.strictEqual(st.weight, 50);
+  assert.strictEqual(st.last3x10, 0);
   var last = rp.sessions[rp.sessions.length - 1].items.filter(function (it) { return it.slotId === 'B2_2'; })[0];
   assert.strictEqual(last.judgment, '重置');
-  assert.strictEqual(last.nextWeight, 52.5);
+  assert.strictEqual(last.nextWeight, 50);
+
+  // 哑铃 T2：首周 3×10 @ 22.5 直接失败 → 3×8 @ 22.5 完成 → 3×8 @ 25 失败 → 3×6 @ 25 完成 → 3×6 @ 27.5 失败
+  // 全程未完成过 3×10，不得把 22.5 当成已完成基准推到 25；应按 80% 向下取哑铃档重置为 20 kg
+  var db2 = GZ.normalize(GZ.defaults(false));
+  slotOf(db2, 'A2_2').init = { type: 'fixed', value: 22.5 };
+  var a2Steps = ['未完成', '完成', '未完成', '完成', '未完成'];
+  db2.records = a2Steps.map(function (v, i) {
+    return { id: 'a2_' + i, date: '2026-03-' + String(i + 1).padStart(2, '0'), day: 'A2', createdAt: i + 1,
+      entries: { A2_1: { v: 3 }, A2_2: { v: v }, A2_3: { v: '完成' }, A2_4: { v: 20 }, A2_5: { v: 20 } } };
+  });
+  var rp2 = GZ.replay(db2);
+  assert.strictEqual(rp2.states.A2_2.stage, '3×10');
+  assert.strictEqual(rp2.states.A2_2.weight, 20);
+  assert.strictEqual(rp2.states.A2_2.last3x10, 0);
+
+  // 哑铃 T2：多次完成 3×10（20 → 22.5 → 25）后退阶并在 3×6 @ 30 失败 → 保留首次完成的 20 kg 为基准，+1 档重置到 22.5 kg
+  var db3 = GZ.normalize(GZ.defaults(false));
+  slotOf(db3, 'B1_2').init = { type: 'fixed', value: 20 };
+  var b1Steps = ['完成', '完成', '完成', '未完成', '完成', '未完成', '未完成'];
+  db3.records = b1Steps.map(function (v, i) {
+    return { id: 'b1_' + i, date: '2026-04-' + String(i + 1).padStart(2, '0'), day: 'B1', createdAt: i + 1,
+      entries: { B1_1: { v: 3 }, B1_2: { v: v }, B1_3: { v: '完成' }, B1_4: { v: 20 }, B1_5: { v: 20 } } };
+  });
+  var rp3 = GZ.replay(db3);
+  assert.strictEqual(rp3.sessions[2].items.filter(function (it) { return it.slotId === 'B1_2'; })[0].nextLast3x10, 20);
+  assert.strictEqual(rp3.states.B1_2.stage, '3×10');
+  assert.strictEqual(rp3.states.B1_2.weight, 22.5);
+  assert.strictEqual(rp3.states.B1_2.last3x10, 0);
 });
 
 check('去除 8 周自动轮换：满 8 周进入第 9 周仍按原版 GZCLP 延续原动作与阶段（含旧档案 autoRotate=true）', function () {
