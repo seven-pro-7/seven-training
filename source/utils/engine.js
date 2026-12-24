@@ -2,7 +2,7 @@
  * 综合力量与体能训练计划引擎（小程序 / H5 共用）
  *
  * 架构边界：
- *  1. 共享用户基础数据底座（BASE_KEYS）：oneRM（四大项基础 1RM）、bodyWeight、barWeight、plates、rounding、shareProfile
+ *  1. 共享用户基础数据底座（BASE_KEYS）：oneRM（四大项基础 1RM）、bodyWeight、heightCm、barWeight、plates、rounding、shareProfile
  *     —— 全计划共用，切换计划保持不变，作为所有计划的统一换算基础。
  *  2. 底座通用换算层（weightFromBase / baseOneRM / repRangePct）：
  *     —— 完全脱离 GZCLP 与任何具体计划，按「基础 1RM × 动作生物力学系数 × 计划声明的目标强度」换算并按器材物理档位取整。
@@ -427,6 +427,7 @@
       rounding: 2.5,
       barWeight: START_LOAD['杠铃'],
       bodyWeight: null,
+      heightCm: null,
       plates: [25, 20, 15, 10, 5, 2.5, 1.25],
       totalWeeks: 8,
       deloadEnabled: true,
@@ -877,6 +878,8 @@
   function normalize(db) {
     if (!usableDb(db)) return emptyProfile();
     normalizePrograms(db);
+    var cm = db.params.heightCm;
+    db.params.heightCm = Number.isFinite(cm) && cm >= 50 && cm <= 260 ? Math.round(cm * 10) / 10 : null;
     if (!db.programs.length) {
       var empty = emptyProfile();
       db.params = Object.assign({}, empty.params, pickKeys(db.params, BASE_KEYS));
@@ -1734,7 +1737,7 @@
    *   oneRMProfile 仅作为跨计划 1RM 档案参考视图（展示底座 1RM 与各计划历史实测 e1RM），不再跨计划反向覆盖其他计划的起步换算。
    */
   var LEGACY_PID = 'p-gzclp-1';
-  var BASE_KEYS = ['oneRM', 'bodyWeight', 'barWeight', 'plates', 'rounding', 'shareProfile'];
+  var BASE_KEYS = ['oneRM', 'bodyWeight', 'heightCm', 'barWeight', 'plates', 'rounding', 'shareProfile'];
   var PLAN_KEYS = ['tmRatio', 'steps', 't3Threshold', 'totalWeeks', 'weeksPerCycle', 'deloadEnabled', 'deloadEvery', 't1FailLimit', 'adaptive', 'autoRotate', 'progression'];
   var W531_PLAN_KEYS = ['tmRatio', 'totalWeeks', 'weeksPerCycle', 'progression'];
   var GENERIC_PLAN_KEYS = ['totalWeeks', 'weeksPerCycle', 'progression'];

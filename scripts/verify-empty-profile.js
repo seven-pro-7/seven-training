@@ -13,6 +13,12 @@ assert.deepEqual(GZ.buildReview(db).rules, []);
 assert.deepEqual(GZ.replay(db).counts, {});
 assert.throws(() => GZ.saveRecord(db, { day: 'A1', entries: {} }), /选择计划/);
 assert.equal(db.params.bodyWeight, null);
+assert.equal(db.params.heightCm, null);
+for (const [input, expected] of [[172.57, 172.6], [0, null], [Infinity, null], [261, null], ['170', null]]) {
+  const profile = GZ.emptyProfile();
+  profile.params.heightCm = input;
+  assert.equal(GZ.normalize(profile).params.heightCm, expected);
+}
 assert.ok(Object.values(db.params.oneRM).every(value => value === null));
 assert.throws(() => GZ.startProgram(db, {}));
 assert.equal(db.programs.length, 0);
