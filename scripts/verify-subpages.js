@@ -235,6 +235,30 @@ function verifyMiniprogram() {
   assert.ok(!trainReload.data.qm.restActive && !trainReload.data.log, '列表倒计时到期后自动收起');
   trainReload.openLog(slotId);
   assert.strictEqual(trainReload.data.log.dots.filter(dot => dot.cls === 'done').length, 2);
+
+  // 2.7) 按目标补齐和逐组进入末组共用选择器，空白与实际完成 0 次不能混淆。
+  const actualPickers = trainWxml.match(/<picker class="actual-picker"[^>]*>\s*<template is="actual-reps"[^>]*\/>\s*<\/picker>/g) || [];
+  assert.strictEqual(actualPickers.length, 2, '两个末组入口均使用独立选择框，不套用步进器的宽度限制');
+  assert.match(trainWxml, /<text wx:if="{{value === ''}}" class="actual-placeholder">{{placeholder}}<\/text>\s*<block wx:else>/);
+  trainReload.onLogTargetComplete();
+  assert.strictEqual(trainReload.data.log.screen, 'gate');
+  assert.strictEqual(trainReload.data.log.gateReps, '');
+  assert.strictEqual(trainReload.data.log.gateCanSave, false);
+  trainReload.onLogGateReps({ detail: { value: 0 } });
+  assert.strictEqual(trainReload.data.log.gateReps, '0');
+  assert.strictEqual(trainReload.data.log.gateCanSave, true);
+  trainReload.onLogGateCancel();
+  const penultimate = trainReload.data.log.dots.length - 2;
+  trainReload.onLogDot({ currentTarget: { dataset: { i: penultimate } } });
+  assert.ok(trainReload.data.log.amrap && trainReload.data.log.restActive);
+  assert.strictEqual(trainReload.data.log.reps, '');
+  assert.strictEqual(trainReload.data.log.repsPh, '选择次数');
+  assert.strictEqual(trainReload.data.log.canSave, false);
+  trainReload.onLogReps({ detail: { value: 5 } });
+  trainReload.tickRest();
+  assert.strictEqual(trainReload.data.log.reps, '5');
+  assert.strictEqual(trainReload.data.log.canSave, true);
+  trainReload.logSkipRest();
   trainReload.logBack();
 
   // 3) plan -> session-detail -> openShare -> plan opens kept share-sheet without stacking
