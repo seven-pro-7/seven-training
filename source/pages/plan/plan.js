@@ -93,7 +93,7 @@ function decoratePlanRows(vm, phase, doingDay) {
 Page(authGate.withGuestPrompts([
   'toggleWizard', 'onWizIntent', 'onWizPlace', 'onWizFreq', 'onWizExp',
   'onPlace', 'toggleExtraFilters', 'onExtraFilter', 'clearExtraFilters',
-  'openPreview', 'onPreviewDay', 'openPreviewGuide', 'goSetOneRM'
+  'showPreview', 'onPreviewDay', 'openPreviewGuide', 'goSetOneRM'
 ], {
   data: {
     ready: false,
@@ -147,7 +147,7 @@ Page(authGate.withGuestPrompts([
   onLoad() {
     this._unsubCloud = cloud.subscribe((_st, evt) => {
       if (!evt) return;
-      if (evt.dataChanged || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
+      if (evt.dataChanged || evt.switchedAccount || (this.data.bootLoading && (evt.type === 'synced' || evt.type === 'error' || evt.type === 'logout'))) {
         this.refresh();
       }
     });
@@ -226,6 +226,7 @@ Page(authGate.withGuestPrompts([
   },
   refresh() {
     const db = store.load();
+    if (this.data.preview) this.refreshPreview(db);
     const hasPlan = !!(db.days && db.days.length);
     if (!hasPlan && !this._forceCatalog && cloud.isSignedIn() && cloud.isBootstrapping()) {
       this.setData({ ready: true, bootLoading: true, hasPlan: false, vm: null });
@@ -516,7 +517,8 @@ Page(authGate.withGuestPrompts([
   // ---------- 预览动作图解与计划详情 ----------
   openPreviewGuide(e) {
     const name = e.currentTarget.dataset.name;
-    if (!name) return;
+    const day = this.data.preview && this.data.preview.days[this.data.previewDayIdx];
+    if (!day || !day.slots.some((slot) => slot.name === name)) return;
     const db = store.load();
     const guide = Guide.detail(name, GZ.libFindIn(db, name));
     this.setData({ guideSheet: { name, guide } });
@@ -526,12 +528,23 @@ Page(authGate.withGuestPrompts([
   },
 
   openPreview(e) {
-    const id = e.currentTarget.dataset.id;
-    const db = store.load();
+    // 在登录提示前记录选择时的上下文；登录、同步和设置页返回只更新展示，不替用户确认切换。
+    this.showPreview({
+      id: e.currentTarget.dataset.id,
+      accountId: store.getAccountId(),
+      pid: this.data.activeProgram && this.data.activeProgram.id
+    });
+  },
+  showPreview(selection) {
+    this._previewSelection = selection;
+    this.refreshPreview(store.load(), 0);
+  },
+  refreshPreview(db, dayIdx = this.data.previewDayIdx) {
+    const id = this._previewSelection.id;
     const preview = GZ.templatePreview(db, id);
-    if (!preview) return;
+    if (!preview) return this.closePreview();
     const meta = GZ.templateCatalog().find((c) => c.id === preview.id) || {};
-    const inst = (GZ.programList(db) || []).find((p) => GZ.templateKey(p.template) === preview.id && p.status !== 'ended') || null;
+    const inst = this.previewProgram(db, preview.id);
     preview.gearNote = meta.gear || '';
     preview.restNote = meta.rest || '';
     preview.minutesText = meta.minutes ? (meta.minutes + ' 分钟/练') : '';
@@ -540,63 +553,65 @@ Page(authGate.withGuestPrompts([
     preview.recovery = meta.recovery || '';
     preview.guidance = meta.guidance || '';
     preview.reference = meta.reference || '';
-    preview.inst = inst;
-    this.setData({ preview, previewDayIdx: 0 });
+    preview.inst = inst ? GZ.programList(db).find((p) => p.id === inst.id) : null;
+    const previewDayIdx = preview.days[dayIdx] ? dayIdx : 0;
+    const guide = this.data.guideSheet;
+    const day = preview.days[previewDayIdx];
+    this.setData({
+      preview, previewDayIdx,
+      guideSheet: guide && day && day.slots.some((slot) => slot.name === guide.name) ? guide : null
+    });
   },
-  closePreview() { this.setData({ preview: null, guideSheet: null }); },
-  onPreviewDay(e) { this.setData({ previewDayIdx: Number(e.currentTarget.dataset.i) || 0 }); },
+  previewProgram(db, id) {
+    // 与引擎 templatePreview 一致：同模板有多个实例时，优先当前实例。
+    const matches = (db.programs || []).filter((p) => GZ.templateKey(p.template) === id && p.status !== 'ended');
+    return matches.find((p) => p.id === GZ.activePid(db)) || matches[0] || null;
+  },
+  closePreview() {
+    this._previewSelection = null;
+    this.setData({ preview: null, guideSheet: null });
+  },
+  onPreviewDay(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    if (this.data.preview && this.data.preview.days[i]) this.setData({ previewDayIdx: i });
+  },
   goSetOneRM() {
-    this.setData({ preview: null });
+    if (!this.data.preview || !this.data.preview.needsMax) return;
     wx.navigateTo({ url: '/pages/settings/settings' });
   },
   startSelectedPlan() {
-    if (!authGate.requireLogin(this, () => {
-      if (store.load().days.length) {
-        this.closePreview();
-        this.refresh();
-        wx.showToast({ title: '已恢复原有计划', icon: 'none' });
-        return;
-      }
-      this.startSelectedPlan();
-    }, {
+    const selection = this._previewSelection;
+    if (!selection || !this.data.preview) return;
+    if (!authGate.requireLogin(this, () => this.startSelectedPlan(), {
       title: '开启训练计划前，请先微信登录',
-      reason: '登录后自动保存计划和训练进度。',
-      skipRefreshBeforeResume: true
+      reason: '登录后自动保存计划和训练进度。'
     })) return;
-    const preview = this.data.preview;
-    if (!preview) return;
     const db = store.load();
-    if (preview.live) {
-      const target = (db.programs || []).find((p) => GZ.templateKey(p.template) === preview.id && p.status !== 'ended');
-      if (target) {
-        try {
-          if (target.status === 'paused' || !target.active) GZ.resumeProgram(db, target.id);
-          store.save(db);
-          store.saveOpen(null);
-          this.cycle = undefined;
-          this.setData({ preview: null, mode: 'current' });
-          this.refresh();
-          wx.showToast({ title: '已切换到 ' + target.name, icon: 'success' });
-          wx.switchTab({ url: '/pages/train/train' });
-          return;
-        } catch (err) {
-          wx.showToast({ title: err.message || '切换失败', icon: 'none' });
-          return;
-        }
-      }
-    }
-    try {
-      const def = GZ.templateDef(db, preview.id);
-      GZ.startProgram(db, def);
-      store.save(db);
-      store.saveOpen(null);
-      this.cycle = undefined;
-      this.setData({ preview: null, mode: 'current' });
+    if (cloud.isBootstrapping() || store.isReadFailed()) return;
+    const pid = GZ.activePid(db);
+    if (selection.pid !== pid || (selection.accountId && selection.accountId !== store.getAccountId())) {
+      this.closePreview();
+      this.setData({ mode: 'current' });
       this.refresh();
-      wx.showToast({ title: '已开始 ' + preview.name, icon: 'success' });
+      if (pid) wx.showToast({ title: '已恢复原有计划', icon: 'none' });
+      return;
+    }
+    const target = this.previewProgram(db, GZ.templateKey(selection.id));
+    try {
+      if (!target || target.id !== pid || target.status === 'paused') {
+        if (target) GZ.resumeProgram(db, target.id);
+        else GZ.startProgram(db, GZ.templateDef(db, selection.id));
+        if (!store.save(db)) throw new Error('未能保存计划，请重试');
+        if (GZ.activePid(db) !== pid) store.saveOpen(null);
+      }
+      this.cycle = undefined;
+      this.closePreview();
+      this.setData({ mode: 'current' });
+      this.refresh();
+      wx.showToast({ title: (target ? '已切换到 ' : '已开始 ') + GZ.activeProgram(db).name, icon: 'success' });
       wx.switchTab({ url: '/pages/train/train' });
     } catch (err) {
-      wx.showToast({ title: (err && err.message) || '创建计划失败', icon: 'none', duration: 2400 });
+      wx.showToast({ title: (err && err.message) || (target ? '切换失败' : '创建计划失败'), icon: 'none', duration: 2400 });
     }
   },
   onSwitchProgram(e) {
@@ -606,9 +621,10 @@ Page(authGate.withGuestPrompts([
       reason: '登录微信后即可同步管理多套训练计划'
     })) return;
     const db = store.load();
+    if (pid === GZ.activePid(db)) return;
     try {
       GZ.switchProgram(db, pid);
-      store.save(db);
+      if (!store.save(db)) throw new Error('未能保存计划，请重试');
       store.saveOpen(null);
       this.cycle = undefined;
       this.setData({ preview: null, mode: 'current' });
