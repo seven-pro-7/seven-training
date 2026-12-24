@@ -1,3 +1,4 @@
+const Poster = require('../../utils/poster-share');
 const Art = require('../../utils/character-art');
 const { W, H } = require('../../utils/recap-cards');
 const { THEMES } = require('../../utils/recap');
@@ -60,6 +61,7 @@ Component({
     }
   },
   methods: {
+    ...Poster.actions,
     noop() {},
     reset() {
       this._job = null;
@@ -90,7 +92,7 @@ Component({
       const job = this._job = {};
       const current = () => job === this._job;
       const fail = () => { if (current()) this.setData({ failed: true }); };
-      this.setData({ theme, image: '', saving: false, failed: false, empty }, () => {
+      this.setData({ ...Poster.options(), theme, image: '', saving: false, failed: false, empty }, () => {
         if (empty || !current()) return;
         this.createSelectorQuery().select('#characterPoster').fields({ node: true }).exec(res => {
           if (!current()) return;
@@ -107,44 +109,6 @@ Component({
           }).catch(fail);
         });
       });
-    },
-    onPreview() {
-      if (this._job && this.data.image) wx.previewImage({ urls: [this.data.image] });
-    },
-    onSave() {
-      const job = this._job;
-      const filePath = this.data.image;
-      if (!job || !filePath || this.data.saving) return;
-      this.setData({ saving: true });
-      const finish = title => {
-        if (job !== this._job) return;
-        this.setData({ saving: false });
-        if (title) wx.showToast({ title, icon: 'none' });
-      };
-      const save = retry => {
-        if (job !== this._job) return;
-        wx.saveImageToPhotosAlbum({
-          filePath,
-          success: () => finish('已保存到相册'),
-          fail: err => {
-            if (job !== this._job) return;
-            if (/cancel/i.test(err.errMsg)) return finish();
-            if (retry || !/auth|deny|permission/i.test(err.errMsg)) return finish('保存失败，请重试');
-            wx.showModal({
-              title: '需要相册权限', content: '请在设置中允许保存图片到相册。', confirmText: '去设置',
-              success: res => {
-                if (job !== this._job || !res.confirm) return finish();
-                wx.openSetting({
-                  success: r => r.authSetting['scope.writePhotosAlbum'] ? save(true) : finish('未开启相册权限'),
-                  fail: () => finish('无法打开设置')
-                });
-              },
-              fail: () => finish('请检查相册权限')
-            });
-          }
-        });
-      };
-      save(false);
     }
   }
 });

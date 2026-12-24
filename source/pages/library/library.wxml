@@ -1,3 +1,4 @@
+<page-meta page-style="{{(detail || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <import src="../exercise-guide.wxml" />
 <view class="page">
   <view class="seg lib-seg">
@@ -47,6 +48,7 @@
   </block>
 
   <view class="mask" wx:if="{{detail}}" bindtap="closeDetail">
+    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet lib-guide-sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="sheet-title">{{detail.row.name}}</view>

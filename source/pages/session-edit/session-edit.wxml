@@ -1,3 +1,4 @@
+<page-meta page-style="{{(authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="sub-page" wx:if="{{vm}}">
   <view class="sub-body">
     <text class="sub-kicker">{{vm.day}} {{vm.dayName}} · {{weekText}}</text>

@@ -1,3 +1,4 @@
+<page-meta page-style="{{(authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page">
   <view class="sec-h">我的账号</view>
   <view class="card acct-card acct-guest" wx:if="{{!signedIn}}" bindtap="onOpenLogin" aria-role="button" aria-label="微信登录">

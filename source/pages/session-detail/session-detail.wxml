@@ -1,3 +1,4 @@
+<page-meta page-style="{{(shareOpen || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="sub-page" wx:if="{{detail}}">
   <view class="sub-body">
     <view class="sub-title">{{detail.dateText}}</view>

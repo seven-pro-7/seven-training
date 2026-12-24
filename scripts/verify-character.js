@@ -247,10 +247,12 @@ async function verifyPoster({ body, cardio }) {
   Art.drawPoster(portrait, profile, Character.summary(facts(cardio), []), 'light', null);
   assert.ok(portrait.texts.includes('70 分钟'));
   let component, saves = 0, hidden = false;
-  const pending = [], notices = [];
+  const pending = [], notices = [], menus = [];
   global.Component = c => { component = c; };
   global.wx = {
     cloud: { downloadFile: o => o.fail() },
+    getAppBaseInfo: () => ({ SDKVersion: '3.8.2' }),
+    showShareImageMenu: o => menus.push(o),
     hideTabBar: () => { hidden = true; }, showTabBar: () => { hidden = false; },
     canvasToTempFilePath: o => pending.push(o),
     saveImageToPhotosAlbum(o) {
@@ -278,10 +280,16 @@ async function verifyPoster({ body, cardio }) {
   pending[1].success({ tempFilePath: 'dark.png' });
   pending[0].success({ tempFilePath: 'light.png' });
   assert.strictEqual(sheet.data.image, 'dark.png', '旧主题不得覆盖新图');
+  sheet.onShare();
+  assert.strictEqual(menus[0].path, 'dark.png');
+  menus[0].fail({ errMsg: 'cancel' });
+  assert.strictEqual(saves, 0);
   sheet.onSave();
   assert.strictEqual(saves, 2);
   assert.deepStrictEqual(notices, ['已保存到相册']);
   component.lifetimes.detached.call(sheet);
+  sheet.onShare();
+  assert.strictEqual(menus.length, 1);
   assert.strictEqual(hidden, false);
   console.log('ok  双主题、隐私、长昵称与头像失败、异步导出竞态、相册授权重试');
 }

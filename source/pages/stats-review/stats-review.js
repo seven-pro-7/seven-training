@@ -295,7 +295,7 @@ Page({
     const id = e.currentTarget.dataset.id;
     if (!id) return;
     this.stopJourney();
-    this.setData({ shareOpen: true, shareKind: 'session', shareRecordId: id, shareWeek: 0, shareYm: '' });
+    this.setData({ shareOpen: true, shareKind: 'day', shareRecordId: id, shareWeek: 0, shareYm: '' });
   },
 
   deleteSession(e) {

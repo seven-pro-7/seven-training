@@ -1,3 +1,4 @@
+<page-meta page-style="{{(shareOpen) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page">
   <view class="card stats-boot" wx:if="{{bootLoading}}">
     <view class="stats-boot-bar"></view>

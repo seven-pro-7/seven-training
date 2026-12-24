@@ -1,3 +1,4 @@
+<page-meta page-style="{{(periodSheetOpen || badgeOpen) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page">
   <view class="card stats-boot" wx:if="{{bootLoading}}">
     <view class="stats-boot-bar"></view>
@@ -91,7 +92,7 @@
   </block>
 
   <!-- 切换本周/本月周期挑战弹窗 -->
-  <view class="sheet-mask" wx:if="{{periodSheetOpen}}" bindtap="closePeriodSheet"></view>
+  <view class="sheet-mask" catchtouchmove="noop" wx:if="{{periodSheetOpen}}" bindtap="closePeriodSheet"></view>
   <view class="period-sheet" wx:if="{{periodSheetOpen}}">
     <view class="ps-head">
       <text class="ps-title">{{periodSheetTitle}}</text>
@@ -116,7 +117,7 @@
   </view>
 
   <!-- 成就纪念卡弹窗 -->
-  <view class="sheet-mask" wx:if="{{badgeOpen}}" bindtap="closeBadgeCard"></view>
+  <view class="sheet-mask" catchtouchmove="noop" wx:if="{{badgeOpen}}" bindtap="closeBadgeCard"></view>
   <view class="badge-modal" wx:if="{{badgeOpen}}">
     <view class="row between" style="margin-bottom: 18rpx">
       <text class="bm-title">{{badgeItem ? badgeItem.title : '成就纪念卡'}}</text>
