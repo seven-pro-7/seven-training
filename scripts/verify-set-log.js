@@ -180,58 +180,23 @@ check('末组不预填规定次数，空白和空格都不能记下，0 可以',
   assert.strictEqual(zero.entry.groups[it.sets - 1].reps, 0);
 });
 
-check('组图标：当前组用步进器，前缀用各组目标，已记只选中', function () {
+check('按目标记组只消费当前组；末组预调、撤销和重新点亮保留实做次数', function () {
   var db = GZ.normalize(GZ.defaults(false));
   var squat = item(db, 'A1', 'A1_1');
-  var en = { groups: [] };
-  var touched = SL.planIconTap(squat, en, { index: 0, stepperDirty: true, stepperReps: 4, closesSession: false });
-  assert.strictEqual(touched.kind, 'write');
-  assert.strictEqual(touched.additions.length, 1);
-  assert.strictEqual(touched.additions[0].reps, 4);
-  var plain = SL.planIconTap(squat, en, { index: 0, stepperDirty: false, stepperReps: 4, closesSession: false });
-  assert.strictEqual(plain.additions[0].reps, SL.prescribedReps(squat, 0));
-  var mid = { groups: [{ reps: 4, weight: squat.weight }] };
-  var prefix = SL.planIconTap(squat, mid, { index: 2, stepperDirty: true, stepperReps: 9, closesSession: false });
-  assert.strictEqual(prefix.kind, 'write');
-  assert.strictEqual(prefix.additions.length, 2);
-  assert.strictEqual(prefix.additions[0].index, 1);
-  assert.strictEqual(prefix.additions[0].reps, 9);
-  assert.strictEqual(prefix.additions[1].reps, SL.prescribedReps(squat, 2));
-  assert.strictEqual(mid.groups[0].reps, 4);
-  assert.strictEqual(SL.planIconTap(squat, mid, { index: 0 }).kind, 'select');
-});
-
-check('组图标点 AMRAP 只开门禁，主按钮明确提交也不按目标写末组', function () {
-  var db = GZ.normalize(GZ.defaults(false));
-  var squat = item(db, 'A1', 'A1_1');
-  assert.strictEqual(SL.isAmrapIndex(squat, squat.sets - 1), true);
-  var gate = SL.planIconTap(squat, { groups: [] }, { index: squat.sets - 1, stepperDirty: true, stepperReps: 8, explicit: true, closesSession: true });
-  assert.strictEqual(gate.kind, 'gate');
-  assert.ok(!gate.additions);
-  assert.strictEqual(gate.hint, '点组图标只选中末组，不按目标记下。');
-  var early = SL.planIconTap(squat, { groups: [{ reps: 3, weight: squat.weight }] }, { index: squat.sets - 1 });
-  assert.strictEqual(early.kind, 'gate');
-  assert.strictEqual(SL.iconWouldClose([{ slotId: 'A1_1', logged: false }, { slotId: 'A1_2', logged: true }], squat, { groups: [] }, squat.sets - 1), false);
-});
-
-check('会收口整节的非 AMRAP 组图标要确认，主按钮不再确认', function () {
-  var db = GZ.normalize(GZ.defaults(false));
-  var rdl = item(db, 'A1', 'A1_2');
-  assert.strictEqual(SL.isAmrapIndex(rdl, rdl.sets - 1), false);
-  var items = [
-    { slotId: 'A1_1', logged: true, skip: false },
-    { slotId: 'A1_2', logged: false, skip: false },
-    { slotId: 'A1_3', logged: true, skip: false }
-  ];
-  assert.strictEqual(SL.iconWouldClose(items, rdl, { groups: [] }, rdl.sets - 1), true);
-  assert.strictEqual(SL.iconWouldClose(items, rdl, { groups: [] }, 0), false);
-  var ask = SL.planIconTap(rdl, { groups: [] }, { index: rdl.sets - 1, closesSession: true });
-  assert.strictEqual(ask.kind, 'confirm');
-  assert.strictEqual(ask.additions.length, rdl.sets);
-  var cta = SL.planIconTap(rdl, { groups: [] }, { index: rdl.sets - 1, closesSession: true, explicit: true });
-  assert.strictEqual(cta.kind, 'write');
-  assert.strictEqual(SL.skipWouldClose(items, { slotId: 'A1_2', skip: false }), true);
-  assert.strictEqual(SL.skipWouldClose(items, { slotId: 'A1_2', skip: true }), false);
+  var last = squat.sets - 1;
+  var en = SL.setGroupTarget({ groups: [] }, squat, last, { reps: 8, weight: squat.weight, scope: 'one' });
+  assert.strictEqual(SL.groupTarget(squat, en, last).amrap, true);
+  assert.strictEqual(SL.commitBatch(en, squat, [{ index: last, reps: 8 }]).reason, 'order');
+  for (var i = 0; i <= last; i++) {
+    var target = SL.groupTarget(squat, en, i);
+    assert.strictEqual(target.reps, i === last ? 8 : squat.reps);
+    en = SL.commitBatch(en, squat, [{ index: i, reps: target.reps, weight: target.weight, scope: 'one' }]).entry;
+    assert.strictEqual(en.groups.length, i + 1);
+  }
+  assert.strictEqual(en.v, 8);
+  var undone = SL.undoLast(en, squat, { oneOnly: true }).entry;
+  assert.strictEqual(undone.v, null);
+  assert.strictEqual(SL.groupTarget(squat, undone, last).reps, 8);
 });
 
 check('happy 只在第一次真正保存时播，改历史和写入失败不播', function () {

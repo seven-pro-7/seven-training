@@ -6,7 +6,7 @@
 }
 .ge-top, .ge-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
 .ge-top .sheet-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.ge-cancel, .ge-pick, .ge-step, .ge-sheet .seg-i {
+.ge-cancel, .ge-pick, .ge-step {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -38,7 +38,5 @@
 }
 .ge-value:focus { background: var(--fill-active); }
 .ge-placeholder { font-size: var(--fs-sub); font-weight: 400; color: var(--label2); }
-.ge-scope-label { margin: 20rpx 0 16rpx; font-weight: 600; }
-.ge-scope .seg-i { padding: 0; }
 .ge-sheet .sheet-btns { margin-top: 12rpx; background: var(--card); }
 .ge-sheet .btn-ghost { min-height: 44px; }

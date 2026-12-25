@@ -1,4 +1,4 @@
-// 今天页只顺序记组。目标留在草稿里；已做组的实际数据只通过更正修改。
+// 今天页顺序记组。调重同步计划，次数只改本组，已记组的实做数据只通过更正修改。
 const SL = require('../../utils/set-log.js');
 const GZ = require('../../utils/engine.js');
 const store = require('../../utils/store.js');
@@ -7,7 +7,7 @@ const authGate = require('../../utils/auth-gate.js');
 function toast(title) { wx.showToast({ title, icon: 'none' }); }
 
 function ready(page, resume) {
-  if (page._writing || page._saving || page._groupConfirm || page.data.closeConfirm) return false;
+  if (page._writing || page._saving) return false;
   const { programId, day } = page;
   return authGate.requireLogin(page, () => {
     if (page.programId === programId && page.day === day) resume();
@@ -28,11 +28,12 @@ function current(page, slot) {
 
 function canChangePlan(page, vm, it, en) {
   return !!it.canAdjust && !page.recordId && !vm.editing && !vm.deload && !it.editing &&
-    !it.trial && !it.sub && !en.ex && !it.changed && !it.isBW && !it.isCardio &&
-    it.inputType !== 'wave' && it.inputType !== 'deload' && !(it.scheme && it.scheme.link);
+    !it.trial && !it.sub && !en.ex && !it.isBW && !it.isCardio &&
+    it.inputType !== 'wave' && it.inputType !== 'deload' &&
+    !(it.scheme && (it.scheme.link || it.scheme.powerLink));
 }
 
-// 确认后先核对活动计划及处方，避免同模板的另一个计划复用 slotId。
+// 保存前核对活动计划及处方，避免同模板的另一个计划复用 slotId。
 // db 是 store.load 返回的副本，只有草稿落盘成功才允许写回。
 function preparePlan(page, editor, weight) {
   const db = page.db();
@@ -41,11 +42,11 @@ function preparePlan(page, editor, weight) {
   const it = vm.items.find((item) => item.slotId === editor.slot);
   if (!it || vm.locked || vm.week !== editor.week || it.name !== editor.name ||
       !canChangePlan(page, vm, it, page.entry(editor.slot))) return null;
-  const result = GZ.adjustSlot(db, editor.day, editor.slot, weight, { syncSiblings: false });
+  const result = GZ.adjustSlot(db, editor.day, editor.slot, weight);
   return result.error ? null : () => !result.changed || store.save(db);
 }
 
-// replaceEntry 原地替换，必须先留一份旧值。先存草稿，再写已确认的计划。
+// replaceEntry 原地替换，必须先留一份旧值。先存草稿，再写计划。
 function persist(page, slot, next, afterPersist) {
   const before = Object.assign({}, page.entry(slot));
   const actuals = page._missBuffer && page._missBuffer[slot];
@@ -59,31 +60,46 @@ function persist(page, slot, next, afterPersist) {
   return false;
 }
 
-function open(page, ctx, i, scope) {
+function usesWeight(it) {
+  return !it.isBW && !it.isCardio && (it.canAdjust || it.inputType === 'wave');
+}
+
+function validWeight(it, weight) {
+  // 负重引体等可以先不挂片；现场试重的 0 则是占位值。
+  return Number.isFinite(weight) && (weight > 0 || (weight === 0 && it.equip === '负重' && !it.trial));
+}
+
+function missingMinutes(it, en, target) {
+  // 无处方时 groupTarget 会回退到 0；用户明确填写的 0 分钟仍可记下。
+  const pending = en.pending;
+  return it.isCardio && !(target.reps > 0) && !(pending && pending.touched && String(pending.reps) === '0');
+}
+
+function open(page, ctx, i) {
   const { it, en, done, vm } = ctx;
   if (!Number.isInteger(i) || i < 0 || i >= it.sets) return;
   const target = SL.groupTarget(it, en, i);
   const logged = en.groups[i];
-  const actual = !logged && i === done && (it.isCardio || target.amrap);
   const weight = logged ? logged.weight : target.weight;
-  const canRemaining = i === done && (i + 1 < it.sets || (!!it.trial && scope === 'remaining')) &&
-    !!it.canAdjust && it.inputType !== 'wave';
-  const canPlan = i === done && canChangePlan(page, vm, it, en);
+  const noMinutes = !logged && missingMinutes(it, en, target);
   const labels = [];
   for (let n = 0; n < it.sets; n++) {
     labels.push('第 ' + (n + 1) + ' 组 · ' + (n < done ? '已记' : n === done ? '当前' : '待练'));
   }
+  const changedFocus = page.focus !== it.slotId;
+  page.focus = it.slotId;
   page.setData({ groupEditor: {
     slot: it.slotId, name: it.name, i, done, labels, day: vm.day, week: vm.week,
     programId: page.programId, recordId: page.recordId || '', correcting: !!logged, future: i > done,
-    weight: it.trial && !(weight > 0) ? '' : String(weight),
-    reps: logged ? String(logged.reps) : actual ? '' : String(target.reps),
-    actual, goal: target.text, unit: it.unitText || 'kg', repsUnit: it.isCardio ? '分钟' : '次',
-    canWeight: !it.isCardio && !it.isBW && (it.canAdjust || it.inputType === 'wave'),
-    canRemaining, canPlan, scope: canRemaining && scope === 'remaining' ? 'remaining' : 'one',
+    weight: usesWeight(it) && !validWeight(it, weight) ? '' : String(weight),
+    reps: noMinutes ? '' : String(logged ? logged.reps : target.reps),
+    goal: noMinutes ? '' : target.text, unit: it.unitText || 'kg', repsUnit: it.isCardio ? '分钟' : '次',
+    canWeight: usesWeight(it), canPlan: !logged && canChangePlan(page, vm, it, en),
+    targetWeight: target.weight,
     onsite: !!(it.trial && !it.trial.weight && !en.w && i === done),
     error: ''
   } });
+  if (changedFocus) page.refresh();
 }
 
 function editorContext(page, editor) {
@@ -96,58 +112,41 @@ function editorContext(page, editor) {
   return null;
 }
 
-function submit(page, log, confirmed) {
+function submit(page, log) {
   const ed = page.data.groupEditor;
   if (!ed || (ed.future && log) || (ed.correcting && !log)) return;
-  if (!ready(page, () => submit(page, log, false))) return;
+  if (!ready(page, () => submit(page, log))) return;
   const ctx = editorContext(page, ed);
   if (!ctx) return;
   const { it, en, vm } = ctx;
-  const plan = ed.scope === 'plan';
-  if (plan && (!ed.canPlan || !canChangePlan(page, vm, it, en))) return;
   const weight = Number(ed.weight);
   const reps = Number(ed.reps);
   const cap = SL.repCap(it.inputType);
-  if (ed.canWeight && (!/^\d+(\.\d{1,2})?$/.test(ed.weight) || !Number.isFinite(weight) ||
-      ((it.trial || plan) && weight <= 0))) {
+  if (ed.canWeight && (!/^\d+(\.\d{1,2})?$/.test(ed.weight) || !validWeight(it, weight))) {
     return page.setData({ 'groupEditor.error': '请填写有效重量，最多两位小数' });
   }
-  const weightOnly = !log && ed.actual && ed.canWeight && ed.reps === '';
-  if (!weightOnly && (!/^\d+$/.test(ed.reps) || reps > cap)) {
+  if (!/^\d+$/.test(ed.reps) || reps > cap) {
     return page.setData({ 'groupEditor.error': '请填写 0–' + cap + ' 之间的整数（' + ed.repsUnit + '）' });
   }
-  const closes = log && !ed.correcting && !vm.editing && ed.i === it.sets - 1 && SL.othersSettled(vm.items, ed.slot);
-  if ((plan || closes) && !confirmed) {
-    page._groupConfirm = true;
-    const change = plan ? `${ed.name}本次剩余组和当前训练日的计划重量将改为 ${weight} ${ed.unit}，已记组不变。` : '';
-    wx.showModal({
-      title: plan ? '调整计划重量？' : '完成本次训练？',
-      content: change + (closes ? '记下这组后将完成本次训练。' : ''),
-      confirmText: plan ? '确认调整' : '确认记下',
-      success: (res) => {
-        page._groupConfirm = false;
-        if (res.confirm && page.data.groupEditor === ed) submit(page, log, true);
-      },
-      fail: () => { page._groupConfirm = false; }
-    });
-    return;
-  }
-  const afterPersist = plan ? preparePlan(page, ed, weight) : null;
+  const changed = !ed.correcting && ed.canWeight && weight !== ed.targetWeight;
+  const plan = changed && ed.canPlan;
+  const afterPersist = plan && canChangePlan(page, vm, it, en) && preparePlan(page, ed, weight);
   if (plan && !afterPersist) {
     page.closeGroupEditor();
     page.refresh();
     return toast('计划已变化，请重新选择');
   }
-  const group = {
-    index: ed.i, reps: weightOnly ? SL.groupTarget(it, en, ed.i).reps : reps, weight, scope: ed.scope
-  };
+  // 连续撤销后，本组回填重量可能不同于后续试重。重新手填它才沿用，只改次数则不动。
+  const trial = it.trial && ed.i === ed.done &&
+    (changed || (ed.weightEdited && weight !== SL.setWeight(it, en, ed.i)));
+  const group = { index: ed.i, reps, weight, scope: plan ? 'plan' : trial ? 'remaining' : 'one' };
   if (log && !ed.correcting) {
     if (page.applyHomeBatch(it, [group], afterPersist)) page.closeGroupEditor();
     return;
   }
   const next = ed.correcting
     ? SL.correctGroup(en, it, ed.i, reps, weight, { oneOnly: true })
-    : SL.setGroupTarget(en, it, ed.i, group);
+    : SL.setGroupTarget(en, it, ed.i, { ...group, keepWeight: ed.canPlan && !changed });
   if (!next || !persist(page, ed.slot, next, afterPersist)) return;
   page.closeGroupEditor();
   page.refresh();
@@ -161,25 +160,21 @@ module.exports = {
     const ctx = current(this, slot || this.focus);
     const index = Number(i);
     if (!ctx || i == null || i === '' || !Number.isInteger(index) || index < 0 || index >= ctx.it.sets) return;
-    const { it, en, done, vm } = ctx;
+    const { it, en, done } = ctx;
     if (index > done) return toast(`请先记第 ${done + 1} 组`);
+    if (index === done - 1) return this.onGroupUndo(e);
     if (index < done) return open(this, ctx, index);
     const target = SL.groupTarget(it, en, index);
-    if (it.isCardio || target.amrap || (it.trial && !(target.weight > 0))) return open(this, ctx, index);
-    const additions = [{ index, reps: target.reps, weight: target.weight, scope: 'one' }];
-    if (!vm.editing && SL.iconWouldClose(vm.items, it, en, index)) {
-      this.pendingClose = additions;
-      this.pendingCloseSlot = it.slotId;
-      this.setData({ closeConfirm: true });
-      return;
+    if ((usesWeight(it) && !validWeight(it, target.weight)) || missingMinutes(it, en, target)) {
+      return open(this, ctx, index);
     }
-    this.applyHomeBatch(it, additions);
+    this.applyHomeBatch(it, [{ index, reps: target.reps, weight: target.weight, scope: 'one' }]);
   },
   openGroupEditor(e) {
     if (!ready(this, () => this.openGroupEditor(e))) return;
-    const { slot, i, scope } = e.currentTarget.dataset;
+    const { slot, i } = e.currentTarget.dataset;
     const ctx = current(this, slot || this.focus);
-    if (ctx) open(this, ctx, i == null ? Math.min(ctx.done, ctx.it.sets - 1) : Number(i), scope);
+    if (ctx) open(this, ctx, i == null ? Math.min(ctx.done, ctx.it.sets - 1) : Number(i));
   },
   closeGroupEditor() {
     this.setData({ groupEditor: null });
@@ -193,7 +188,9 @@ module.exports = {
     const { k } = e.currentTarget.dataset;
     const ed = this.data.groupEditor;
     if (!ed || (k !== 'reps' && !(k === 'weight' && ed.canWeight))) return;
-    this.setData({ ['groupEditor.' + k]: String(e.detail.value), 'groupEditor.error': '', 'groupEditor.dirty': true });
+    const patch = { ['groupEditor.' + k]: String(e.detail.value), 'groupEditor.error': '', 'groupEditor.dirty': true };
+    if (k === 'weight') patch['groupEditor.weightEdited'] = true;
+    this.setData(patch);
   },
   onGroupStep(e) {
     const ed = this.data.groupEditor;
@@ -208,12 +205,6 @@ module.exports = {
       : Math.min(SL.repCap(it.inputType), Math.max(0, n + dir));
     this.onGroupInput({ currentTarget: e.currentTarget, detail: { value } });
   },
-  onGroupScope(e) {
-    const ed = this.data.groupEditor;
-    const { scope } = e.currentTarget.dataset;
-    if (!ed || !(scope === 'one' || (scope === 'remaining' && ed.canRemaining) || (scope === 'plan' && ed.canPlan))) return;
-    this.setData({ 'groupEditor.scope': scope, 'groupEditor.error': '' });
-  },
   onGroupTarget() { submit(this, false); },
   onGroupSave() { submit(this, true); },
   onGroupUndo(e) {
@@ -223,13 +214,11 @@ module.exports = {
     if (!ctx) return;
     const undone = SL.undoLast(ctx.en, ctx.it, { oneOnly: true });
     if (!undone || !persist(this, slot, undone.entry)) return;
-    this._qmGate = null;
     if (!this.restSlot || this.restSlot === slot) {
       this.restUntil = 0;
       this.clearTimer();
     }
     this.focus = slot;
-    this.expanded = true;
     this.closeGroupEditor();
     this.refresh();
     toast(`已撤销第 ${ctx.done} 组`);
