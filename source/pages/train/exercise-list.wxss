@@ -17,7 +17,8 @@
 .ex-more { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .ex-ellipsis { width: 4px; height: 4px; background: var(--label2); border-radius: 50%; box-shadow: -7px 0 var(--label2), 7px 0 var(--label2); }
 .ex .name:active, .ex-more:active, .ex-target:active, .ex-dot-hit:active, .ex-undo:active, .ex-panel .qm-rest-op:active { opacity: .6; }
-.ex-target { display: flex; align-items: baseline; justify-content: center; min-width: 44px; padding: 0 10px 0 2px; line-height: 44px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.ex-target { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 10px 0 2px; line-height: 18px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.ex-measure { white-space: nowrap; }
 .ex-unit, .ex-times { font-size: 12px; font-weight: 400; color: var(--label2); }
 .ex-unit { margin-left: 2px; }
 .ex-times { margin: 0 4px; }
@@ -28,6 +29,8 @@
 .ex-sets.spread { justify-content: space-between; }
 .ex-set, .ex-dot-hit, .ex-dot { display: flex; align-items: center; justify-content: center; flex: none; }
 .ex-set.with-target { background: var(--fill); border-radius: var(--r-pill); }
+/* 先留出其余四组的热区；小数重量放不下时，次数在胶囊内另起一行。 */
+.five .with-target { max-width: calc(100% - 176px); min-width: min-content; }
 .ex-dot-hit { width: 44px; height: 44px; }
 .ex-dot { box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; color: var(--label2); font-size: 13px; font-weight: 600; background: var(--fill); }
 .ex-dot.now { background: var(--rust); color: var(--card); font-weight: 700; }
@@ -70,6 +73,6 @@
 }
 @media (max-width: 350px) {
   .ex-sets.spread { margin: 0 -8px; }
-  .spread .ex-target { padding: 0 6px 0 0; font-size: 13px; }
-  .spread .ex-unit, .spread .ex-times { margin: 0; font-size: 11px; }
+  .five .ex-target { padding: 0 6px 0 0; font-size: 13px; }
+  .five .ex-unit, .five .ex-times { margin: 0; font-size: 11px; }
 }

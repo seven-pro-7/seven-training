@@ -53,7 +53,7 @@
         </view>
       </view>
       <block wx:if="{{!block.qm.skipped}}">
-        <view class="ex-sets {{block.qm.sets === 4 || block.qm.sets === 5 ? 'spread' : ''}}"
+        <view class="ex-sets {{block.qm.sets === 4 || block.qm.sets === 5 ? 'spread' : ''}} {{block.qm.sets === 5 ? 'five' : ''}}"
           aria-label="{{block.item.name}}已记 {{block.qm.done}} / {{block.qm.sets}} 组">
           <view wx:for="{{block.qm.dots}}" wx:for-item="d" wx:key="i"
             class="ex-set {{d.i === block.qm.targetIndex ? 'with-target' : ''}}">
@@ -65,13 +65,12 @@
             <view wx:if="{{d.i === block.qm.targetIndex}}" class="ex-target"
               data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="openGroupEditor"
               aria-role="button" aria-label="{{block.item.name}}，{{block.item.schemeText}}，{{d.done ? '更正末组' : '修改目标'}}">
-              <block wx:if="{{!block.qm.isCardio}}">
+              <text class="ex-measure" wx:if="{{!block.qm.isCardio}}">
                 <text wx:if="{{block.qm.isBW}}">自重</text>
                 <text wx:elif="{{block.qm.needsWeight}}">填重量</text>
                 <block wx:else><text class="num">{{block.qm.weight}}</text><text class="ex-unit">{{block.qm.unit}}</text></block>
-                <text class="ex-times">×</text>
-              </block>
-              <text class="num">{{block.qm.goalNum}}</text><text class="ex-unit">{{block.qm.repsUnit}}</text>
+              </text>
+              <text class="ex-measure"><text wx:if="{{!block.qm.isCardio}}" class="ex-times">×</text><text class="num">{{block.qm.goalNum}}</text><text class="ex-unit">{{block.qm.repsUnit}}</text></text>
             </view>
           </view>
         </view>
