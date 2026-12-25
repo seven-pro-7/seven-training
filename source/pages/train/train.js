@@ -655,6 +655,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       done,
       sets,
       dots,
+      targetIndex: idx,
       goalNum: allDone ? String(groups[idx].reps) : target.text,
       isBW: !!it.isBW,
       isCardio: !!it.isCardio,

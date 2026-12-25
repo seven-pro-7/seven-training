@@ -44,33 +44,35 @@
           </view>
         </view>
         <view wx:if="{{block.qm.skipped}}" class="ex-restore" data-slot="{{block.key}}" bindtap="onSkip" aria-role="button">已跳过 · 恢复</view>
-        <view wx:else class="ex-target" data-slot="{{block.key}}" bindtap="openGroupEditor"
-          aria-role="button" aria-label="{{block.item.name}}，{{block.item.schemeText}}，{{block.qm.allDone ? '更正末组' : '修改目标'}}">
-          <block wx:if="{{!block.qm.isCardio}}">
-            <text wx:if="{{block.qm.isBW}}">自重</text>
-            <text wx:elif="{{block.qm.needsWeight}}">填重量</text>
-            <block wx:else><text class="num">{{block.qm.weight}}</text><text class="ex-unit">{{block.qm.unit}}</text></block>
-            <text class="ex-times">×</text>
-          </block>
-          <text class="num">{{block.qm.goalNum}}</text><text class="ex-unit">{{block.qm.repsUnit}}</text>
-        </view>
+        <block wx:elif="{{block.qm.done}}">
+          <text wx:if="{{block.item.doneLogged}}" class="ex-complete">已完成</text>
+          <view class="ex-undo" data-slot="{{block.key}}" bindtap="onGroupUndo" aria-role="button" aria-label="撤销{{block.item.name}}第 {{block.qm.done}} 组">撤销</view>
+        </block>
         <view class="ex-more" data-slot="{{block.key}}" bindtap="openMore" aria-role="button" aria-label="{{block.item.name}}更多操作">
           <view class="ex-ellipsis" aria-hidden="true"></view>
         </view>
       </view>
       <block wx:if="{{!block.qm.skipped}}">
-        <view class="ex-progress">
-          <view class="ex-sets" aria-label="{{block.item.name}}已记 {{block.qm.done}} / {{block.qm.sets}} 组">
-            <view wx:for="{{block.qm.dots}}" wx:for-item="d" wx:key="i" class="ex-dot-hit"
-              data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="onQmDot" bindlongpress="openGroupEditor"
+        <view class="ex-sets {{block.qm.sets === 4 || block.qm.sets === 5 ? 'spread' : ''}}"
+          aria-label="{{block.item.name}}已记 {{block.qm.done}} / {{block.qm.sets}} 组">
+          <view wx:for="{{block.qm.dots}}" wx:for-item="d" wx:key="i"
+            class="ex-set {{d.i === block.qm.targetIndex ? 'with-target' : ''}}">
+            <view class="ex-dot-hit" data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="onQmDot" bindlongpress="openGroupEditor"
               aria-role="button" aria-label="{{d.done ? (d.i === block.qm.done - 1 ? '撤销' : '更正') : '记录'}}第 {{d.lab}} 组{{d.miss ? '，未达标' : ''}}">
               <view wx:if="{{d.done}}" class="ex-dot {{d.miss ? 'miss' : 'done'}} {{d.i === block.qm.done - 1 ? 'latest' : ''}}"></view>
-              <view wx:else class="ex-dot num {{d.now ? 'now' : ''}}">{{d.lab}}</view>
+              <view wx:else class="ex-dot num {{d.now ? 'now' : ''}}">{{d.lab}}{{d.amrap ? '+' : ''}}</view>
             </view>
-          </view>
-          <view wx:if="{{block.qm.done}}" class="ex-actions">
-            <text wx:if="{{block.item.doneLogged}}" class="ex-complete">已完成</text>
-            <view class="ex-undo" data-slot="{{block.key}}" bindtap="onGroupUndo" aria-role="button" aria-label="撤销{{block.item.name}}第 {{block.qm.done}} 组">撤销</view>
+            <view wx:if="{{d.i === block.qm.targetIndex}}" class="ex-target"
+              data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="openGroupEditor"
+              aria-role="button" aria-label="{{block.item.name}}，{{block.item.schemeText}}，{{d.done ? '更正末组' : '修改目标'}}">
+              <block wx:if="{{!block.qm.isCardio}}">
+                <text wx:if="{{block.qm.isBW}}">自重</text>
+                <text wx:elif="{{block.qm.needsWeight}}">填重量</text>
+                <block wx:else><text class="num">{{block.qm.weight}}</text><text class="ex-unit">{{block.qm.unit}}</text></block>
+                <text class="ex-times">×</text>
+              </block>
+              <text class="num">{{block.qm.goalNum}}</text><text class="ex-unit">{{block.qm.repsUnit}}</text>
+            </view>
           </view>
         </view>
         <text class="ex-miss" wx:if="{{block.qm.missText}}">{{block.qm.missText}}</text>

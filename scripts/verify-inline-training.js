@@ -57,6 +57,8 @@ function checkRows(page) {
     assert.equal(row.slot, slotId);
     assert.equal(row.dots.length, sets, slotId);
     assert.equal(row.done, page.entry(slotId).groups.length);
+    assert.equal(row.targetIndex, Math.min(row.done, sets - 1), `${slotId} 胶囊跟随待练组，记完后显示末组实做`);
+    if (!row.skipped) assert.equal(row.dots[row.targetIndex].now, !row.allDone);
     assert.deepEqual(row.dots.map(d => d.done), Array.from({ length: sets }, (_, j) => j < row.done));
     if (slotId === page.focus) assert.deepEqual(row.dots, qm.dots);
   });

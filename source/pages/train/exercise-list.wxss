@@ -3,7 +3,7 @@
 .ex.current { box-shadow: var(--shadow-card); }
 .ex.skipped { background: transparent; }
 .ex-panel { padding: 4px 14px 8px; }
-.ex-heading, .ex-progress { display: flex; align-items: center; margin-right: -12px; }
+.ex-heading { display: flex; align-items: center; margin-right: -12px; }
 .ex-label { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; margin-right: 6px; }
 .ex-badge { flex: none; padding: 2px 6px; border-radius: 6px; background: var(--fill); color: var(--label2); font-size: 12px; font-weight: 600; line-height: 16px; }
 .ex .name { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.3; }
@@ -12,28 +12,27 @@
 .ex-play::after { content: ""; margin-left: 2px; border: 3px solid transparent; border-left: 5px solid var(--label2); border-right: 0; }
 .ex-miss, .ex-loads { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--label2); overflow-wrap: anywhere; }
 .ex-miss { color: #935811; }
-.ex-actions { display: flex; align-items: center; }
 .ex-complete { color: var(--mint-deep); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ex .ex-tag.new { color: var(--label2); background: var(--fill); }
 .ex-more { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .ex-ellipsis { width: 4px; height: 4px; background: var(--label2); border-radius: 50%; box-shadow: -7px 0 var(--label2), 7px 0 var(--label2); }
 .ex .name:active, .ex-more:active, .ex-target:active, .ex-dot-hit:active, .ex-undo:active, .ex-panel .qm-rest-op:active { opacity: .6; }
-.ex-target { display: flex; align-items: baseline; justify-content: center; min-width: 44px; line-height: 44px; font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.ex-target { display: flex; align-items: baseline; justify-content: center; min-width: 44px; padding: 0 10px 0 2px; line-height: 44px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .ex-unit, .ex-times { font-size: 12px; font-weight: 400; color: var(--label2); }
 .ex-unit { margin-left: 2px; }
 .ex-times { margin: 0 4px; }
 .ex-undo, .ex-restore { min-width: 44px; line-height: 44px; font-size: 13px; text-align: center; color: var(--label2); white-space: nowrap; }
 
-/* 每排最多五组；记下、撤销和切换动作都不移动触点。 */
-.ex-progress { margin-left: -5px; }
-.ex-sets { display: flex; flex-wrap: wrap; flex: 1; min-width: 0; max-width: 220px; margin-right: auto; }
-.ex-dot-hit, .ex-dot { display: flex; align-items: center; justify-content: center; flex: none; }
+/* 同一胶囊内，组号负责记组，数字负责编辑。长组数按整组换行。 */
+.ex-sets { display: flex; flex-wrap: wrap; align-items: center; }
+.ex-sets.spread { justify-content: space-between; }
+.ex-set, .ex-dot-hit, .ex-dot { display: flex; align-items: center; justify-content: center; flex: none; }
+.ex-set.with-target { background: var(--fill); border-radius: var(--r-pill); }
 .ex-dot-hit { width: 44px; height: 44px; }
 .ex-dot { box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; color: var(--label2); font-size: 13px; font-weight: 600; background: var(--fill); }
-.ex-dot.now { color: var(--rust-deep); background: var(--card); border: 1px solid var(--rust); }
-.current .ex-dot.now { background: var(--rust-deep); border-color: var(--rust-deep); color: var(--card); font-weight: 700; }
-.ex-dot.done { background: var(--mint-deep); }
-.ex-dot.done::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--card); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ex-dot.now { background: var(--rust); color: var(--card); font-weight: 700; }
+.ex-dot.done { background: var(--card); border: 1px solid var(--mint-deep); }
+.ex-dot.done::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--mint-deep); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .ex-dot.miss { background: var(--amber-soft); }
 .ex-dot.miss::after { content: ""; width: 7px; height: 14px; border: 1px solid var(--amber); border-left-width: 8px; border-radius: 50%; background: var(--card); }
 
@@ -64,12 +63,13 @@
 
 @media (max-width: 375px) {
   .ex-panel { padding-left: 10px; padding-right: 10px; }
-  .ex-heading, .ex-progress { margin-right: -8px; }
+  .ex-heading { margin-right: -8px; }
   .ex-label, .ex .name { gap: 4px; }
   .ex .name { font-size: 15px; }
   .ex-target { font-size: 14px; }
 }
 @media (max-width: 350px) {
-  .ex-progress { align-items: flex-start; }
-  .ex-actions { flex-direction: column-reverse; }
+  .ex-sets.spread { margin: 0 -8px; }
+  .spread .ex-target { padding: 0 6px 0 0; font-size: 13px; }
+  .spread .ex-unit, .spread .ex-times { margin: 0; font-size: 11px; }
 }
