@@ -1,300 +1,7 @@
-<page-meta page-style="{{((rest.show && !log) || closeConfirm || (log && logMoreOpen) || missSheet || celebrate || result || share.show || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
-<import src="../exercise-guide.wxml" />
-<template name="actual-reps">
-  <view class="actual-value">
-    <text wx:if="{{value === ''}}" class="actual-placeholder">{{placeholder}}</text>
-    <block wx:else>
-      <text class="num">{{value}}</text>
-      <text class="work-static-u">{{unit}}</text>
-    </block>
-    <view class="actual-chevron" aria-hidden="true"></view>
-  </view>
-</template>
-<template name="last-effort">
-  <view class="qm-effort">
-    <view class="qm-eff-head"><text>末组还能做几次？</text><text class="hint">选填</text></view>
-    <view class="qm-eff-ops">
-      <view class="qm-eff-chip {{item.effort === 'easy' ? 'on' : ''}}" data-slot="{{item.slot}}" data-v="easy" bindtap="onQmEffort" aria-role="button">轻松<text>4 次以上</text></view>
-      <view class="qm-eff-chip {{item.effort === 'steady' ? 'on' : ''}}" data-slot="{{item.slot}}" data-v="steady" bindtap="onQmEffort" aria-role="button">刚好<text>2–3 次</text></view>
-      <view class="qm-eff-chip {{item.effort === 'hard' ? 'on' : ''}}" data-slot="{{item.slot}}" data-v="hard" bindtap="onQmEffort" aria-role="button">吃力<text>0–1 次</text></view>
-    </view>
-  </view>
-</template>
-<template name="trial-feedback">
-  <view class="trial-feedback">
-    <view class="trial-head">
-      <image wx:if="{{avatar}}" class="coach-avatar" src="{{avatar}}" mode="aspectFit" aria-hidden="true" />
-      <view>
-        <text class="trial-title">第一组感觉怎么样？</text>
-        <text class="trial-sub num">刚完成 {{f.firstWeight}} {{f.unit}} × {{f.reps}} 次</text>
-      </view>
-    </view>
-    <view class="trial-options">
-      <view class="trial-option {{f.feeling === 'light' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="light" bindtap="onTrialChoose" aria-role="button">太轻</view>
-      <view class="trial-option {{f.feeling === 'ok' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="ok" bindtap="onTrialChoose" aria-role="button">刚好</view>
-      <view class="trial-option {{f.feeling === 'heavy' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="heavy" bindtap="onTrialChoose" aria-role="button">太重</view>
-    </view>
-    <text class="trial-note">{{f.note}}</text>
-    <block wx:if="{{f.weight != null}}">
-      <view class="trial-step">
-        <view class="trial-btn" data-slot="{{f.slot}}" data-d="-1" bindtap="onTrialChoose" aria-role="button" aria-label="减轻剩余组重量">−</view>
-        <view class="trial-value num">{{f.weight}} <text class="trial-unit">{{f.unit}}</text></view>
-        <view class="trial-btn" data-slot="{{f.slot}}" data-d="1" bindtap="onTrialChoose" aria-role="button" aria-label="增加剩余组重量">+</view>
-      </view>
-      <text class="trial-sub num">第一组仍按 {{f.firstWeight}} {{f.unit}} 记录</text>
-      <button class="home-cta trial-apply" data-slot="{{f.slot}}" data-action="apply" bindtap="onTrialConfirm">接下来 {{f.remaining}} 组用 {{f.weight}} {{f.unit}}</button>
-    </block>
-    <button class="home-cta trial-apply" wx:elif="{{f.feeling}}" data-slot="{{f.slot}}" data-action="edit" bindtap="onTrialConfirm">手动调重</button>
-    <view class="text-link trial-keep" wx:if="{{f.weight !== f.current}}" data-slot="{{f.slot}}" data-action="keep" bindtap="onTrialConfirm" aria-role="button">{{f.weight != null ? '保持 ' + f.current + ' ' + f.unit : '暂不调整'}}</view>
-  </view>
-</template>
+<page-meta page-style="{{(orderDrag || groupEditor || guideSheet || closeConfirm || moreOpen || missSheet || celebrate || result || share.show || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page">
-  <tab-state selected="{{0}}" blocked="{{!!(log || rest.show || closeConfirm || missSheet || celebrate || result || share.show || authSheet.show)}}" />
-  <view class="set-screen screen-{{log.screen}} {{logMoreOpen || missSheet || closeConfirm || authSheet.show ? 'scroll-locked' : ''}}" wx:if="{{log}}">
-    <view class="set-wash"></view>
-    <view class="set-top" style="padding-top: {{navTop}}px; padding-right: {{menuRightInset}}px; min-height: {{navHeight}}px;">
-      <view class="back-btn" bindtap="logBack" aria-role="button" aria-label="{{log.backLabel}}">‹</view>
-      <text class="set-meta" wx:if="{{log.screen === 'work' || log.screen === 'correct' || log.screen === 'gate'}}">{{log.stamp}}</text>
-    </view>
-    <view class="set-scroll" wx:if="{{log.screen === 'done'}}">
-      <text class="{{log.isMiss ? 'miss-kicker' : 'done-kicker'}}">{{log.doneKicker}}</text>
-      <text class="set-name">{{log.name}}</text>
-      <text class="set-scheme">{{log.scheme}}</text>
-      <view class="coach-strip {{log.coachMood === 'comfort' ? 'is-comfort' : log.coachMood === 'happy' ? 'is-happy' : ''}}" wx:if="{{log.coachText}}">
-        <image class="coach-avatar" src="{{log.coachSrc}}" mode="aspectFit" aria-label="训练伙伴" />
-        <text class="coach-copy">{{log.coachText}}</text>
-      </view>
-      <view class="set-path">
-        <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
-      </view>
-      <view class="set-log">
-        <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
-      </view>
-      <template is="last-effort" wx:if="{{log.showEffort}}" data="{{item: log}}" />
-      <view class="engine-card" wx:if="{{log.engineJudgment}}">
-        <text class="engine-j">{{log.engineJudgment}}</text>
-        <text class="engine-next">{{log.engineNext}}</text>
-        <text class="hint">{{log.engineNote}}</text>
-      </view>
-    </view>
-    <view class="set-scroll" wx:elif="{{log.screen === 'correct'}}">
-      <text class="set-meta">{{log.stamp}}</text>
-      <text class="set-name">{{log.corTitle}}</text>
-      <text class="set-scheme">{{log.name}} · {{log.scheme}}</text>
-      <view class="origin-card"><text>原记录</text><text class="b">{{log.origin}}</text></view>
-      <view class="correct-panel">
-        <text class="block-label">更正次数</text>
-        <view class="rep-step">
-          <view class="st-btn" data-k="r" data-d="-1" bindtap="corStep">−</view>
-          <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.corRepIdx}}" bindchange="onCorReps">
-            <view class="st-val st-select num {{log.corReps === '' ? 'is-empty' : ''}}">{{log.corReps === '' ? log.repsPh : log.corReps}}<text class="st-chev">▾</text></view>
-          </picker>
-          <view class="st-btn" data-k="r" data-d="1" bindtap="corStep">+</view>
-        </view>
-        <text class="st-unit">{{log.repsUnit}}</text>
-      </view>
-      <view class="correct-panel">
-        <text class="block-label">重量</text>
-        <view class="rep-step">
-          <view class="st-btn" data-k="w" data-d="-1" bindtap="corStep">−</view>
-          <input class="st-val wide num {{log.corW === '' ? 'is-empty' : ''}}" type="digit" value="{{log.corW}}" placeholder-class="num-ph" bindinput="onCorW" />
-          <view class="st-btn" data-k="w" data-d="1" bindtap="corStep">+</view>
-        </view>
-        <text class="st-unit">{{log.unit}}</text>
-      </view>
-      <text class="hint">保存后会标明已更正，并按更正后的记录重新计算进阶。</text>
-    </view>
-    <view class="set-scroll" wx:elif="{{log.screen === 'fail'}}">
-      <text class="set-name">{{log.failTitle}}</text>
-      <text class="hint">本机写入没有成功。不是云同步问题。你刚填的重量和次数都还在，可以再试一次。</text>
-      <view class="origin-card"><text>仍保留的输入</text><text class="b">{{log.failKeep}}</text><text>{{log.name}}</text></view>
-    </view>
-    <view class="set-scroll" wx:elif="{{log.screen === 'gate'}}">
-      <view class="set-head">
-        <text class="set-name">{{log.name}}</text>
-        <text class="set-scheme">{{log.scheme}}</text>
-      </view>
-      <view class="gate-card">
-        <text class="gate-kicker">末组如实记下</text>
-        <text class="gate-sub">前面未记的组会按目标补齐，这一组需填你实际完成的{{log.isCardio ? '分钟' : '次数'}}。</text>
-        <view class="work-row gate-row">
-          <view class="work-label">
-            <text class="work-k">{{log.isCardio ? '实际时长' : '实际次数'}}</text>
-            <text class="work-sub">{{log.gateLabel}}</text>
-          </view>
-          <picker class="actual-picker" mode="selector" range="{{log.repOptions}}" value="{{log.gatePickerIdx}}" bindchange="onLogGateReps">
-            <template is="actual-reps" data="{{value: log.gateReps, placeholder: log.repsPh, unit: log.repsUnit}}" />
-          </picker>
-        </view>
-      </view>
-    </view>
-    <view class="set-scroll log-work-scroll" wx:else>
-      <view class="set-head">
-        <text class="set-name">{{log.name}}</text>
-        <text class="set-scheme">{{log.scheme}}</text>
-      </view>
-      <view class="log-stage-wrap" wx:if="{{log.screen === 'work' && logGuide}}">
-        <exercise-stage guide="{{logGuide}}" compact="{{true}}" show-tips="{{true}}" />
-      </view>
-      <view class="set-path-wrap">
-        <view class="set-path">
-          <view wx:for="{{log.dots}}" wx:key="i" class="sp {{item.cls}}" data-i="{{item.i}}" bindtap="onLogDot" aria-role="button" aria-label="第 {{item.lab}} 组"><text class="dot"></text><text class="lab">{{item.lab}}</text></view>
-        </view>
-        <text class="path-cap">{{log.pathCap}}</text>
-      </view>
-      <view class="detail-rest {{log.restUrgent ? 'is-urgent' : ''}}" wx:if="{{log.restActive}}">
-        <view class="detail-rest-left">
-          <text>休息</text>
-          <text class="rest-clock num">{{log.restText}}</text>
-        </view>
-        <view class="detail-rest-acts">
-          <view class="detail-rest-btn" data-d="-30" bindtap="logRest">−30</view>
-          <view class="detail-rest-btn" data-d="30" bindtap="logRest">+30</view>
-          <view class="detail-rest-btn is-skip" bindtap="logSkipRest">跳过</view>
-        </view>
-      </view>
-      <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback, avatar: companionEnabled ? companionSrc : ''}}" />
-      <view class="coach-strip" wx:elif="{{log.restActive && log.restCoachText}}">
-        <image class="coach-avatar" src="{{log.restCoachSrc}}" mode="aspectFit" aria-label="训练伙伴" />
-        <text class="coach-copy">{{log.restCoachText}}</text>
-      </view>
-      <text wx:if="{{log.trialHint}}" class="trial-hint">{{log.trialHint}}</text>
-      <view class="work-card is-amrap" wx:if="{{log.amrap}}">
-        <view class="work-row" wx:if="{{!log.isCardio}}">
-          <view class="work-label">
-            <text class="work-k">重量</text>
-          </view>
-          <view class="work-ctrl is-static {{log.canTapW ? 'is-tap' : ''}} {{log.quickEdit === 'weight' ? 'is-editing' : ''}}" data-k="weight" bindtap="{{log.canTapW ? 'logQuickEdit' : 'noop'}}">
-            <text class="work-static num" wx:if="{{log.isBW}}">自重</text>
-            <text class="trial-onsite" wx:elif="{{log.needsWeight}}">现场试重 ✎</text>
-            <block wx:else>
-              <text class="work-static num {{log.manual ? 'is-custom' : ''}}">{{log.weight}}</text>
-              <text class="work-static-u">{{log.unit}}</text>
-              <text class="work-edit-ic" wx:if="{{log.canTapW}}">✎</text>
-            </block>
-          </view>
-        </view>
-        <view class="work-qedit" wx:if="{{log.quickEdit === 'weight'}}">
-          <view class="work-qedit-head">
-            <text class="work-qedit-k">调整重量</text>
-            <view class="work-qedit-acts">
-              <text class="work-qedit-reset" wx:if="{{log.manual}}" bindtap="logResetW">恢复建议</text>
-              <text class="work-qedit-done" bindtap="logQuickDone">完成</text>
-            </view>
-          </view>
-          <view class="work-qedit-ctrl">
-            <view class="st-btn work-btn" data-k="w" data-d="-1" bindtap="logStep">−</view>
-            <input class="st-val work-val num" type="digit" value="{{log.weight}}" placeholder="重量" bindinput="onLogW" />
-            <view class="st-btn work-btn" data-k="w" data-d="1" bindtap="logStep">+</view>
-            <text class="work-static-u">{{log.unit}}</text>
-          </view>
-        </view>
-        <view class="work-row">
-          <view class="work-label">
-            <text class="work-k">{{log.isCardio ? '实际时长' : '实际次数'}}</text>
-            <text class="work-sub">{{log.target}}</text>
-          </view>
-          <picker class="actual-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
-            <template is="actual-reps" data="{{value: log.reps, placeholder: log.repsPh, unit: log.repsUnit}}" />
-          </picker>
-        </view>
-      </view>
-      <view class="work-card is-readonly" wx:else>
-        <view class="work-info-grid {{log.isCardio ? 'is-single' : ''}}">
-          <view class="work-info-cell {{log.canTapW ? 'is-tap' : ''}} {{log.quickEdit === 'weight' ? 'is-editing' : ''}}" wx:if="{{!log.isCardio}}" data-k="weight" bindtap="{{log.canTapW ? 'logQuickEdit' : 'noop'}}">
-            <view class="work-info-head">
-              <text class="work-info-k">{{log.isBW ? '负重' : '当前重量'}}</text>
-              <text class="work-edit-ic" wx:if="{{log.canTapW}}">✎</text>
-            </view>
-            <view class="work-info-val">
-              <text class="work-info-n" wx:if="{{log.isBW}}">自重</text>
-              <text class="trial-onsite" wx:elif="{{log.needsWeight}}">现场试重</text>
-              <block wx:else>
-                <text class="work-info-n num {{log.manual ? 'is-custom' : ''}}">{{log.weight}}</text>
-                <text class="work-info-u">{{log.unit}}</text>
-              </block>
-            </view>
-          </view>
-          <view class="work-info-cell is-tap {{log.quickEdit === 'reps' ? 'is-editing' : ''}}" data-k="reps" bindtap="logQuickEdit">
-            <view class="work-info-head">
-              <text class="work-info-k">{{log.isCardio ? '本组目标' : '本组次数'}}</text>
-              <text class="work-edit-ic">✎</text>
-            </view>
-            <view class="work-info-val">
-              <text class="work-info-n num {{log.repsCustom ? 'is-custom' : ''}}">{{log.targetVal}}</text>
-              <text class="work-info-u">{{log.repsUnit}}</text>
-            </view>
-          </view>
-        </view>
-        <view class="work-qedit" wx:if="{{log.quickEdit === 'weight'}}">
-          <view class="work-qedit-head">
-            <text class="work-qedit-k">调整重量</text>
-            <view class="work-qedit-acts">
-              <text class="work-qedit-reset" wx:if="{{log.manual}}" bindtap="logResetW">恢复建议</text>
-              <text class="work-qedit-done" bindtap="logQuickDone">完成</text>
-            </view>
-          </view>
-          <view class="work-qedit-ctrl">
-            <view class="st-btn work-btn" data-k="w" data-d="-1" bindtap="logStep">−</view>
-            <input class="st-val work-val num" type="digit" value="{{log.weight}}" placeholder="重量" bindinput="onLogW" />
-            <view class="st-btn work-btn" data-k="w" data-d="1" bindtap="logStep">+</view>
-            <text class="work-static-u">{{log.unit}}</text>
-          </view>
-        </view>
-        <view class="work-qedit" wx:elif="{{log.quickEdit === 'reps'}}">
-          <view class="work-qedit-head">
-            <text class="work-qedit-k">调整本组次数</text>
-            <view class="work-qedit-acts">
-              <text class="work-qedit-reset" wx:if="{{log.repsCustom}}" bindtap="logResetReps">恢复目标</text>
-              <text class="work-qedit-done" bindtap="logQuickDone">完成</text>
-            </view>
-          </view>
-          <view class="work-qedit-ctrl">
-            <view class="st-btn work-btn" data-k="r" data-d="-1" bindtap="logStep">−</view>
-            <picker class="st-picker" mode="selector" range="{{log.repOptions}}" value="{{log.repIdx}}" bindchange="onLogReps">
-              <view class="st-val st-select work-val num">{{log.targetVal}}<text class="st-chev">▾</text></view>
-            </picker>
-            <view class="st-btn work-btn" data-k="r" data-d="1" bindtap="logStep">+</view>
-            <text class="work-static-u">{{log.repsUnit}}</text>
-          </view>
-        </view>
-      </view>
-      <text class="hint work-hint" wx:if="{{log.hint}}">{{log.hint}}</text>
-      <template is="last-effort" wx:if="{{log.showEffort}}" data="{{item: log}}" />
-      <view class="set-log" wx:if="{{log.collapsed}}"><view class="set-log-row" data-i="{{log.collapsedIndex}}" bindtap="logFix"><text>{{log.collapsed}}</text><text class="fix">更正</text></view></view>
-      <view class="set-log" wx:elif="{{log.rows.length}}">
-        <view wx:for="{{log.rows}}" wx:key="i" class="set-log-row" data-i="{{item.i}}" bindtap="logFix"><text>{{item.label}}</text><text class="b">{{item.text}}</text><text class="fix">{{item.note}}</text></view>
-      </view>
-    </view>
-    <view class="log-bottom" wx:if="{{log.screen === 'done'}}">
-      <button class="home-cta" wx:if="{{log.nextSlot}}" data-slot="{{log.nextSlot}}" bindtap="logNext">{{log.nextLabel}}</button>
-      <button class="home-cta" wx:else bindtap="logBack">{{log.listBackText || '返回今日列表'}}</button>
-      <view class="text-link" wx:if="{{log.nextSlot}}" bindtap="logBack">{{log.listBackText || '返回今日列表'}}</view>
-    </view>
-    <view class="log-bottom" wx:elif="{{log.screen === 'correct'}}">
-      <button class="home-cta" bindtap="logCorrectSave" disabled="{{!log.corCanSave}}">保存更正</button>
-      <view class="home-links"><text wx:if="{{log.showUndo}}" bindtap="logUndo">撤销这一组</text><text bindtap="logWork">返回</text></view>
-    </view>
-    <view class="log-bottom" wx:elif="{{log.screen === 'gate'}}">
-      <button class="home-cta" bindtap="onLogGateConfirm" disabled="{{!log.gateCanSave}}">记下并完成本动作</button>
-      <view class="text-link" bindtap="onLogGateCancel">取消，回到记组</view>
-    </view>
-    <view class="log-bottom" wx:elif="{{log.screen === 'fail'}}">
-      <button class="home-cta" bindtap="logSave">再试一次</button>
-      <view class="text-link" bindtap="logWork">先留在本页</view>
-    </view>
-    <view class="log-bottom" wx:else>
-      <button class="home-cta" bindtap="logSave" disabled="{{!log.canSave}}">{{log.cta}}</button>
-      <view class="more-btn-wrap">
-        <view class="more-btn" bindtap="openLogMore" aria-role="button" aria-label="更多操作">
-          <text class="more-dots">···</text>
-          <text>更多</text>
-        </view>
-      </view>
-    </view>
-  </view>
-  <view class="muse-home {{home.live ? 'session-live' : 'session-ready'}}" wx:elif="{{vm}}">
-    <view class="home-wash"></view>
+  <tab-state selected="{{0}}" blocked="{{!!(groupEditor || guideSheet || moreOpen || closeConfirm || missSheet || celebrate || result || share.show || authSheet.show)}}" />
+  <view class="muse-home" wx:if="{{vm}}">
     <view class="home-scroll {{home.showFoot ? 'has-foot' : ''}}" style="padding-top: {{topInset}}px;">
       <view class="session-guide">
         <view class="pedestal" wx:if="{{companionEnabled}}" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
@@ -343,152 +50,7 @@
 
       <block wx:if="{{!vm.locked}}">
         <view class="edit-cancel" wx:if="{{vm.editing}}" bindtap="cancelEdit">取消编辑</view>
-        <block wx:for="{{exBlocks}}" wx:for-item="block" wx:key="key">
-        <view class="ex {{block.item.current ? 'current' : 'upcoming'}} {{block.item.doneLogged ? 'is-done' : ''}} {{block.item.skip ? 'skipped' : ''}} {{expanded && block.item.current ? 'is-open' : ''}}">
-          <view class="ex-hit" wx:if="{{!(expanded && block.item.current && qm && qm.slot === block.item.slotId)}}" data-slot="{{block.item.slotId}}" bindtap="onRow" aria-role="button" aria-label="{{block.item.current ? '当前动作' : '后续动作'}} · {{block.item.name}}">
-            <view class="ordinal"><text>{{block.item.ord}}</text></view>
-            <view class="ex-body">
-              <view class="ex-top">
-                <view class="name">{{block.item.name}}<view wx:if="{{block.item.doneLogged}}" class="ex-done" aria-label="已完成"></view></view>
-                <view class="wt">
-                  <block wx:if="{{block.item.isCardio}}"><text class="kg num">{{block.item.weightText}}</text><text class="unit">{{block.item.weightUnit}}</text></block>
-                  <block wx:elif="{{block.item.isBW}}"><text class="kg bw">自重</text><text class="unit is-empty"></text></block>
-                  <text wx:elif="{{block.item.needsWeight}}" class="trial-onsite">现场试重</text>
-                  <block wx:else><text class="kg num {{block.item.manual ? 'manual' : ''}}">{{block.item.weightText}}</text><text class="unit">{{block.item.weightUnit}}</text></block>
-                </view>
-              </view>
-              <view class="ex-meta">
-                <text class="scheme">{{block.item.skip ? '已跳过' : block.item.schemeText}}</text>
-                <view class="sets" wx:if="{{block.item.current && block.item.done > 0 && !block.item.doneLogged && !block.item.skip}}">
-                  <text class="sets-count">{{block.item.done}} / {{block.item.sets}} 组</text>
-                </view>
-              </view>
-              <view class="ex-flags" wx:if="{{block.item.sub}}"><text class="ex-tag sub">替换 {{block.item.planName}}</text></view>
-              <view class="ex-flags" wx:elif="{{block.item.changeNew}}"><text class="ex-tag new">新动作</text></view>
-            </view>
-          </view>
-          <view class="qm-panel" wx:if="{{expanded && block.item.current && qm && qm.slot === block.item.slotId}}">
-            <view class="qm-head">
-              <view class="qm-fold-btn" bindtap="onQmCollapse" aria-role="button" aria-label="收起动作面板">⌄</view>
-              <view class="qm-head-main" data-slot="{{qm.slot}}" bindtap="onOpenDetail" aria-role="button" aria-label="进入 {{block.item.name}} 记组页">
-                <view class="qm-head-name-row">
-                  <text class="qm-head-name">{{block.item.name}}</text>
-                  <text class="qm-head-chev">›</text>
-                </view>
-                <text class="qm-head-scheme">{{qm.skipped ? '已跳过' : qm.headScheme}}</text>
-              </view>
-              <view class="qm-head-wt {{qm.canTapW ? 'is-tap' : ''}} {{qm.editW ? 'is-editing' : ''}}" data-k="weight" bindtap="{{qm.canTapW ? 'onQmQuickEdit' : 'noop'}}">
-                <block wx:if="{{qm.isCardio}}">
-                  <text class="qm-head-kg num">{{block.item.weightText}}</text>
-                  <text class="qm-head-u">{{block.item.weightUnit}}</text>
-                </block>
-                <block wx:elif="{{qm.isBW}}">
-                  <text class="qm-head-kg bw">自重</text>
-                </block>
-                <text wx:elif="{{qm.needsWeight}}" class="trial-onsite">现场试重 ✎</text>
-                <block wx:else>
-                  <text class="qm-head-kg num {{qm.manual ? 'is-custom' : ''}}">{{qm.weight}}</text>
-                  <text class="qm-head-u">{{qm.unit}}</text>
-                  <text class="qm-edit-ic" wx:if="{{qm.canTapW}}">✎</text>
-                </block>
-              </view>
-            </view>
-
-            <block wx:if="{{!qm.skipped}}">
-              <text wx:if="{{qm.trialHint}}" class="trial-hint">{{qm.trialHint}}</text>
-              <view class="qm-wedit" wx:if="{{qm.editW && qm.canTapW}}">
-                <view class="qm-w-step">
-                  <view class="qm-w-btn" data-slot="{{qm.slot}}" data-d="-1" bindtap="onWStep">−</view>
-                  <input class="qm-w-in num" type="digit" value="{{qm.needsWeight ? '' : qm.weight}}" placeholder="实际重量" data-slot="{{qm.slot}}" bindinput="onWTyping" bindblur="onWInput" bindconfirm="onWInput" />
-                  <view class="qm-w-btn" data-slot="{{qm.slot}}" data-d="1" bindtap="onWStep">+</view>
-                  <text class="qm-w-u">{{qm.unit}}</text>
-                </view>
-                <view class="qm-w-ops">
-                  <text class="qm-link" wx:if="{{qm.manual}}" data-slot="{{qm.slot}}" bindtap="onWReset">恢复 {{qm.autoText}}</text>
-                  <text class="qm-link strong" bindtap="onQmQuickDone">完成</text>
-                </view>
-              </view>
-
-              <view class="qm-train">
-                <view class="qm-goal-box {{qm.canTapReps ? 'is-tap' : ''}} {{qm.editR ? 'is-editing' : ''}}" data-slot="{{qm.slot}}" data-k="reps" bindtap="{{qm.canTapReps ? 'onQmQuickEdit' : 'noop'}}" aria-role="button" aria-label="调整本组{{qm.repsUnit}}">
-                  <view class="qm-goal-val">
-                    <text class="qm-goal-n num {{qm.goalCustom ? 'is-custom' : ''}}">{{qm.goalNum}}</text>
-                    <text class="qm-goal-u">{{qm.repsUnit}}</text>
-                  </view>
-                  <text class="qm-goal-sub">{{qm.stageLabel}}<text wx:if="{{qm.canTapReps}}"> ✎</text></text>
-                </view>
-                <view class="qm-sets">
-                  <view class="qm-sets-track" wx:if="{{qm.sets > 1}}">
-                    <view class="qm-sets-fill" style="width: {{qm.loggedPct}}%;"></view>
-                  </view>
-                  <view class="qm-nodes {{qm.sets === 1 ? 'is-single' : ''}}">
-                    <view wx:for="{{qm.dots}}" wx:for-item="d" wx:key="i"
-                      class="qm-node {{d.done ? 'is-done' : ''}} {{d.now ? 'is-now' : ''}} {{d.amrap && !d.done ? 'is-amrap' : ''}}"
-                      data-slot="{{qm.slot}}" data-i="{{d.i}}" bindtap="onQmDot" aria-role="button" aria-label="第 {{d.lab}} 组">
-                      <text class="qm-node-t">{{d.done ? '✓' : d.lab}}</text>
-                    </view>
-                  </view>
-                </view>
-              </view>
-
-              <view class="qm-wedit" wx:if="{{qm.editR && !qm.isCardio}}">
-                <view class="qm-w-step">
-                  <view class="qm-w-btn" data-slot="{{qm.slot}}" data-d="-1" bindtap="onQmRepsStep">−</view>
-                  <picker class="qm-r-picker" mode="selector" range="{{qm.repOptions}}" value="{{qm.goalPickerIdx}}" data-slot="{{qm.slot}}" bindchange="onQmRepsPick">
-                    <view class="qm-r-val num">{{qm.goalNum}} ▾</view>
-                  </picker>
-                  <view class="qm-w-btn" data-slot="{{qm.slot}}" data-d="1" bindtap="onQmRepsStep">+</view>
-                  <text class="qm-w-u">{{qm.repsUnit}}</text>
-                </view>
-                <view class="qm-w-ops">
-                  <text class="qm-link" wx:if="{{qm.goalCustom}}" data-slot="{{qm.slot}}" bindtap="onQmRepsReset">恢复目标</text>
-                  <text class="qm-link strong" bindtap="onQmQuickDone">完成</text>
-                </view>
-              </view>
-
-              <view class="qm-gate" wx:if="{{qm.gateOpen}}">
-                <text class="qm-gate-t">{{qm.gateTitle}}</text>
-                <view class="qm-gate-row">
-                  <picker class="qm-gate-picker" mode="selector" range="{{qm.repOptions}}" value="{{qm.gateIdx}}" bindchange="onQmGateReps">
-                    <view class="qm-gate-val num {{qm.gateReps === '' ? 'is-empty' : ''}}">{{qm.gateReps === '' ? '选择实际' + qm.repsUnit : qm.gateReps + ' ' + qm.repsUnit}} ▾</view>
-                  </picker>
-                  <view class="qm-gate-ok {{qm.gateReps === '' ? 'is-dis' : ''}}" bindtap="onQmGateSave">记下</view>
-                  <view class="qm-gate-cancel" bindtap="onQmGateCancel">取消</view>
-                </view>
-              </view>
-
-              <view class="qm-rest {{qm.restUrgent ? 'is-urgent' : ''}}" wx:if="{{qm.restActive}}">
-                <text class="qm-rest-t">休息 <text class="num qm-rest-clk">{{qm.restText}}</text></text>
-                <view class="qm-rest-ops">
-                  <text class="qm-rest-op" data-d="-30" bindtap="logRest">−30</text>
-                  <text class="qm-rest-op" data-d="30" bindtap="logRest">+30</text>
-                  <text class="qm-rest-op strong" bindtap="logSkipRest">跳过</text>
-                </view>
-              </view>
-
-              <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback, avatar: companionEnabled ? companionSrc : ''}}" />
-              <template is="last-effort" wx:if="{{qm.showEffort}}" data="{{item: qm}}" />
-
-              <view class="qm-verdict" wx:if="{{qm.preview}}">
-                <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
-                <text class="qm-vn" wx:if="{{qm.preview.nextStage}}">下次 {{qm.preview.nextWeight ? qm.preview.nextWeight + ' ' + qm.unit + ' · ' : ''}}{{qm.preview.nextStage}}</text>
-              </view>
-
-              <view class="qm-result" wx:if="{{!qm.allDone}}">
-                <text class="qm-act primary trial-fill" wx:if="{{qm.needsWeight && !qm.editW}}" data-slot="{{qm.slot}}" data-k="weight" bindtap="onQmQuickEdit">填写实际重量</text>
-                <text class="qm-act primary" wx:elif="{{!qm.needsWeight && qm.hasAutoRemaining && !qm.gateOpen}}" data-slot="{{qm.slot}}" bindtap="onQmAll">{{qm.fillLabel || '按目标完成'}}</text>
-                <text class="qm-act primary" wx:elif="{{qm.isCardio && !qm.gateOpen}}" data-slot="{{qm.slot}}" bindtap="onQmAll">记录本次有氧</text>
-                <text class="qm-act" wx:if="{{!qm.isCardio}}" data-slot="{{qm.slot}}" bindtap="openMissSheet">未完成</text>
-              </view>
-            </block>
-            <view class="qm-result" wx:else>
-              <text class="qm-act primary" data-slot="{{qm.slot}}" bindtap="onSkip">恢复该动作</text>
-              <text class="qm-act" data-slot="{{qm.slot}}" bindtap="openSwap">换动作</text>
-            </view>
-          </view>
-        </view>
-
-        </block>
+        <include src="./exercise-list.wxml" />
       </block>
       </view>
     </view>
@@ -499,20 +61,13 @@
     </view>
   </view>
 
-  <!-- 组间休息 -->
-  <view class="mask center rest-mask" catchtouchmove="noop" wx:if="{{rest.show && !log}}">
-    <view class="rest-box">
-      <text class="rest-name">{{rest.name}} · 组间休息</text>
-      <text class="rest-num num">{{rest.text}}</text>
-      <view class="rest-bar"><view class="rest-in" style="width: {{rest.pct}}%"></view></view>
-      <view class="rest-btns">
-        <view class="rb" data-d="-30" bindtap="adjRest">−30</view>
-        <view class="rb main" bindtap="stopRest">跳过休息</view>
-        <view class="rb" data-d="30" bindtap="adjRest">+30</view>
-      </view>
-    </view>
-  </view>
 
+  <view wx:if="{{orderUndo}}" class="order-undo">
+    <text>已调整本次顺序</text>
+    <view class="order-undo-btn" catchtap="onOrderUndo" aria-role="button">撤销</view>
+  </view>
+  <include src="./guide-drawer.wxml" />
+  <include src="./group-editor.wxml" />
   <view class="mask" wx:if="{{closeConfirm}}" bindtap="onCloseConfirmNo">
     <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet close-confirm" catchtap="noop">
@@ -626,13 +181,13 @@
       <text bindtap="gotoStats">查看数据</text>
     </view>
   </view>
-  <view class="train-boot" wx:if="{{!log && !vm && bootLoading}}" style="padding-top: {{topInset}}px;">
+  <view class="train-boot" wx:if="{{!vm && bootLoading}}" style="padding-top: {{topInset}}px;">
     <view class="boot-skel boot-skel-hero"></view>
     <view class="boot-skel boot-skel-row"></view>
     <view class="boot-skel boot-skel-row is-short"></view>
     <text class="boot-tip">正在恢复你的训练计划…</text>
   </view>
-  <view class="train-empty" wx:if="{{!log && !vm && !bootLoading && emptyState}}" style="padding-top: {{topInset}}px;">
+  <view class="train-empty" wx:if="{{!vm && !bootLoading && emptyState}}" style="padding-top: {{topInset}}px;">
     <view class="pedestal" bindtap="onCompanionTap" aria-role="button" aria-label="训练伙伴">
       <image class="companion-slot" src="{{companionSrc}}" mode="aspectFit" aria-label="训练伙伴" />
       <view class="ground-shadow"></view>
@@ -647,56 +202,56 @@
     <view class="train-empty-sub" wx:elif="{{emptyState.kind === 'none'}}" bindtap="onRestoreRecords">{{emptyState.subAction}}</view>
     <view class="train-empty-sub" wx:elif="{{emptyState.kind === 'ended'}}" bindtap="gotoStats">{{emptyState.subAction}}</view>
   </view>
-  <view class="mask action-mask" wx:if="{{log && logMoreOpen}}" bindtap="closeLogMore">
+  <view class="mask action-mask" wx:if="{{moreOpen && qm}}" bindtap="closeMore">
     <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="action-sheet" catchtap="noop">
       <view class="grabber"></view>
       <view class="as-group">
-        <view class="as-row" wx:if="{{!log.needsWeight}}" bindtap="onLogTargetComplete" aria-role="button">
+        <view class="as-row" wx:if="{{!qm.needsWeight && !qm.allDone && !qm.skipped && !qm.isCardio}}" data-action="all" bindtap="onMoreAction" aria-role="button">
           <view class="as-copy">
             <text class="as-title">按目标完成</text>
-            <text class="as-sub">{{log.targetSub}}</text>
+            <text class="as-sub">{{qm.targetSub}}</text>
           </view>
           <text class="as-chev">›</text>
         </view>
-        <view class="as-row" wx:if="{{!log.isCardio}}" bindtap="onLogMoreIncomplete" aria-role="button">
+        <view class="as-row" wx:if="{{!qm.isCardio && !qm.skipped}}" data-action="actual" bindtap="onMoreAction" aria-role="button">
           <view class="as-copy">
-            <text class="as-title">未完成</text>
-            <text class="as-sub">按每组实际完成的次数如实记下</text>
+            <text class="as-title">逐组填写实际完成</text>
+            <text class="as-sub">没做的组填 0，已记的组也可以改</text>
           </view>
           <text class="as-chev">›</text>
         </view>
-        <view class="as-row" bindtap="onLogMoreSwap" aria-role="button">
+        <view class="as-row" data-action="swap" bindtap="onMoreAction" aria-role="button">
           <view class="as-copy">
             <text class="as-title">换动作</text>
             <text class="as-sub">器械被占或状态不佳，换一个同部位动作</text>
           </view>
           <text class="as-chev">›</text>
         </view>
-        <view class="as-row" bindtap="onLogMoreSkip" aria-role="button">
+        <view class="as-row" data-action="skip" bindtap="onMoreAction" aria-role="button">
           <view class="as-copy">
-            <text class="as-title">{{log.skipLabel}}</text>
-            <text class="as-sub">{{log.skipSub}}</text>
+            <text class="as-title">{{qm.skipped ? '恢复动作' : '跳过动作'}}</text>
+            <text class="as-sub">{{qm.skipped ? '从上次记下的组继续' : '只跳过这一次，不改变计划'}}</text>
           </view>
           <text class="as-chev">›</text>
         </view>
       </view>
-      <view class="as-group" wx:if="{{log.canUndo}}">
-        <view class="as-row is-danger" bindtap="onLogMoreUndo" aria-role="button">
+      <view class="as-group" wx:if="{{qm.done && !qm.skipped}}">
+        <view class="as-row is-danger" data-action="undo" bindtap="onMoreAction" aria-role="button">
           <view class="as-copy">
             <text class="as-title">撤销上一组</text>
             <text class="as-sub">删去最近记下的一组</text>
           </view>
         </view>
       </view>
-      <view class="as-cancel" bindtap="closeLogMore" aria-role="button">取消</view>
+      <view class="as-cancel" bindtap="closeMore" aria-role="button">取消</view>
     </view>
   </view>
   <view class="mask" wx:if="{{missSheet}}" bindtap="closeMissSheet">
     <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="sheet miss-sheet" catchtap="noop">
       <view class="grabber"></view>
-      <text class="sheet-cap">按实际完成如实补记</text>
+      <text class="sheet-cap">逐组填写实际完成{{missSheet.isBW || missSheet.isCardio ? '' : ' · ' + missSheet.unit}}</text>
       <view class="sheet-title">{{missSheet.name}}</view>
       <text class="miss-note">已记下的组可一并调整，没做到的组直接选 0。</text>
       <view class="miss-list">
@@ -710,8 +265,8 @@
           </view>
           <view class="miss-ctrl">
             <view class="miss-w-wrap" wx:if="{{!missSheet.isBW && !missSheet.isCardio}}">
-              <input class="miss-w-in num" type="digit" value="{{item.weight}}" data-i="{{item.i}}" data-k="weight" bindinput="onMissInput" />
-              <text class="cap">{{missSheet.unit}}</text>
+              <input class="miss-w-in num" type="digit" maxlength="7" value="{{item.weight}}" data-i="{{item.i}}" data-k="weight" bindinput="onMissInput" aria-label="{{item.label}}重量，{{missSheet.unit}}" />
+              <text class="cap">kg</text>
             </view>
             <picker class="miss-picker" mode="selector" range="{{missSheet.repOptions}}" value="{{item.pickerIdx}}" data-i="{{item.i}}" bindchange="onMissPick">
               <view class="miss-pick-val num {{item.reps === '' ? 'is-empty' : ''}}">

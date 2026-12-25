@@ -1,0 +1,44 @@
+.sheet.ge-sheet {
+  background: var(--card);
+  color: var(--label);
+  font-size: var(--fs-body);
+  padding-bottom: 0;
+}
+.ge-top, .ge-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.ge-top .sheet-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ge-cancel, .ge-pick, .ge-step, .ge-sheet .seg-i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: max(44px, 88rpx);
+}
+.ge-cancel { flex-shrink: 0; min-width: 44px; color: var(--label2); }
+.ge-pick { gap: 16rpx; font-weight: 600; }
+.ge-arrow { width: 12rpx; height: 12rpx; transform: translateY(-3rpx) rotate(45deg); border: solid var(--label2); border-width: 0 3rpx 3rpx 0; }
+.ge-error, .ge-hint { font-size: var(--fs-sub); color: var(--label2); line-height: 1.5; }
+.ge-error { color: var(--danger); }
+.ge-field { padding: 16rpx 0; border-top: 1px solid var(--line); }
+.ge-stepper {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  background: var(--fill);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.ge-step { width: max(44px, 96rpx); font-size: var(--fs-metric); }
+.ge-step:active { background: var(--fill-active); }
+.ge-value {
+  width: 168rpx;
+  height: max(44px, 96rpx);
+  text-align: center;
+  font-size: var(--fs-metric);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.ge-value:focus { background: var(--fill-active); }
+.ge-placeholder { font-size: var(--fs-sub); font-weight: 400; color: var(--label2); }
+.ge-scope-label { margin: 20rpx 0 16rpx; font-weight: 600; }
+.ge-scope .seg-i { padding: 0; }
+.ge-sheet .sheet-btns { margin-top: 12rpx; background: var(--card); }
+.ge-sheet .btn-ghost { min-height: 44px; }

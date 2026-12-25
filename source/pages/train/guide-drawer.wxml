@@ -1,0 +1,38 @@
+<view wx:if="{{guideSheet}}" class="mask guide-mask">
+  <view class="mask-backdrop" catchtap="closeExerciseGuide" catchtouchmove="noop" aria-hidden="true"></view>
+  <view class="guide-drawer {{guideSheet.offset ? 'is-dragging' : ''}}"
+    style="transform: translateY({{guideSheet.offset}}px);"
+    aria-role="dialog" aria-label="{{guideSheet.name}}动作教学">
+    <view class="guide-drawer-head" bindtouchstart="onGuideDragStart" catchtouchmove="onGuideDragMove"
+      bindtouchend="onGuideDragEnd" bindtouchcancel="onGuideDragCancel">
+      <view class="grabber" aria-hidden="true"></view>
+      <view class="guide-drawer-heading">
+        <view class="flex1">
+          <view class="guide-drawer-title">{{guideSheet.name}}</view>
+          <view wx:if="{{guideSheet.subtitle}}" class="guide-drawer-sub">{{guideSheet.subtitle}}</view>
+        </view>
+        <button class="guide-drawer-close" catchtap="closeExerciseGuide" aria-label="关闭动作教学">
+          <view class="guide-drawer-cross" aria-hidden="true"></view>
+        </button>
+      </view>
+    </view>
+    <scroll-view class="guide-drawer-scroll" data-body="1" scroll-y="{{!guideSheet.offset}}"
+      enhanced="{{true}}" bounces="{{false}}" bindscroll="onGuideScroll"
+      bindtouchstart="onGuideDragStart" bindtouchmove="onGuideDragMove"
+      bindtouchend="onGuideDragEnd" bindtouchcancel="onGuideDragCancel">
+      <view class="guide-drawer-content">
+        <block wx:if="{{guideSheet.guide}}">
+          <exercise-stage guide="{{guideSheet.guide}}" auto-play="{{true}}" />
+          <view class="guide-drawer-cue" wx:for="{{guideSheet.guide.cues}}" wx:key="*this">
+            <text class="guide-drawer-label">{{index === 0 ? '准备' : index === 1 ? '发力' : '呼吸'}}</text>
+            <text class="flex1">{{item}}</text>
+          </view>
+        </block>
+        <block wx:else>
+          <view class="guide-drawer-note" wx:if="{{guideSheet.description}}">{{guideSheet.description}}</view>
+          <view class="guide-drawer-sub">这个动作暂无专属演示。请按熟悉的动作要领练习，如有不适请停下。</view>
+        </block>
+      </view>
+    </scroll-view>
+  </view>
+</view>

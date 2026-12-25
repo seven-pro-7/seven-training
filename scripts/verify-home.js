@@ -225,18 +225,23 @@ check('今日列表重量列：单只/外加挪入副行，单位槽只留 kg，
   assert.strictEqual(Home.weightUnit({ isCardio: true, equip: '有氧', unitText: '分钟' }), '分钟');
 
   var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
-  var mpWxml = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxml'), 'utf8');
+  var page = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxml'), 'utf8');
+  assert.match(page, /<include src="\.\/exercise-list\.wxml"/);
+  var mpWxml = fs.readFileSync(path.join(__dirname, '../source/pages/train/exercise-list.wxml'), 'utf8');
   var mpWxss = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxss'), 'utf8');
-  assert.ok(mpJs.indexOf('Home.listSchemeLine(it)') >= 0);
+  assert.ok(mpJs.includes('Home.listSchemeLine(') && mpWxml.includes('block.item.schemeText'));
+  assert.ok(mpWxml.includes('{{block.item.badge}}'), '层级标签与方案副行分开显示');
   assert.ok(mpJs.indexOf('Home.weightUnit(it)') >= 0);
-  assert.ok(mpWxml.indexOf('block.item.weightUnit') >= 0);
-  assert.ok(mpWxml.indexOf('unit is-empty') >= 0);
+  var weightColumn = mpWxml.match(/<view class="wt">([\s\S]*?)<\/view>/)[1];
+  assert.match(weightColumn, /wx:if="{{block\.item\.isBW && !block\.item\.isCardio}}"[^>]*>自重<\/text>/);
+  assert.match(weightColumn, /wx:elif="{{block\.item\.needsWeight}}"[^>]*>现场试重<\/text>/);
+  assert.match(weightColumn, /<block wx:else>[\s\S]*{{block\.item\.weightUnit}}[\s\S]*<\/block>/,
+    '收起卡片自重、现场试重均不渲染 kg，其余重量使用列表单位');
   assert.ok(mpWxss.indexOf('.wt .unit') >= 0 && mpWxss.indexOf('tabular-nums') >= 0);
   assert.ok(mpWxml.indexOf('set-pips') < 0, '小程序今日列表不应渲染动作进度点 (.set-pips)');
 });
 
-check('详情页推荐下一动作：按列表顺序向后推荐，不误跳前项或已记未完成项，撤回有氧不残留已记状态', function () {
-  var SL = require('../source/utils/set-log.js');
+check('推荐下一动作：按列表顺序向后推荐，不误跳前项或已记未完成项', function () {
   var vm = {
     items: [
       { slotId: 'S1', name: '杠铃深蹲', skip: false, logged: false },
@@ -265,7 +270,12 @@ check('详情页推荐下一动作：按列表顺序向后推荐，不误跳前�
   // 全部已完成或跳过 -> 返回 null
   vm.items[0].skip = true;
   assert.strictEqual(Home.nextExercise(vm, 'S4'), null);
+  var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
+  assert.ok(mpJs.includes('Home.nextExercise(this.data.vm, it.slotId)'), '单页记完动作后按当前列表顺序推荐');
+});
 
+check('撤回有氧最后一组后，动作重新进入待练列表', function () {
+  var SL = require('../source/utils/set-log.js');
   // 有氧撤回最后一组后 en.v 必须清空，避免 buildTrain 误判 logged=true 跳过该动作
   var dbC = GZ.normalize(GZ.defaults(false));
   GZ.startProgram(dbC, require('./legacy-program')('liss3'));
@@ -280,9 +290,7 @@ check('详情页推荐下一动作：按列表顺序向后推荐，不误跳前�
   var vmC2 = GZ.buildTrain(dbC, { day: dbC.days[0].id, draft: dC });
   var cardioAfter = vmC2.items.filter(function (x) { return x.slotId === cardioIt.slotId; })[0];
   assert.strictEqual(cardioAfter.logged, false, '有氧撤回后不应仍标记为 logged');
-
-  var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
-  assert.ok(mpJs.indexOf('Home.nextExercise(vm, it.slotId)') >= 0);
+  assert.strictEqual(Home.nextExercise({ items: [cardioAfter] }, null).slotId, cardioIt.slotId);
 });
 
 if (failed) {

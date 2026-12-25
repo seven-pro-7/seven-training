@@ -1,0 +1,113 @@
+.guide-mask {
+  overflow: hidden;
+}
+
+.guide-drawer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 86vh;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  animation: guide-drawer-in var(--duration-sheet-in) var(--ease-emphasized);
+  transition: transform var(--duration-default) var(--ease-out);
+}
+
+.guide-drawer.is-dragging {
+  transition: none;
+}
+
+@keyframes guide-drawer-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.guide-drawer-head {
+  flex: none;
+  padding: 20rpx 40rpx 32rpx;
+}
+
+.guide-drawer-heading {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.guide-drawer-title {
+  font-size: var(--fs-metric);
+  line-height: 1.3;
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.guide-drawer-sub {
+  margin-top: 8rpx;
+  font-size: var(--fs-sub);
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+
+.guide-drawer-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+}
+
+.guide-drawer-close::after { border: 0; }
+.guide-drawer-close:active { background: var(--fill-active); }
+
+.guide-drawer-cross,
+.guide-drawer-cross::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: var(--ink);
+  border-radius: var(--r-pill);
+  transform: rotate(45deg);
+}
+
+.guide-drawer-cross::after {
+  content: "";
+  transform: rotate(90deg);
+}
+
+.guide-drawer-scroll {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.guide-drawer-content {
+  padding: 0 40rpx calc(40rpx + env(safe-area-inset-bottom));
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.guide-drawer-cue {
+  display: flex;
+  gap: 24rpx;
+  padding-top: 24rpx;
+}
+
+.guide-drawer-label {
+  flex: none;
+  font-weight: 600;
+}
+
+.guide-drawer-note {
+  white-space: pre-wrap;
+  margin-bottom: 16rpx;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-mask, .guide-drawer { animation: none; transition: none; }
+}

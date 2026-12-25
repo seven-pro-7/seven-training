@@ -1,0 +1,50 @@
+<view class="mask" wx:if="{{groupEditor}}" bindtap="closeGroupEditor">
+  <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
+  <view class="sheet ge-sheet" catchtap="noop">
+    <view class="grabber" aria-hidden="true"></view>
+    <view class="ge-top">
+      <view class="sheet-title">{{groupEditor.name}}</view>
+      <view class="ge-cancel" bindtap="closeGroupEditor" aria-role="button">取消</view>
+    </view>
+    <view class="ge-row">
+      <picker mode="selector" range="{{groupEditor.labels}}" value="{{groupEditor.i}}" bindchange="onGroupSelect">
+        <view class="ge-pick" aria-label="切换组别，{{groupEditor.labels[groupEditor.i]}}">{{groupEditor.labels[groupEditor.i]}}<view class="ge-arrow"></view></view>
+      </picker>
+      <text class="ge-hint">目标 {{groupEditor.goal}} {{groupEditor.repsUnit}}</text>
+    </view>
+    <view wx:if="{{groupEditor.canWeight}}" class="ge-row ge-field">
+      <text>重量（{{groupEditor.unit}}）</text>
+      <view class="ge-stepper">
+        <view class="ge-step" aria-role="button" aria-label="减轻重量" data-k="weight" data-d="-1" bindtap="onGroupStep">−</view>
+        <input class="ge-value" type="digit" value="{{groupEditor.weight}}" data-k="weight" bindinput="onGroupInput" placeholder="填重量" placeholder-class="ge-placeholder" aria-label="重量，{{groupEditor.unit}}" maxlength="7" cursor-spacing="28" confirm-type="done" />
+        <view class="ge-step" aria-role="button" aria-label="增加重量" data-k="weight" data-d="1" bindtap="onGroupStep">+</view>
+      </view>
+    </view>
+    <view class="ge-row ge-field">
+      <text>{{groupEditor.actual || groupEditor.correcting ? '实际' : ''}}{{groupEditor.repsUnit === '分钟' ? '分钟' : '次数'}}</text>
+      <view class="ge-stepper">
+        <view class="ge-step" aria-role="button" aria-label="减少{{groupEditor.repsUnit}}" data-k="reps" data-d="-1" bindtap="onGroupStep">−</view>
+        <input class="ge-value" type="number" value="{{groupEditor.reps}}" data-k="reps" bindinput="onGroupInput" placeholder="填实际" placeholder-class="ge-placeholder" aria-label="本组{{groupEditor.repsUnit}}" maxlength="3" cursor-spacing="28" confirm-type="done" />
+        <view class="ge-step" aria-role="button" aria-label="增加{{groupEditor.repsUnit}}" data-k="reps" data-d="1" bindtap="onGroupStep">+</view>
+      </view>
+    </view>
+    <block wx:if="{{groupEditor.canRemaining || groupEditor.canPlan}}">
+      <view class="ge-scope-label">重量应用到</view>
+      <view class="seg ge-scope">
+        <view class="seg-i {{groupEditor.scope === 'one' ? 'on' : ''}}" aria-role="button" aria-pressed="{{groupEditor.scope === 'one'}}" data-scope="one" bindtap="onGroupScope">仅本组</view>
+        <view wx:if="{{groupEditor.canRemaining}}" class="seg-i {{groupEditor.scope === 'remaining' ? 'on' : ''}}" aria-role="button" aria-pressed="{{groupEditor.scope === 'remaining'}}" data-scope="remaining" bindtap="onGroupScope">本次剩余组</view>
+        <view wx:if="{{groupEditor.canPlan}}" class="seg-i {{groupEditor.scope === 'plan' ? 'on' : ''}}" aria-role="button" aria-pressed="{{groupEditor.scope === 'plan'}}" data-scope="plan" bindtap="onGroupScope">调整计划</view>
+      </view>
+    </block>
+    <view wx:if="{{groupEditor.error}}" class="ge-error" aria-role="alert">{{groupEditor.error}}</view>
+    <view wx:elif="{{groupEditor.scope === 'plan'}}" class="ge-hint">同时调整本次剩余组和当前训练日的计划重量，已记组不变。</view>
+    <view wx:elif="{{groupEditor.scope === 'remaining'}}" class="ge-hint">从本组起使用这个重量，次数只改本组。</view>
+    <view wx:elif="{{groupEditor.onsite}}" class="ge-hint">首组实做重量将作为后续试重参考。</view>
+    <view wx:elif="{{groupEditor.future}}" class="ge-hint">只设置这一组的目标，到这一组时再记录。</view>
+    <view class="sheet-btns">
+      <view wx:if="{{!groupEditor.correcting && !groupEditor.future}}" class="btn-ghost" bindtap="onGroupTarget" aria-role="button">只改目标</view>
+      <view wx:if="{{groupEditor.future}}" class="btn-ghost solid" bindtap="onGroupTarget" aria-role="button">保存本组目标</view>
+      <view wx:else class="btn-ghost solid" bindtap="onGroupSave" aria-role="button">{{groupEditor.correcting ? '保存更正' : '记下第 ' + (groupEditor.i + 1) + ' 组'}}</view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,54 @@
+/* 同一行原位跟手，落点线跨过浮起的动作；不占空间、不改变布局测量。 */
+.order-row { position: relative; }
+.order-row.ex.order-moving {
+  z-index: 4;
+  opacity: 0.88;
+  background: var(--card);
+  box-shadow: var(--shadow-float);
+  transition: none;
+}
+.order-row.order-before::before,
+.order-row.order-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 5;
+  background: var(--rust);
+  pointer-events: none;
+}
+.order-row.order-before::before { top: -4px; }
+.order-row.order-after::after { bottom: -4px; }
+
+.order-undo {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--tab-reserve) + 12px);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  padding: 4px 4px 4px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+}
+.order-undo-btn {
+  margin-left: 16px;
+  padding: 0 16px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  font-weight: 700;
+}
+.order-undo-btn:active { background: var(--fill-active); }

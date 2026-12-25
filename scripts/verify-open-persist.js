@@ -194,11 +194,27 @@ check('空白快照不会盖住已经填过的那一份', function () {
 });
 
 check('小程序离开训练页和隐藏前会先收下输入', function () {
-  var mini = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
-  assert.ok(mini.indexOf('foldLogInputs') > 0);
-  var repsFn = mini.slice(mini.indexOf('onLogReps(e)'), mini.indexOf('onLogDot(e)'));
-  assert.ok(repsFn.indexOf('this.persistOpen()') > 0);
-  assert.ok(/onHide\(\)\s*\{[^{}]*\bthis\.persistOpen\(\);/.test(mini), '隐藏训练页时仍须保存草稿');
+  var host = require('./verify-inline-training');
+  var page = host.mount('sl5x5'), slot = page.focus;
+  page.onQmDot(host.event(slot, { i: 0 }));
+  page.openGroupEditor(host.event(slot));
+  page.onGroupInput(host.event(slot, { k: 'reps' }, '0'));
+  page.onGroupInput(host.event(slot, { k: 'weight' }, '42.5'));
+  page.onGroupScope(host.event(slot, { scope: 'plan' }));
+  page.onHide();
+  var saved = require('../source/utils/store').loadOpen().drafts[page.day][slot];
+  assert.strictEqual(saved.correctPending.reps, '0');
+  page.onUnload();
+  page = host.mount();
+  assert.strictEqual(page.data.groupEditor.weight, '42.5');
+  assert.strictEqual(page.data.groupEditor.reps, '0');
+  assert.strictEqual(page.data.groupEditor.scope, 'one');
+  assert.strictEqual(page.entry(slot).groups.length, 1);
+  page.closeGroupEditor();
+  page.onUnload();
+  page = host.mount();
+  assert.strictEqual(page.data.groupEditor, null);
+  page.onUnload();
 });
 
 check('跨天完成训练必须按实际完成当天日期落库，不沿用隔夜内存或草稿中的旧日期', function () {
