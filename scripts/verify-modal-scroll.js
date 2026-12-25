@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const read = file => fs.readFileSync(path.join(__dirname, '../source', file), 'utf8');
 const locks = {
-  train: ['orderDrag', 'groupEditor', 'guideSheet', 'closeConfirm', 'moreOpen', 'missSheet', 'celebrate', 'result', 'share.show'],
+  train: ['orderDrag', 'groupEditor', 'guideSheet', 'moreOpen', 'missSheet', 'celebrate', 'result', 'share.show'],
   plan: ['slotSheet', 'preview', 'guideSheet', 'share.show'],
   stats: ['characterOpen'],
   'stats-goals': ['periodSheetOpen', 'badgeOpen'],
@@ -24,6 +24,7 @@ for (const route of require('../source/app.json').pages) {
   const meta = wxml.match(/^<page-meta page-style="{{\((.+)\) \? 'overflow: hidden; overscroll-behavior: none;' : ''}}" \/>/);
   assert.ok(meta, `${name} 的首节点须按弹层状态锁定或恢复页面滚动`);
   const fields = locks[name].slice();
+  if (name === 'train') assert.doesNotMatch(wxml, /closeConfirm|onCloseConfirm/);
   assert.match(wxml, /<auth-sheet\b[^>]*show="{{authSheet.show}}"/, `${name} 缺少登录弹层`);
   if (wxml.includes('bindtap="goPlan"')) {
     assert.match(wxml, /<auth-sheet\b[^>]*allow-guest="{{authSheet.allowGuest}}"[^>]*bind:success="onAuthSuccess"[^>]*bind:close="onAuthClose"/, `${name} 去选计划须支持游客续行`);

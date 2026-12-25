@@ -1,52 +1,44 @@
-/* 收起行和白卡共用动作标识；只有名称和播放图标进入示范。 */
-.ex.current { border: 1px solid var(--line); }
-.ex.skipped.is-open { opacity: 1; }
-.ex .ex-top { align-items: center; gap: 8px; }
-.ex-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* 动作头和圆点分行：改重量、看示范都不占用记组热区。 */
+.ex { margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.ex.current { box-shadow: var(--shadow-card); }
+.ex.skipped { background: transparent; }
+.ex-panel { padding: 4px 14px 8px; }
+.ex-heading, .ex-progress { display: flex; align-items: center; margin-right: -12px; }
+.ex-label { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; margin-right: 6px; }
 .ex-badge { flex: none; padding: 2px 6px; border-radius: 6px; background: var(--fill); color: var(--label2); font-size: 12px; font-weight: 600; line-height: 16px; }
-.ex .name { min-height: 44px; color: var(--ink); }
+.ex .name { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.3; }
 .ex .name text { min-width: 0; overflow-wrap: anywhere; }
-.ex-hit .name { margin: -10px 0 -8px; }
 .ex-play { flex: none; width: 14px; height: 14px; border: 1px solid var(--label2); box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 .ex-play::after { content: ""; margin-left: 2px; border: 3px solid transparent; border-left: 5px solid var(--label2); border-right: 0; }
-.ex .ex-meta { flex-wrap: wrap; gap: 2px 8px; overflow-wrap: anywhere; }
-.ex-status, .ex-loads { font-size: 12px; line-height: 1.45; color: var(--label2); overflow-wrap: anywhere; }
-.ex-loads { display: block; margin-top: 4px; }
+.ex-miss, .ex-loads { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--label2); overflow-wrap: anywhere; }
 .ex-miss { color: #935811; }
-.ex-complete { color: var(--mint-deep); font-weight: 600; }
-.ex-count-small { display: none; }
+.ex-actions { display: flex; align-items: center; }
+.ex-complete { color: var(--mint-deep); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ex .ex-tag.new { color: var(--label2); background: var(--fill); }
-
-.ex-panel { padding: 8px 14px 16px; }
-.ex-heading, .ex-heading-body { display: flex; align-items: center; }
-.ex-heading { min-height: 44px; margin: 0 -12px 4px 0; }
-.ex-heading-body { flex: 1; min-width: 0; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
-.ex-heading .name { font-size: 17px; }
 .ex-more { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
-.ex-ellipsis { width: 4px; height: 4px; background: var(--ink); border-radius: 50%; box-shadow: -7px 0 var(--ink), 7px 0 var(--ink); }
-.ex .name:active, .ex-more:active, .ex-target:active, .ex-dot-hit:active, .ex-panel .qm-rest-op:active { opacity: .6; }
-
-/* 只让组序列溢出。触控区留在圆点外，当前组左右分开命中。 */
-.ex-scroll { display: block; width: 100%; white-space: nowrap; }
-.ex-sets { display: flex; align-items: center; }
-.ex-sets.spread { justify-content: space-between; }
-.ex-set, .ex-dot-hit, .ex-dot { display: flex; align-items: center; justify-content: center; flex: none; }
-.ex-set, .ex-dot-hit { min-width: 44px; height: 44px; }
-.ex-set.active { background: var(--fill); border-radius: var(--r-pill); }
-.ex-dot { box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; color: var(--label2); font-size: 13px; font-weight: 600; background: var(--fill); }
-.ex-dot.now { background: var(--rust); color: var(--card); font-weight: 700; }
-.ex-dot.done { background: var(--card); border: 1px solid var(--mint-deep); }
-.ex-dot.done::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--mint-deep); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.ex-dot.miss { background: var(--amber-soft); }
-.ex-dot.miss::after { content: ""; width: 7px; height: 14px; border: 1px solid var(--amber); border-left-width: 8px; border-radius: 50%; background: var(--card); }
-.ex-target { display: flex; align-items: baseline; justify-content: center; min-width: 44px; padding: 0 10px 0 2px; line-height: 44px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.ex-ellipsis { width: 4px; height: 4px; background: var(--label2); border-radius: 50%; box-shadow: -7px 0 var(--label2), 7px 0 var(--label2); }
+.ex .name:active, .ex-more:active, .ex-target:active, .ex-dot-hit:active, .ex-undo:active, .ex-panel .qm-rest-op:active { opacity: .6; }
+.ex-target { display: flex; align-items: baseline; justify-content: center; min-width: 44px; line-height: 44px; font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .ex-unit, .ex-times { font-size: 12px; font-weight: 400; color: var(--label2); }
 .ex-unit { margin-left: 2px; }
 .ex-times { margin: 0 4px; }
+.ex-undo, .ex-restore { min-width: 44px; line-height: 44px; font-size: 13px; text-align: center; color: var(--label2); white-space: nowrap; }
 
-/* 只强调刚记录的组和下一组，旧组不随倒计时重复播放。 */
+/* 每排最多五组；记下、撤销和切换动作都不移动触点。 */
+.ex-progress { margin-left: -5px; }
+.ex-sets { display: flex; flex-wrap: wrap; flex: 1; min-width: 0; max-width: 220px; margin-right: auto; }
+.ex-dot-hit, .ex-dot { display: flex; align-items: center; justify-content: center; flex: none; }
+.ex-dot-hit { width: 44px; height: 44px; }
+.ex-dot { box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; color: var(--label2); font-size: 13px; font-weight: 600; background: var(--fill); }
+.ex-dot.now { color: var(--rust-deep); background: var(--card); border: 1px solid var(--rust); }
+.current .ex-dot.now { background: var(--rust-deep); border-color: var(--rust-deep); color: var(--card); font-weight: 700; }
+.ex-dot.done { background: var(--mint-deep); }
+.ex-dot.done::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--card); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ex-dot.miss { background: var(--amber-soft); }
+.ex-dot.miss::after { content: ""; width: 7px; height: 14px; border: 1px solid var(--amber); border-left-width: 8px; border-radius: 50%; background: var(--card); }
+
+/* 只强调刚记录的组，旧组不随倒计时重复播放。 */
 .ex-dot.latest { animation: set-stamp 250ms ease-out; }
-.ex-set.active .ex-target { animation: set-reveal 180ms ease-out; }
 .ex-complete { animation: set-reveal 240ms ease-out; }
 @keyframes set-stamp {
   0% { transform: scale(.82); }
@@ -58,28 +50,26 @@
   to { opacity: 1; transform: translateX(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ex-dot.latest, .ex-set.active .ex-target, .ex-complete { animation: none; }
+  .ex-dot.latest, .ex-complete { animation: none; }
 }
 
 /* 特殊状态沿用训练页的控件，取消旧面板的左缩进与绿色底。 */
-.ex-panel .qm-gate, .ex-panel .qm-verdict, .ex-panel .qm-result { margin: 8px 0 0; }
-.ex-panel .qm-gate-row { flex-wrap: wrap; }
-.ex-panel .qm-gate-picker { min-width: 120px; }
-.ex-panel .qm-gate-val, .ex-panel .qm-gate-ok, .ex-panel .qm-gate-cancel { min-height: 44px; }
-.ex-panel .qm-gate-ok, .ex-panel .qm-act.primary, .ex-panel .trial-apply { background: var(--ink); color: var(--card); }
-.ex-panel .qm-act { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; font-size: 13px; }
+.ex-panel .qm-verdict { margin: 8px 0 0; }
+.ex-panel .trial-apply { background: var(--ink); color: var(--card); }
 .ex-panel .qm-eff-chip.on { background: var(--fill); box-shadow: inset 0 0 0 1px var(--ink); }
-.ex-panel .trial-feedback { margin-top: 12px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .ex-panel .qm-rest { margin: 4px 0 -8px; padding: 0 0 0 4px; background: transparent; color: var(--label2); }
 .ex-panel .qm-rest.is-urgent { background: transparent; color: var(--rust-deep); }
 .ex-panel .qm-rest-ops { gap: 0; }
 .ex-panel .qm-rest-op { min-width: 44px; line-height: 44px; padding: 0; font-size: 13px; text-align: center; }
 
 @media (max-width: 375px) {
-  .ex-count-small { display: inline; }
   .ex-panel { padding-left: 10px; padding-right: 10px; }
-  .ex-heading { margin-right: -8px; }
-  .ex-label { gap: 6px; }
-  .ex-hit .wt .kg { font-size: 19px; }
+  .ex-heading, .ex-progress { margin-right: -8px; }
+  .ex-label, .ex .name { gap: 4px; }
+  .ex .name { font-size: 15px; }
   .ex-target { font-size: 14px; }
+}
+@media (max-width: 350px) {
+  .ex-progress { align-items: flex-start; }
+  .ex-actions { flex-direction: column-reverse; }
 }

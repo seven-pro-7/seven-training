@@ -710,14 +710,23 @@ async function runRuntimeChecks() {
   assert.strictEqual(cloudServer.cols.training_programs.size, 1, 'training_programs 应落库 1 套计划文档');
   assert.ok(cloudServer.cols.training_drafts.get('oWeChatUser_Alpha_1001').draft, 'training_drafts 应保存进行中草稿');
 
+  function submitReadyTraining(previousRecords) {
+    const { home, result, celebrate } = pages.train.data;
+    assert.strictEqual(home.mode, 'ready', '补齐最后一项进入待提交态');
+    assert.strictEqual(home.showFoot, true);
+    assert.ok(!result && !celebrate, '提交前不得提前结算');
+    assert.strictEqual(store.load().records.length, previousRecords);
+    pages.train.onSubmit();
+    assert.strictEqual(store.load().records.length, previousRecords + 1);
+  }
+
   // 完成第一练
   pages.train.bw = '60';
   pages.train.data.vm.items.filter((it) => !it.logged).forEach((it) => {
     assert.strictEqual(pages.train.data.qm.slot, it.slotId);
     pages.train.onQmAll({ currentTarget: { dataset: { slot: it.slotId } } });
   });
-  assert.strictEqual(pages.train.data.closeConfirm, true, '批量完成最后一项应先确认');
-  pages.train.onCloseConfirmYes();
+  submitReadyTraining(0);
   assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc);
 
   // 刷新增量队列，确认 training_records 落库 1 条文档且 training_drafts 已清空
@@ -1069,17 +1078,29 @@ async function runRuntimeChecks() {
   saveMissWithZeros();
   assert.strictEqual(pages.train.entry(m2SlotId).groups[0].reps, 2, 'M2: 恢复的次数应写入实做组');
   assert.strictEqual(pages.train._missBuffer[m2SlotId], undefined, 'M2: 保存后该槽位 missBuffer 应清空');
-  // 跑完剩余动作以验证 celebrate -> finish 流转
-  (pages.train.data.vm.items || []).slice(1).forEach((item) => {
-    pages.train.onQmAll({ currentTarget: { dataset: { slot: item.slotId } } });
-    if (pages.train.data.qm && pages.train.data.qm.gateOpen) {
-      pages.train.onQmGateReps({ detail: { value: '5' } });
-      pages.train.onQmGateSave();
-    }
+  // 更多 → 按目标完成，末组不再二次选择次数；待提交时仍可撤销并重新录入。
+  const remaining = pages.train.data.vm.items.slice(1);
+  remaining.forEach(({ slotId, sets }) => {
+    pages.train.openMore({ currentTarget: { dataset: { slot: slotId } } });
+    pages.train.onMoreAction({ currentTarget: { dataset: { action: 'all' } } });
+    assert.strictEqual(pages.train.entry(slotId).groups.length, sets, '按目标完成应一次补齐所有未记组');
+    assert.strictEqual(pages.train.data.groupEditor, null);
   });
-  assert.strictEqual(pages.train.data.closeConfirm, true, 'M2: 批量补齐后仍需确认完成整场训练');
-  assert.ok(!pages.train.data.result, 'M2: 确认前不得提前结算');
-  pages.train.onCloseConfirmYes();
+  assert.strictEqual(pages.train.data.home.mode, 'ready');
+  assert.strictEqual(pages.train.data.home.showFoot, true);
+  const lastItem = remaining.at(-1);
+  const lastGroup = { slot: lastItem.slotId, i: lastItem.sets - 1 };
+  const lastEvent = { currentTarget: { dataset: lastGroup } };
+  const completed = pages.train.entry(lastGroup.slot).groups;
+  pages.train.onQmDot(lastEvent);
+  assert.strictEqual(pages.train.data.home.showFoot, false);
+  assert.deepStrictEqual(pages.train.entry(lastGroup.slot).groups, completed.slice(0, -1));
+  assert.strictEqual(parseInt(pages.train.data.qm.goalNum, 10), completed[lastGroup.i].reps);
+  pages.train.openGroupEditor(lastEvent);
+  pages.train.onGroupInput({ currentTarget: { dataset: { k: 'reps' } }, detail: { value: '5' } });
+  pages.train.onGroupSave();
+  assert.strictEqual(pages.train.entry(lastGroup.slot).groups[lastGroup.i].reps, 5);
+  submitReadyTraining(1);
   assert.ok(pages.train.data.celebrate && pages.train.data.celebrate.particles.length > 0, 'M2: 完成训练应先展示 celebrate 庆祝过渡层');
   assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc, 'M2: 庆祝层下方战报数据应就绪');
   pages.train.onCelebrateSkip();
@@ -1392,26 +1413,27 @@ async function runRuntimeChecks() {
   assert.strictEqual(goalsPage.data.gtab, 1, 'M1: 切换至「已点亮」栏应展示荣誉列表');
   goalsPage.onUnload();
 
-  // M2+：今日训练默认展开动作卡片 + 原地编辑单组 + 顶部设置入口已删除
+  // M2+：每行常驻独立圆点 + 切换焦点 + 原地编辑单组 + 顶部设置入口已删除
   pages.train.day = null;
   pages.train.draft = null;
   pages.train.focus = null;
   pages.train._focusKey = '';
   pages.train.onShow();
-  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 今日训练默认应展开首个未完成动作');
+  assert.strictEqual(pages.train.data.expanded, undefined);
+  assert.strictEqual(pages.train.onQmCollapse, undefined);
   const firstOpen = pages.train.data.vm.items.find((it) => !it.logged && !it.skip);
   assert.strictEqual(pages.train.data.qm.slot, firstOpen.slotId);
   assert.strictEqual(pages.train.focus, firstOpen.slotId);
-  assert.ok(pages.train.data.qm.goalNum && pages.train.data.qm.repsUnit, 'M2+: 展开卡片应显示当前组目标和单位');
+  assert.ok(pages.train.data.qm.goalNum && pages.train.data.qm.repsUnit, 'M2+: 焦点动作应显示当前组目标和单位');
   const firstSlot = pages.train.focus;
   const secondSlot = pages.train.data.vm.items.find((it) => it.slotId !== firstSlot && it.canAdjust).slotId;
-  pages.train.onQmCollapse({ currentTarget: { dataset: { slot: firstSlot } } });
-  assert.strictEqual(pages.train.data.expanded, false, 'M2+: 点击收起应折叠动作卡片');
+  const dotsBeforeFocus = pages.train.data.exBlocks.map(b => b.qm.dots);
+  assert.deepStrictEqual(dotsBeforeFocus.map(dots => dots.length), pages.train.data.vm.items.map(it => it.sets));
   const origNavTo = mockWx.navigateTo;
-  mockWx.navigateTo = () => assert.fail('M2+: 展开动作卡片或编辑单组不应跳转页面');
+  mockWx.navigateTo = () => assert.fail('M2+: 切换焦点或编辑单组不应跳转页面');
   pages.train.onRow({ currentTarget: { dataset: { slot: secondSlot } } });
-  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 点击收起动作行应就地展开');
   assert.strictEqual(pages.train.data.qm.slot, secondSlot);
+  assert.deepStrictEqual(pages.train.data.exBlocks.map(b => b.qm.dots), dotsBeforeFocus, 'M2+: 切换焦点不收起或改动任何一行的组');
   const card = pages.train.data.qm;
   pages.train.openGroupEditor({ currentTarget: { dataset: { slot: secondSlot, i: card.done } } });
   const editor = pages.train.data.groupEditor;
@@ -1420,7 +1442,7 @@ async function runRuntimeChecks() {
   assert.strictEqual(Number(editor.weight), Number(card.weight), 'M2+: 单组编辑器应显示卡片重量');
   assert.strictEqual(Number(editor.reps), Number(card.goalNum), 'M2+: 单组编辑器应显示当前目标次数');
   pages.train.closeGroupEditor();
-  assert.strictEqual(pages.train.data.groupEditor, null, 'M2+: 关闭单组编辑器应回到展开卡片');
+  assert.strictEqual(pages.train.data.groupEditor, null, 'M2+: 关闭单组编辑器应回到动作列表');
   assert.strictEqual(pages.train.data.qm.done, card.done, 'M2+: 直接关闭编辑器不记组');
   mockWx.navigateTo = origNavTo;
   const trainWxmlSrc = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');

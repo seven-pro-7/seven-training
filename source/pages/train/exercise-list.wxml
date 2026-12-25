@@ -10,19 +10,13 @@
 </template>
 <template name="trial-feedback">
   <view class="trial-feedback">
-    <view class="trial-head">
-      <image wx:if="{{avatar}}" class="coach-avatar" src="{{avatar}}" mode="aspectFit" aria-hidden="true" />
-      <view>
-        <text class="trial-title">第一组感觉怎么样？</text>
-        <text class="trial-sub num">刚完成 {{f.firstWeight}} {{f.unit}} × {{f.reps}} 次</text>
-      </view>
-    </view>
+    <view class="qm-eff-head"><text>第一组感觉怎么样？</text><text class="hint">选填</text></view>
     <view class="trial-options">
       <view class="trial-option {{f.feeling === 'light' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="light" bindtap="onTrialChoose" aria-role="button">太轻</view>
       <view class="trial-option {{f.feeling === 'ok' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="ok" bindtap="onTrialChoose" aria-role="button">刚好</view>
       <view class="trial-option {{f.feeling === 'heavy' ? 'on' : ''}}" data-slot="{{f.slot}}" data-feeling="heavy" bindtap="onTrialChoose" aria-role="button">太重</view>
     </view>
-    <text class="trial-note">{{f.note}}</text>
+    <text class="trial-note" wx:if="{{f.feeling}}">{{f.note}}</text>
     <block wx:if="{{f.weight != null}}">
       <view class="trial-step">
         <view class="trial-btn" data-slot="{{f.slot}}" data-d="-1" bindtap="onTrialChoose" aria-role="button" aria-label="减轻剩余组重量">−</view>
@@ -33,112 +27,59 @@
       <button class="home-cta trial-apply" data-slot="{{f.slot}}" data-action="apply" bindtap="onTrialConfirm">接下来 {{f.remaining}} 组用 {{f.weight}} {{f.unit}}</button>
     </block>
     <button class="home-cta trial-apply" wx:elif="{{f.feeling}}" data-slot="{{f.slot}}" data-action="edit" bindtap="onTrialConfirm">手动调重</button>
-    <view class="text-link trial-keep" wx:if="{{f.weight !== f.current}}" data-slot="{{f.slot}}" data-action="keep" bindtap="onTrialConfirm" aria-role="button">{{f.weight != null ? '保持 ' + f.current + ' ' + f.unit : '暂不调整'}}</view>
+    <view class="text-link trial-keep" wx:if="{{f.feeling && f.weight !== f.current}}" data-slot="{{f.slot}}" data-action="keep" bindtap="onTrialConfirm" aria-role="button">{{f.weight != null ? '保持 ' + f.current + ' ' + f.unit : '暂不调整'}}</view>
   </view>
 </template>
 
 <block wx:for="{{exBlocks}}" wx:for-item="block" wx:key="key">
-  <view class="ex {{block.item.current ? 'current' : 'upcoming'}} {{block.item.doneLogged ? 'is-done' : ''}} {{block.item.skip ? 'skipped' : ''}} {{expanded && block.item.current ? 'is-open' : ''}} order-row {{orderDrag.slot === block.item.slotId ? 'order-moving' : ''}} {{orderDrag.before === block.item.slotId ? 'order-before' : ''}} {{orderDrag.after === block.item.slotId ? 'order-after' : ''}}"
+  <view class="ex {{block.item.current ? 'current' : 'upcoming'}} {{block.item.doneLogged ? 'is-done' : ''}} {{block.item.skip ? 'skipped' : ''}} order-row {{orderDrag.slot === block.item.slotId ? 'order-moving' : ''}} {{orderDrag.before === block.item.slotId ? 'order-before' : ''}} {{orderDrag.after === block.item.slotId ? 'order-after' : ''}}"
     data-slot="{{block.item.slotId}}" style="{{orderDrag.slot === block.item.slotId ? 'transform:translateY(' + orderDrag.dy + 'px)' : ''}}">
-    <view class="ex-hit" wx:if="{{!(expanded && block.item.current && qm && qm.slot === block.item.slotId)}}"
-      bindtouchstart="onOrderStart" bindlongpress="onOrderHold" bindtouchmove="onOrderMove" bindtouchend="onOrderEnd" bindtouchcancel="onOrderCancel"
-      data-slot="{{block.item.slotId}}" bindtap="onRow" aria-role="button" aria-label="展开{{block.item.name}}，{{block.item.statusText || block.item.schemeText}}">
-      <view class="ordinal num">{{block.item.ord}}</view>
-      <view class="ex-body">
-        <view class="ex-top">
-          <view class="ex-label">
-            <text wx:if="{{block.item.badge}}" class="ex-badge">{{block.item.badge}}</text>
-            <view class="name" data-slot="{{block.item.slotId}}" catchtap="onExerciseGuide" aria-role="button" aria-label="查看{{block.item.name}}动作示范">
-              <text>{{block.item.name}}</text><view class="ex-play" aria-hidden="true"></view>
-            </view>
-          </view>
-          <view class="wt">
-            <text wx:if="{{block.item.isBW && !block.item.isCardio}}" class="kg bw">自重</text>
-            <text wx:elif="{{block.item.inputType === 'wave'}}" class="ex-status">逐组变重</text>
-            <text wx:elif="{{block.item.needsWeight}}" class="trial-onsite">现场试重</text>
-            <block wx:else>
-              <text class="kg num {{block.item.manual ? 'manual' : ''}}">{{block.item.weightText}}</text>
-              <text class="unit">{{block.item.weightUnit}}</text>
-            </block>
+    <view class="ex-panel">
+      <view class="ex-heading">
+        <view class="ex-label" data-slot="{{block.key}}" bindtap="onRow"
+          bindtouchstart="onOrderStart" bindlongpress="onOrderHold" bindtouchmove="onOrderMove" bindtouchend="onOrderEnd" bindtouchcancel="onOrderCancel">
+          <text wx:if="{{block.item.badge}}" class="ex-badge">{{block.item.badge}}</text>
+          <view class="name" data-slot="{{block.key}}" catchtap="onExerciseGuide" aria-role="button" aria-label="查看{{block.item.name}}动作示范">
+            <text>{{block.item.name}}</text><view class="ex-play" aria-hidden="true"></view>
           </view>
         </view>
-        <view class="ex-meta">
-          <text>{{block.item.skip ? '已跳过' : block.item.schemeText}}</text>
-          <text wx:if="{{block.item.statusText && !block.item.skip}}" class="ex-status {{block.item.hasMiss ? 'ex-miss' : (block.item.logged ? 'ex-complete' : '')}}">{{block.item.statusText}}</text>
+        <view wx:if="{{block.qm.skipped}}" class="ex-restore" data-slot="{{block.key}}" bindtap="onSkip" aria-role="button">已跳过 · 恢复</view>
+        <view wx:else class="ex-target" data-slot="{{block.key}}" bindtap="openGroupEditor"
+          aria-role="button" aria-label="{{block.item.name}}，{{block.item.schemeText}}，{{block.qm.allDone ? '更正末组' : '修改目标'}}">
+          <block wx:if="{{!block.qm.isCardio}}">
+            <text wx:if="{{block.qm.isBW}}">自重</text>
+            <text wx:elif="{{block.qm.needsWeight}}">填重量</text>
+            <block wx:else><text class="num">{{block.qm.weight}}</text><text class="ex-unit">{{block.qm.unit}}</text></block>
+            <text class="ex-times">×</text>
+          </block>
+          <text class="num">{{block.qm.goalNum}}</text><text class="ex-unit">{{block.qm.repsUnit}}</text>
         </view>
-        <text class="ex-loads" wx:if="{{block.item.loadSummary}}">{{block.item.loadSummary}}</text>
-        <view class="ex-flags" wx:if="{{block.item.sub}}"><text class="ex-tag sub">替换 {{block.item.planName}}</text></view>
-        <view class="ex-flags" wx:elif="{{block.item.changeNew}}"><text class="ex-tag new">新动作</text></view>
-      </view>
-    </view>
-
-    <view wx:else class="ex-panel">
-      <view class="ex-heading" data-slot="{{block.item.slotId}}" bindtap="onQmCollapse" aria-role="button" aria-label="收起{{block.item.name}}"
-        bindtouchstart="onOrderStart" bindlongpress="onOrderHold" bindtouchmove="onOrderMove" bindtouchend="onOrderEnd" bindtouchcancel="onOrderCancel">
-        <view class="ex-heading-body">
-          <view class="ex-label">
-            <text wx:if="{{block.item.badge}}" class="ex-badge">{{block.item.badge}}</text>
-            <view class="name" data-slot="{{qm.slot}}" catchtap="onExerciseGuide" aria-role="button" aria-label="查看{{block.item.name}}动作示范">
-              <text>{{block.item.name}}</text><view class="ex-play" aria-hidden="true"></view>
-            </view>
-          </view>
-          <text class="ex-status" wx:if="{{qm.skipped}}">已跳过</text>
-          <text class="ex-status ex-miss" wx:elif="{{qm.missText}}">{{qm.missText}}</text>
-          <text class="ex-status" wx:elif="{{qm.allDone}}">{{qm.done}} 组已记录</text>
-          <text class="ex-status {{qm.sets === 5 ? 'ex-count-small' : ''}}" wx:elif="{{qm.sets >= 5}}">共 {{qm.sets}} 组</text>
-        </view>
-        <view class="ex-more" data-slot="{{qm.slot}}" catchtouchstart="noop" catchlongpress="noop" catchtap="openMore" aria-role="button" aria-label="{{block.item.name}}更多操作">
+        <view class="ex-more" data-slot="{{block.key}}" bindtap="openMore" aria-role="button" aria-label="{{block.item.name}}更多操作">
           <view class="ex-ellipsis" aria-hidden="true"></view>
         </view>
       </view>
-
-      <view class="qm-result" wx:if="{{qm.skipped}}">
-        <view class="qm-act primary" data-slot="{{qm.slot}}" bindtap="onSkip" aria-role="button">恢复该动作</view>
-        <view class="qm-act" data-slot="{{qm.slot}}" bindtap="openSwap" aria-role="button">换动作</view>
-      </view>
-      <block wx:else>
-        <scroll-view class="ex-scroll" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}"
-          scroll-into-view="ex-set-{{qm.gateOpen ? qm.gateIndex : (qm.allDone ? qm.sets - 1 : qm.done)}}">
-          <view class="ex-sets {{qm.sets >= 4 ? 'spread' : ''}}" aria-label="共 {{qm.sets}} 组">
-            <view wx:for="{{qm.dots}}" wx:for-item="d" wx:key="i" id="ex-set-{{d.i}}" class="ex-set {{d.now ? 'active' : ''}}">
-              <view wx:if="{{d.done}}" class="ex-dot-hit" data-slot="{{qm.slot}}" data-i="{{d.i}}" bindtap="onQmDot"
-                aria-role="button" aria-label="修改第 {{d.i + 1}} 组，{{d.miss ? '未达标' : '已完成'}}">
-                <view class="ex-dot {{d.miss ? 'miss' : 'done'}} {{d.i === qm.done - 1 ? 'latest' : ''}}"></view>
-              </view>
-              <block wx:elif="{{d.now}}">
-                <view class="ex-dot-hit" data-slot="{{qm.slot}}" data-i="{{d.i}}" bindtap="onQmDot"
-                  aria-role="button" aria-label="记录第 {{d.i + 1}} 组">
-                  <view class="ex-dot now num">{{d.lab}}</view>
-                </view>
-                <view class="ex-target" data-slot="{{qm.slot}}" data-i="{{d.i}}" bindtap="openGroupEditor"
-                  aria-role="button" aria-label="调整第 {{d.i + 1}} 组{{qm.isCardio ? '时长' : (qm.isBW ? '次数' : '重量和次数')}}">
-                  <block wx:if="{{!qm.isCardio}}">
-                    <text wx:if="{{qm.isBW}}">自重</text>
-                    <text wx:elif="{{qm.needsWeight}}">现场试重</text>
-                    <block wx:else><text class="num">{{qm.weight}}</text><text class="ex-unit">{{qm.unit}}</text></block>
-                    <text class="ex-times">×</text>
-                  </block>
-                  <text class="num">{{qm.goalNum}}</text><text class="ex-unit">{{qm.repsUnit}}</text>
-                </view>
-              </block>
-              <view wx:else class="ex-dot num" aria-label="第 {{d.i + 1}} 组，未记录">{{d.lab}}</view>
+      <block wx:if="{{!block.qm.skipped}}">
+        <view class="ex-progress">
+          <view class="ex-sets" aria-label="{{block.item.name}}已记 {{block.qm.done}} / {{block.qm.sets}} 组">
+            <view wx:for="{{block.qm.dots}}" wx:for-item="d" wx:key="i" class="ex-dot-hit"
+              data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="onQmDot" bindlongpress="openGroupEditor"
+              aria-role="button" aria-label="{{d.done ? (d.i === block.qm.done - 1 ? '撤销' : '更正') : '记录'}}第 {{d.lab}} 组{{d.miss ? '，未达标' : ''}}">
+              <view wx:if="{{d.done}}" class="ex-dot {{d.miss ? 'miss' : 'done'}} {{d.i === block.qm.done - 1 ? 'latest' : ''}}"></view>
+              <view wx:else class="ex-dot num {{d.now ? 'now' : ''}}">{{d.lab}}</view>
             </view>
           </view>
-        </scroll-view>
-        <text class="ex-loads" wx:if="{{block.item.loadSummary}}">{{block.item.loadSummary}}</text>
-        <text class="trial-hint" wx:if="{{qm.trialHint}}">{{qm.trialHint}}</text>
-
-        <view class="qm-gate" wx:if="{{qm.gateOpen}}">
-          <text class="qm-gate-t">{{qm.gateTitle}}</text>
-          <text class="cap" wx:if="{{qm.gateIndex > qm.done}}">前面未记的 {{qm.gateIndex - qm.done}} 组将按目标补齐</text>
-          <view class="qm-gate-row">
-            <picker class="qm-gate-picker" mode="selector" range="{{qm.repOptions}}" value="{{qm.gateIdx}}" bindchange="onQmGateReps">
-              <view class="qm-gate-val num {{qm.gateReps === '' ? 'is-empty' : ''}}">{{qm.gateReps === '' ? '选择实际' + qm.repsUnit : qm.gateReps + ' ' + qm.repsUnit}} ▾</view>
-            </picker>
-            <view class="qm-gate-ok {{qm.gateReps === '' ? 'is-dis' : ''}}" bindtap="onQmGateSave" aria-role="button">记下</view>
-            <view class="qm-gate-cancel" bindtap="onQmGateCancel" aria-role="button">取消</view>
+          <view wx:if="{{block.qm.done}}" class="ex-actions">
+            <text wx:if="{{block.item.doneLogged}}" class="ex-complete">已完成</text>
+            <view class="ex-undo" data-slot="{{block.key}}" bindtap="onGroupUndo" aria-role="button" aria-label="撤销{{block.item.name}}第 {{block.qm.done}} 组">撤销</view>
           </view>
         </view>
+        <text class="ex-miss" wx:if="{{block.qm.missText}}">{{block.qm.missText}}</text>
+        <text class="ex-loads" wx:if="{{block.item.loadSummary}}">{{block.item.loadSummary}}</text>
+        <text class="ex-tag sub" wx:if="{{block.item.sub}}">替换 {{block.item.planName}}</text>
+        <text class="ex-tag new" wx:elif="{{block.item.changeNew}}">新动作</text>
+      </block>
+      <block wx:if="{{block.item.current && !qm.skipped}}">
+        <text class="trial-hint" wx:if="{{qm.trialHint}}">{{qm.trialHint}}</text>
 
         <view class="qm-rest {{qm.restUrgent ? 'is-urgent' : ''}}" wx:if="{{qm.restActive}}">
           <text class="qm-rest-t">休息 <text class="num qm-rest-clk">{{qm.restText}}</text></text>
@@ -149,7 +90,7 @@
           </view>
         </view>
 
-        <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback, avatar: companionEnabled ? companionSrc : ''}}" />
+        <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback}}" />
         <template is="last-effort" wx:if="{{qm.showEffort}}" data="{{item: qm}}" />
         <view class="qm-verdict" wx:if="{{qm.preview}}">
           <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>

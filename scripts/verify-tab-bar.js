@@ -25,7 +25,7 @@ assert.match(read('pages/train/train.wxss'), /\.home-action\s*\{[^}]*bottom:\s*v
 const calls = [];
 global.wx = { switchTab: options => calls.push(options) };
 const layers = [
-  ['guideSheet', 'groupEditor', 'moreOpen', 'missSheet', 'closeConfirm', 'celebrate', 'result', 'share.show'],
+  ['guideSheet', 'groupEditor', 'moreOpen', 'missSheet', 'celebrate', 'result', 'share.show'],
   ['preview', 'guideSheet', 'slotSheet', 'share.show'],
   ['characterOpen']
 ];
@@ -37,6 +37,7 @@ bar.data.list.forEach(({ pagePath }, selected) => {
   assert.ok(tag[0].includes(`selected="{{${selected}}}"`));
   if (selected) assert.match(wxml, /\btab-page\b/);
   const condition = tag[0].match(/blocked="{{!!\(([^"]+)\)}}"/)[1].split(/\s*\|\|\s*/);
+  if (selected === 0) assert.doesNotMatch(tag[0], /closeConfirm|home\.showFoot|home\.ready/, '待提交时仍能切换 Tab');
   const nav = {
     ...bar.methods, data: { ...bar.data },
     setData(patch) { Object.assign(this.data, patch); }

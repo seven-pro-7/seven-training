@@ -24,8 +24,8 @@ require('../source/pages/train/train');
 const markup = ['train', 'exercise-list'].map((name) =>
   fs.readFileSync(path.join(__dirname, `../source/pages/train/${name}.wxml`), 'utf8')
 ).join('\n');
-assert.equal((markup.match(/is="trial-feedback"/g) || []).length, 1, '展开卡片只展示一处首组试重反馈');
-assert.match(markup, /wx:elif="{{qm\.needsWeight}}">现场试重<\/text>/, '缺少重量时展示现场试重，不显示占位值');
+assert.equal((markup.match(/is="trial-feedback"/g) || []).length, 1, '只展示一处首组试重反馈');
+assert.match(markup, /wx:elif="{{block\.qm\.needsWeight}}"[^>]*>(?:填重量|现场试重)<\/text>/, '缺少重量时提示填写，不显示占位值');
 assert.deepEqual([...markup.matchAll(/data-feeling="(\w+)"/g)].map((m) => m[1]), ['light', 'ok', 'heavy']);
 assert.deepEqual([...markup.matchAll(/data-v="([^"]+)" bindtap="onQmEffort"/g)].map((m) => m[1]), ['easy', 'steady', 'hard']);
 
@@ -40,17 +40,17 @@ function more(p, slot, action) {
   p.onMoreAction(event(slot, { action }));
   assert.equal(p.data.moreOpen, false);
 }
-function target(p, slot, values, scope = 'one') {
-  p.openGroupEditor(event(slot));
+function target(p, slot, values) {
+  const done = p.entry(slot).groups.length;
+  p.openGroupEditor(event(slot, { i: done }));
   assert.equal(p.data.groupEditor.slot, slot);
   for (const [k, value] of Object.entries(values)) input(p, slot, k, value);
-  p.onGroupScope(event(slot, { scope }));
-  assert.equal(p.data.groupEditor.scope, scope);
   p.onGroupTarget();
   assert.equal(p.data.groupEditor, null);
+  assert.equal(p.entry(slot).groups.length, done, '只存目标不记组');
 }
 function correctFirst(p, slot, reps, weight) {
-  dot(p, slot, 0);
+  p.openGroupEditor(event(slot, { i: 0 }));
   assert.equal(p.data.groupEditor.correcting, true);
   input(p, slot, 'reps', reps);
   if (weight != null) input(p, slot, 'weight', weight);
@@ -60,6 +60,12 @@ function correctFirst(p, slot, reps, weight) {
 const feel = (p, slot, feeling) => p.onTrialChoose(event(slot, { feeling }));
 const confirm = (p, slot, action = 'apply') => p.onTrialConfirm(event(slot, { action }));
 const actual = (p, slot) => p.entry(slot).groups.map((g) => [g.weight, g.reps]);
+function ready(p) {
+  assert.equal(p.data.home.mode, 'ready');
+  assert.equal(p.data.home.showFoot, true);
+  assert.ok(!p.data.result && !p.data.celebrate && !p.data.missSheet);
+  assert.equal(store.load().records.length, 0);
+}
 function mount() {
   const p = Object.create(pageDef);
   p.data = structuredClone(pageDef.data);
@@ -127,6 +133,8 @@ function start(template = 'machine_two', opts = profile) {
   assert.deepEqual(store.load().days, plan);
   p.bw = '60';
   for (const it of p.data.vm.items) if (it.slotId !== chest) p.onSkip(event(it.slotId));
+  ready(p);
+  p.onSubmit();
   const db = store.load();
   const rec = db.records[0];
   assert.deepEqual(rec.entries[chest].groups.map((g) => [g.weight, g.reps]), [[15, 8], [10, 9], [10, 12]]);
@@ -136,12 +144,13 @@ function start(template = 'machine_two', opts = profile) {
   assert.equal(db.params.bodyWeight, 60);
   db.params.bodyWeight = 68.5;
   store.save(db);
+  p.dismissResult();
   p.recordId = rec.id;
   p.day = rec.day;
   p.bw = '59.5';
   p.draft = G.editDraftFromRecord(db, rec);
   p.data.vm = G.buildTrain(db, { day: p.day, recordId: p.recordId, draft: p.draft });
-  p.save();
+  p.onSubmit();
   assert.equal(store.load().records[0].bw, 59.5);
   assert.equal(store.load().params.bodyWeight, 68.5);
   p.onUnload();
@@ -169,13 +178,13 @@ function start(template = 'machine_two', opts = profile) {
   p.onMissSave();
   assert.equal(p.data.missSheet.ready, false);
   p.closeMissSheet();
-  p.openGroupEditor(event(leg));
+  p.openGroupEditor(event(leg, { i: 0 }));
   input(p, leg, 'weight', 0);
   p.onGroupTarget();
   p.onGroupSave();
   assert.deepEqual(actual(p, leg), []);
   assert.equal(p.data.qm.needsWeight, true);
-  assert.ok(!p.data.closeConfirm);
+  assert.equal(p.data.home.showFoot, false);
   p.closeGroupEditor();
   target(p, leg, { weight: 5, reps: 7 });
   assert.deepEqual(actual(p, leg), [], '只存目标不记组');
@@ -190,16 +199,16 @@ function start(template = 'machine_two', opts = profile) {
   assert.equal(p.data.qm.weight, '5');
   confirm(p, leg, 'edit');
   assert.equal(p.data.groupEditor.i, 1);
-  assert.equal(p.data.groupEditor.scope, 'remaining');
   input(p, leg, 'weight', 2.5);
   p.onGroupSave();
   assert.deepEqual(actual(p, leg), [[5, 7], [2.5, 12]]);
+  assert.equal(p.data.qm.weight, '2.5', '试重手动改重自动沿用到后续组');
   more(p, leg, 'undo');
   assert.deepEqual(actual(p, leg), [[5, 7]]);
   more(p, leg, 'undo');
   assert.equal(p.data.trialFeedback, null);
   assert.deepEqual(actual(p, leg), []);
-  p.openGroupEditor(event(leg));
+  p.openGroupEditor(event(leg, { i: 0 }));
   assert.equal(Number(p.data.groupEditor.weight), 5);
   assert.equal(Number(p.data.groupEditor.reps), 7);
   input(p, leg, 'weight', 10);
@@ -212,13 +221,13 @@ function start(template = 'machine_two', opts = profile) {
   assert.deepEqual(actual(p, leg), [], '有实际重量也不能点击未来组补记');
   dot(p, leg, 0);
   assert.equal(p.data.trialFeedback.firstWeight, 10);
-  target(p, leg, { weight: 12.5 }, 'remaining');
+  target(p, leg, { weight: 12.5 });
   p.onQmAll(event(leg));
   assert.deepEqual(actual(p, leg), [[10, 7], [12.5, 12], [12.5, 12]], '撤销回填原次数，改重只影响未做组');
   p.onUnload();
 }
 
-// 即使旧快照标成了全部完成，恢复时也要先核对缺失重量的实做组。
+// 缺失重量的旧满草稿：恢复时不打断，点提交才核对；补齐后仍要手动提交。
 {
   let p = start();
   for (const it of p.data.vm.items) if (it.slotId !== leg) p.entry(it.slotId).skip = true;
@@ -228,11 +237,16 @@ function start(template = 'machine_two', opts = profile) {
   });
   p.onUnload();
   p = mount();
+  ready(p);
+  p.onSubmit();
   assert.equal(store.load().records.length, 0);
+  assert.equal(p.data.missSheet.slot, leg);
   assert.equal(p.data.missSheet.ready, false);
   p.onMissInput(event(leg, { k: 'weight', i: 1 }, '7.5'));
   p.onMissSave();
-  assert.equal(store.load().records.length, 1, '补齐旧草稿的最后一项实际重量后应完成本次训练');
+  ready(p);
+  p.onSubmit();
+  assert.equal(store.load().records.length, 1);
   const rec = store.load().records[0];
   assert.deepEqual(rec.entries[leg].groups.map((g) => [g.weight, g.reps]), [[10, 8], [7.5, 9], [5, 10]]);
   p.onUnload();
@@ -285,7 +299,7 @@ function start(template = 'machine_two', opts = profile) {
   p.swapState = { slotId: chest, curName: '坐姿划船', planName: '坐姿器械推胸' };
   p.swapRestore();
   assert.deepEqual(actual(p, chest), [], '不能换回已撤销的首组');
-  target(p, chest, { weight: 20, reps: 9 }, 'remaining');
+  target(p, chest, { weight: 20, reps: 9 });
   dot(p, chest, 0);
   feel(p, chest, 'heavy');
   dot(p, chest, 1);
@@ -316,9 +330,8 @@ for (const [label, code] of [['轻松', 'easy'], ['刚好', 'steady'], ['吃力'
   p.onQmEffort(event(chest, { v: code }));
   assert.equal(p.data.qm.effort, code);
   dot(p, chest, 2);
-  assert.equal(p.data.closeConfirm, true);
-  assert.equal(store.load().records.length, 0);
-  p.onCloseConfirmYes();
+  ready(p);
+  p.onSubmit();
   const entry = store.load().records[0].entries[chest];
   assert.equal(entry.effort, code);
   assert.deepEqual(entry.groups.map((g) => g.weight), [15, 10, 10]);
@@ -373,7 +386,7 @@ for (const action of ['apply', 'keep']) {
   const p = start('db_two');
   const slot = 'db_two_A2';
   p.onRow(event(slot));
-  target(p, slot, { weight: 20 }, 'remaining');
+  target(p, slot, { weight: 20 });
   dot(p, slot, 0);
   assert.equal(p.data.trialFeedback.unit, 'kg 单只');
   feel(p, slot, 'light');

@@ -206,7 +206,7 @@ check('完成页用引擎容量和下次重量，末组不留 3+', function () {
   assert.ok(shown.rows[0].result.indexOf('+') < 0, shown.rows[0].result);
 });
 
-check('今日列表重量列：单只/外加挪入副行，单位槽只留 kg，自重占位不渲染 kg（Web + 小程序）', function () {
+check('今日列表：区分自重、单只、外加和分钟，小程序每行独立显示记组圆点与目标', function () {
   var vmB1 = GZ.buildTrain(fresh(), { day: 'B1' });
   // B1: 站姿实力推(杠铃), 上斜哑铃卧推(哑铃), 引体向上(自重), 绳索夹胸(器械), 面拉(器械)
   assert.strictEqual(Home.weightUnit(vmB1.items[0]), 'kg');
@@ -227,18 +227,22 @@ check('今日列表重量列：单只/外加挪入副行，单位槽只留 kg，
   var mpJs = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
   var page = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxml'), 'utf8');
   assert.match(page, /<include src="\.\/exercise-list\.wxml"/);
+  assert.match(page, /home\.showFoot[\s\S]*bindtap="onSubmit">完成训练<\/button>/);
   var mpWxml = fs.readFileSync(path.join(__dirname, '../source/pages/train/exercise-list.wxml'), 'utf8');
-  var mpWxss = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.wxss'), 'utf8');
+  var appWxss = fs.readFileSync(path.join(__dirname, '../source/app.wxss'), 'utf8');
   assert.ok(mpJs.includes('Home.listSchemeLine(') && mpWxml.includes('block.item.schemeText'));
-  assert.ok(mpWxml.includes('{{block.item.badge}}'), '层级标签与方案副行分开显示');
-  assert.ok(mpJs.indexOf('Home.weightUnit(it)') >= 0);
-  var weightColumn = mpWxml.match(/<view class="wt">([\s\S]*?)<\/view>/)[1];
-  assert.match(weightColumn, /wx:if="{{block\.item\.isBW && !block\.item\.isCardio}}"[^>]*>自重<\/text>/);
-  assert.match(weightColumn, /wx:elif="{{block\.item\.needsWeight}}"[^>]*>现场试重<\/text>/);
-  assert.match(weightColumn, /<block wx:else>[\s\S]*{{block\.item\.weightUnit}}[\s\S]*<\/block>/,
-    '收起卡片自重、现场试重均不渲染 kg，其余重量使用列表单位');
-  assert.ok(mpWxss.indexOf('.wt .unit') >= 0 && mpWxss.indexOf('tabular-nums') >= 0);
-  assert.ok(mpWxml.indexOf('set-pips') < 0, '小程序今日列表不应渲染动作进度点 (.set-pips)');
+  assert.ok(mpWxml.includes('{{block.item.badge}}'), '层级标签与方案分开显示');
+  assert.ok(mpJs.includes('Home.weightQualifier(it)'));
+  var target = mpWxml.match(/<view [^>]*bindtap="openGroupEditor"[^>]*>([\s\S]*?)<\/view>/)[1];
+  assert.match(target, /wx:if="{{!block\.qm\.isCardio}}"/);
+  assert.match(target, /wx:if="{{block\.qm\.isBW}}"[^>]*>自重<\/text>/);
+  assert.match(target, /<block wx:else>[\s\S]*{{block\.qm\.weight}}[\s\S]*{{block\.qm\.unit}}[\s\S]*<\/block>/,
+    '自重和缺少试重时不渲染 kg，其余动作展示本行重量与单位');
+  assert.match(target, /{{block\.qm\.goalNum}}[\s\S]*{{block\.qm\.repsUnit}}/);
+  assert.match(appWxss, /\.num\s*\{[^}]*tabular-nums/);
+  assert.match(mpWxml, /wx:for="{{exBlocks}}"/);
+  assert.match(mpWxml, /wx:for="{{block\.qm\.dots}}"[^>]*data-slot="{{block\.(?:key|qm\.slot|item\.slotId)}}"[^>]*data-i="{{d\.i}}"[^>]*bindtap="onQmDot"/);
+  assert.doesNotMatch(mpWxml, /expanded|onQmCollapse|wx:for="{{qm\.dots}}"/);
 });
 
 check('推荐下一动作：按列表顺序向后推荐，不误跳前项或已记未完成项', function () {

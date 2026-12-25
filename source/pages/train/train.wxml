@@ -1,6 +1,6 @@
-<page-meta page-style="{{(orderDrag || groupEditor || guideSheet || closeConfirm || moreOpen || missSheet || celebrate || result || share.show || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
+<page-meta page-style="{{(orderDrag || groupEditor || guideSheet || moreOpen || missSheet || celebrate || result || share.show || authSheet.show) ? 'overflow: hidden; overscroll-behavior: none;' : ''}}" />
 <view class="page">
-  <tab-state selected="{{0}}" blocked="{{!!(groupEditor || guideSheet || moreOpen || closeConfirm || missSheet || celebrate || result || share.show || authSheet.show)}}" />
+  <tab-state selected="{{0}}" blocked="{{!!(groupEditor || guideSheet || moreOpen || missSheet || celebrate || result || share.show || authSheet.show)}}" />
   <view class="muse-home" wx:if="{{vm}}">
     <view class="home-scroll {{home.showFoot ? 'has-foot' : ''}}" style="padding-top: {{topInset}}px;">
       <view class="session-guide">
@@ -56,8 +56,8 @@
     </view>
     <view class="home-action" wx:if="{{!vm.locked && home.showFoot}}">
       <view wx:if="{{home.mode === 'retry'}}" class="save-fail-note">这次训练还没记到本机。可以再试一次。</view>
-      <button wx:if="{{home.mode === 'retry'}}" class="home-cta" bindtap="onSubmit">完成训练</button>
-      <button wx:elif="{{home.mode === 'edit'}}" class="home-cta" bindtap="onSubmit">保存修改</button>
+      <button wx:if="{{home.mode === 'edit'}}" class="home-cta" bindtap="onSubmit">保存修改</button>
+      <button wx:else class="home-cta" bindtap="onSubmit">完成训练</button>
     </view>
   </view>
 
@@ -68,15 +68,6 @@
   </view>
   <include src="./guide-drawer.wxml" />
   <include src="./group-editor.wxml" />
-  <view class="mask" wx:if="{{closeConfirm}}" bindtap="onCloseConfirmNo">
-    <view class="mask-backdrop" catchtouchmove="noop" aria-hidden="true"></view>
-    <view class="sheet close-confirm" catchtap="noop">
-      <view class="sheet-title">记下后将完成本次训练</view>
-      <view class="hint">这是本节最后一项的最后一组。确认后会写入本机，并进入「训练完成」。</view>
-      <button class="home-cta" bindtap="onCloseConfirmYes">记下并完成</button>
-      <view class="text-link" bindtap="onCloseConfirmNo">取消</view>
-    </view>
-  </view>
   <!-- 完成训练过渡庆祝屏（1.6s 自动进入战报，或轻点跳过） -->
   <view class="finish-celebrate" catchtouchmove="noop" wx:if="{{celebrate}}" bindtap="onCelebrateSkip" aria-role="button" aria-label="继续查看本次训练总结">
     <view class="celebrate-particles">
