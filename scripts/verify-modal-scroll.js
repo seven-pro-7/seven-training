@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const read = file => fs.readFileSync(path.join(__dirname, '../source', file), 'utf8');
 const locks = {
-  train: ['rest.show', 'closeConfirm', 'logMoreOpen', 'missSheet', 'celebrate', 'result', 'share.show'],
+  train: ['orderDrag', 'groupEditor', 'guideSheet', 'closeConfirm', 'moreOpen', 'missSheet', 'celebrate', 'result', 'share.show'],
   plan: ['slotSheet', 'preview', 'guideSheet', 'share.show'],
   stats: ['characterOpen'],
   'stats-goals': ['periodSheetOpen', 'badgeOpen'],
@@ -14,7 +14,8 @@ const locks = {
   'session-edit': [], settings: [], library: ['detail'], onboarding: ['guideSheet']
 };
 for (const route of require('../source/app.json').pages) {
-  const wxml = read(route + '.wxml');
+  const wxml = read(route + '.wxml').replace(/<include src="\.\/([^"]+)"\s*\/>/g,
+    (_, name) => read(path.join(path.dirname(route), name)));
   const name = path.basename(route);
   if (!locks[name]) {
     assert.doesNotMatch(wxml, /<auth-sheet|<share-sheet|class="mask\b/, route);

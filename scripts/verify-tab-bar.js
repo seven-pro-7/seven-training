@@ -25,7 +25,7 @@ assert.match(read('pages/train/train.wxss'), /\.home-action\s*\{[^}]*bottom:\s*v
 const calls = [];
 global.wx = { switchTab: options => calls.push(options) };
 const layers = [
-  ['log', 'rest.show', 'missSheet', 'closeConfirm', 'celebrate', 'result', 'share.show'],
+  ['guideSheet', 'groupEditor', 'moreOpen', 'missSheet', 'closeConfirm', 'celebrate', 'result', 'share.show'],
   ['preview', 'guideSheet', 'slotSheet', 'share.show'],
   ['characterOpen']
 ];

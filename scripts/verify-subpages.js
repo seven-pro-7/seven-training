@@ -16,6 +16,7 @@ var http = require('http');
 var path = require('path');
 var { spawn } = require('child_process');
 var GZ = require('../source/utils/engine.js');
+var SL = require('../source/utils/set-log.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var PORT = 8783;
@@ -152,13 +153,19 @@ function verifyMiniprogram() {
   var train = mountPage('pages/train/train', {});
   assert.strictEqual(typeof train.onAdjust, 'undefined', 'train.js 不应再保留 onAdjust');
   assert.strictEqual(typeof train.openAdjustPage, 'undefined', 'train.js 不应再保留 openAdjustPage');
-  train.expanded = true;
-  var origFocus = train.focus;
-
-  // 2) train set-screen -> exercise-swap -> navigateBack returns to exact same set-screen slot/screen
-  train.openLog(origFocus);
-  train.onLogReps({ detail: { value: '8' } });
-  train.openSwap({ currentTarget: { dataset: { slot: origFocus } } });
+  // 2) 展开动作卡片 -> 只改本组目标 -> 更换动作 -> 返回同一张卡片。
+  const event = (dataset, value) => ({ currentTarget: { dataset }, detail: { value } });
+  const slotId = train.focus;
+  const group = (extra, value) => event({ slot: slotId, ...extra }, value);
+  train.onRow(group());
+  train.openGroupEditor(group());
+  train.onGroupInput(group({ k: 'reps' }, '8'));
+  train.onGroupTarget();
+  assert.strictEqual(train.data.qm.done, 0, '保存本组目标不记组');
+  train.openMore(group());
+  assert.strictEqual(train.data.moreOpen, true);
+  train.onMoreAction(event({ action: 'swap' }));
+  assert.strictEqual(train.data.moreOpen, false);
   assert.strictEqual(stack.length, 2, '更换动作应 push 为独立页面');
   assert.strictEqual(stack[1].route, 'pages/exercise-swap/exercise-swap');
   var swapPage = stack[1];
@@ -166,100 +173,128 @@ function verifyMiniprogram() {
   swapPage.swapQ({ detail: { value: '硬拉' } });
   wx.navigateBack();
   assert.strictEqual(stack.length, 1, '更换动作返回后回到训练页');
-  assert.strictEqual(train.logOn, true, '更换动作返回后仍在记组页');
-  assert.strictEqual(train.logSlot, origFocus, '更换动作返回后仍在同一个槽位');
-  assert.strictEqual(train.logScreen, 'work', '更换动作返回后仍在同一个子屏');
+  assert.strictEqual(train.data.expanded, true, '更换动作返回后仍展开卡片');
+  assert.strictEqual(train.data.qm.slot, slotId, '更换动作返回后仍在同一个槽位');
+  assert.strictEqual(Number(train.data.qm.goalNum), 8);
   var openAfterSwap = store.loadOpen();
-  assert(openAfterSwap && openAfterSwap.drafts && openAfterSwap.drafts[train.day][origFocus].pending.reps === '8', '更换动作返回后不清空进行中草稿');
+  assert.strictEqual(Number(openAfterSwap.drafts[train.day][slotId].pending.reps), 8, '更换动作返回后不清空进行中草稿');
 
-  // 2.5) 小程序单动作页改重 / 列表改重 / 更正重量双向同步与重进持久化
-  var slotId = train.logSlot;
-  var origWeight = train.data.log.weight;
-  train.logStep({ currentTarget: { dataset: { k: 'w', d: '1' } } });
-  var steppedWeight = train.data.log.weight;
-  assert(steppedWeight > origWeight, '小程序单动作页步进加重量应生效');
-  train.logBack();
-  var listItemAfterStep = train.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0];
-  assert.strictEqual(listItemAfterStep.weight, steppedWeight, '小程序单动作页改重后返回列表必须立即同步');
-  // 模拟重进训练页（刷新/重新加载草稿）
+  // 2.5) 仅本组改重同步到展开卡片和草稿，不改后续组或计划。
+  const origWeight = Number(train.data.qm.weight);
+  const increase = group({ k: 'weight', d: 1 });
+  train.openGroupEditor(group());
+  assert.strictEqual(train.data.groupEditor.scope, 'one');
+  train.onGroupStep(increase);
+  const steppedWeight = Number(train.data.groupEditor.weight);
+  assert(steppedWeight > origWeight, '单组步进加重量应生效');
+  train.onGroupTarget();
+  assert.strictEqual(Number(train.data.qm.weight), steppedWeight, '卡片应立即同步本组目标');
+  assert.strictEqual(train.entry(slotId).w, undefined);
+  train.onUnload();
   stack = [];
   var trainReload = mountPage('pages/train/train', {});
-  var listItemReload = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0];
-  assert.strictEqual(listItemReload.weight, steppedWeight, '小程序重进训练页后列表重量应保留');
-  trainReload.openLog(slotId);
-  assert.strictEqual(trainReload.data.log.weight, steppedWeight, '小程序重进单动作页后重量应与列表一致');
-  // 记一组 -> 更正该组重量 -> 返回列表同步
-  // 休息中返回列表后，旧的 logSlot 不能让计时器通过 setData('log.*') 重建空详情。
-  trainReload.logSave();
-  assert.ok(trainReload.data.log.restActive);
-  trainReload.logBack();
+  assert.strictEqual(trainReload.data.qm.slot, slotId);
+  assert.strictEqual(Number(trainReload.data.qm.weight), steppedWeight, '重进训练页后本组重量应保留');
+  trainReload.openGroupEditor(group());
+  assert.strictEqual(Number(trainReload.data.groupEditor.weight), steppedWeight);
+  assert.strictEqual(Number(trainReload.data.groupEditor.reps), 8);
+  trainReload.onGroupSave();
+  assert.strictEqual(trainReload.entry(slotId).groups[0].weight, steppedWeight);
+  assert.strictEqual(trainReload.entry(slotId).groups[0].reps, 8);
+  assert.strictEqual(Number(trainReload.data.qm.weight), origWeight, '下一组仍按计划重量');
+  assert.ok(trainReload.data.qm.restActive);
   trainReload.restUntil = Date.now() + 9000;
   trainReload.tickRest();
-  assert.strictEqual(trainReload.data.log, null, '休息中返回后，下一帧必须仍在列表');
+  assert.strictEqual(trainReload.data.groupEditor, null, '休息倒计时不能重新打开编辑器');
   assert.ok(trainReload.data.qm.restUrgent);
-  trainReload.logRest({ currentTarget: { dataset: { d: 30 } } });
-  assert.strictEqual(trainReload.data.log, null, '列表调整休息时长不能打开详情');
+  trainReload.logRest(group({ d: 30 }));
+  assert.strictEqual(trainReload.data.groupEditor, null, '调整休息时长不能打开编辑器');
   assert.ok(!trainReload.data.qm.restUrgent);
-  trainReload.openLog(slotId);
+  trainReload.onQmCollapse(group());
   trainReload.tickRest();
-  assert.strictEqual(trainReload.data.log.slot, slotId);
-  assert.ok(trainReload.data.log.restActive && trainReload.data.log.cta);
+  assert.strictEqual(trainReload.data.expanded, false, '倒计时不能自动展开卡片');
+  trainReload.onRow(group());
+  assert.strictEqual(trainReload.data.qm.slot, slotId);
+  assert.ok(trainReload.data.qm.restActive);
   trainReload.logSkipRest();
-  trainReload.logFix({ currentTarget: { dataset: { i: '0' } } });
-  trainReload.corStep({ currentTarget: { dataset: { k: 'w', d: '1' } } });
-  var corW = trainReload.data.log.corW;
-  assert(corW > steppedWeight, '小程序更正页加重量应生效');
-  trainReload.logCorrectSave();
-  trainReload.logBack();
-  var listItemAfterCor = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0];
-  assert.strictEqual(listItemAfterCor.weight, corW, '小程序更正重量后返回列表必须立即同步');
-  // 列表改重 -> 打开单动作页不能残留旧 pending.weight
-  trainReload.onWStep({ currentTarget: { dataset: { slot: slotId, d: '1' } } });
-  var listStepped = trainReload.data.vm.items.filter(function (x) { return x.slotId === slotId; })[0].weight;
-  trainReload.openLog(slotId);
-  assert.strictEqual(trainReload.data.log.weight, listStepped, '小程序列表改重后打开单动作页应立即同步');
-  trainReload.logBack();
+  assert.strictEqual(trainReload.data.qm.restActive, false);
 
-  // 2.6) 返回列表后从圆点记下一组，切动作、到期及重新进入详情。
-  trainReload.onQmDot({ currentTarget: { dataset: { slot: slotId, i: 1 } } });
+  // 已记组点圈更正；后续编辑当前组和剩余组，不能改写已经完成的重量。
+  const dot = i => trainReload.onQmDot(group({ i }));
+  dot(0);
+  assert.strictEqual(trainReload.data.groupEditor.correcting, true);
+  trainReload.onGroupStep(increase);
+  const corrected = Number(trainReload.data.groupEditor.weight);
+  assert(corrected > steppedWeight, '更正时步进加重量应生效');
+  trainReload.onGroupSave();
+  assert.strictEqual(trainReload.entry(slotId).groups[0].weight, corrected);
+  assert.strictEqual(Number(trainReload.data.qm.weight), origWeight, '更正本组不改后续组');
+  trainReload.openGroupEditor(group());
+  trainReload.onGroupStep(increase);
+  trainReload.onGroupScope(group({ scope: 'remaining' }));
+  trainReload.onGroupTarget();
+  assert.strictEqual(Number(trainReload.data.qm.weight), steppedWeight);
+  assert.strictEqual(trainReload.entry(slotId).w, undefined, '普通动作仅改剩余组，不覆盖引擎基准');
+  trainReload.openGroupEditor(group());
+  assert.strictEqual(Number(trainReload.data.groupEditor.weight), steppedWeight, '再次编辑不能残留旧目标');
+  trainReload.closeGroupEditor();
+
+  // 2.6) 只点当前组，切动作、返回和休息到期。
+  dot(1);
   trainReload.tickRest();
-  assert.strictEqual(trainReload.data.log, null, '从详情返回后在列表打卡不能重新打开详情');
+  assert.strictEqual(trainReload.data.groupEditor, null, '当前普通组点圈直接记录');
   assert.strictEqual(trainReload.data.qm.done, 2);
+  assert.deepStrictEqual(trainReload.entry(slotId).groups.map(g => g.weight), [corrected, steppedWeight]);
+  const exercise = trainReload.data.vm.items.find(it => it.slotId === slotId);
+  assert.strictEqual(SL.groupTarget(exercise, trainReload.entry(slotId), 2).weight, steppedWeight);
   const otherSlot = trainReload.data.vm.items.find(it => it.slotId !== slotId).slotId;
-  trainReload.onRow({ currentTarget: { dataset: { slot: otherSlot } } });
+  trainReload.onRow(event({ slot: otherSlot }));
   trainReload.tickRest();
-  assert.ok(!trainReload.data.qm.restActive && !trainReload.data.log, '其他动作不显示本动作倒计时');
-  trainReload.onRow({ currentTarget: { dataset: { slot: slotId } } });
+  assert.ok(!trainReload.data.qm.restActive, '其他动作不显示本动作倒计时');
+  trainReload.onRow(group());
+  assert.ok(trainReload.data.qm.restActive, '切回原动作应恢复倒计时');
   trainReload.restUntil = Date.now() - 1;
   trainReload.tickRest();
-  assert.ok(!trainReload.data.qm.restActive && !trainReload.data.log, '列表倒计时到期后自动收起');
-  trainReload.openLog(slotId);
-  assert.strictEqual(trainReload.data.log.dots.filter(dot => dot.cls === 'done').length, 2);
+  assert.ok(!trainReload.data.qm.restActive, '倒计时到期后自动收起');
+  assert.strictEqual(trainReload.data.qm.dots.filter(d => d.done).length, 2);
 
-  // 2.7) 按目标补齐和逐组进入末组共用选择器，空白与实际完成 0 次不能混淆。
-  const actualPickers = trainWxml.match(/<picker class="actual-picker"[^>]*>\s*<template is="actual-reps"[^>]*\/>\s*<\/picker>/g) || [];
-  assert.strictEqual(actualPickers.length, 2, '两个末组入口均使用独立选择框，不套用步进器的宽度限制');
-  assert.match(trainWxml, /<text wx:if="{{value === ''}}" class="actual-placeholder">{{placeholder}}<\/text>\s*<block wx:else>/);
-  trainReload.onLogTargetComplete();
-  assert.strictEqual(trainReload.data.log.screen, 'gate');
-  assert.strictEqual(trainReload.data.log.gateReps, '');
-  assert.strictEqual(trainReload.data.log.gateCanSave, false);
-  trainReload.onLogGateReps({ detail: { value: 0 } });
-  assert.strictEqual(trainReload.data.log.gateReps, '0');
-  assert.strictEqual(trainReload.data.log.gateCanSave, true);
-  trainReload.onLogGateCancel();
-  const penultimate = trainReload.data.log.dots.length - 2;
-  trainReload.onLogDot({ currentTarget: { dataset: { i: penultimate } } });
-  assert.ok(trainReload.data.log.amrap && trainReload.data.log.restActive);
-  assert.strictEqual(trainReload.data.log.reps, '');
-  assert.strictEqual(trainReload.data.log.repsPh, '选择次数');
-  assert.strictEqual(trainReload.data.log.canSave, false);
-  trainReload.onLogReps({ detail: { value: 5 } });
+  // 2.7) 未来组不能补记；批量和逐组末组都要明确输入 AMRAP 实际次数。
+  const listWxml = fs.readFileSync(path.join(ROOT, 'source/pages/train/exercise-list.wxml'), 'utf8');
+  const editorWxml = fs.readFileSync(path.join(ROOT, 'source/pages/train/group-editor.wxml'), 'utf8');
+  assert.match(trainWxml, /<include src="\.\/group-editor\.wxml"/);
+  assert.match(listWxml, /<picker [^>]*bindchange="onQmGateReps"/);
+  assert.match(listWxml, /qm\.gateReps === '' \? '选择实际'/, '批量入口区分空白和实际 0 次');
+  assert.match(editorWxml, /<input [^>]*value="{{groupEditor\.reps}}"[^>]*bindinput="onGroupInput"[^>]*placeholder="填实际"/);
+  const last = exercise.sets - 1;
+  dot(last - 1);
+  dot(last);
+  assert.strictEqual(trainReload.data.qm.done, 2);
+  assert.ok(!trainReload.data.qm.gateOpen && !trainReload.data.groupEditor);
+  trainReload.openMore(group());
+  trainReload.onMoreAction(event({ action: 'all' }));
+  assert.strictEqual(trainReload.data.qm.gateOpen, true);
+  assert.strictEqual(trainReload.data.qm.gateReps, '');
+  trainReload.onQmGateSave();
+  assert.strictEqual(trainReload.data.qm.done, 2, '空白不能提交或补齐前面组');
+  trainReload.onQmGateReps({ detail: { value: 0 } });
+  assert.strictEqual(trainReload.data.qm.gateReps, '0');
+  trainReload.onQmGateCancel();
+  assert.strictEqual(trainReload.data.qm.done, 2, '取消批量补齐不写组');
+  for (let i = 2; i < last; i++) dot(i);
+  assert.strictEqual(trainReload.data.qm.done, last);
+  assert.ok(trainReload.data.qm.dots[last].amrap && trainReload.data.qm.restActive);
+  dot(last);
+  assert.strictEqual(trainReload.data.groupEditor.i, last);
+  assert.strictEqual(trainReload.data.groupEditor.reps, '', '末组实际次数不能预填规定次数');
+  trainReload.onGroupSave();
+  assert.strictEqual(trainReload.data.qm.done, last);
+  trainReload.onGroupInput(group({ k: 'reps' }, '5'));
   trainReload.tickRest();
-  assert.strictEqual(trainReload.data.log.reps, '5');
-  assert.strictEqual(trainReload.data.log.canSave, true);
-  trainReload.logSkipRest();
-  trainReload.logBack();
+  assert.strictEqual(trainReload.data.groupEditor.reps, '5', '倒计时刷新不能覆盖正在输入的次数');
+  trainReload.onGroupSave();
+  assert.strictEqual(trainReload.entry(slotId).groups[last].reps, 5);
+  assert.strictEqual(trainReload.data.qm.slot, otherSlot, '完成动作后就地展开下一动作');
+  assert.strictEqual(stack.length, 1);
 
   // 3) plan -> session-detail -> openShare -> plan opens kept share-sheet without stacking
   var db = store.load();
@@ -321,7 +356,6 @@ function verifyMiniprogram() {
   // 数据首页：出勤、部位、计划和动作各自只有一个目的地。
   wx.switchTab({ url: '/pages/stats/stats' });
   const stats = stack[0];
-  const event = dataset => ({ currentTarget: { dataset } });
   const planId = stats.data.viewPid;
   const focus = stats.data.lifetime.focus;
   assert.ok(focus);

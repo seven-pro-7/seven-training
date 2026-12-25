@@ -126,7 +126,9 @@ assert.strictEqual(appJson.usingComponents && appJson.usingComponents['exercise-
     'pages/plan/plan.wxml',
     'pages/onboarding/onboarding.wxml'
   ].forEach((rel) => {
-    const wxml = fs.readFileSync(path.join(SOURCE, rel), 'utf8');
+    const file = path.join(SOURCE, rel);
+    const wxml = fs.readFileSync(file, 'utf8').replace(/<include src="([^"]+)"\s*\/>/g,
+      (_, src) => fs.readFileSync(path.resolve(path.dirname(file), src), 'utf8'));
     assert.ok(wxml.includes('<exercise-stage'), `页面应使用动态 <exercise-stage> 渲染动作图解: ${rel}`);
   });
   const Motion = require('../source/utils/exercise-motion.js');
@@ -594,8 +596,7 @@ async function runRuntimeChecks() {
   assert.strictEqual(store.load().params.heightCm, null);
 
   assert.ok(pages.train.data.companionSrc.startsWith('data:image/svg+xml;base64,'));
-  assert.ok(pages.train.data.topInset >= 103);
-  assert.strictEqual(pages.train.data.navTop, 61);
+  assert.strictEqual(pages.train.data.topInset, 107, '单页顶部同时避让状态栏（59 + 48）和胶囊（93 + 10）');
   assert.strictEqual(pages.plan.data.catalogTotal, 18);
 
   browse(pages.stats, 'goMe', {});
@@ -677,15 +678,28 @@ async function runRuntimeChecks() {
   }
   console.log('✓ 全部 18 套公开计划训练伙伴验收通过');
 
-  // 3.3 已登录态 Quick Menu 点组、未完成补填、进度矩阵 is-doing 与完成首练
+  // 3.3 已登录态卡片点组、未完成补填、进度矩阵 is-doing 与完成首练
   ['train', 'plan', 'stats', 'settings'].forEach((k) => pages[k].onShow());
   assert.strictEqual(pages.settings.data.signedIn, true, '登录后设置页应切换为已登录账号卡片');
 
+  function saveMissWithZeros() {
+    const sheet = pages.train.data.missSheet;
+    assert.strictEqual(sheet.ready, false, '空白组不能默认为实际 0 次');
+    sheet.rows.forEach(({ i, reps }) => {
+      if (reps === '') pages.train.onMissPick({ currentTarget: { dataset: { i } }, detail: { value: '0' } });
+    });
+    assert.strictEqual(pages.train.data.missSheet.ready, true, '明确填写 0 次后允许保存');
+    pages.train.onMissSave();
+    assert.strictEqual(pages.train.data.missSheet, null);
+    assert.deepStrictEqual(pages.train.entry(sheet.slot).groups.map((g) => g.reps),
+      sheet.rows.map((row) => Number(row.reps)), '补齐空白组不改已有次数');
+  }
   const firstSlotId = pages.train.data.qm.slot;
   pages.train.onQmDot({ currentTarget: { dataset: { slot: firstSlotId, i: 0 } } });
-  assert.ok(pages.train.data.qm.done >= 1);
-  pages.train.openMissSheet({ currentTarget: { dataset: { slot: firstSlotId } } });
-  pages.train.onMissSave();
+  assert.strictEqual(pages.train.data.qm.done, 1, '点击当前组只记一组');
+  pages.train.openMore({ currentTarget: { dataset: { slot: firstSlotId } } });
+  pages.train.onMoreAction({ currentTarget: { dataset: { action: 'actual' } } });
+  saveMissWithZeros();
 
   pages.plan.onShow();
   assert.strictEqual((pages.plan.data.vm.rows || []).some((r) => (r.cells || []).some((c) => c.isDoing)), true);
@@ -698,10 +712,12 @@ async function runRuntimeChecks() {
 
   // 完成第一练
   pages.train.bw = '60';
-  pages.train.data.vm.items.map((it) => it.slotId).forEach((sid) => {
-    pages.train.onQmAll({ currentTarget: { dataset: { slot: sid } } });
+  pages.train.data.vm.items.filter((it) => !it.logged).forEach((it) => {
+    assert.strictEqual(pages.train.data.qm.slot, it.slotId);
+    pages.train.onQmAll({ currentTarget: { dataset: { slot: it.slotId } } });
   });
-  if (pages.train.data.closeConfirm) pages.train.onCloseConfirmYes();
+  assert.strictEqual(pages.train.data.closeConfirm, true, '批量完成最后一项应先确认');
+  pages.train.onCloseConfirmYes();
   assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc);
 
   // 刷新增量队列，确认 training_records 落库 1 条文档且 training_drafts 已清空
@@ -1050,8 +1066,8 @@ async function runRuntimeChecks() {
   assert.strictEqual(pages.train.data.missSheet, null, 'M2: 关闭未完成弹窗后 sheet 应隐藏');
   pages.train.openMissSheet({ currentTarget: { dataset: { slot: m2SlotId } } });
   assert.strictEqual(String(pages.train.data.missSheet.rows[0].reps), '2', 'M2: 重新打开未完成弹窗应自动恢复 missBuffer 草稿');
-  pages.train.onMissSave();
-  assert.strictEqual(pages.train.data.missSheet, null, 'M2: 提交未完成保存后应关闭弹窗');
+  saveMissWithZeros();
+  assert.strictEqual(pages.train.entry(m2SlotId).groups[0].reps, 2, 'M2: 恢复的次数应写入实做组');
   assert.strictEqual(pages.train._missBuffer[m2SlotId], undefined, 'M2: 保存后该槽位 missBuffer 应清空');
   // 跑完剩余动作以验证 celebrate -> finish 流转
   (pages.train.data.vm.items || []).slice(1).forEach((item) => {
@@ -1061,7 +1077,9 @@ async function runRuntimeChecks() {
       pages.train.onQmGateSave();
     }
   });
-  if (pages.train.data.closeConfirm) pages.train.onCloseConfirmYes();
+  assert.strictEqual(pages.train.data.closeConfirm, true, 'M2: 批量补齐后仍需确认完成整场训练');
+  assert.ok(!pages.train.data.result, 'M2: 确认前不得提前结算');
+  pages.train.onCloseConfirmYes();
   assert.ok(pages.train.data.celebrate && pages.train.data.celebrate.particles.length > 0, 'M2: 完成训练应先展示 celebrate 庆祝过渡层');
   assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc, 'M2: 庆祝层下方战报数据应就绪');
   pages.train.onCelebrateSkip();
@@ -1374,27 +1392,37 @@ async function runRuntimeChecks() {
   assert.strictEqual(goalsPage.data.gtab, 1, 'M1: 切换至「已点亮」栏应展示荣誉列表');
   goalsPage.onUnload();
 
-  // M2+：今日训练默认展开动作列表 + Quick Menu 快速操作 + 顶部设置入口已删除
+  // M2+：今日训练默认展开动作卡片 + 原地编辑单组 + 顶部设置入口已删除
   pages.train.day = null;
   pages.train.draft = null;
   pages.train.focus = null;
   pages.train._focusKey = '';
   pages.train.onShow();
-  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 今日训练默认应展开首个未完成动作的 Quick Menu');
-  assert.ok(pages.train.data.qm && pages.train.data.qm.slot === pages.train.focus, 'M2+: 展开态应同步生成 qm 快速操作面板数据');
-  assert.ok(pages.train.data.qm.headScheme, 'M2+: Quick Menu 头部副标题 headScheme 应正确填充');
-  assert.ok(typeof pages.train.data.qm.goalPickerIdx === 'number', 'M2+: Quick Menu 次数选择器应包含有效 goalPickerIdx');
+  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 今日训练默认应展开首个未完成动作');
+  const firstOpen = pages.train.data.vm.items.find((it) => !it.logged && !it.skip);
+  assert.strictEqual(pages.train.data.qm.slot, firstOpen.slotId);
+  assert.strictEqual(pages.train.focus, firstOpen.slotId);
+  assert.ok(pages.train.data.qm.goalNum && pages.train.data.qm.repsUnit, 'M2+: 展开卡片应显示当前组目标和单位');
   const firstSlot = pages.train.focus;
-  const secondSlot = pages.train.data.vm.items[1] && pages.train.data.vm.items[1].slotId;
+  const secondSlot = pages.train.data.vm.items.find((it) => it.slotId !== firstSlot && it.canAdjust).slotId;
   pages.train.onQmCollapse({ currentTarget: { dataset: { slot: firstSlot } } });
-  assert.strictEqual(pages.train.data.expanded, false, 'M2+: 点击展开卡左上角收起箭头应折叠 Quick Menu');
-  pages.train.onRow({ currentTarget: { dataset: { slot: secondSlot || firstSlot } } });
-  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 点击收起动作行应就地展开 Quick Menu');
-  assert.strictEqual(pages.train.data.log, null, 'M2+: 点击收起动作行只展开快速操作面板，不直接跳转详情页');
-  pages.train.onQmQuickEdit({ currentTarget: { dataset: { slot: pages.train.focus, k: 'weight' } } });
-  assert.strictEqual(pages.train.data.qm.editW, true, 'M2+: Quick Menu 点击重量应就地展开重量快调器');
-  pages.train.onQmQuickDone();
-  assert.strictEqual(pages.train.data.qm.editW, false, 'M2+: 点击完成应收起重量快调器');
+  assert.strictEqual(pages.train.data.expanded, false, 'M2+: 点击收起应折叠动作卡片');
+  const origNavTo = mockWx.navigateTo;
+  mockWx.navigateTo = () => assert.fail('M2+: 展开动作卡片或编辑单组不应跳转页面');
+  pages.train.onRow({ currentTarget: { dataset: { slot: secondSlot } } });
+  assert.strictEqual(pages.train.data.expanded, true, 'M2+: 点击收起动作行应就地展开');
+  assert.strictEqual(pages.train.data.qm.slot, secondSlot);
+  const card = pages.train.data.qm;
+  pages.train.openGroupEditor({ currentTarget: { dataset: { slot: secondSlot, i: card.done } } });
+  const editor = pages.train.data.groupEditor;
+  assert.strictEqual(editor.slot, secondSlot);
+  assert.strictEqual(editor.i, card.done);
+  assert.strictEqual(Number(editor.weight), Number(card.weight), 'M2+: 单组编辑器应显示卡片重量');
+  assert.strictEqual(Number(editor.reps), Number(card.goalNum), 'M2+: 单组编辑器应显示当前目标次数');
+  pages.train.closeGroupEditor();
+  assert.strictEqual(pages.train.data.groupEditor, null, 'M2+: 关闭单组编辑器应回到展开卡片');
+  assert.strictEqual(pages.train.data.qm.done, card.done, 'M2+: 直接关闭编辑器不记组');
+  mockWx.navigateTo = origNavTo;
   const trainWxmlSrc = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxml'), 'utf8');
   const trainWxssSrc = fs.readFileSync(path.join(ROOT, 'source/pages/train/train.wxss'), 'utf8');
   assert.strictEqual(trainWxmlSrc.includes('home-me-btn'), false, 'M2+: 今日训练左上角设置入口 home-me-btn 必须已删除');
@@ -1428,7 +1456,6 @@ async function runRuntimeChecks() {
   pages.plan.closePlanLib();
   assert.strictEqual(pages.plan.data.mode, 'current', 'M3: 点击「‹ 计划」应返回当前计划总览');
   let navigatedUrl = '';
-  const origNavTo = mockWx.navigateTo;
   mockWx.navigateTo = (opts) => { navigatedUrl = (opts && opts.url) || ''; if (origNavTo) return origNavTo(opts); };
   const sampleExName = pages.plan.data.vm.overview[0].slots[0].name;
   pages.plan.openExerciseTrend({ currentTarget: { dataset: { name: sampleExName } } });
