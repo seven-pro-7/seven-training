@@ -11,6 +11,9 @@ const MiniCompanion = require('../../utils/mini-companion.js');
 const store = require('../../utils/store.js');
 const cloud = require('../../utils/cloud.js');
 const authGate = require('../../utils/auth-gate.js');
+const groupActions = require('./group-actions.js');
+const guideActions = require('./guide-actions.js');
+const orderActions = require('./order-actions.js');
 const app = getApp();
 
 function fmtSec(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
@@ -65,9 +68,9 @@ function describeSets(it, en) {
 }
 
 Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
-  ...require('./group-actions.js'),
-  ...require('./guide-actions.js'),
-  ...require('./order-actions.js'),
+  ...groupActions,
+  ...guideActions,
+  ...orderActions,
   data: {
     groupEditor: null, guideSheet: null, orderDrag: null, orderUndo: false,
     trialFeedback: null,
