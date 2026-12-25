@@ -49,7 +49,6 @@ check('空白草稿、只选中末组、只打开弹层和未改动默认预填�
   t.focus = 'A1_1';
   t.swap = { show: true, slotId: 'A1_1', sel: '', q: '', weight: '100' };
   t.rest = { until: Date.now() + 60000, total: 60, slot: 'A1_1' };
-  t.closeConfirm = { slot: 'A1_1', additions: [{ index: 0, reps: 5, weight: 100 }] };
   assert.strictEqual(GZ.sessionTouched(GZ.packOpenSession(t)), false);
   assert.strictEqual(GZ.applyOpenSession({ day: 'keep' }, GZ.packOpenSession(t)), false);
 });
@@ -197,10 +196,9 @@ check('小程序离开训练页和隐藏前会先收下输入', function () {
   var host = require('./verify-inline-training');
   var page = host.mount('sl5x5'), slot = page.focus;
   page.onQmDot(host.event(slot, { i: 0 }));
-  page.openGroupEditor(host.event(slot));
+  page.openGroupEditor(host.event(slot, { i: 0 }));
   page.onGroupInput(host.event(slot, { k: 'reps' }, '0'));
   page.onGroupInput(host.event(slot, { k: 'weight' }, '42.5'));
-  page.onGroupScope(host.event(slot, { scope: 'plan' }));
   page.onHide();
   var saved = require('../source/utils/store').loadOpen().drafts[page.day][slot];
   assert.strictEqual(saved.correctPending.reps, '0');
@@ -208,7 +206,8 @@ check('小程序离开训练页和隐藏前会先收下输入', function () {
   page = host.mount();
   assert.strictEqual(page.data.groupEditor.weight, '42.5');
   assert.strictEqual(page.data.groupEditor.reps, '0');
-  assert.strictEqual(page.data.groupEditor.scope, 'one');
+  assert.strictEqual(page.data.groupEditor.i, 0);
+  assert.strictEqual(page.data.groupEditor.correcting, true);
   assert.strictEqual(page.entry(slot).groups.length, 1);
   page.closeGroupEditor();
   page.onUnload();
@@ -217,11 +216,73 @@ check('小程序离开训练页和隐藏前会先收下输入', function () {
   page.onUnload();
 });
 
+check('旧版批量补齐未提交的末组次数能恢复，取消后不补记', function () {
+  var host = require('./verify-inline-training');
+  var store = require('../source/utils/store');
+  var page = host.mount('gzclp');
+  var slot = page.focus;
+  var last = page.data.qm.sets - 1;
+  page.onQmDot(host.event(slot, { i: 0 }));
+  page.onUnload();
+  var snap = store.loadOpen();
+  snap.open = false;
+  snap.gate = { slot: slot, index: last };
+  snap.gates = { [slot]: '0' };
+  store.saveOpen(snap);
+  page = host.mount();
+  assert.strictEqual(page.data.groupEditor.i, last);
+  assert.strictEqual(page.data.groupEditor.reps, '0');
+  page.closeGroupEditor();
+  assert.strictEqual(page.entry(slot).groups.length, 1);
+  assert.ok(page.data.exBlocks.every(row => row.qm.dots.length === row.item.sets));
+  page.onUnload();
+});
+
+check('批量补齐后满草稿重开仍待提交，可撤销末组并重新记录', function () {
+  var host = require('./verify-inline-training');
+  var store = require('../source/utils/store');
+  var page = host.mount('sl5x5');
+  var items = page.data.vm.items;
+  var last = items[items.length - 1];
+  var dot = host.event(last.slotId, { i: last.sets - 1 });
+  function ready() {
+    assert.strictEqual(page.data.home.mode, 'ready');
+    assert.strictEqual(page.data.home.showFoot, true);
+    assert.ok(!page.data.result && !page.data.celebrate && !page.data.groupEditor);
+    assert.strictEqual(store.load().records.length, 0);
+    var saved = store.loadOpen().drafts[page.day];
+    items.forEach(function (it, i) {
+      assert.strictEqual(saved[it.slotId].groups.length, it.sets);
+      assert.deepStrictEqual(page.entry(it.slotId).groups, saved[it.slotId].groups);
+      assert.strictEqual(page.data.exBlocks[i].qm.dots.filter(d => d.done).length, it.sets);
+    });
+  }
+  items.forEach(it => page.onQmAll(host.event(it.slotId)));
+  ready();
+  page.onUnload();
+  page = host.mount();
+  page.onShow();
+  ready();
+  page.onQmDot(dot);
+  assert.strictEqual(page.entry(last.slotId).groups.length, last.sets - 1);
+  assert.strictEqual(page.data.home.showFoot, false);
+  assert.notStrictEqual(page.data.home.mode, 'ready');
+  page.onSubmit();
+  assert.strictEqual(store.load().records.length, 0, '撤销后不能提交未满草稿');
+  page.onQmDot(dot);
+  ready();
+  page.onSubmit();
+  assert.ok(page.data.result);
+  assert.strictEqual(store.load().records.length, 1);
+  assert.ok(!store.loadOpen());
+  page.onUnload();
+});
+
 check('跨天完成训练必须按实际完成当天日期落库，不沿用隔夜内存或草稿中的旧日期', function () {
   var mini = fs.readFileSync(path.join(__dirname, '../source/pages/train/train.js'), 'utf8');
 
   // 小程序：新建训练保存取 GZ.today()，仅编辑历史沿用原日期；onShow 与 refresh 同步当天日期
-  var miniSave = mini.slice(mini.indexOf('\n  save() {'), mini.indexOf('\n  finishIfReady()'));
+  var miniSave = mini.slice(mini.indexOf('\n  save() {'), mini.indexOf('\n  dismissResult()'));
   assert.ok(miniSave.indexOf('const saveDate = this.recordId ? (this.date || this.data.date || GZ.today()) : GZ.today();') > 0);
   assert.ok(miniSave.indexOf('date: saveDate') > 0);
   var miniShow = mini.slice(mini.indexOf('onShow() {'), mini.indexOf('onHide()'));

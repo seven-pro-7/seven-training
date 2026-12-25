@@ -133,7 +133,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
           this.refresh();
           return;
         }
-        if (evt.dataChanged && !this.data.groupEditor && !this.data.closeConfirm && !this.data.missSheet &&
+        if (evt.dataChanged && !this.data.groupEditor && !this.data.missSheet &&
             !this.data.orderDrag && !this.data.result && store.loadOps().length === 0) {
           const remoteOpen = store.loadOpen();
           if (remoteOpen && GZ.sessionTouched(remoteOpen)) {
@@ -170,14 +170,11 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.clearOrderGesture();
     this.restUntil = 0;
     this.swapState = null;
-    this.pendingClose = null;
-    this.pendingCloseSlot = null;
-    this._groupConfirm = false;
     this._missBuffer = {};
-    this._qmGate = null;
+    this._legacyInput = null;
     this._trialChoice = null;
     this.saveFail = false;
-    this.setData({ groupEditor: null, guideSheet: null, missSheet: null, moreOpen: false, closeConfirm: false, trialFeedback: null, qm: null });
+    this.setData({ groupEditor: null, guideSheet: null, missSheet: null, moreOpen: false, trialFeedback: null, qm: null });
   },
   clearCelTimer() {
     if (this._celTimer) {
@@ -222,21 +219,19 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   },
 
   openSnap() {
-    // 未确认的输入只附到离开时的副本，不覆盖实际组或待练目标，也不恢复「调整计划」授权。
+    // 未保存的输入只附到离开时的副本，不覆盖实际组或待练目标。
     let draft = this.draft;
     const editor = this.data.groupEditor;
     if (this._hidden && editor && editor.dirty && draft && draft[editor.slot]) {
-      const { slot, i, name, done, reps, weight } = editor;
-      draft = { ...draft, [slot]: { ...draft[slot], correctPending: { i, name, done, reps, weight, touched: true } } };
+      const { slot, i, name, done, reps, weight, weightEdited } = editor;
+      const correctPending = { i, name, done, reps, weight, weightEdited: !!weightEdited, touched: true };
+      draft = { ...draft, [slot]: { ...draft[slot], correctPending } };
     }
     return {
       programId: this.programId, day: this.day, draft, drafts: this.drafts, deloads: this.deloads,
       focus: this.focus || null,
       orderByDay: this.orderByDay,
       missBuffer: this._missBuffer,
-      gate: this._qmGate,
-      gates: this._qmGate ? { [this._qmGate.slot]: this._qmGate.reps } : null,
-      open: !!this.expanded,
       date: this.recordId ? (this.date || this.data.date) : GZ.today(),
       bw: this.bw != null ? this.bw : (this.data.bw || ''),
       note: this.note != null ? this.note : (this.data.note || ''),
@@ -254,23 +249,26 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (!GZ.applyOpenSession(this, snap)) return;
     this.clearOrderGesture();
     this._missBuffer = this.missBuffer || {};
-    this._qmGate = this.gate && { ...this.gate, reps: this.gates[this.gate.slot] || '' };
+    this._legacyInput = null;
+    // 旧版批量补齐时已输入、但还没保存的末组次数，只恢复到编辑器。
+    if (!this.recordId && this.gate && String(this.gates[this.gate.slot] || '').trim()) {
+      this.focus = this.gate.slot;
+      this._legacyInput = { slot: this.focus, i: this.gate.index, reps: this.gates[this.focus] };
+    }
     if (this.recordId) {
       this.recordId = null; this.editCreatedAt = null;
       this.day = null; this.draft = null; this.deload = undefined;
       this.bw = ''; this.note = ''; this.setDate(GZ.today());
       this.log = null; this.swap = null; this.rest = null;
     } else this.editCreatedAt = this.createdAt;
-    this.expanded = (snap && typeof snap.open === 'boolean') ? !!snap.open : true;
     this._focusKey = this.day ? (this.day + '|' + (this.recordId || '')) : '';
     const log = this.log;
     if (log && log.slot) {
       // 兼容旧的单动作页草稿；恢复到列表原动作，不自动提交待填次数。
       this.focus = log.slot;
-      this.expanded = true;
       const en = this.draft && this.draft[log.slot];
       if (en && log.hold != null && log.holdReps !== '') this._legacyInput = { slot: log.slot, i: log.hold, reps: log.holdReps };
-      if (log.screen === 'gate') this._qmGate = { slot: log.slot, reps: log.gateReps || '' };
+      if (log.screen === 'gate' && log.gateReps) this._legacyInput = { slot: log.slot, reps: log.gateReps };
       this.log = null;
     }
     if (this.swap && this.swap.slotId) this.swapState = this.swap;
@@ -404,35 +402,33 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       const open = items.find((x) => !x.skip && !x.logged);
       focus = open ? open.slotId : (items[0] && items[0].slotId);
       this._focusKey = fkey;
-      this.expanded = !!focus;
-      this._qmGate = null;
     }
     this.focus = focus;
     const started = Home.sessionStarted(vm);
     const curItem = items.find((x) => x.slotId === focus) || items[0] || null;
     const pos = Home.positionOf(vm, curItem && curItem.slotId);
-    const ready = vm.total > 0 && vm.filled === vm.total && !vm.locked;
+    const ready = vm.total > 0 && vm.filled === vm.total && !vm.locked &&
+      (vm.editing || FirstSession.summary({ entries: this.draft }).valid);
     let mode = 'log';
     if (this.saveFail && !vm.editing && ready) mode = 'retry';
     else if (vm.editing && ready) mode = 'edit';
     else if (ready) mode = 'ready';
-    items.forEach((it, i) => {
+    const restLeft = this.restUntil && (!this.restSlot || this.restSlot === focus) ? Math.max(0, Math.ceil((this.restUntil - Date.now()) / 1000)) : 0;
+    // 圆点属于各行动作，焦点只决定伙伴、计时和可选反馈，不控制记组入口。
+    const exBlocks = items.map((it) => {
       const en = SL.migrate(this.entry(it.slotId), it);
       describeSets(it, en);
       it.schemeText = it.inputType === 'wave' ? it.sets + ' 组' : Home.listSchemeLine({ ...it, badge: '' });
       it.needsWeight = needsWeight(it, en);
-      it.weightUnit = it.needsWeight ? '' : Home.weightUnit(it);
       // 两组动作在首组后已进入末组。先确认或略过试重，再单独询问末组余力。
       it.showEffort = !it.skip && !it.sub && !vm.locked && !vm.deload &&
         (it.askEffort || (it.logged && (it.inputType === 'sets' || it.inputType === 'linear'))) &&
         !this.buildTrialFeedback(it);
-      it.ord = (i < 9 ? '0' : '') + (i + 1);
       it.current = it.slotId === focus;
       it.doneLogged = !!(it.logged && !it.hasMiss);
+      return { key: it.slotId, item: it, qm: this.buildQuickMenu(it, it.current ? restLeft : 0) };
     });
-    const exBlocks = items.map((it) => ({ key: it.slotId, item: it }));
     const loggedCur = !!(curItem && curItem.doneLogged);
-    const restLeft = this.restUntil && (!this.restSlot || this.restSlot === focus) ? Math.max(0, Math.ceil((this.restUntil - Date.now()) / 1000)) : 0;
     const homeCue = MiniCompanion.buildHomeCue(db, vm, {
       date: this.date || GZ.today(),
       focusItem: curItem,
@@ -463,9 +459,9 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       nextDayPreview,
       index: pos.index, total: pos.total, started: started, ready: ready,
       mode: mode,
-      showFoot: mode === 'retry' || mode === 'edit'
+      showFoot: ready
     };
-    const qm = !vm.locked && curItem ? this.buildQuickMenu(vm, curItem, restLeft) : null;
+    const qm = !vm.locked && curItem ? exBlocks[pos.index - 1].qm : null;
     const trialFeedback = !vm.locked && !vm.editing ? this.buildTrialFeedback(curItem) : null;
     if (!trialFeedback || !trialFeedback.feeling) this._trialChoice = null;
     const patch = {
@@ -473,22 +469,27 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       companionGrowth: homeCue.growthTier,
       companionMood: this._companionTapTimer ? this.data.companionMood : homeCue.mood,
       companionSrc: this._companionTapTimer ? this.data.companionSrc : homeCue.src,
-      companionEnabled: this.companionPrefs().enabled,
-      expanded: !!this.expanded
+      companionEnabled: this.companionPrefs().enabled
     };
     this.setData(patch);
     if (this._restored && curItem && !vm.locked) {
       const en = this.entry(curItem.slotId);
       let saved = en.correctPending;
       delete en.correctPending;
-      if (this._legacyInput && this._legacyInput.slot === focus) {
-        saved = { ...this._legacyInput, name: curItem.name, done: en.groups.length, weight: qm.weight };
+      if (!saved && this._legacyInput && this._legacyInput.slot === focus) {
+        const i = this._legacyInput.i == null ? curItem.sets - 1 : this._legacyInput.i;
+        saved = { i, name: curItem.name, done: en.groups.length, reps: this._legacyInput.reps };
       }
       this._legacyInput = null;
       if (saved && saved.name === curItem.name && saved.done === en.groups.length && saved.i >= 0 && saved.i < curItem.sets) {
         this.openGroupEditor({ currentTarget: { dataset: { slot: focus, i: saved.i } } });
         if (this.data.groupEditor) {
-          this.setData({ 'groupEditor.reps': saved.reps, 'groupEditor.weight': saved.weight, 'groupEditor.dirty': true });
+          this.setData({
+            'groupEditor.reps': saved.reps,
+            'groupEditor.weight': saved.weight == null || saved.weightEdited === false ? this.data.groupEditor.weight : saved.weight,
+            'groupEditor.weightEdited': !!saved.weightEdited,
+            'groupEditor.dirty': true
+          });
         }
       }
     }
@@ -496,7 +497,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.rehydrateSwap();
     if (this._restored) {
       this._restored = false;
-      this.finishIfReady();
       if (!this.data.result && typeof getCurrentPages === 'function' && getCurrentPages().length === 1) {
         if (this.swapState && this.swapState.show) {
           app.globalData.trainHost = this;
@@ -523,7 +523,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       this.draft = this.drafts[day] || GZ.blankDraft(this.db(), day);
       this.drafts[day] = this.draft;
       this.deload = this.deloads && this.deloads[day] ? true : undefined;
-      this.focus = null; this._focusKey = ''; this.expanded = true;
+      this.focus = null; this._focusKey = '';
     }
     this.refresh();
   },
@@ -537,8 +537,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.bw = ''; this.note = '';
 
     this.swapState = null;
-    this.focus = null; this._focusKey = ''; this.expanded = true;
-    this._qmGate = null;
+    this.focus = null; this._focusKey = '';
     this.setDate(GZ.today()); this.setData({ bw: '', note: '' });
     this.refresh();
   },
@@ -548,20 +547,9 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   onRow(e) {
     if (this.ignoreOrderTap(e)) return;
     const slot = e.currentTarget.dataset.slot;
-    if (!slot) return;
+    if (!slot || this.focus === slot) return;
     this.focus = slot;
-    this.expanded = true;
-    this._qmGate = null;
     this.refresh();
-  },
-  onQmCollapse(e) {
-    if (this.ignoreOrderTap(e)) return;
-    const slot = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.slot) || this.focus;
-    if (slot === this.focus) {
-      this.expanded = !this.expanded;
-      this._qmGate = null;
-      this.refresh();
-    }
   },
   // 未确认的建议只绑定当前首组对象，不进草稿或末组体感。
   buildTrialFeedback(it) {
@@ -608,7 +596,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const { slot, action } = e.currentTarget.dataset;
     const it = this.trialItem(slot);
     if (!it || !['apply', 'keep', 'edit'].includes(action)) return;
-    if (action === 'edit') return this.openGroupEditor({ currentTarget: { dataset: { slot, scope: 'remaining' } } });
+    if (action === 'edit') return this.openGroupEditor({ currentTarget: { dataset: { slot } } });
     const en = this.entry(slot);
     const feedback = this.buildTrialFeedback(it);
     if (action === 'apply' && !positiveWeight(feedback.weight)) return;
@@ -635,19 +623,15 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (!this.data.groupEditor) this.openGroupEditor({ currentTarget: { dataset: { slot: it.slotId } } });
     return false;
   },
-  buildQuickMenu(vm, it, restLeft) {
+  buildQuickMenu(it, restLeft) {
     const en = this.entry(it.slotId);
-    SL.migrate(en, it);
     const groups = en.groups || [];
     const done = groups.length;
     const sets = it.sets || 1;
-    const gate = this._qmGate && this._qmGate.slot === it.slotId ? this._qmGate : null;
-    if (gate) gate.index = sets - 1;
-    const currentIdx = done >= sets ? -1 : (gate ? gate.index : done);
     const dots = [];
     for (let i = 0; i < sets; i++) {
       const isDone = i < done;
-      const isNow = !it.skip && i === currentIdx;
+      const isNow = !it.skip && i === done;
       const isAmrap = SL.isAmrapIndex(it, i);
       dots.push({
         i,
@@ -655,19 +639,13 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
         miss: it.misses.includes(i + 1),
         now: isNow,
         amrap: isAmrap,
-        lab: (i + 1) + (isAmrap ? '+' : '')
+        lab: i + 1
       });
     }
-    const cap = SL.repCap(it.inputType);
-    const repOptions = [];
-    if (gate) for (let n = 0; n <= cap; n++) repOptions.push(String(n));
-    const idx = gate ? gate.index : Math.min(done, Math.max(0, sets - 1));
+    const idx = Math.min(done, sets - 1);
     const target = SL.groupTarget(it, en, idx);
-    const gateReps = gate ? String(gate.reps == null ? '' : gate.reps) : '';
-    const gateIdx = Math.max(0, Math.min(cap, Number(gateReps !== '' ? gateReps : target.reps) || 0));
     const restActive = !!(restLeft > 0 && (!this.restSlot || this.restSlot === it.slotId));
     const allDone = !it.skip && done >= sets;
-    const amrapPending = !allDone && SL.isAmrapIndex(it, sets - 1);
     return {
       slot: it.slotId,
       name: it.name,
@@ -677,24 +655,19 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       done,
       sets,
       dots,
-      goalNum: target.text,
+      targetIndex: idx,
+      goalNum: allDone ? String(groups[idx].reps) : target.text,
       isBW: !!it.isBW,
       isCardio: !!it.isCardio,
-      weight: GZ.fmtW(target.weight),
+      weight: GZ.fmtW(allDone ? groups[idx].weight : target.weight),
       needsWeight: it.needsWeight,
       trialHint: it.trial && !done ? it.trial.note : '',
       unit: Home.weightQualifier(it) ? 'kg ' + Home.weightQualifier(it) : 'kg',
-      gateOpen: !!gate,
-      gateIndex: gate ? gate.index : -1,
-      gateTitle: gate ? ('第 ' + (gate.index + 1) + ' 组 · 目标 ' + target.text + (it.isCardio ? ' 分钟' : ' 次')) : '',
-      gateReps,
-      gateIdx,
-      repOptions,
       repsUnit: it.isCardio ? '分钟' : '次',
       restActive,
       restUrgent: restLeft > 0 && restLeft <= 10,
       restText: fmtSec(restLeft),
-      targetSub: amrapPending ? '按目标补齐未记组，末组需填实际次数' : '只补齐未记的组，保留已记数据',
+      targetSub: '补齐剩余 ' + (sets - done) + ' 组，保留已记数据',
       effort: en.effort || '',
       showEffort: it.showEffort,
       preview: it.preview || null
@@ -703,31 +676,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
   onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
-  onQmGateReps(e) {
-    if (!this._qmGate) return;
-    this._qmGate.reps = String(e.detail.value == null ? '' : e.detail.value);
-    this.refresh();
-  },
-  onQmGateSave() {
-    if (!this._qmGate || this._writing || this._saving) return;
-    if (!authGate.requireLogin(this, () => this.onQmGateSave(), {
-      title: '记录训练组前，请先微信登录',
-      reason: '登录微信后，每次训练组与加重进度都会自动保存',
-      skipRefreshBeforeResume: true
-    })) return;
-    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === this._qmGate.slot);
-    if (!this.canLogWeight(it)) return;
-    const raw = String(this._qmGate.reps == null ? '' : this._qmGate.reps).trim();
-    if (raw === '') {
-      wx.showToast({ title: it.isCardio ? '请选择实际分钟' : '请选择末组实际次数', icon: 'none' });
-      return;
-    }
-    this.completeRemaining(it, Number(raw));
-  },
-  onQmGateCancel() {
-    this._qmGate = null;
-    this.refresh();
-  },
   onQmAll(e) {
     if (this._writing || this._saving) return;
     const slot = e.currentTarget.dataset.slot || this.focus;
@@ -735,30 +683,15 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       title: '记录训练组前，请先微信登录',
       reason: '登录微信后，每次训练组与加重进度都会自动保存'
     })) return;
-    const it = (this.data.vm && this.data.vm.items || []).find((x) => x.slotId === slot);
+    const vm = this.data.vm;
+    if (!vm || vm.locked || this.data.result) return;
+    const it = vm.items.find((x) => x.slotId === slot);
     if (!this.canLogWeight(it) || it.isCardio) return;
-    this.completeRemaining(it);
-  },
-  completeRemaining(it, lastReps) {
-    const en = this.entry(it.slotId);
-    SL.migrate(en, it);
-    const done = (en.groups || []).length;
-    if (done >= it.sets) return;
-    if (lastReps == null && SL.isAmrapIndex(it, it.sets - 1)) {
-      this._qmGate = { slot: it.slotId, index: it.sets - 1, reps: '' };
-      this.refresh();
-      return;
-    }
+    const en = SL.migrate(this.entry(slot), it);
     const additions = [];
-    for (let i = done; i < it.sets; i++) {
+    for (let i = en.groups.length; i < it.sets; i++) {
       const target = SL.groupTarget(it, en, i);
-      additions.push({ index: i, reps: target.amrap ? lastReps : target.reps, weight: target.weight });
-    }
-    if (SL.othersSettled(this.data.vm.items, it.slotId)) {
-      this.pendingClose = additions;
-      this.pendingCloseSlot = it.slotId;
-      this.setData({ closeConfirm: true });
-      return;
+      additions.push({ index: i, reps: target.reps, weight: target.weight, scope: 'one' });
     }
     this.applyHomeBatch(it, additions);
   },
@@ -767,14 +700,11 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const en = this.entry(it.slotId);
     const prev = JSON.parse(JSON.stringify(en));
     const actuals = this._missBuffer && this._missBuffer[it.slotId];
-    const gate = this._qmGate;
-    this._qmGate = null;
     this._writing = true;
     const result = SL.commitBatch(en, it, additions, (next) => {
       this.replaceEntry(it.slotId, next);
       const ok = this.persistOpen();
       if (!ok || (afterPersist && !afterPersist())) {
-        this._qmGate = gate;
         this.replaceEntry(it.slotId, prev);
         if (actuals) this._missBuffer[it.slotId] = actuals;
         if (ok) this.persistOpen();
@@ -784,7 +714,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     });
     this._writing = false;
     if (!result.ok) {
-      this._qmGate = gate;
       wx.showToast({ title: result.reason === 'empty' ? '填写本次次数' : '这次没能记下', icon: 'none' });
       this.refresh();
       return false;
@@ -794,6 +723,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       this.advanceExercise(it);
       return true;
     }
+    this.focus = it.slotId;
     this.restUntil = Date.now() + (it.rest || 60) * 1000;
     this.restTotal = it.rest || 60;
     this.restSlot = it.slotId;
@@ -802,25 +732,13 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     return true;
   },
   advanceExercise(it) {
-    this._qmGate = null;
     this.restUntil = 0;
     this.clearTimer();
     // 当前项之外的状态未变化，按用户刚排好的顺序向后找，末尾回绕。
     const next = Home.nextExercise(this.data.vm, it.slotId);
     this.focus = next ? next.slotId : it.slotId;
-    this.expanded = true;
+    // 不滚走刚点亮的圆点，误触后可原位撤销，包括本节的最后一组。
     this.refresh();
-    if (!next) return this.finishIfReady();
-    if (!wx.createSelectorQuery || !wx.pageScrollTo || !wx.nextTick) return;
-    wx.nextTick(() => {
-      wx.createSelectorQuery().select('.ex.is-open').boundingClientRect((rect) => {
-        if (!rect || this._hidden || this.focus !== next.slotId || this.data.orderDrag) return;
-        const height = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowHeight;
-        if (rect.top < this.data.topInset || rect.top + Math.min(rect.height, 156) > height - 100) {
-          wx.pageScrollTo({ selector: '.ex.is-open', offsetTop: -this.data.topInset, duration: 220 });
-        }
-      }).exec();
-    });
   },
   onQmEffort(e) {
     const slot = e.currentTarget.dataset.slot || this.focus;
@@ -932,18 +850,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       wx.showToast({ title: '请填写每组实际重量和次数', icon: 'none' });
       return;
     }
-    if (!it.logged && SL.othersSettled(this.data.vm.items, it.slotId)) {
-      wx.showModal({
-        title: '保存并完成本次训练？', content: '确认后会按每组实际数据生成战报。',
-        success: (res) => {
-          if (res.confirm && this.data.missSheet === ms) this.saveActualGroups(it, ms);
-        }
-      });
-      return;
-    }
-    this.saveActualGroups(it, ms);
-  },
-  saveActualGroups(it, ms) {
     const en = this.entry(it.slotId);
     const prev = JSON.parse(JSON.stringify(en));
     const nextGroups = ms.rows.map((r, i) => {
@@ -969,7 +875,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.haptic('light');
     if (!it.logged) return this.advanceExercise(it);
     this.refresh();
-    this.finishIfReady();
   },
   openTodayShare() {
     if (!this.data.todayRecId) return;
@@ -1104,7 +1009,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     // 取回后以当前草稿为准，避免撤销首组后再次换回时复活旧记录。
     delete keep[toName];
     if (this._missBuffer && this.swapState) delete this._missBuffer[this.swapState.slotId];
-    this._qmGate = null;
     Object.keys(en).forEach((k) => { delete en[k]; });
     Object.assign(en, back, { held: keep });
   },
@@ -1156,35 +1060,15 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const vm = this.data.vm;
     const skipIt = (vm.items || []).find((x) => x.slotId === slot);
     if (!skipIt || vm.locked) return;
-    const toggle = () => {
-      if (!this.draft || this.draft[slot] !== en) return;
+    en.skip = !en.skip;
+    if (!this.persistOpen()) {
       en.skip = !en.skip;
-      if (!this.persistOpen()) {
-        en.skip = !en.skip;
-        wx.showToast({ title: '调整未保存，请重试', icon: 'none' });
-        return;
-      }
-      if (en.skip) return this.advanceExercise(skipIt);
-      this.focus = slot;
-      this.expanded = true;
-      this.refresh();
-      this.finishIfReady();
-    };
-    const nLogged = (en.groups && en.groups.length) || en.done || 0;
-    const closes = !!(skipIt && !en.skip && SL.skipWouldClose(vm.items, skipIt));
-    if (!en.skip && (nLogged || closes)) {
-      let content = nLogged
-        ? ('已记下 ' + nLogged + ' 组，跳过后本动作不计入完成，稍后可恢复。')
-        : '跳过后本动作不计入完成，稍后可恢复。';
-      if (closes) content += '跳过后将完成本次训练。';
-      wx.showModal({
-        title: '跳过这个动作？',
-        content: content,
-        success: (r) => { if (r.confirm) toggle(); }
-      });
+      wx.showToast({ title: '调整未保存，请重试', icon: 'none' });
       return;
     }
-    toggle();
+    if (en.skip) return this.advanceExercise(skipIt);
+    this.focus = slot;
+    this.refresh();
   },
 
   clearTimer() { if (this.timer) { clearInterval(this.timer); this.timer = null; } },
@@ -1192,9 +1076,9 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   // ---- 提交结算 ----
   onSubmit() {
     const vm = this.data.vm;
-    if (!vm || vm.locked) return;
+    if (!vm || vm.locked || this.data.result || this._writing || this._saving) return;
     if (this.recordId) return this.save({ edit: true });
-    if (!(vm.total > 0 && vm.filled === vm.total)) return;
+    if (!this.data.home.ready) return;
     this.save();
   },
 
@@ -1205,7 +1089,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       skipRefreshBeforeResume: true
     })) return;
     const db = this.db();
-    // 旧草稿可能只有 done 前缀或占位重量，不能在恢复/跳过其他动作时自动结算。
+    // 旧草稿可能只有 done 前缀或占位重量，提交前检查实做数据。
     const invalid = this.data.vm.items.find((it) => {
       if (!it.trial || it.skip) return false;
       const groups = this.entry(it.slotId).groups || [];
@@ -1349,13 +1233,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     // 完成整节训练后立刻刷入云端，不等待 600ms 防抖
     cloud.flushPending();
   },
-  finishIfReady() {
-    if (this.recordId || this._saving || this.saveFail || (this.data && this.data.result)) return;
-    const vm = GZ.buildTrain(this.db(), { day: this.day, recordId: this.recordId, draft: this.draft, deload: this.deload, date: this.date || GZ.today() });
-    if (vm.locked || !(vm.total > 0 && vm.filled === vm.total)) return;
-    if (!FirstSession.summary({ entries: this.draft || {} }).valid) return;
-    this.save();
-  },
   dismissResult() {
     this.clearCelTimer();
     this.setData({ result: null, celebrate: null });
@@ -1412,17 +1289,6 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     if (urgent !== qm.restUrgent) this.refresh();
     else if (text !== qm.restText) this.setData({ 'qm.restText': text });
   },
-  onCloseConfirmNo() { this.pendingClose = null; this.pendingCloseSlot = null; this.setData({ closeConfirm: false }); },
-  onCloseConfirmYes() {
-    const slot = this.pendingCloseSlot || this.focus;
-    const it = (this.data.vm.items || []).find((x) => x.slotId === slot);
-    const additions = this.pendingClose;
-    this.pendingClose = null;
-    this.pendingCloseSlot = null;
-    this.setData({ closeConfirm: false });
-    if (!it || !additions) return;
-    this.applyHomeBatch(it, additions);
-  },
   logRest(e) {
     if (!this.restUntil) return;
     const left = Math.max(5, Math.ceil((this.restUntil - Date.now()) / 1000) + Number(e.currentTarget.dataset.d));
@@ -1437,7 +1303,9 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.refresh();
   },
   openMore(e) {
-    if (this.ignoreOrderTap(e) || !this.data.qm || e.currentTarget.dataset.slot !== this.focus) return;
+    if (this.ignoreOrderTap(e) || !this.data.qm) return;
+    this.onRow(e);
+    if (this.data.qm.slot !== e.currentTarget.dataset.slot) return;
     this.setData({ moreOpen: true });
   },
   closeMore() { this.setData({ moreOpen: false }); },
