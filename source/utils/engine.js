@@ -1603,6 +1603,27 @@
     if (f !== 1 && r.volume) r.volume = fix(r.volume * f);
     return r;
   }
+  function validGroupNumber(value) {
+    if (typeof value === 'string' && value.trim()) value = Number(value);
+    return Number.isFinite(value) && value >= 0;
+  }
+  // 判定后只覆盖统计，不把单组重量写进整项重量、进阶或个人基线。
+  // 旧记录缺组、缺重量或只有 sets 时仍用原来的整项算法。
+  function finishGroupWork(r, e) {
+    var groups = e && !e.skip && e.groups, count = r.deload ? r.dSets : r.sets;
+    if (!Array.isArray(groups) || groups.length !== count) return applyLoadFactor(r);
+    for (var i = 0; i < count; i++) {
+      var g = groups[i];
+      if (!g || !validGroupNumber(g.reps) || !Number.isInteger(Number(g.reps)) ||
+          !validGroupNumber(g.weight)) return applyLoadFactor(r);
+    }
+    // 与统计页共用哑铃系数；自重在回放时再按本次体重计算。
+    var work = recordWork(r, e);
+    r.loadFactor = loadFactor(r.name, r.equip);
+    r.workReps = work.reps;
+    r.volume = work.volume;
+    return r;
+  }
   /** 自重只有这次训练填了体重才计入容量，否则为 0，不拿档案体重顶上。 */
   function applySessionBodyweight(r, bw) {
     if (equipOf(r.name, r.equip) !== '自重') return r;
@@ -1636,7 +1657,7 @@
       r.nextWeight = planned; // 减载不改变进阶链
       r.workReps = e && e.skip ? 0 : r.dSets * def.reps;
       r.volume = r.workReps ? fix(r.dWeight * r.workReps) : 0;
-      return applyLoadFactor(r);
+      return finishGroupWork(r, e);
     }
     r.autoWeight = planned;
     if (!hasValue(e)) { r.judgment = '跳过'; r.input = null; r.workReps = 0; r.nextWeight = planned; return applyLoadFactor(r); }
@@ -1725,7 +1746,7 @@
       } else { r.judgment = '保持'; r.nextWeight = w; }
     }
     r.delta = fix(r.nextWeight - w);
-    return applyLoadFactor(r);
+    return finishGroupWork(r, e);
   }
 
   // ================= 多计划：共享底座 / 计划 / 记录 =================
@@ -2217,7 +2238,7 @@
     }
     // 新样板的下次建议只展示自动变化，不把本次手动修正算成加重。
     r.delta = fix(r.nextWeight - (sc.fixedDumbbells || sc.relativeStep ? w : planned));
-    return applyLoadFactor(r);
+    return calibrated ? applyLoadFactor(r) : finishGroupWork(r, e);
   }
   function linearEvaluate(s, st, e, P, deload) {
     var sc = s.scheme || { sets: 5, reps: 5, step: 2.5 };
@@ -2271,7 +2292,7 @@
       else { r.judgment = '保持'; r.nextWeight = w; r.nextFail = fails; }
     }
     r.delta = fix(r.nextWeight - planned);
-    return applyLoadFactor(r);
+    return finishGroupWork(r, e);
   }
   function waveEvaluate(s, st, e, P, deload, week) {
     var sc = s.scheme || { step: 2.5, inc: 2.5 };
@@ -2379,11 +2400,11 @@
         : (known ? Number(e.reps) : null);
       r.input = '未完成'; r.judgment = '未完成'; r.workReps = actual; r.actualReps = actual; r.repsKnown = actual != null;
       r.volume = actual == null ? 0 : fix(w * actual);
-      return applyLoadFactor(r);
+      return finishGroupWork(r, e);
     }
     var fReps = fGroups ? fGroups.reduce(function (sum, g) { return sum + (Number(g && g.reps) || 0); }, 0) : (sets * sc.reps);
     r.input = '完成'; r.judgment = '完成'; r.workReps = fReps; r.volume = fix(w * r.workReps);
-    return applyLoadFactor(r);
+    return finishGroupWork(r, e);
   }
   function cardioMinutes(s, st) {
     var m = st && st.stage ? parseInt(st.stage, 10) : NaN;
@@ -4831,6 +4852,19 @@
     for (var i = 0; i < keys.length; i++) if (entryTouched(draft[keys[i]])) return true;
     return false;
   }
+  // 只有用户改过的训练日才有顺序。只存槽位 ID，不把手势或撤销状态写进草稿。
+  function sessionOrder(byDay) {
+    if (!byDay || typeof byDay !== 'object' || Array.isArray(byDay)) return null;
+    var out = {};
+    Object.keys(byDay).forEach(function (day) {
+      if (!day || day === '__proto__' || !Array.isArray(byDay[day])) return;
+      var ids = byDay[day].filter(function (id, i, list) {
+        return typeof id === 'string' && id.trim() && list.indexOf(id) === i;
+      });
+      if (ids.length > 1) out[day] = ids;
+    });
+    return Object.keys(out).length ? out : null;
+  }
   /**
    * 进行中的训练有没有用户填过的内容。
    * 刚打开训练页时的空白草稿不算，避免每次启动都把空状态写进存储、把上次没写完的盖掉。
@@ -4842,6 +4876,7 @@
     if (snap.bw) return true;
     if (snap.note) return true;
     if (snap.deload) return true;
+    if (sessionOrder(snap.orderByDay)) return true;
     if (snap.date && snap.date !== today()) return true;
     var deloads = snap.deloads || {};
     var dk = Object.keys(deloads);
@@ -4908,6 +4943,7 @@
       draft: t.recordId && t.draft ? t.draft : null,
       drafts: drafts,
       deloads: t.deloads || null,
+      orderByDay: sessionOrder(t.orderByDay),
       focusByDay: t.focusByDay || null,
       focus: t.focus || null,
       focusKey: t.focusKey || '',
@@ -4937,6 +4973,7 @@
     t.day = copy.day || null;
     t.drafts = copy.drafts || {};
     t.deloads = copy.deloads || {};
+    t.orderByDay = sessionOrder(copy.orderByDay) || {};
     t.focusByDay = copy.focusByDay || {};
     t.focus = copy.focus || null;
     t.focusKey = copy.focusKey || '';

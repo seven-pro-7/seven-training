@@ -179,7 +179,7 @@
     return { ok: true, entry: next, index: index, last: index === it.sets - 1 };
   }
 
-  function undoLast(en, it) {
+  function undoLast(en, it, opts) {
     en = migrate(Object.assign({}, en, { groups: groupsOf(en).slice() }), it);
     if (!en.groups.length) return null;
     var removed = en.groups[en.groups.length - 1];
@@ -188,7 +188,12 @@
       pending: { reps: removed.reps, weight: removed.weight, touched: true }
     });
     delete next.effort;
-    if (it && it.inputType !== 'wave') {
+    if (opts && opts.oneOnly) {
+      next.pending.weightTouched = true;
+      next.pending.oneOnly = true;
+      if (en.pending) next.pending.next = en.pending;
+      if (!next.groups.length) delete next.trialDone;
+    } else if (it && it.inputType !== 'wave') {
       syncWeight(next, it, removed.weight);
       if (next.w != null) next.pending.weightTouched = true;
     }
@@ -197,7 +202,7 @@
   }
 
   /** 只改这一组。后面的组原样保留。 */
-  function correctGroup(en, it, index, reps, weight) {
+  function correctGroup(en, it, index, reps, weight, opts) {
     en = migrate(Object.assign({}, en, { groups: groupsOf(en).slice() }), it);
     if (index < 0 || index >= en.groups.length) return null;
     var clean = clampReps(reps, it && it.inputType);
@@ -213,7 +218,7 @@
       return nextG;
     });
     var next = Object.assign({}, en, { groups: groups });
-    if (it && it.inputType !== 'wave' && index === groups.length - 1) {
+    if (!(opts && opts.oneOnly) && it && it.inputType !== 'wave' && index === groups.length - 1) {
       syncWeight(next, it, w);
       if (next.pending) {
         next.pending = Object.assign({}, next.pending, { weight: w, weightTouched: next.w != null });
@@ -223,7 +228,6 @@
     return next;
   }
 
-  /** 换动作时把已记组留在原动作名下，不删，也不算到新动作上。 */
   /** 这一组的规定次数。波浪组用该组次数；区间组用达到上限的次数。不另算进阶。 */
   function prescribedReps(it, index) {
     var load = it && it.loads && it.loads[index];
@@ -241,6 +245,67 @@
     var load = it && it.loads && it.loads[index];
     if (load && load.weight != null && load.weight !== '' && !isNaN(Number(load.weight))) return Number(load.weight);
     return it && it.weight != null ? (Number(it.weight) || 0) : 0;
+  }
+
+  // 当前目标沿用 pending；预调后续某一组、连续撤销时按组顺序串起，绝不填进 groups。
+  function pendingAt(en, index) {
+    var p = en && en.pending;
+    for (var i = groupsOf(en).length; p && i < index; i++) p = p.next;
+    return p || null;
+  }
+
+  function groupTarget(it, en, index) {
+    var target = targetOf(it, index);
+    var p = index >= groupsOf(en).length && pendingAt(en, index);
+    target.weight = setWeight(it, en, index);
+    // 现场试重只填了首组目标就批量补齐时，沿用同一参考重量，不补 0 kg。
+    if (it.trial && !(target.weight > 0) && en && en.pending && en.pending.weightTouched) {
+      target.weight = Number(en.pending.weight) || 0;
+    }
+    if (p && p.weightTouched) target.weight = Number(p.weight) || 0;
+    if (p && p.touched && p.reps != null && p.reps !== '') {
+      target.reps = Number(p.reps);
+      target.text = String(target.reps) + (target.amrap ? '+' : '');
+    }
+    return target;
+  }
+
+  // 只复制尚未消费的输入，保留各组次数。普通动作不能用 en.w 做本次覆盖：
+  // 引擎会从 en.w 计算下次加重。只有试重本身需要建立工作重量。
+  function remainingTargets(p, count, weight, override) {
+    if (count <= 0 || (!override && !p)) return null;
+    return Object.assign({}, p, {
+      weight: weight, weightTouched: override, oneOnly: true,
+      next: remainingTargets(p && p.next, count - 1, weight, override)
+    });
+  }
+
+  function applyGroupScope(next, it, scope, weight, index) {
+    if (scope === 'plan') delete next.w; // 计划已设为新重量，不再用旧的本次覆盖值。
+    if (scope === 'remaining' && it.trial) next.w = weight;
+    if (scope === 'one' && it.trial && !(it.trial.weight > 0) && !(next.w > 0) && weight > 0) {
+      // 现场试重尚无工作重量，第一次有效输入供首组反馈和后续试重使用。
+      next.w = weight;
+    }
+    if (scope !== 'remaining' && scope !== 'plan') return;
+    var done = groupsOf(next).length;
+    // 首组前设重仍要问体感；首组后主动改剩余重量才算已处理试重。
+    if (it.trial && index === 1) next.trialDone = true;
+    next.pending = remainingTargets(next.pending, it.sets - done, weight, scope === 'remaining' && !it.trial);
+  }
+
+  function setGroupTarget(en, it, index, target) {
+    var next = Object.assign({}, en);
+    if (target.scope !== 'one') applyGroupScope(next, it, target.scope, target.weight, index);
+    var p = next.pending = Object.assign({}, next.pending, { touched: true, oneOnly: true });
+    for (var i = groupsOf(en).length; i < index; i++) {
+      p.next = Object.assign({}, p.next, { oneOnly: true });
+      p = p.next;
+    }
+    Object.assign(p, {
+      reps: target.reps, touched: true, weight: target.weight, weightTouched: target.scope !== 'plan'
+    });
+    return next;
   }
 
   function mirrorShape(next, it) {
@@ -270,9 +335,14 @@
       if (isNaN(weight) || weight < 0) weight = defW;
       groups.push({ reps: reps, weight: weight });
     }
-    var next = Object.assign({}, en, { groups: groups, pending: null });
+    var next = Object.assign({}, en, { groups: groups, pending: pendingAt(en, groups.length) });
     var lastW = groups[groups.length - 1].weight;
-    syncWeight(next, it, lastW);
+    var scope = additions[0].scope;
+    if (scope || (en.pending && en.pending.oneOnly)) {
+      applyGroupScope(next, it, scope || 'one', groups[start].weight, start);
+    } else {
+      syncWeight(next, it, lastW);
+    }
     syncEngine(next, it);
     mirrorShape(next, it);
     if (write && write(next) === false) return { ok: false, reason: 'write', entry: en, pending: additions };
@@ -319,11 +389,12 @@
     return { ok: true, entry: next, last: true, miss: !!opts.miss };
   }
 
+  /** 换动作时把已记组和预调目标留在原动作名下，不计入新动作。 */
   function holdForSwap(en, fromName) {
     en = en || {};
     var held = Object.assign({}, en.held || {});
     var hasSets = Array.isArray(en.sets) && en.sets.length > 0;
-    if ((en.groups && en.groups.length) || (en.v != null && en.v !== '') || en.done || hasSets) {
+    if ((en.groups && en.groups.length) || (en.v != null && en.v !== '') || en.done || hasSets || (en.pending && en.pending.oneOnly)) {
       held[fromName] = {
         groups: (en.groups || []).slice(),
         done: en.done || 0,
@@ -438,6 +509,8 @@
     clampReps: clampReps,
     isAmrapIndex: isAmrapIndex,
     targetOf: targetOf,
+    groupTarget: groupTarget,
+    setGroupTarget: setGroupTarget,
     migrate: migrate,
     syncEngine: syncEngine,
     defaultPending: defaultPending,
