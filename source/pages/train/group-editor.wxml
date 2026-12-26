@@ -21,7 +21,7 @@
       </view>
     </view>
     <view class="ge-row ge-field">
-      <text>{{groupEditor.correcting ? '实际' : ''}}{{groupEditor.repsUnit === '分钟' ? '分钟' : '次数'}}</text>
+      <text>{{groupEditor.correcting || groupEditor.actual ? '实际' : ''}}{{groupEditor.repsUnit === '分钟' ? '分钟' : '次数'}}</text>
       <view class="ge-stepper">
         <view class="ge-step" aria-role="button" aria-label="减少{{groupEditor.repsUnit}}" data-k="reps" data-d="-1" bindtap="onGroupStep">−</view>
         <input class="ge-value" type="number" value="{{groupEditor.reps}}" data-k="reps" bindinput="onGroupInput" placeholder="填实际" placeholder-class="ge-placeholder" aria-label="本组{{groupEditor.repsUnit}}" maxlength="3" cursor-spacing="28" confirm-type="done" />

@@ -82,17 +82,20 @@ function open(page, ctx, i) {
   const logged = en.groups[i];
   const weight = logged ? logged.weight : target.weight;
   const noMinutes = !logged && missingMinutes(it, en, target);
+  const actual = !it.isCardio && i === done && i === it.sets - 1 && target.amrap;
+  const gate = page.data.lastSet;
+  const selected = gate && gate.slot === it.slotId && gate.index === i ? gate.reps : '';
   const labels = [];
   for (let n = 0; n < it.sets; n++) {
     labels.push('第 ' + (n + 1) + ' 组 · ' + (n < done ? '已记' : n === done ? '当前' : '待练'));
   }
   const changedFocus = page.focus !== it.slotId;
   page.focus = it.slotId;
-  page.setData({ groupEditor: {
+  page.setData({ lastSet: null, groupEditor: {
     slot: it.slotId, name: it.name, i, done, labels, day: vm.day, week: vm.week,
     programId: page.programId, recordId: page.recordId || '', correcting: !!logged, future: i > done,
     weight: usesWeight(it) && !validWeight(it, weight) ? '' : String(weight),
-    reps: noMinutes ? '' : String(logged ? logged.reps : target.reps),
+    actual, reps: actual ? selected : noMinutes ? '' : String(logged ? logged.reps : target.reps),
     goal: noMinutes ? '' : target.text, unit: it.unitText || 'kg', repsUnit: it.isCardio ? '分钟' : '次',
     canWeight: usesWeight(it), canPlan: !logged && canChangePlan(page, vm, it, en),
     targetWeight: target.weight,
@@ -120,12 +123,13 @@ function submit(page, log) {
   if (!ctx) return;
   const { it, en, vm } = ctx;
   const weight = Number(ed.weight);
-  const reps = Number(ed.reps);
+  const rawReps = !log && ed.actual && ed.reps === '' ? String(SL.groupTarget(it, en, ed.i).reps) : ed.reps;
+  const reps = Number(rawReps);
   const cap = SL.repCap(it.inputType);
   if (ed.canWeight && (!/^\d+(\.\d{1,2})?$/.test(ed.weight) || !validWeight(it, weight))) {
     return page.setData({ 'groupEditor.error': '请填写有效重量，最多两位小数' });
   }
-  if (!/^\d+$/.test(ed.reps) || reps > cap) {
+  if (!/^\d+$/.test(rawReps) || reps > cap) {
     return page.setData({ 'groupEditor.error': '请填写 0–' + cap + ' 之间的整数（' + ed.repsUnit + '）' });
   }
   const changed = !ed.correcting && ed.canWeight && weight !== ed.targetWeight;
@@ -168,6 +172,7 @@ module.exports = {
     if ((usesWeight(it) && !validWeight(it, target.weight)) || missingMinutes(it, en, target)) {
       return open(this, ctx, index);
     }
+    if (!it.isCardio && index === it.sets - 1 && target.amrap) return this.openLastSet(it, en);
     this.applyHomeBatch(it, [{ index, reps: target.reps, weight: target.weight, scope: 'one' }]);
   },
   openGroupEditor(e) {

@@ -55,6 +55,18 @@
   .ex-dot.latest, .ex-complete { animation: none; }
 }
 
+.qm-gate { margin-top: 8px; padding: 10px; background: var(--fill); border-radius: var(--r-md); }
+.qm-gate-title, .qm-gate-note { display: block; font-size: 13px; line-height: 20px; }
+.qm-gate-title { font-weight: 600; }
+.qm-gate-note { color: var(--label2); }
+.qm-gate-row, .qm-gate-value { display: flex; align-items: center; gap: 8px; }
+.qm-gate-row { margin-top: 6px; flex-wrap: wrap; }
+.qm-gate-picker { flex: 1; min-width: 118px; }
+.qm-gate-value { justify-content: space-between; padding: 0 10px; min-height: 44px; border-radius: var(--r-md); background: var(--card); font-size: 14px; }
+.qm-gate-save { width: auto !important; margin: 0; padding: 0 16px; line-height: 44px; font-size: 14px; font-weight: 600; border-radius: var(--r-pill); background: var(--ink); color: var(--card); }
+.qm-gate-save[disabled] { background: var(--card); color: var(--label2); }
+.qm-gate-save::after { border: none; }
+
 /* 特殊状态沿用训练页的控件，取消旧面板的左缩进与绿色底。 */
 .ex-panel .qm-verdict { margin: 8px 0 0; }
 .ex-panel .trial-apply { background: var(--ink); color: var(--card); }

@@ -110,6 +110,14 @@ function run() {
         assert.equal(reps, SL.prescribedReps(it, i), `${slot} 第 ${i + 1} 组显示目标`);
         if (it.inputType === 'wave') assert.equal(Number(q.weight), it.loads[i].weight);
         page.onQmDot(event(slot, { i }));
+        if (q.dots[i].amrap && !q.isCardio && i === it.sets - 1) {
+          assert.equal(page.entry(slot).groups.length, i, `${slot} 不能把末组目标当实做`);
+          assert.equal(page.data.lastSet.reps, '');
+          assert.equal(page.data.lastSet.value, reps);
+          page.onQmGateReps(event(slot, {}, String(reps)));
+          page.onQmGateSave(event(slot));
+        }
+        assert.equal(page.data.lastSet, null);
         if (q.needsWeight) {
           assert.equal(page.data.groupEditor.weight, '');
           assert.equal(page.entry(slot).groups.length, i);
@@ -117,7 +125,7 @@ function run() {
           if (page.data.groupEditor.reps === '') page.onGroupInput(event(slot, { k: 'reps' }, String(reps)));
           page.onGroupSave();
         }
-        assert.equal(page.data.groupEditor, null, `${slot} 有目标的组直接记下`);
+        assert.equal(page.data.groupEditor, null, `${slot} 正常记组不打开编辑抽屉`);
         assert.equal(page.entry(slot).groups[i].reps, reps, `${slot} 按显示次数记组`);
         checkRows(page);
         total++;

@@ -33,6 +33,19 @@ function nudge(it, weight, direction) {
 
 const legacyEffort = { '轻松': 'easy', '刚好': 'steady', '吃力': 'hard' };
 
+// 目标只用于定位滚轮。用户明确选中的 0 次和未选择必须区分。
+function lastSetPicker(it, en, reps = '') {
+  const index = it.sets - 1;
+  const target = SL.groupTarget(it, en, index);
+  const options = Array.from({ length: SL.repCap(it.inputType) + 1 }, (_, i) => i + ' 次');
+  if (!/^\d+$/.test(reps) || Number(reps) >= options.length) reps = '';
+  return {
+    slot: it.slotId, name: it.name, index, done: en.groups.length,
+    goal: target.text, options, reps,
+    value: reps === '' ? Math.min(target.reps, options.length - 1) : Number(reps)
+  };
+}
+
 // 组号只表示顺序，实际次数在更正抽屉里查看。区间组达到下限就不算缺次。
 function describeSets(it, en) {
   const groups = en.groups;
@@ -72,7 +85,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   ...guideActions,
   ...orderActions,
   data: {
-    groupEditor: null, guideSheet: null, orderDrag: null, orderUndo: false,
+    groupEditor: null, lastSet: null, guideSheet: null, orderDrag: null, orderUndo: false,
     trialFeedback: null,
     vm: null, emptyState: null, bootLoading: false, qm: null, missSheet: null, moreOpen: false, todayRecId: '',
     companionSrc: '', companionMood: 'idle', companionGrowth: 0, companionEnabled: true,
@@ -174,7 +187,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this._legacyInput = null;
     this._trialChoice = null;
     this.saveFail = false;
-    this.setData({ groupEditor: null, guideSheet: null, missSheet: null, moreOpen: false, trialFeedback: null, qm: null });
+    this.setData({ groupEditor: null, lastSet: null, guideSheet: null, missSheet: null, moreOpen: false, trialFeedback: null, qm: null });
   },
   clearCelTimer() {
     if (this._celTimer) {
@@ -222,6 +235,10 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     // 未保存的输入只附到离开时的副本，不覆盖实际组或待练目标。
     let draft = this.draft;
     const editor = this.data.groupEditor;
+    const gate = this.data.lastSet;
+    const entry = gate && draft && draft[gate.slot];
+    const keepGate = entry && !entry.skip && entry.groups && entry.groups.length === gate.done &&
+      gate.reps !== '' && !editor && gate.slot === this.focus;
     if (this._hidden && editor && editor.dirty && draft && draft[editor.slot]) {
       const { slot, i, name, done, reps, weight, weightEdited } = editor;
       const correctPending = { i, name, done, reps, weight, weightEdited: !!weightEdited, touched: true };
@@ -232,6 +249,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       focus: this.focus || null,
       orderByDay: this.orderByDay,
       missBuffer: this._missBuffer,
+      gate: keepGate ? gate : null,
+      gates: keepGate ? { [gate.slot]: gate.reps } : null,
       date: this.recordId ? (this.date || this.data.date) : GZ.today(),
       bw: this.bw != null ? this.bw : (this.data.bw || ''),
       note: this.note != null ? this.note : (this.data.note || ''),
@@ -250,11 +269,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     this.clearOrderGesture();
     this._missBuffer = this.missBuffer || {};
     this._legacyInput = null;
-    // 旧版批量补齐时已输入、但还没保存的末组次数，只恢复到编辑器。
-    if (!this.recordId && this.gate && String(this.gates[this.gate.slot] || '').trim()) {
-      this.focus = this.gate.slot;
-      this._legacyInput = { slot: this.focus, i: this.gate.index, reps: this.gates[this.focus] };
-    }
+    if (!this.recordId && this.gate) this.focus = this.gate.slot;
     if (this.recordId) {
       this.recordId = null; this.editCreatedAt = null;
       this.day = null; this.draft = null; this.deload = undefined;
@@ -462,10 +477,19 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       showFoot: ready
     };
     const qm = !vm.locked && curItem ? exBlocks[pos.index - 1].qm : null;
+    let lastSet = this._restored ? null : this.data.lastSet;
+    if (!qm || qm.skipped || qm.allDone || !qm.needsLastReps) {
+      lastSet = null;
+    } else if (this._restored && this.gate && this.gate.slot === focus && this.gate.index === qm.sets - 1) {
+      lastSet = lastSetPicker(curItem, this.entry(focus), String(this.gates[focus] == null ? '' : this.gates[focus]));
+    } else if (lastSet && (lastSet.slot !== focus || lastSet.name !== qm.name ||
+        lastSet.index !== qm.sets - 1 || lastSet.done !== qm.done)) {
+      lastSet = null;
+    }
     const trialFeedback = !vm.locked && !vm.editing ? this.buildTrialFeedback(curItem) : null;
     if (!trialFeedback || !trialFeedback.feeling) this._trialChoice = null;
     const patch = {
-      vm, exBlocks, focus, home, qm, todayRecId, trialFeedback,
+      vm, exBlocks, focus, home, qm, lastSet, todayRecId, trialFeedback,
       companionGrowth: homeCue.growthTier,
       companionMood: this._companionTapTimer ? this.data.companionMood : homeCue.mood,
       companionSrc: this._companionTapTimer ? this.data.companionSrc : homeCue.src,
@@ -646,6 +670,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const target = SL.groupTarget(it, en, idx);
     const restActive = !!(restLeft > 0 && (!this.restSlot || this.restSlot === it.slotId));
     const allDone = !it.skip && done >= sets;
+    const needsLastReps = !it.isCardio && dots[sets - 1].amrap;
     return {
       slot: it.slotId,
       name: it.name,
@@ -667,7 +692,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       restActive,
       restUrgent: restLeft > 0 && restLeft <= 10,
       restText: fmtSec(restLeft),
-      targetSub: '补齐剩余 ' + (sets - done) + ' 组，保留已记数据',
+      needsLastReps,
+      targetSub: needsLastReps ? '末组需选择实际次数' : '补齐剩余 ' + (sets - done) + ' 组，保留已记数据',
       effort: en.effort || '',
       showEffort: it.showEffort,
       preview: it.preview || null
@@ -676,10 +702,32 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
   onAuthClose(e) { authGate.handleClose(this, e && e.detail); },
 
-  onQmAll(e) {
+  openLastSet(it, en) {
+    if (this.data.lastSet && this.data.lastSet.slot === it.slotId) return;
+    this.focus = it.slotId;
+    this.setData({ lastSet: lastSetPicker(it, en) });
+    this.refresh();
+  },
+  onQmGateReps(e) {
+    const gate = this.data.lastSet;
+    const raw = e.detail.value;
+    if (!gate || e.currentTarget.dataset.slot !== gate.slot || !/^\d+$/.test(raw) || Number(raw) >= gate.options.length) return;
+    this.setData({ 'lastSet.reps': String(raw), 'lastSet.value': Number(raw) });
+    this.persistOpen();
+  },
+  onQmGateCancel() {
+    this.setData({ lastSet: null });
+    this.persistOpen();
+  },
+  onQmGateSave(e) {
+    const gate = this.data.lastSet;
+    if (!gate || gate.slot !== e.currentTarget.dataset.slot || gate.reps === '') return;
+    this.onQmAll(e, gate);
+  },
+  onQmAll(e, gate) {
     if (this._writing || this._saving) return;
     const slot = e.currentTarget.dataset.slot || this.focus;
-    if (!authGate.requireLogin(this, () => this.onQmAll({ currentTarget: { dataset: { slot } } }), {
+    if (!authGate.requireLogin(this, () => this.onQmAll(e, gate), {
       title: '记录训练组前，请先微信登录',
       reason: '登录微信后，每次训练组与加重进度都会自动保存'
     })) return;
@@ -688,10 +736,16 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const it = vm.items.find((x) => x.slotId === slot);
     if (!this.canLogWeight(it) || it.isCardio) return;
     const en = SL.migrate(this.entry(slot), it);
+    const last = it.sets - 1;
+    if (en.groups.length > last) return;
+    if (gate && (this.data.lastSet !== gate || gate.name !== it.name || gate.index !== last ||
+        gate.done !== en.groups.length || !SL.isAmrapIndex(it, last))) return;
+    if (!gate && SL.isAmrapIndex(it, last)) return this.openLastSet(it, en);
     const additions = [];
     for (let i = en.groups.length; i < it.sets; i++) {
       const target = SL.groupTarget(it, en, i);
-      additions.push({ index: i, reps: target.reps, weight: target.weight, scope: 'one' });
+      const reps = gate && i === last ? Number(gate.reps) : target.reps;
+      additions.push({ index: i, reps, weight: target.weight, scope: 'one' });
     }
     this.applyHomeBatch(it, additions);
   },

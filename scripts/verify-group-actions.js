@@ -211,20 +211,42 @@ for (const log of [false, true]) {
   p.onUnload();
 }
 
-// AMRAP 和有氧直接记显示的目标；也可以预调，再点圆点按新值记下。
+// 仅带 + 的末组选择实做次数，有氧仍按显示的分钟数直接记录。
 for (const cardio of [false, true]) {
   const p = start(cardio ? 'liss3' : null);
   const it = cardio ? p.data.vm.items.find((x) => x.isCardio) : item(p, main);
   const last = it.sets - 1;
   for (let i = 0; i <= last; i++) dot(p, it.slotId, i);
   assert.equal(p.data.groupEditor, null);
-  assert.equal(p.entry(it.slotId).v, cardio ? 25 : 3);
+  if (!cardio) {
+    assert.equal(p.data.lastSet.reps, '');
+    assert.equal(p.data.lastSet.value, 3);
+    for (const invalid of ['', null, -1, 61, '2.5']) {
+      p.onQmGateReps(event(main, {}, invalid));
+      p.onQmGateSave(event(main));
+      assert.equal(groups(p, main).length, last);
+    }
+    p.onQmGateReps(event(main, {}, '7'));
+    assert.equal(groups(p, main).length, last);
+    p.onQmGateSave(event(main));
+  }
+  assert.equal(p.data.lastSet, null);
+  assert.equal(p.entry(it.slotId).v, cardio ? 25 : 7);
   dot(p, it.slotId, last);
   edit(p, it.slotId, {});
-  assert.equal(p.data.groupEditor.reps, cardio ? '25' : '3');
+  assert.equal(p.data.groupEditor.reps, cardio ? '25' : '');
+  if (!cardio) {
+    p.onGroupSave();
+    assert.equal(groups(p, main).length, last, '长按编辑也不能用默认值完成末组');
+  }
   p.onGroupInput(event(it.slotId, { k: 'reps' }, '0'));
   p.onGroupTarget();
   dot(p, it.slotId, last);
+  if (!cardio) {
+    assert.equal(p.data.lastSet.reps, '');
+    p.onQmGateReps(event(main, {}, 0));
+    p.onQmGateSave(event(main));
+  }
   assert.equal(p.entry(it.slotId).v, 0);
   p.onUnload();
 }
@@ -262,13 +284,28 @@ for (const cardio of [false, true]) {
   p.onUnload();
 }
 
-// 批量直接按目标补齐 AMRAP，再单独更正末组；重量不回退，也不误改工作重量。
+// 批量补齐也要明确选择末组次数；取消及写入失败不先记前面的组。
 {
   const p = start();
   edit(p, main, { weight: 55, reps: 2 });
   p.onGroupSave();
   p.onQmAll(event(main));
-  assert.deepEqual(groups(p, main), [[55, 2], [55, 3], [55, 3], [55, 3], [55, 3]]);
+  assert.equal(p.data.lastSet.done, 1);
+  p.onQmGateReps(event(main, {}, '8'));
+  p.onQmGateCancel();
+  p.onQmGateSave(event(main));
+  assert.deepEqual(groups(p, main), [[55, 2]]);
+  p.onQmAll(event(main));
+  assert.equal(p.data.lastSet.reps, '');
+  p.onQmGateReps(event(main, {}, '4'));
+  const persist = p.persistOpen;
+  p.persistOpen = () => false;
+  p.onQmGateSave(event(main));
+  assert.equal(p.data.lastSet.reps, '4');
+  assert.deepEqual(groups(p, main), [[55, 2]]);
+  p.persistOpen = persist;
+  p.onQmGateSave(event(main));
+  assert.deepEqual(groups(p, main), [[55, 2], [55, 3], [55, 3], [55, 3], [55, 4]]);
   edit(p, main, { reps: 6 }, 4);
   p.onGroupSave();
   assert.deepEqual(groups(p, main), [[55, 2], [55, 3], [55, 3], [55, 3], [55, 6]]);

@@ -720,11 +720,22 @@ async function runRuntimeChecks() {
     assert.strictEqual(store.load().records.length, previousRecords + 1);
   }
 
+  function selectLastReps(it) {
+    if (!it.dots[it.sets - 1].amrap) return;
+    const picker = pages.train.data.lastSet;
+    assert.strictEqual(picker.slot, it.slotId);
+    assert.strictEqual(picker.reps, '');
+    const target = { dataset: { slot: it.slotId } };
+    pages.train.onQmGateReps({ currentTarget: target, detail: { value: String(picker.value) } });
+    pages.train.onQmGateSave({ currentTarget: target });
+  }
+
   // 完成第一练
   pages.train.bw = '60';
   pages.train.data.vm.items.filter((it) => !it.logged).forEach((it) => {
     assert.strictEqual(pages.train.data.qm.slot, it.slotId);
     pages.train.onQmAll({ currentTarget: { dataset: { slot: it.slotId } } });
+    selectLastReps(it);
   });
   submitReadyTraining(0);
   assert.ok(pages.train.data.result && pages.train.data.result.anatomySrc);
@@ -1078,11 +1089,13 @@ async function runRuntimeChecks() {
   saveMissWithZeros();
   assert.strictEqual(pages.train.entry(m2SlotId).groups[0].reps, 2, 'M2: 恢复的次数应写入实做组');
   assert.strictEqual(pages.train._missBuffer[m2SlotId], undefined, 'M2: 保存后该槽位 missBuffer 应清空');
-  // 更多 → 按目标完成，末组不再二次选择次数；待提交时仍可撤销并重新录入。
+  // 更多 → 按目标完成，带 + 的末组先选实际次数；待提交时仍可撤销并重新录入。
   const remaining = pages.train.data.vm.items.slice(1);
-  remaining.forEach(({ slotId, sets }) => {
+  remaining.forEach((it) => {
+    const { slotId, sets } = it;
     pages.train.openMore({ currentTarget: { dataset: { slot: slotId } } });
     pages.train.onMoreAction({ currentTarget: { dataset: { action: 'all' } } });
+    selectLastReps(it);
     assert.strictEqual(pages.train.entry(slotId).groups.length, sets, '按目标完成应一次补齐所有未记组');
     assert.strictEqual(pages.train.data.groupEditor, null);
   });

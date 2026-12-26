@@ -81,6 +81,19 @@
       <block wx:if="{{block.item.current && !qm.skipped}}">
         <text class="trial-hint" wx:if="{{qm.trialHint}}">{{qm.trialHint}}</text>
 
+        <view class="qm-gate" wx:if="{{lastSet && lastSet.slot === block.key}}">
+          <text class="qm-gate-title">第 {{lastSet.index + 1}} 组 · 目标 {{lastSet.goal}} 次</text>
+          <text class="qm-gate-note" wx:if="{{lastSet.done < lastSet.index}}">前面未记的 {{lastSet.index - lastSet.done}} 组将按目标补齐</text>
+          <view class="qm-gate-row">
+            <picker class="qm-gate-picker" mode="selector" range="{{lastSet.options}}" value="{{lastSet.value}}"
+              data-slot="{{block.key}}" bindchange="onQmGateReps">
+              <view class="qm-gate-value num">{{lastSet.reps === '' ? '选择实际次数' : lastSet.reps + ' 次'}}<view class="ge-arrow"></view></view>
+            </picker>
+            <button class="qm-gate-save" disabled="{{lastSet.reps === ''}}" data-slot="{{block.key}}" bindtap="onQmGateSave">记下</button>
+            <view class="ex-undo" bindtap="onQmGateCancel" aria-role="button">取消</view>
+          </view>
+        </view>
+
         <view class="qm-rest {{qm.restUrgent ? 'is-urgent' : ''}}" wx:if="{{qm.restActive}}">
           <text class="qm-rest-t">休息 <text class="num qm-rest-clk">{{qm.restText}}</text></text>
           <view class="qm-rest-ops">
