@@ -233,7 +233,7 @@ check('今日列表：区分自重、单只、外加和分钟，小程序每行�
   assert.ok(mpJs.includes('Home.listSchemeLine(') && mpWxml.includes('block.item.schemeText'));
   assert.ok(mpWxml.includes('{{block.item.badge}}'), '层级标签与方案分开显示');
   assert.ok(mpJs.includes('Home.weightQualifier(it)'));
-  var target = mpWxml.match(/<view [^>]*bindtap="openGroupEditor"[^>]*>([\s\S]*?)<\/view>/)[1];
+  var target = mpWxml.match(/<view wx:if="{{d\.i === block\.qm\.targetIndex}}" class="ex-target">([\s\S]*?)<\/view>/)[1];
   assert.match(target, /wx:if="{{!block\.qm\.isCardio}}"/);
   assert.match(target, /wx:if="{{block\.qm\.isBW}}"[^>]*>自重<\/text>/);
   assert.match(target, /<block wx:else>[\s\S]*{{block\.qm\.weight}}[\s\S]*{{block\.qm\.unit}}[\s\S]*<\/block>/,
@@ -241,10 +241,14 @@ check('今日列表：区分自重、单只、外加和分钟，小程序每行�
   assert.match(target, /{{block\.qm\.goalNum}}[\s\S]*{{block\.qm\.repsUnit}}/);
   assert.match(appWxss, /\.num\s*\{[^}]*tabular-nums/);
   assert.match(mpWxml, /wx:for="{{exBlocks}}"/);
-  assert.match(mpWxml, /wx:for="{{block\.qm\.dots}}"[^>]*class="ex-set [^"]*with-target[^"]*">\s*<view class="ex-dot-hit"[^>]*data-slot="{{block\.key}}"[^>]*data-i="{{d\.i}}"[^>]*bindtap="onQmDot"[^>]*bindlongpress="openGroupEditor"/);
+  var setButton = mpWxml.match(/<view wx:for="{{block\.qm\.dots}}"[^>]*>/)[0];
+  assert.match(setButton, /class="ex-set [^"]*with-target/);
+  assert.match(setButton, /data-slot="{{block\.key}}" data-i="{{d\.i}}"/);
+  assert.match(setButton, /bindtap="onQmDot" bindlongpress="openGroupEditor"/, '整个胶囊短按记组、长按编辑');
+  var contents = mpWxml.slice(mpWxml.indexOf(setButton) + setButton.length, mpWxml.indexOf('<text class="ex-miss"'));
+  assert.match(contents, /class="ex-dot-hit"[\s\S]*class="ex-target"/);
+  assert.doesNotMatch(contents, /(?:bind|catch):?(?:tap|longpress)=|aria-role="button"/, '组号、重量和次数不单独拦截手势');
   assert.match(mpWxml, /{{d\.lab}}{{d\.amrap \? '\+' : ''}}/, '可多做的组号保留加号');
-  assert.match(mpWxml, /<\/view>\s*<view wx:if="{{d\.i === block\.qm\.targetIndex}}" class="ex-target"[^>]*data-slot="{{block\.key}}"[^>]*data-i="{{d\.i}}"[^>]*bindtap="openGroupEditor"/,
-    '同一个组内，点目标编辑，事件不冒泡到记组圆点');
   assert.doesNotMatch(mpWxml, /expanded|onQmCollapse|wx:for="{{qm\.dots}}"/);
 });
 

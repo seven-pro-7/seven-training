@@ -1,4 +1,4 @@
-/* 动作头和圆点分行：改重量、看示范都不占用记组热区。 */
+/* 动作头和圆点分行，示范与记组热区独立。 */
 .ex { margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
 .ex.current { box-shadow: var(--shadow-card); }
 .ex.skipped { background: transparent; }
@@ -16,7 +16,7 @@
 .ex .ex-tag.new { color: var(--label2); background: var(--fill); }
 .ex-more { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .ex-ellipsis { width: 4px; height: 4px; background: var(--label2); border-radius: 50%; box-shadow: -7px 0 var(--label2), 7px 0 var(--label2); }
-.ex .name:active, .ex-more:active, .ex-target:active, .ex-dot-hit:active, .ex-undo:active, .ex-panel .qm-rest-op:active { opacity: .6; }
+.ex .name:active, .ex-more:active, .ex-set:active, .ex-undo:active, .ex-panel .qm-rest-op:active { opacity: .6; }
 .ex-target { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 10px 0 2px; line-height: 18px; font-size: 15px; font-weight: 700; color: var(--ink); }
 .ex-measure { white-space: nowrap; }
 .ex-unit, .ex-times { font-size: 12px; font-weight: 400; color: var(--label2); }
@@ -24,7 +24,7 @@
 .ex-times { margin: 0 4px; }
 .ex-undo, .ex-restore { min-width: 44px; line-height: 44px; font-size: 13px; text-align: center; color: var(--label2); white-space: nowrap; }
 
-/* 同一胶囊内，组号负责记组，数字负责编辑。长组数按整组换行。 */
+/* 整组共用一个热区，长组数按整组换行。 */
 .ex-sets { display: flex; flex-wrap: wrap; align-items: center; }
 .ex-sets.spread { justify-content: space-between; }
 .ex-set, .ex-dot-hit, .ex-dot { display: flex; align-items: center; justify-content: center; flex: none; }

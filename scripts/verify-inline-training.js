@@ -139,6 +139,12 @@ function run() {
   const slot = p.focus;
   const other = p.data.exBlocks[1].qm;
   const planned = Number(p.data.qm.weight);
+  const hold = event(slot, { i: 0 });
+  p.openGroupEditor(hold);
+  assert.equal(p.data.groupEditor.i, 0);
+  p.onQmDot(hold);
+  assert.equal(p.entry(slot).groups.length, 0, '长按进入编辑后即使收到松手点击也不应记组');
+  p.closeGroupEditor();
   p.onQmDot(event(slot, { i: 0 }));
   p.onQmDot(event(other.slot, { i: 0 }));
   checkRows(p);

@@ -54,17 +54,16 @@
       </view>
       <block wx:if="{{!block.qm.skipped}}">
         <view class="ex-sets {{block.qm.sets === 4 || block.qm.sets === 5 ? 'spread' : ''}} {{block.qm.sets === 5 ? 'five' : ''}}"
-          aria-label="{{block.item.name}}已记 {{block.qm.done}} / {{block.qm.sets}} 组">
+          aria-label="{{block.item.name}}，{{block.item.schemeText}}，已记 {{block.qm.done}} / {{block.qm.sets}} 组">
           <view wx:for="{{block.qm.dots}}" wx:for-item="d" wx:key="i"
-            class="ex-set {{d.i === block.qm.targetIndex ? 'with-target' : ''}}">
-            <view class="ex-dot-hit" data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="onQmDot" bindlongpress="openGroupEditor"
-              aria-role="button" aria-label="{{d.done ? (d.i === block.qm.done - 1 ? '撤销' : '更正') : '记录'}}第 {{d.lab}} 组{{d.miss ? '，未达标' : ''}}">
+            class="ex-set {{d.i === block.qm.targetIndex ? 'with-target' : ''}}"
+            data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="onQmDot" bindlongpress="openGroupEditor"
+            aria-role="button" aria-label="{{block.item.name}}，{{d.done ? (d.i === block.qm.done - 1 ? '撤销' : '更正') : '记录'}}第 {{d.lab}} 组{{d.miss ? '，未达标' : ''}}，长按编辑">
+            <view class="ex-dot-hit">
               <view wx:if="{{d.done}}" class="ex-dot {{d.miss ? 'miss' : 'done'}} {{d.i === block.qm.done - 1 ? 'latest' : ''}}"></view>
               <view wx:else class="ex-dot num {{d.now ? 'now' : ''}}">{{d.lab}}{{d.amrap ? '+' : ''}}</view>
             </view>
-            <view wx:if="{{d.i === block.qm.targetIndex}}" class="ex-target"
-              data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="openGroupEditor"
-              aria-role="button" aria-label="{{block.item.name}}，{{block.item.schemeText}}，{{d.done ? '更正末组' : '修改目标'}}">
+            <view wx:if="{{d.i === block.qm.targetIndex}}" class="ex-target">
               <text class="ex-measure" wx:if="{{!block.qm.isCardio}}">
                 <text wx:if="{{block.qm.isBW}}">自重</text>
                 <text wx:elif="{{block.qm.needsWeight}}">填重量</text>
