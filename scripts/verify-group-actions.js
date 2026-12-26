@@ -59,7 +59,7 @@ function start(template) {
 {
   let p = start();
   const original = store.load().days;
-  dot(p, slot, 2);
+  dot(p, slot, 1);
   assert.deepEqual(groups(p, slot), []);
   edit(p, slot, { weight: 30 });
   p.closeGroupEditor();
@@ -88,7 +88,7 @@ function start(template) {
   dot(p, slot, 0);
   assert.deepEqual(groups(p, slot), [[42.5, 8]]);
   assert.equal(p.entry(slot).w, undefined);
-  p.onQmAll(event(slot));
+  dot(p, slot, 2);
   assert.deepEqual(groups(p, slot), [[42.5, 8], [42.5, 10], [42.5, 10]]);
   assert.equal(p.entry(slot).v, '未完成');
   dot(p, slot, 0);
@@ -211,20 +211,42 @@ for (const log of [false, true]) {
   p.onUnload();
 }
 
-// AMRAP 和有氧直接记显示的目标；也可以预调，再点圆点按新值记下。
+// 仅带 + 的末组选择实做次数，有氧仍按显示的分钟数直接记录。
 for (const cardio of [false, true]) {
   const p = start(cardio ? 'liss3' : null);
   const it = cardio ? p.data.vm.items.find((x) => x.isCardio) : item(p, main);
   const last = it.sets - 1;
   for (let i = 0; i <= last; i++) dot(p, it.slotId, i);
   assert.equal(p.data.groupEditor, null);
-  assert.equal(p.entry(it.slotId).v, cardio ? 25 : 3);
+  if (!cardio) {
+    assert.equal(p.data.lastSet.reps, '');
+    assert.equal(p.data.lastSet.value, 3);
+    for (const invalid of ['', null, -1, 61, '2.5']) {
+      p.onQmGateReps(event(main, {}, invalid));
+      p.onQmGateSave(event(main));
+      assert.equal(groups(p, main).length, last);
+    }
+    p.onQmGateReps(event(main, {}, '7'));
+    assert.equal(groups(p, main).length, last);
+    p.onQmGateSave(event(main));
+  }
+  assert.equal(p.data.lastSet, null);
+  assert.equal(p.entry(it.slotId).v, cardio ? 25 : 7);
   dot(p, it.slotId, last);
   edit(p, it.slotId, {});
-  assert.equal(p.data.groupEditor.reps, cardio ? '25' : '3');
+  assert.equal(p.data.groupEditor.reps, cardio ? '25' : '');
+  if (!cardio) {
+    p.onGroupSave();
+    assert.equal(groups(p, main).length, last, '长按编辑也不能用默认值完成末组');
+  }
   p.onGroupInput(event(it.slotId, { k: 'reps' }, '0'));
   p.onGroupTarget();
   dot(p, it.slotId, last);
+  if (!cardio) {
+    assert.equal(p.data.lastSet.reps, '');
+    p.onQmGateReps(event(main, {}, 0));
+    p.onQmGateSave(event(main));
+  }
   assert.equal(p.entry(it.slotId).v, 0);
   p.onUnload();
 }
@@ -262,13 +284,46 @@ for (const cardio of [false, true]) {
   p.onUnload();
 }
 
-// 批量直接按目标补齐 AMRAP，再单独更正末组；重量不回退，也不误改工作重量。
+// 直接点固定次数末组，一次补齐所有漏记组，不提交整节；失败时整批回滚。
+{
+  const p = start();
+  const persist = p.persistOpen;
+  p.persistOpen = () => false;
+  dot(p, slot, 2);
+  assert.deepEqual(groups(p, slot), []);
+  p.persistOpen = persist;
+  dot(p, slot, 2);
+  assert.deepEqual(groups(p, slot), [[50, 10], [50, 10], [50, 10]]);
+  assert.equal(p.data.groupEditor, null);
+  assert.equal(p.data.lastSet, null);
+  assert.deepEqual(store.load().records, []);
+  dot(p, slot, 2);
+  assert.deepEqual(groups(p, slot), [[50, 10], [50, 10]]);
+  p.onUnload();
+}
+
+// 直接点带 + 的末组也要明确选择次数；取消及写入失败不先记前面的组。
 {
   const p = start();
   edit(p, main, { weight: 55, reps: 2 });
   p.onGroupSave();
-  p.onQmAll(event(main));
-  assert.deepEqual(groups(p, main), [[55, 2], [55, 3], [55, 3], [55, 3], [55, 3]]);
+  dot(p, main, 4);
+  assert.equal(p.data.lastSet.done, 1);
+  p.onQmGateReps(event(main, {}, '8'));
+  p.onQmGateCancel();
+  p.onQmGateSave(event(main));
+  assert.deepEqual(groups(p, main), [[55, 2]]);
+  dot(p, main, 4);
+  assert.equal(p.data.lastSet.reps, '');
+  p.onQmGateReps(event(main, {}, '4'));
+  const persist = p.persistOpen;
+  p.persistOpen = () => false;
+  p.onQmGateSave(event(main));
+  assert.equal(p.data.lastSet.reps, '4');
+  assert.deepEqual(groups(p, main), [[55, 2]]);
+  p.persistOpen = persist;
+  p.onQmGateSave(event(main));
+  assert.deepEqual(groups(p, main), [[55, 2], [55, 3], [55, 3], [55, 3], [55, 4]]);
   edit(p, main, { reps: 6 }, 4);
   p.onGroupSave();
   assert.deepEqual(groups(p, main), [[55, 2], [55, 3], [55, 3], [55, 3], [55, 6]]);
@@ -282,7 +337,8 @@ for (const cardio of [false, true]) {
   let p = start('machine_two');
   const trial = p.data.vm.items.find((it) => it.trial && !it.trial.weight);
   const plan = store.load().days;
-  dot(p, trial.slotId, 0);
+  dot(p, trial.slotId, trial.sets - 1);
+  assert.equal(p.data.groupEditor.i, 0);
   assert.equal(p.data.groupEditor.weight, '');
   p.onGroupSave();
   assert.deepEqual(groups(p, trial.slotId), []);
@@ -393,6 +449,11 @@ for (const retype of [false, true]) {
   assert.deepEqual(groups(p, wave.slotId), [[20, 1]]);
   assert.equal(p.entry(wave.slotId).w, undefined);
   assert.equal(SL.groupTarget(wave, p.entry(wave.slotId), 1).weight, wave.loads[1].weight);
+  dot(p, wave.slotId, wave.sets - 1);
+  assert.equal(p.data.lastSet.done, 1);
+  p.onQmGateReps(event(wave.slotId, {}, '0'));
+  p.onQmGateSave(event(wave.slotId));
+  assert.deepEqual(groups(p, wave.slotId), [[20, 1], [wave.loads[1].weight, wave.loads[1].reps], [wave.loads[2].weight, 0]]);
   const linked = p.data.vm.items.find((it) => it.scheme && it.scheme.link);
   edit(p, linked.slotId, { weight: 15 });
   p.onGroupSave();

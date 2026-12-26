@@ -3267,6 +3267,16 @@
     if (trial.kind === 'onsite') return '现场试重';
     return trial.kind === 'estimate' ? '约 ' + weight : weight;
   }
+  // 仅格式化已判定的下次处方。波浪组的 barNext 对应下一周顶组，不是训练最大重量。
+  function nextSetText(res, week) {
+    if (res.inputMode === 'wave') {
+      var rows = WAVE[waveWeek(week + 1)], top = rows[rows.length - 1];
+      return '顶组 ' + top[1] + (top[2] ? '+' : '') + ' 次';
+    }
+    if (res.inputMode === 'sets') return res.sets + ' 组 × ' + res.nextStage + ' 次';
+    var parts = /^(\d+)×(\d+\+?)$/.exec(res.nextStage);
+    return parts ? parts[1] + ' 组 × ' + parts[2] + ' 次' : res.nextStage;
+  }
   function buildTrain(db, opts) {
     if (!db.days.length) return { day: null, week: 0, items: [], locked: true };
     opts = opts || {};
@@ -3364,6 +3374,8 @@
         rest: slotRest,
         preview: (doneLog || (deload && !s0.prog)) ? {
           judgment: res.judgment, color: JUDGE_COLORS[res.judgment] || '#6C6C70', icon: JUDGE_ICON[res.judgment] || '',
+          warn: classifyJudgment(res, deload) === 'warn',
+          nextSetText: doneLog && !res.sub && !res.detach && !deload ? nextSetText(res, week) : '',
           nextStage: res.nextStage, nextWeight: fmtW(res.barNext != null ? res.barNext : res.nextWeight), stageChanged: res.nextStage !== st.stage,
           delta: res.delta > 0 ? '+' + fmtW(res.delta) : res.delta < 0 ? fmtW(res.delta) : '±0', boost: !!res.boost, adaptNote: res.adaptNote || '',
           e1rm: res.e1rm ? fmtW(Math.round(res.e1rm * 10) / 10) : '', volume: Math.round(res.volume), sub: !!res.sub, origName: res.origName || ''

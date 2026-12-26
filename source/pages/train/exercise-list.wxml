@@ -54,17 +54,16 @@
       </view>
       <block wx:if="{{!block.qm.skipped}}">
         <view class="ex-sets {{block.qm.sets === 4 || block.qm.sets === 5 ? 'spread' : ''}} {{block.qm.sets === 5 ? 'five' : ''}}"
-          aria-label="{{block.item.name}}已记 {{block.qm.done}} / {{block.qm.sets}} 组">
+          aria-label="{{block.item.name}}，{{block.item.schemeText}}，已记 {{block.qm.done}} / {{block.qm.sets}} 组">
           <view wx:for="{{block.qm.dots}}" wx:for-item="d" wx:key="i"
-            class="ex-set {{d.i === block.qm.targetIndex ? 'with-target' : ''}}">
-            <view class="ex-dot-hit" data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="onQmDot" bindlongpress="openGroupEditor"
-              aria-role="button" aria-label="{{d.done ? (d.i === block.qm.done - 1 ? '撤销' : '更正') : '记录'}}第 {{d.lab}} 组{{d.miss ? '，未达标' : ''}}">
+            class="ex-set {{d.i === block.qm.targetIndex ? 'with-target' : ''}}"
+            data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="onQmDot" bindlongpress="openGroupEditor"
+            aria-role="button" aria-label="{{block.item.name}}，{{d.done ? (d.i === block.qm.done - 1 ? '撤销' : '更正') : '记录'}}第 {{d.lab}} 组{{d.miss ? '，未达标' : ''}}，长按编辑">
+            <view class="ex-dot-hit">
               <view wx:if="{{d.done}}" class="ex-dot {{d.miss ? 'miss' : 'done'}} {{d.i === block.qm.done - 1 ? 'latest' : ''}}"></view>
               <view wx:else class="ex-dot num {{d.now ? 'now' : ''}}">{{d.lab}}{{d.amrap ? '+' : ''}}</view>
             </view>
-            <view wx:if="{{d.i === block.qm.targetIndex}}" class="ex-target"
-              data-slot="{{block.key}}" data-i="{{d.i}}" bindtap="openGroupEditor"
-              aria-role="button" aria-label="{{block.item.name}}，{{block.item.schemeText}}，{{d.done ? '更正末组' : '修改目标'}}">
+            <view wx:if="{{d.i === block.qm.targetIndex}}" class="ex-target">
               <text class="ex-measure" wx:if="{{!block.qm.isCardio}}">
                 <text wx:if="{{block.qm.isBW}}">自重</text>
                 <text wx:elif="{{block.qm.needsWeight}}">填重量</text>
@@ -82,6 +81,19 @@
       <block wx:if="{{block.item.current && !qm.skipped}}">
         <text class="trial-hint" wx:if="{{qm.trialHint}}">{{qm.trialHint}}</text>
 
+        <view class="qm-gate" wx:if="{{lastSet && lastSet.slot === block.key}}">
+          <text class="qm-gate-title">第 {{lastSet.index + 1}} 组 · 目标 {{lastSet.goal}} 次</text>
+          <text class="qm-gate-note" wx:if="{{lastSet.done < lastSet.index}}">前面未记的 {{lastSet.index - lastSet.done}} 组将按目标补齐</text>
+          <view class="qm-gate-row">
+            <picker class="qm-gate-picker" mode="selector" range="{{lastSet.options}}" value="{{lastSet.value}}"
+              data-slot="{{block.key}}" bindchange="onQmGateReps">
+              <view class="qm-gate-value num">{{lastSet.reps === '' ? '选择实际次数' : lastSet.reps + ' 次'}}<view class="ge-arrow"></view></view>
+            </picker>
+            <button class="qm-gate-save" disabled="{{lastSet.reps === ''}}" data-slot="{{block.key}}" bindtap="onQmGateSave">记下</button>
+            <view class="ex-undo" bindtap="onQmGateCancel" aria-role="button">取消</view>
+          </view>
+        </view>
+
         <view class="qm-rest {{qm.restUrgent ? 'is-urgent' : ''}}" wx:if="{{qm.restActive}}">
           <text class="qm-rest-t">休息 <text class="num qm-rest-clk">{{qm.restText}}</text></text>
           <view class="qm-rest-ops">
@@ -93,11 +105,16 @@
 
         <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback}}" />
         <template is="last-effort" wx:if="{{qm.showEffort}}" data="{{item: qm}}" />
-        <view class="qm-verdict" wx:if="{{qm.preview}}">
-          <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
-          <text class="qm-vn" wx:if="{{qm.preview.nextStage}}">下次 {{!qm.isBW && !qm.isCardio && qm.preview.nextWeight ? qm.preview.nextWeight + ' ' + qm.unit + ' · ' : ''}}{{qm.preview.nextStage}}</text>
-        </view>
       </block>
+      <view class="qm-verdict" wx:if="{{block.qm.nextWork}}">
+        <text class="qm-vj" style="color: {{block.qm.preview.color}}">{{block.qm.nextWork.judgment}}</text>
+        <text class="qm-next num">下次 {{block.qm.nextWork.weight}} · {{block.qm.nextWork.sets}}</text>
+      </view>
+      <view class="qm-verdict" wx:elif="{{block.item.current && !qm.skipped && qm.preview}}">
+        <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
+        <text class="qm-vn" wx:if="{{qm.preview.sub}}">不影响原动作进阶</text>
+        <text class="qm-vn" wx:elif="{{qm.preview.nextStage}}">下次 {{!qm.isBW && !qm.isCardio && qm.preview.nextWeight ? qm.preview.nextWeight + ' ' + qm.unit + ' · ' : ''}}{{qm.preview.nextStage}}</text>
+      </view>
     </view>
   </view>
 </block>

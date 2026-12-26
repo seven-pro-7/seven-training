@@ -160,8 +160,12 @@ function start(template = 'machine_two', opts = profile) {
 {
   let p = start();
   assert.equal(p.data.qm.needsWeight, true);
+  dot(p, leg, 1);
+  assert.ok(!p.data.groupEditor, '跳点中间组不能打开记组编辑器');
   dot(p, leg, 2);
-  assert.ok(!p.data.groupEditor, '未到的组不能打开记组编辑器');
+  assert.equal(p.data.groupEditor.i, 0, '直接点末组缺重量时，先填当前组重量');
+  assert.deepEqual(actual(p, leg), []);
+  p.closeGroupEditor();
   dot(p, leg, 0);
   assert.equal(p.data.groupEditor.slot, leg);
   assert.equal(p.data.groupEditor.i, 0);
@@ -217,12 +221,12 @@ function start(template = 'machine_two', opts = profile) {
   assert.deepEqual(actual(p, leg), [], '清空输入后不能取上一次渲染的重量');
   p.closeGroupEditor();
   target(p, leg, { weight: 10 });
-  dot(p, leg, 2);
-  assert.deepEqual(actual(p, leg), [], '有实际重量也不能点击未来组补记');
+  dot(p, leg, 1);
+  assert.deepEqual(actual(p, leg), [], '有实际重量也不能点击中间组补记');
   dot(p, leg, 0);
   assert.equal(p.data.trialFeedback.firstWeight, 10);
   target(p, leg, { weight: 12.5 });
-  p.onQmAll(event(leg));
+  dot(p, leg, 2);
   assert.deepEqual(actual(p, leg), [[10, 7], [12.5, 12], [12.5, 12]], '撤销回填原次数，改重只影响未做组');
   p.onUnload();
 }

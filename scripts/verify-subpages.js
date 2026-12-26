@@ -5,7 +5,7 @@
  * - 「调整今天」入口与独立页面在 Web 和小程序均已移除
  * - 页面顶部返回按钮、边缘右滑返回、系统 history.back()（popstate）返回
  * - 保留的弹层仍为轻弹层（战报分享、更多操作、未完成轻层、新增自定义动作）
- * - 进行中草稿 training_open_v1 不被误清，空白草稿不覆盖已有草稿，AMRAP 按目标完成后可撤销重记
+ * - 进行中草稿 training_open_v1 不被误清，空白草稿不覆盖已有草稿，AMRAP 选择实际次数后可撤销重记
  * - 视觉与触控热区（paper #F8F8F8、mint #5BB887 配 #141414、返回按钮 >= 44px、无“动作详情”文案、390/360/320 无横向溢出）
  *
  * 运行：node scripts/verify-subpages.js
@@ -259,16 +259,23 @@ function verifyMiniprogram() {
   assert.ok(!trainReload.data.qm.restActive, '倒计时到期后自动收起');
   assert.strictEqual(trainReload.data.qm.dots.filter(d => d.done).length, 2);
 
-  // 2.7) 未来组不能跳记；AMRAP 末组按显示目标完成，撤销后可直接重记。
+  // 2.7) 中间组不能跳记；点末组可补齐，带 + 时先选次数，取消不写入。
   const listWxml = fs.readFileSync(path.join(ROOT, 'source/pages/train/exercise-list.wxml'), 'utf8');
   const editorWxml = fs.readFileSync(path.join(ROOT, 'source/pages/train/group-editor.wxml'), 'utf8');
   assert.match(trainWxml, /<include src="\.\/group-editor\.wxml"/);
-  assert.doesNotMatch(listWxml, /onQmGate|qm\.gateOpen|qm\.gateReps/, '按目标完成不再二次选择 AMRAP 次数');
+  assert.match(listWxml, /<picker[^>]*bindchange="onQmGateReps"/);
+  assert.match(listWxml, /disabled="{{lastSet\.reps === ''}}"[^>]*bindtap="onQmGateSave"/);
+  assert.match(listWxml, /bindtap="onQmGateCancel"/);
   assert.match(editorWxml, /<input [^>]*value="{{groupEditor\.reps}}"[^>]*bindinput="onGroupInput"/);
   assert.doesNotMatch(editorWxml, /groupEditor\.scope|onGroupScope|data-scope/);
   const last = exercise.sets - 1;
   dot(last - 1);
+  assert.strictEqual(trainReload.data.lastSet, null);
+  assert.strictEqual(trainReload.data.qm.done, 2);
   dot(last);
+  assert.strictEqual(trainReload.data.lastSet.done, 2);
+  assert.strictEqual(trainReload.data.lastSet.index, last);
+  trainReload.onQmGateCancel();
   assert.strictEqual(trainReload.data.qm.done, 2);
   assert.strictEqual(trainReload.data.groupEditor, null);
   for (let i = 2; i < last; i++) dot(i);
@@ -290,7 +297,12 @@ function verifyMiniprogram() {
   trainReload.onMoreAction(event({ action: 'all' }));
   assert.strictEqual(trainReload.data.moreOpen, false);
   assert.strictEqual(trainReload.data.groupEditor, null);
-  assert.strictEqual(trainReload.entry(slotId).groups[last].reps, 5, '按显示的 5+ 直接完成 AMRAP，不回退到计划次数');
+  assert.strictEqual(trainReload.data.lastSet.value, 5);
+  assert.strictEqual(trainReload.data.lastSet.reps, '');
+  assert.deepStrictEqual(trainReload.entry(slotId).groups, previousGroups);
+  trainReload.onQmGateReps(group({}, '5'));
+  trainReload.onQmGateSave(group());
+  assert.strictEqual(trainReload.entry(slotId).groups[last].reps, 5);
   assert.strictEqual(trainReload.data.qm.slot, otherSlot);
   dot(last);
   assert.deepStrictEqual(trainReload.entry(slotId).groups, previousGroups, '撤销末组保留之前记下和更正的组');
@@ -299,7 +311,10 @@ function verifyMiniprogram() {
   assert.strictEqual(parseInt(trainReload.data.qm.goalNum, 10), 5);
   dot(last);
   assert.strictEqual(trainReload.data.groupEditor, null);
-  assert.strictEqual(trainReload.entry(slotId).groups[last].reps, 5);
+  assert.strictEqual(trainReload.data.lastSet.reps, '');
+  trainReload.onQmGateReps(group({}, '7'));
+  trainReload.onQmGateSave(group());
+  assert.strictEqual(trainReload.entry(slotId).groups[last].reps, 7);
   assert.strictEqual(trainReload.data.qm.slot, otherSlot, '完成动作后聚焦下一动作');
   assert.strictEqual(stack.length, 1);
 

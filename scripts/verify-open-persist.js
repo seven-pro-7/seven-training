@@ -230,11 +230,24 @@ check('旧版批量补齐未提交的末组次数能恢复，取消后不补记'
   snap.gates = { [slot]: '0' };
   store.saveOpen(snap);
   page = host.mount();
-  assert.strictEqual(page.data.groupEditor.i, last);
-  assert.strictEqual(page.data.groupEditor.reps, '0');
-  page.closeGroupEditor();
+  assert.strictEqual(page.data.lastSet.index, last);
+  assert.strictEqual(page.data.lastSet.reps, '0');
+  assert.strictEqual(page.data.groupEditor, null);
+  page.onQmGateCancel();
   assert.strictEqual(page.entry(slot).groups.length, 1);
   assert.ok(page.data.exBlocks.every(row => row.qm.dots.length === row.item.sets));
+  page.onUnload();
+  page = host.mount();
+  assert.strictEqual(page.data.lastSet, null);
+  page.onQmAll(host.event(slot));
+  page.onQmGateReps(host.event(slot, {}, '8'));
+  page.onUnload();
+  page = host.mount();
+  assert.strictEqual(page.data.lastSet.reps, '8');
+  assert.strictEqual(page.entry(slot).groups.length, 1);
+  page.onQmGateSave(host.event(slot));
+  assert.strictEqual(page.entry(slot).groups[last].reps, 8);
+  assert.strictEqual(store.loadOpen().gate, null);
   page.onUnload();
 });
 

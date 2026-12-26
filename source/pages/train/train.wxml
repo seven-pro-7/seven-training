@@ -154,15 +154,16 @@
     </view>
     <view class="fin-list-card">
       <text class="fin-list-h">本次动作与下次安排</text>
-      <view class="finish-row" wx:for="{{result.rows}}" wx:key="name">
+      <view class="finish-row" wx:for="{{result.rows}}" wx:key="slotId">
         <view class="finish-main">
           <text class="finish-name">{{item.name}}</text>
           <text class="finish-sub">{{item.result}}</text>
         </view>
         <view class="finish-side" wx:if="{{item.added || item.nextText}}">
           <text class="finish-add" wx:if="{{item.added}}">加重</text>
-          <text class="finish-next-l" wx:if="{{item.nextText}}">下次</text>
+          <text class="finish-next-l" wx:if="{{item.nextText}}">下次{{item.nextWork && !item.added ? ' · ' + item.nextWork.judgment : ''}}</text>
           <text class="finish-next-w" wx:if="{{item.nextText}}">{{item.nextText}}</text>
+          <text class="finish-next-sets num" wx:if="{{item.nextWork}}">{{item.nextWork.sets}}</text>
         </view>
       </view>
     </view>
