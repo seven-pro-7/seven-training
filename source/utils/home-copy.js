@@ -166,7 +166,7 @@
 
   /** 下次重量只透传引擎字段。没有数值就不编。 */
   function completionNext(it) {
-    if (!it || it.judgment === '跳过' || it.detach) return null;
+    if (!it || it.judgment === '跳过' || it.detach || it.sub) return null;
     if (it.inputMode === 'cardio') return it.nextStage ? { kind: 'stage', text: String(it.nextStage) } : null;
     var raw = it.barNext != null ? it.barNext : it.nextWeight;
     if (raw == null || raw === '' || isNaN(Number(raw))) return it.nextStage ? { kind: 'stage', text: String(it.nextStage) } : null;
@@ -191,6 +191,7 @@
     var rows = items.map(function (it) {
       if (it && it.judgment === '加重') adds += 1;
       return {
+        slotId: it && it.slotId || '',
         name: it && it.name || '',
         result: completionResultText(it),
         added: !!(it && it.judgment === '加重'),

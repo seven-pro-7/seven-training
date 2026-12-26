@@ -105,11 +105,16 @@
 
         <template is="trial-feedback" wx:if="{{trialFeedback}}" data="{{f: trialFeedback}}" />
         <template is="last-effort" wx:if="{{qm.showEffort}}" data="{{item: qm}}" />
-        <view class="qm-verdict" wx:if="{{qm.preview}}">
-          <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
-          <text class="qm-vn" wx:if="{{qm.preview.nextStage}}">下次 {{!qm.isBW && !qm.isCardio && qm.preview.nextWeight ? qm.preview.nextWeight + ' ' + qm.unit + ' · ' : ''}}{{qm.preview.nextStage}}</text>
-        </view>
       </block>
+      <view class="qm-verdict" wx:if="{{block.qm.nextWork}}">
+        <text class="qm-vj" style="color: {{block.qm.preview.color}}">{{block.qm.nextWork.judgment}}</text>
+        <text class="qm-next num">下次 {{block.qm.nextWork.weight}} · {{block.qm.nextWork.sets}}</text>
+      </view>
+      <view class="qm-verdict" wx:elif="{{block.item.current && !qm.skipped && qm.preview}}">
+        <text class="qm-vj" style="color: {{qm.preview.color}}">{{qm.preview.judgment}}</text>
+        <text class="qm-vn" wx:if="{{qm.preview.sub}}">不影响原动作进阶</text>
+        <text class="qm-vn" wx:elif="{{qm.preview.nextStage}}">下次 {{!qm.isBW && !qm.isCardio && qm.preview.nextWeight ? qm.preview.nextWeight + ' ' + qm.unit + ' · ' : ''}}{{qm.preview.nextStage}}</text>
+      </view>
     </view>
   </view>
 </block>

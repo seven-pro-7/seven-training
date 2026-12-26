@@ -671,6 +671,16 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
     const restActive = !!(restLeft > 0 && (!this.restSlot || this.restSlot === it.slotId));
     const allDone = !it.skip && done >= sets;
     const needsLastReps = !it.isCardio && dots[sets - 1].amrap;
+    const qualifier = Home.weightQualifier(it);
+    const unit = qualifier ? 'kg ' + qualifier : 'kg';
+    const preview = it.preview;
+    // 单组少做不一定退阶，等整项记完后再显示该计划的实际判定。
+    const showNext = allDone && preview && preview.nextSetText && (it.hasMiss || preview.warn);
+    const nextWork = showNext && !it.isCardio ? {
+      judgment: preview.judgment,
+      weight: it.isBW ? '自重' : preview.nextWeight + ' ' + unit,
+      sets: preview.nextSetText
+    } : null;
     return {
       slot: it.slotId,
       name: it.name,
@@ -687,7 +697,7 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       weight: GZ.fmtW(allDone ? groups[idx].weight : target.weight),
       needsWeight: it.needsWeight,
       trialHint: it.trial && !done ? it.trial.note : '',
-      unit: Home.weightQualifier(it) ? 'kg ' + Home.weightQualifier(it) : 'kg',
+      unit,
       repsUnit: it.isCardio ? '分钟' : '次',
       restActive,
       restUrgent: restLeft > 0 && restLeft <= 10,
@@ -696,7 +706,8 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       targetSub: needsLastReps ? '末组需选择实际次数' : '补齐剩余 ' + (sets - done) + ' 组，保留已记数据',
       effort: en.effort || '',
       showEffort: it.showEffort,
-      preview: it.preview || null
+      nextWork,
+      preview: preview || null
     };
   },
   onAuthSuccess(e) { authGate.handleSuccess(this, e && e.detail); },
@@ -1246,9 +1257,15 @@ Page(authGate.withGuestPrompts(['onCompanionTap', 'onChooseFirstPlan'], {
       challenge: rc && rc.highlights && rc.highlights.challenge && rc.highlights.challenge.target > 0 ? rc.highlights.challenge : null,
       newBadge: rc && rc.highlights && rc.highlights.newBadges && rc.highlights.newBadges[0] ? rc.highlights.newBadges[0] : null,
       nextGoal: rc && rc.highlights && rc.highlights.nextGoal && rc.highlights.nextGoal.pct >= 85 ? rc.highlights.nextGoal : null,
-      rows: model.rows.map((row) => Object.assign({}, row, {
-        nextText: !row.next ? '' : (row.next.kind === 'kg' ? (GZ.fmtW(row.next.value) + ' ' + (row.next.unit || 'kg')) : row.next.text)
-      }))
+      rows: model.rows.map((row) => {
+        // 拖动仅改变今天的展示顺序，战报按计划顺序返回；同名动作不能串用下次安排。
+        if (!row.next) return row;
+        const block = this.data.exBlocks.find((b) => b.key === row.slotId);
+        const nextWork = block && block.qm.nextWork;
+        const nextText = row.next.kind === 'kg' ? GZ.fmtW(row.next.value) + ' ' + row.next.unit :
+          (nextWork ? nextWork.weight : row.next.text);
+        return Object.assign({}, row, { nextWork, nextText });
+      })
     }) : null;
     const doneDay = this.day;
     this.resetTrainOrder(doneDay);

@@ -174,7 +174,8 @@ check('完成页用引擎容量和下次重量，末组不留 3+', function () {
       { name: '罗马尼亚硬拉', judgment: '加重', input: '完成', sets: 3, reps: 10, stage: '3×10', nextWeight: 52.5, equip: '杠铃' },
       { name: '哑铃侧平举', judgment: '保持', input: 15, sets: 3, reps: 15, stage: '3×15+', nextWeight: 5, equip: '哑铃' },
       { name: '跳过项', judgment: '跳过', input: null, nextWeight: 99, equip: '杠铃' },
-      { name: '没有下次', judgment: '保持', input: 12, sets: 3, reps: 15, stage: '3×15+', equip: '杠铃' }
+      { name: '没有下次', judgment: '保持', input: 12, sets: 3, reps: 15, stage: '3×15+', equip: '杠铃' },
+      { name: '临时替换项', judgment: '替换', sub: true, input: 2, nextWeight: 70, nextStage: '5×3+' }
     ]
   }, { weekDone: false, cycleDone: false });
   assert.strictEqual(model.title, '训练完成');
@@ -190,6 +191,7 @@ check('完成页用引擎容量和下次重量，末组不留 3+', function () {
   assert.strictEqual(model.rows[3].next, null);
   assert.strictEqual(model.rows[3].result, '已跳过');
   assert.strictEqual(model.rows[4].next, null);
+  assert.strictEqual(model.rows[5].next, null, '原动作的重量不展示在临时替换项上');
   assert.strictEqual(Home.completionTitle({ weekDone: true, cycleDone: false }), '本周完成');
   assert.strictEqual(Home.completionTitle({ weekDone: true, cycleDone: true, cycle: 2 }), '第 2 轮完成');
   var live = GZ.normalize(GZ.defaults(false));

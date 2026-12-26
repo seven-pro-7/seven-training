@@ -173,6 +173,7 @@ function run() {
   p.onGroupSave();
   assert.ok(p.data.qm.dots[0].miss);
   assert.match(p.data.qm.missText, /第 1 组未达标/);
+  assert.equal(p.data.qm.nextWork, null, '未记完不提前判定');
   p.openGroupEditor(event(slot, { i: 1 }));
   p.onGroupInput(event(slot, { k: 'weight' }, String(planned + 5)));
   p.onGroupTarget();
@@ -193,8 +194,63 @@ function run() {
   assert.equal(G.buildTrain(store.load()).items[0].weight, planned + 5);
   assert.ok(p.data.vm.items[0].hasMiss);
   assert.ok(p.data.vm.items[0].statusText.includes('未达标'));
+  assert.deepEqual(p.data.exBlocks[0].qm.nextWork, { judgment: '保持', weight: `${planned + 5} kg`, sets: '5 组 × 5 次' });
   p.onUnload();
   console.log('通过：跨动作记组与撤销、单组更正、零次未达、跨日同步调重、退出恢复和批量补齐');
+
+  p = mount('gzclp');
+  p.switchDay('B2');
+  const deadlift = p.focus;
+  const next = { judgment: '降阶', weight: '77.5 kg', sets: '6 组 × 2+ 次' };
+  p.onQmAll(event(deadlift));
+  p.onQmGateReps(event(deadlift, {}, '2'));
+  p.onQmGateSave(event(deadlift));
+  assert.notEqual(p.focus, deadlift);
+  assert.deepEqual(p.data.exBlocks[0].qm.nextWork, next);
+  p.onHide();
+  p.onUnload();
+  p = mount();
+  assert.deepEqual(p.data.exBlocks[0].qm.nextWork, next);
+  p.onQmDot(event(deadlift, { i: 4 }));
+  assert.equal(p.data.exBlocks[0].qm.nextWork, null, '撤销后即时移除下次安排');
+  p.onQmDot(event(deadlift, { i: 4 }));
+  p.onQmGateReps(event(deadlift, {}, '3'));
+  p.onQmGateSave(event(deadlift));
+  assert.equal(p.data.exBlocks[0].qm.nextWork, null, '改为达标后不保留降阶');
+  const assist = p.data.exBlocks[1].key;
+  p.openGroupEditor(event(assist, { i: 0 }));
+  p.onGroupInput(event(assist, { k: 'reps' }, '8'));
+  p.onGroupSave();
+  assert.equal(p.data.exBlocks[1].qm.nextWork, null);
+  p.onQmAll(event(assist));
+  const fallback = p.data.exBlocks[1].qm.nextWork;
+  assert.equal(fallback.judgment, '退阶');
+  assert.equal(fallback.sets, '3 组 × 8 次');
+  p.onSkip(event(assist));
+  assert.equal(p.data.exBlocks[1].qm.nextWork, null);
+  p.onSkip(event(assist));
+  assert.deepEqual(p.data.exBlocks[1].qm.nextWork, fallback);
+  p.onUnload();
+  console.log('通过：末组未达后保留降阶重量和次数，重开、撤销、更正及跳过后同步刷新');
+
+  p = mount('531');
+  for (const it of p.data.vm.items) {
+    const en = p.entry(it.slotId);
+    en.groups = Array.from({ length: it.sets }, (_, i) => ({ reps: 1, weight: SL.groupTarget(it, en, i).weight }));
+    SL.syncEngine(en, it);
+  }
+  p.refresh();
+  const work = p.data.exBlocks.map(b => b.qm.nextWork);
+  assert.deepEqual(work[0], { judgment: '未完成', weight: '22.5 kg', sets: '顶组 3+ 次' });
+  assert.equal(work[1].sets, '5 组 × 10 次');
+  assert.deepEqual(work[2], { judgment: '减轻', weight: '27.5 kg', sets: '3 组 × 8–12 次' });
+  assert.equal(work[3].weight, '自重');
+  p.data.exBlocks.reverse();
+  p.onSubmit();
+  assert.deepEqual(p.data.result.rows.map(row => row.nextWork), work);
+  assert.deepEqual(p.data.result.rows.map(row => row.nextText), work.map(w => w.weight));
+  p.onUnload();
+  console.log('通过：战报按槽位匹配同名动作，区分顶组、固定组、区间和自重');
 }
 
 if (require.main === module) run();
