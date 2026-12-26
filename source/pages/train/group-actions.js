@@ -165,6 +165,8 @@ module.exports = {
     const index = Number(i);
     if (!ctx || i == null || i === '' || !Number.isInteger(index) || index < 0 || index >= ctx.it.sets) return;
     const { it, en, done } = ctx;
+    // 只有点末组才表示前面漏记的组都按各自目标完成；带 + 的末组仍等实做次数。
+    if (index > done && index === it.sets - 1) return this.onQmAll(e);
     if (index > done) return toast(`请先记第 ${done + 1} 组`);
     if (index === done - 1) return this.onGroupUndo(e);
     if (index < done) return open(this, ctx, index);

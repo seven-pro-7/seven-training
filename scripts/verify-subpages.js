@@ -259,7 +259,7 @@ function verifyMiniprogram() {
   assert.ok(!trainReload.data.qm.restActive, '倒计时到期后自动收起');
   assert.strictEqual(trainReload.data.qm.dots.filter(d => d.done).length, 2);
 
-  // 2.7) 未来组不能跳记；预调和撤销后的次数用于定位滚轮，必须重新选择才记组。
+  // 2.7) 中间组不能跳记；点末组可补齐，带 + 时先选次数，取消不写入。
   const listWxml = fs.readFileSync(path.join(ROOT, 'source/pages/train/exercise-list.wxml'), 'utf8');
   const editorWxml = fs.readFileSync(path.join(ROOT, 'source/pages/train/group-editor.wxml'), 'utf8');
   assert.match(trainWxml, /<include src="\.\/group-editor\.wxml"/);
@@ -270,7 +270,12 @@ function verifyMiniprogram() {
   assert.doesNotMatch(editorWxml, /groupEditor\.scope|onGroupScope|data-scope/);
   const last = exercise.sets - 1;
   dot(last - 1);
+  assert.strictEqual(trainReload.data.lastSet, null);
+  assert.strictEqual(trainReload.data.qm.done, 2);
   dot(last);
+  assert.strictEqual(trainReload.data.lastSet.done, 2);
+  assert.strictEqual(trainReload.data.lastSet.index, last);
+  trainReload.onQmGateCancel();
   assert.strictEqual(trainReload.data.qm.done, 2);
   assert.strictEqual(trainReload.data.groupEditor, null);
   for (let i = 2; i < last; i++) dot(i);
